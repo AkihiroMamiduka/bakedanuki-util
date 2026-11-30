@@ -43,9 +43,13 @@ from bd_util.maya.node.operator.node.dag.shape._generated.bd_ctrl_shp_l_cube imp
     Shape1stAxisEnumPlugOperator as CubeShape1stAxisEnumPlugOperator,
     Shape2ndAxisEnumPlugOperator as CubeShape2ndAxisEnumPlugOperator,
     ShapeFinTypeEnumPlugOperator as CubeShapeFinTypeEnumPlugOperator,
+    ShapePartShapeEnumPlugOperator as CubeShapePartShapeEnumPlugOperator,
+    ShapePartTypeEnumPlugOperator as CubeShapePartTypeEnumPlugOperator,
 )
 from bd_util.maya.node.operator.node.dag.shape._generated.bd_ctrl_shp_l_deformable_cube import (
     ShapeFinTypeEnumPlugOperator as DeformableCubeShapeFinTypeEnumPlugOperator,
+    ShapePartShapeEnumPlugOperator as DeformableCubeShapePartShapeEnumPlugOperator,
+    ShapePartTypeEnumPlugOperator as DeformableCubeShapePartTypeEnumPlugOperator,
 )
 from bd_util.maya.node.operator.node.dag.shape._generated.bd_ctrl_shp_l_simple_cube import (
     Shape1stAxisEnumPlugOperator as SimpleCubeShape1stAxisEnumPlugOperator,
@@ -65,6 +69,19 @@ def custom_cube_public_node_contract() -> None:
     assert_type(paired_shape, bdu.node_types.BdCtrlShpLCube)
     shape = bd_nodes.create.bdCtrlShpL_Cube(parent=transform)
     assert_type(shape, bdu.node_types.BdCtrlShpLCube)
+    assert_type(shape.shapePart, BoolPlugOperator)
+    assert_type(shape.spt, BoolPlugOperator)
+    assert_type(shape.spsh, CubeShapePartShapeEnumPlugOperator)
+    assert_type(shape.sptp, CubeShapePartTypeEnumPlugOperator)
+    assert_type(shape.spo, DoubleLinearPlugOperator)
+    assert_type(shape.sps, DoublePlugOperator)
+    assert_type(shape.sppss, DoublePlugOperator)
+    assert_type(shape.sposs, DoublePlugOperator)
+    assert_type(shape.spls, DoublePlugOperator)
+    assert_type(shape.spws, DoublePlugOperator)
+    assert_type(shape.sphs, DoublePlugOperator)
+    shape.spsh.set(shape.shapePartShape.ARROW2D)
+    shape.sptp.set(shape.shapePartType.ATENDS)
     assert_type(paired_shape.visibility, BoolPlugOperator)
     assert_type(paired_shape.overrideEnabled, BoolPlugOperator)
     assert_type(shape.shape1stAxis, CubeShape1stAxisEnumPlugOperator)
@@ -149,6 +166,13 @@ def deformable_custom_cube_public_node_contract() -> None:
     assert_type(paired_shape, bdu.node_types.BdCtrlShpLDeformableCube)
     shape = bd_nodes.create.bdCtrlShpL_DeformableCube(parent=transform)
     assert_type(shape, bdu.node_types.BdCtrlShpLDeformableCube)
+    assert_type(shape.shapePart, BoolPlugOperator)
+    assert_type(shape.spt, BoolPlugOperator)
+    assert_type(shape.spsh, DeformableCubeShapePartShapeEnumPlugOperator)
+    assert_type(shape.sptp, DeformableCubeShapePartTypeEnumPlugOperator)
+    assert_type(shape.spo, DoubleLinearPlugOperator)
+    shape.spsh.set(shape.shapePartShape.CUBE)
+    shape.sptp.set(shape.shapePartType.ATAPEX)
     assert_type(shape.shapeDeformMatrix, DataMatrixPlugOperator)
     assert_type(shape.sdm, DataMatrixPlugOperator)
     assert_type(shape.shapeBaseSpace1stAxisPlus, DoubleLinearPlugOperator)

@@ -79,6 +79,53 @@ PartPolygons outsideOptionVolume(std::vector<MPoint> polygon, const OptionClipVo
     return result;
 }
 
+using OptionSegment = std::array<MPoint, 2>;
+
+bool cutOptionSegment(const OptionSegment& segment, const OptionClipVolume& volume, bool keepCoincident,
+    std::vector<OptionSegment>& outside) {
+    if (keepCoincident && std::any_of(volume.begin(), volume.end(), [&](const OptionClipPlane& plane) {
+        return std::abs(plane.value(segment[0])) < 1e-10 && std::abs(plane.value(segment[1])) < 1e-10;
+    })) return false;
+    double enter = 0, leave = 1;
+    for (const auto& plane : volume) {
+        const double a = plane.value(segment[0]);
+        const double delta = plane.value(segment[1]) - a;
+        if (std::abs(delta) < 1e-14) {
+            if (a > 1e-10) return false;
+        } else if (delta > 0) leave = std::min(leave, -a / delta);
+        else enter = std::max(enter, -a / delta);
+        if (leave < enter) return false;
+    }
+    const auto point = [&](double t) { return segment[0] + (segment[1] - segment[0]) * t; };
+    if (enter > 1e-10) outside.push_back({segment[0], point(enter)});
+    if (leave < 1 - 1e-10) outside.push_back({point(leave), segment[1]});
+    return true;
+}
+
+template<typename Emit>
+void visitOutsideOptionSegments(const OptionSegment& source, const std::vector<OptionClipVolume>& volumes,
+    bool keepCoincident, const Emit& emit) {
+    // 交差がない辺は元の両端をそのまま渡す。分割結果の領域は最初の交差で確保する。
+    std::vector<OptionSegment> visible;
+    auto volume = volumes.begin();
+    for (; volume != volumes.end(); ++volume) {
+        if (cutOptionSegment(source, *volume, keepCoincident, visible)) break;
+    }
+    if (volume == volumes.end()) {
+        emit(source);
+        return;
+    }
+    std::vector<OptionSegment> next;
+    for (++volume; volume != volumes.end() && !visible.empty(); ++volume) {
+        next.clear();
+        for (const auto& segment : visible) {
+            if (!cutOptionSegment(segment, *volume, keepCoincident, next)) next.push_back(segment);
+        }
+        visible.swap(next);
+    }
+    for (const auto& segment : visible) emit(segment);
+}
+
 void trimOptionGeometry(PartGeometry& geometry, const std::vector<OptionClipVolume>& volumes, bool filled, bool keepCoincident = false) {
     if (volumes.empty()) return;
     PartBuilder trimmed(filled);
@@ -86,42 +133,9 @@ void trimOptionGeometry(PartGeometry& geometry, const std::vector<OptionClipVolu
         const auto style = geometry.strokeStyles[strokeIndex];
         const auto& stroke = geometry.strokes[strokeIndex];
         for (unsigned int i = 1; i < stroke.length(); ++i) {
-            std::vector<std::array<MPoint, 2>> segments = {{{stroke[i - 1], stroke[i]}}};
-            for (const auto& volume : volumes) {
-                std::vector<std::array<MPoint, 2>> next;
-                for (const auto& segment : segments) {
-                    if (keepCoincident && std::any_of(volume.begin(), volume.end(),
-                        [&](const OptionClipPlane& plane) {
-                            return std::abs(plane.value(segment[0])) < 1e-10 &&
-                                std::abs(plane.value(segment[1])) < 1e-10;
-                        })) {
-                        next.push_back(segment);
-                        continue;
-                    }
-                    double enter = 0, leave = 1;
-                    bool intersects = true;
-                    for (const auto& plane : volume) {
-                        const double a = plane.value(segment[0]);
-                        const double b = plane.value(segment[1]);
-                        const double delta = b - a;
-                        if (std::abs(delta) < 1e-14) {
-                            if (a > 1e-10) { intersects = false; break; }
-                        } else if (delta > 0) leave = std::min(leave, -a / delta);
-                        else enter = std::max(enter, -a / delta);
-                        if (leave < enter) { intersects = false; break; }
-                    }
-                    const auto point = [&](double t) { return segment[0] + (segment[1] - segment[0]) * t; };
-                    if (!intersects) next.push_back(segment);
-                    else {
-                        if (enter > 1e-10) next.push_back({segment[0], point(enter)});
-                        if (leave < 1 - 1e-10) next.push_back({point(leave), segment[1]});
-                    }
-                }
-                segments = std::move(next);
-            }
-            for (const auto& segment : segments) {
+            visitOutsideOptionSegments({stroke[i - 1], stroke[i]}, volumes, keepCoincident, [&](const auto& segment) {
                 if ((segment[1] - segment[0]).length() > 1e-10) trimmed.stroke({segment[0], segment[1]}, style);
-            }
+            });
         }
     }
     for (const auto& part : geometry.fillParts) {

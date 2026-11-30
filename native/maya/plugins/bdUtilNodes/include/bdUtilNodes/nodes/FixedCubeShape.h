@@ -4,6 +4,9 @@
 #include "bdUtilNodes/nodes/FixedCubeAdjustment.h"
 #include "bdUtilNodes/nodes/FixedCubeFin.h"
 #include "bdUtilNodes/nodes/SignedShapeAxes.h"
+#ifndef BD_CUBE_RESEARCH_LEGACY_NAMES
+#include "bdUtilNodes/nodes/FixedCubePart.h"
+#endif
 #ifdef BD_CUBE_PROFILE
 #include "CubeDiagnostics.h"
 #endif
@@ -20,6 +23,101 @@
 
 namespace bdUtilNodes::fixedCube {
 
+#ifndef BD_CUBE_RESEARCH_LEGACY_NAMES
+struct PartAttributes {
+    MObject enabled;
+    MObject shape;
+    MObject type;
+    MObject offset;
+    MObject size;
+    MObject primarySizeScale;
+    MObject otherSizeScale;
+    MObject lengthScale;
+    MObject widthScale;
+    MObject heightScale;
+
+    auto inputs() const {
+        return std::array<MObject, 10>{enabled, shape, type, offset, size, primarySizeScale,
+            otherSizeScale, lengthScale, widthScale, heightScale};
+    }
+
+    bool contains(const MObject& attribute) const {
+        for (const auto& input : inputs()) if (input == attribute) return true;
+        return false;
+    }
+
+    MStatus create() {
+        MStatus status;
+        MFnNumericAttribute numeric;
+        enabled = numeric.create("shapePart", "spt", MFnNumericData::kBoolean, false, &status);
+        if (!status) return status;
+
+        MFnEnumAttribute enumeration;
+        shape = enumeration.create("shapePartShape", "spsh", 0, &status);
+        if (!status) return status;
+        constexpr const char* shapes[] = {
+            "Arrow2D", "Arrow3D", "Triangle", "Square", "Diamond", "Circle", "Cube", "Octahedron", "Sphere",
+            "Pyramid", "Cone",
+        };
+        for (short index = 0; index < 11; ++index) {
+            status = enumeration.addField(shapes[index], index);
+            if (!status) return status;
+        }
+        type = enumeration.create("shapePartType", "sptp", 0, &status);
+        if (!status) return status;
+        constexpr const char* types[] = {"AtEnd", "AtEnds", "AtApex"};
+        for (short index = 0; index < 3; ++index) {
+            status = enumeration.addField(types[index], index);
+            if (!status) return status;
+        }
+
+        MFnUnitAttribute unit;
+        offset = unit.create("shapePartOffset", "spo", MDistance(0, MDistance::kCentimeters), &status);
+        if (!status) return status;
+        struct DoubleInput {
+            MObject& attribute;
+            const char* name;
+            const char* shortName;
+            double defaultValue;
+        };
+        const DoubleInput values[] = {
+            {size, "shapePartSize", "sps", 1.0},
+            {primarySizeScale, "shapePartPrimarySizeScale", "sppss", 1.0},
+            {otherSizeScale, "shapePartOtherSizeScale", "sposs", 0.5},
+            {lengthScale, "shapePartLengthScale", "spls", 1.0},
+            {widthScale, "shapePartWidthScale", "spws", 1.0},
+            {heightScale, "shapePartHeightScale", "sphs", 1.0},
+        };
+        for (const auto& value : values) {
+            value.attribute = numeric.create(value.name, value.shortName, MFnNumericData::kDouble,
+                value.defaultValue, &status);
+            if (!status) return status;
+        }
+        return MS::kSuccess;
+    }
+
+    bool read(const MObject& object, PartSettings& settings) const {
+        MStatus status;
+        settings.shape = MPlug(object, shape).asShort(&status);
+        if (!status) return false;
+        settings.type = MPlug(object, type).asShort(&status);
+        if (!status) return false;
+        settings.offset = MPlug(object, offset).asMDistance(&status).asCentimeters();
+        if (!status) return false;
+        const std::pair<const MObject&, double&> values[] = {
+            {size, settings.size}, {primarySizeScale, settings.primarySizeScale},
+            {otherSizeScale, settings.otherSizeScale}, {lengthScale, settings.lengthScale},
+            {widthScale, settings.widthScale}, {heightScale, settings.heightScale},
+        };
+        for (const auto& value : values) {
+            value.second = MPlug(object, value.first).asDouble(&status);
+            if (!status) return false;
+        }
+        return true;
+    }
+};
+#endif
+
 struct ShapeAttributes {
     bool simple = false;
     MObject firstAxis;
@@ -27,7 +125,12 @@ struct ShapeAttributes {
     MObject limits[3][2];
     MObject guideLine;
     MObject offsetLine;
+#ifdef BD_CUBE_RESEARCH_LEGACY_NAMES
     MObject separators[7];
+#else
+    MObject separators[8];
+    PartAttributes partAttributes;
+#endif
     AdjustmentAttributes adjustments;
 #ifndef BD_CUBE_RESEARCH_FIN
     MObject fin;
@@ -80,6 +183,10 @@ struct ShapeAttributes {
         offsetLine = numeric.create("shapeOffsetLine", "sol", MFnNumericData::kBoolean, false, &status);
         if (!status) return status;
 
+#ifndef BD_CUBE_RESEARCH_LEGACY_NAMES
+        status = partAttributes.create();
+        if (!status) return status;
+#endif
 #ifndef BD_CUBE_RESEARCH_FIN
         fin = numeric.create("shapeFin", "sfn", MFnNumericData::kBoolean, false, &status);
         if (!status) return status;
@@ -91,8 +198,8 @@ struct ShapeAttributes {
         status = adjustments.create();
         if (!status) return status;
         MFnEnumAttribute enumAttribute;
-        const char* separatorNames[] = {"_", "__", "___", "____", "_____", "______", "_______"};
-        for (unsigned int i = 0; i < 7; ++i) {
+        const char* separatorNames[] = {"_", "__", "___", "____", "_____", "______", "_______", "________"};
+        for (unsigned int i = 0; i < sizeof(separators) / sizeof(separators[0]); ++i) {
             separators[i] = enumAttribute.create(separatorNames[i], separatorNames[i], 0, &status);
             if (!status) return status;
             status = enumAttribute.addField("-----------------------------------", 0);
@@ -107,22 +214,32 @@ struct ShapeAttributes {
             if (!status) return status;
         }
         // 区切りは表示だけに使い、形状の dirty 判定へ含めない。
-        status = MPxNode::addAttribute(separators[0]);
+        unsigned int separator = 0;
+        const auto addSeparator = [&] { return MPxNode::addAttribute(separators[separator++]); };
+        status = addSeparator();
         if (!status) return status;
         status = addAxisAttributes();
         if (!status) return status;
-        status = MPxNode::addAttribute(separators[1]);
+        status = addSeparator();
         if (!status) return status;
         status = addLimitAttributes();
         if (!status) return status;
-        status = MPxNode::addAttribute(separators[2]);
+        status = addSeparator();
         if (!status) return status;
         for (const auto& attribute : adjustments.faceParents) {
             status = addStaticAttribute(attribute);
             if (!status) return status;
         }
-        status = MPxNode::addAttribute(separators[3]);
+        status = addSeparator();
         if (!status) return status;
+#ifndef BD_CUBE_RESEARCH_LEGACY_NAMES
+        for (const auto& attribute : partAttributes.inputs()) {
+            status = addStaticAttribute(attribute);
+            if (!status) return status;
+        }
+        status = addSeparator();
+        if (!status) return status;
+#endif
 #ifndef BD_CUBE_RESEARCH_FIN
         status = addStaticAttribute(fin);
         if (!status) return status;
@@ -133,15 +250,15 @@ struct ShapeAttributes {
             if (!status) return status;
         }
 #endif
-        status = MPxNode::addAttribute(separators[4]);
+        status = addSeparator();
         if (!status) return status;
         status = addStaticAttribute(guideLine);
         if (!status) return status;
-        status = MPxNode::addAttribute(separators[5]);
+        status = addSeparator();
         if (!status) return status;
         status = addStaticAttribute(offsetLine);
         if (!status) return status;
-        status = MPxNode::addAttribute(separators[6]);
+        status = addSeparator();
         if (!status) return status;
         for (const auto& attribute : {adjustments.rootSize, adjustments.translate.parent,
             adjustments.rotate.parent, adjustments.scale.parent, adjustments.axisTranslate.parent,
@@ -170,7 +287,10 @@ struct ShapeAttributes {
             attribute == limits[1][1] || attribute == limits[1][0] ||
             attribute == limits[2][1] || attribute == limits[2][0] || attribute == guideLine ||
             attribute == offsetLine || adjustments.contains(attribute);
-#ifndef BD_CUBE_RESEARCH_FIN
+#if !defined(BD_CUBE_RESEARCH_LEGACY_NAMES) && !defined(BD_CUBE_RESEARCH_FIN)
+        return bodyAttribute || attribute == fin || finAttributes.contains(attribute) ||
+            partAttributes.contains(attribute);
+#elif !defined(BD_CUBE_RESEARCH_FIN)
         return bodyAttribute || attribute == fin || finAttributes.contains(attribute);
 #elif defined(BD_CUBE_RESEARCH_FIN_ATTRIBUTES)
         return bodyAttribute || finAttributes.contains(attribute);
@@ -191,10 +311,11 @@ struct ShapeAttributes {
 
     bool readPositions(const MObject& object, MPoint (&positions)[vertexCount], bool& drawGuideLine,
         MPoint (&finPositions)[finVertexCount], bool& drawFin, bool* preciseBodyBounds = nullptr,
-        std::optional<OffsetLineGeometry>* drawOffsetLine = nullptr) const {
+        std::optional<OffsetLineGeometry>* drawOffsetLine = nullptr, PartLines* partLines = nullptr) const {
         drawFin = false;
         if (preciseBodyBounds) *preciseBodyBounds = false;
         if (drawOffsetLine) drawOffsetLine->reset();
+        if (partLines) *partLines = {};
         AdjustmentSettings adjustment;
 #ifdef BD_CUBE_RESEARCH_FIXED_BASE
         (void)object;
@@ -233,11 +354,15 @@ struct ShapeAttributes {
             FinSettings settings;
             if (!finAttributes.read(object, settings)) return false;
             drawFin = settings.height != 0.0;
-            if (drawFin) {
-                writeWarpedFinPositions(finPositions, settings, warp, endpoints);
-                for (auto& point : finPositions) point = transform.point(point);
-            }
+            if (drawFin) writeWarpedFinPositions(finPositions, settings, warp, endpoints);
         }
+#ifndef BD_CUBE_RESEARCH_LEGACY_NAMES
+        if (partLines && !simple &&
+            !readPartLines(object, warp, endpoints, transform, drawGuideLine, drawFin ? finPositions : nullptr, *partLines)) {
+            return false;
+        }
+#endif
+        if (drawFin) for (auto& point : finPositions) point = transform.point(point);
 #endif
 #ifndef BD_CUBE_RESEARCH_FIXED_BASE
         if (drawOffsetLine && !simple) {
@@ -255,6 +380,31 @@ struct ShapeAttributes {
     }
 
 private:
+#ifndef BD_CUBE_RESEARCH_LEGACY_NAMES
+    bool readPartLines(const MObject& object, const FaceWarp& warp, const double (&endpoints)[3][2],
+        const AdjustmentTransform& transform, bool drawGuideLine, const MPoint* finPositions,
+        PartLines& lines) const {
+        MStatus status;
+        const bool enabled = MPlug(object, partAttributes.enabled).asBool(&status);
+        if (!status) return false;
+        if (!enabled) return true;
+        PartSettings settings;
+        if (!partAttributes.read(object, settings)) return false;
+        if (settings.size == 0.0 || (settings.type == 1 && settings.primarySizeScale == 0.0 &&
+            settings.otherSizeScale == 0.0)) return true;
+
+        MPoint bodyPositions[bodyVertexCount];
+        for (unsigned int i = 0; i < bodyVertexCount; ++i) {
+            const auto& original = vertices[i];
+            const MPoint point(endpoints[0][original[0] > 0], endpoints[1][original[1] > 0], endpoints[2][original[2] > 0]);
+            bodyPositions[i] = warp.point(point);
+        }
+        lines = makePartLines(settings, endpoints, warp.settings.faceScale, bodyPositions, finPositions, drawGuideLine);
+        for (auto& point : lines.vertices) point = transform.point(point);
+        return true;
+    }
+#endif
+
     MStatus addAxisAttributes() const {
         for (const auto& attribute : {firstAxis, secondAxis}) {
             const auto status = addStaticAttribute(attribute);

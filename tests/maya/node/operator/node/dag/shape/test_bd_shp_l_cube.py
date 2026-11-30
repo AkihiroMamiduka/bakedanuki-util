@@ -11,6 +11,7 @@ from maya import cmds
 from maya.api import OpenMaya as om
 
 from test_bd_shp_l_cube_adjustments import ADJUSTMENT_ATTRIBUTES
+from test_bd_shp_l_cube_part import PART_SPECS
 
 pytestmark = pytest.mark.maya
 
@@ -181,6 +182,9 @@ def test_identity_and_attributes():
     assert not (cmds.listAttr(shape, userDefined=True) or [])
     standard_locator = cmds.createNode("locator")
     attributes = {name for name, *_ in ATTRIBUTE_SPECS} | ADJUSTMENT_ATTRIBUTES
+    if not RESEARCH_PLUGIN:
+        attributes.update(name for name, *_ in PART_SPECS)
+        attributes.add("________")
     if RESEARCH_SHAPE_MATRIX:
         attributes.add(ANIMATION_MATRIX_ATTR)
     else:

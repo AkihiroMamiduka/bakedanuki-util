@@ -6,6 +6,7 @@
 #include <memory>
 #include <optional>
 #include <utility>
+#include <vector>
 
 #include <maya/MBoundingBox.h>
 #include <maya/MPoint.h>
@@ -43,6 +44,10 @@ inline constexpr unsigned int indices[] = {
 };
 inline constexpr unsigned int vertexCount = sizeof(vertices) / sizeof(vertices[0]);
 inline constexpr unsigned int indexCount = sizeof(indices) / sizeof(indices[0]);
+inline constexpr unsigned int faceCorners[][4] = {
+    {0, 3, 4, 7}, {1, 2, 5, 6}, {0, 1, 4, 5},
+    {2, 3, 6, 7}, {0, 1, 2, 3}, {4, 5, 6, 7},
+};
 
 inline constexpr unsigned int drawVertexCount(bool guideLine) {
     return vertexCount + (guideLine ? 6 : 0);
@@ -56,10 +61,6 @@ inline void writeDrawVertices(const float (&source)[vertexCount][3], bool guideL
     std::memcpy(destination, source, sizeof(source));
     if (!guideLine) return;
     // ねじれた面でも、四隅を同じ割合で補間した点を面の中央とする。
-    constexpr unsigned int faceCorners[][4] = {
-        {0, 3, 4, 7}, {1, 2, 5, 6}, {0, 1, 4, 5},
-        {2, 3, 6, 7}, {0, 1, 2, 3}, {4, 5, 6, 7},
-    };
     auto* values = static_cast<float*>(destination);
     for (unsigned int face = 0; face < 6; ++face) {
         for (unsigned int axis = 0; axis < 3; ++axis) {
@@ -97,11 +98,17 @@ struct OffsetLineGeometry {
     MPoint end;
 };
 
+struct PartLines {
+    std::vector<MPoint> vertices;
+    std::vector<unsigned int> indices;
+};
+
 struct GeometryDetails {
     MBoundingBox bodyBounds;
     std::optional<std::array<MPoint, bodyVertexCount>> exactBody;
     std::optional<FinGeometry> fin;
     std::optional<OffsetLineGeometry> offsetLine;
+    PartLines partLines;
 };
 
 struct Geometry {
@@ -122,6 +129,10 @@ struct Geometry {
     const OffsetLineGeometry* offsetLine() const {
         return details && details->offsetLine ? &*details->offsetLine : nullptr;
     }
+
+    const PartLines* partLines() const {
+        return details && !details->partLines.indices.empty() ? &details->partLines : nullptr;
+    }
 };
 
 inline bool hasOffsetLine(const MPoint& center) {
@@ -133,8 +144,9 @@ inline bool hasDrawOffsetLine(const Geometry& geometry) {
 }
 
 inline Geometry geometryFromPositions(
-    const MPoint (&positions)[vertexCount], std::uint64_t revision, bool guideLine = false,
-    const MPoint* finPositions = nullptr, bool preciseBodyBounds = false, const OffsetLineGeometry* offsetLine = nullptr
+    const MPoint (&positions)[vertexCount], std::uint64_t revision, bool guideLine,
+    const MPoint* finPositions, bool preciseBodyBounds,
+    const OffsetLineGeometry* offsetLine, PartLines partLines
 ) {
     Geometry result;
     for (unsigned int i = 0; i < vertexCount; ++i) {
@@ -150,11 +162,19 @@ inline Geometry geometryFromPositions(
     }
     result.revision = revision;
     result.guideLine = guideLine;
-    if (!finPositions && !preciseBodyBounds && !offsetLine) return result;
+    if (!finPositions && !preciseBodyBounds && !offsetLine && partLines.indices.empty()) return result;
 
     auto details = std::make_shared<GeometryDetails>();
     details->bodyBounds = result.bounds;
     if (offsetLine) details->offsetLine = *offsetLine;
+    if (!partLines.indices.empty()) {
+        // 本体・Fin・Guide の切り詰めも反映した線の実端点から境界を求める。
+        result.bounds.clear();
+        for (const auto index : partLines.indices) result.bounds.expand(partLines.vertices[index]);
+        details->partLines = std::move(partLines);
+        result.details = std::move(details);
+        return result;
+    }
     if (preciseBodyBounds) {
         auto& exactBody = details->exactBody.emplace();
         for (unsigned int i = 0; i < bodyVertexCount; ++i) exactBody[i] = positions[i];
@@ -186,7 +206,7 @@ inline Geometry defaultDrawGeometry(bool guideLine, bool fin, bool offsetLine = 
     }
     const OffsetLineGeometry offset{MPoint::origin, MPoint(1.0, 0.0, 0.0)};
     return geometryFromPositions(positions, 0, guideLine, fin ? finPositions : nullptr,
-        false, offsetLine ? &offset : nullptr);
+        false, offsetLine ? &offset : nullptr, {});
 }
 
 inline Geometry initialGeometry() {
@@ -194,32 +214,54 @@ inline Geometry initialGeometry() {
 }
 
 inline unsigned int drawVertexCount(const Geometry& geometry) {
+    if (const auto* part = geometry.partLines()) {
+        return static_cast<unsigned int>(part->vertices.size()) + (geometry.offsetLine() ? offsetVertexCount : 0);
+    }
     return drawVertexCount(geometry.guideLine) + (geometry.fin() ? finVertexCount : 0) +
         (hasDrawOffsetLine(geometry) ? offsetVertexCount : 0);
 }
 
 inline unsigned int drawIndexCount(const Geometry& geometry) {
+    if (const auto* part = geometry.partLines()) {
+        return static_cast<unsigned int>(part->indices.size()) + (geometry.offsetLine() ? offsetIndexCount : 0);
+    }
     return drawIndexCount(geometry.guideLine) + (geometry.fin() ? finIndexCount : 0) +
         (hasDrawOffsetLine(geometry) ? offsetIndexCount : 0);
 }
 
 inline void writeDrawVertices(const Geometry& geometry, void* destination) {
-    writeDrawVertices(geometry.vertices, geometry.guideLine, destination);
-    auto* values = static_cast<float*>(destination) + drawVertexCount(geometry.guideLine) * 3;
-    if (const auto* fin = geometry.fin()) {
-        std::memcpy(values, fin->vertices, sizeof(fin->vertices));
-        values += finVertexCount * 3;
+    auto* values = static_cast<float*>(destination);
+    if (const auto* part = geometry.partLines()) {
+        for (const auto& point : part->vertices) {
+            for (unsigned int axis = 0; axis < 3; ++axis) *values++ = static_cast<float>(point[axis]);
+        }
+    } else {
+        writeDrawVertices(geometry.vertices, geometry.guideLine, destination);
+        values += drawVertexCount(geometry.guideLine) * 3;
+        if (const auto* fin = geometry.fin()) {
+            std::memcpy(values, fin->vertices, sizeof(fin->vertices));
+            values += finVertexCount * 3;
+        }
     }
-    if (hasDrawOffsetLine(geometry)) {
-        const auto& offset = *geometry.offsetLine();
+    if (const auto* offset = geometry.offsetLine()) {
         for (unsigned int axis = 0; axis < 3; ++axis) {
-            values[axis] = static_cast<float>(offset.start[axis]);
-            values[3 + axis] = static_cast<float>(offset.end[axis]);
+            values[axis] = static_cast<float>(offset->start[axis]);
+            values[3 + axis] = static_cast<float>(offset->end[axis]);
         }
     }
 }
 
 inline void writeDrawIndices(const Geometry& geometry, void* destination) {
+    if (const auto* part = geometry.partLines()) {
+        auto* values = static_cast<unsigned int*>(destination);
+        std::memcpy(values, part->indices.data(), part->indices.size() * sizeof(*values));
+        if (geometry.offsetLine()) {
+            const auto start = static_cast<unsigned int>(part->vertices.size());
+            values[part->indices.size()] = start;
+            values[part->indices.size() + 1] = start + 1;
+        }
+        return;
+    }
     writeDrawIndices(geometry.guideLine, destination);
     auto* values = static_cast<unsigned int*>(destination) + drawIndexCount(geometry.guideLine);
     auto start = drawVertexCount(geometry.guideLine);
@@ -234,27 +276,39 @@ inline void writeDrawIndices(const Geometry& geometry, void* destination) {
 }
 
 inline bool sameDrawTopology(const Geometry& left, const Geometry& right) {
+    const auto* leftPart = left.partLines();
+    const auto* rightPart = right.partLines();
+    if (leftPart || rightPart) {
+        return leftPart && rightPart && leftPart->indices == rightPart->indices &&
+            leftPart->vertices.size() == rightPart->vertices.size() && hasDrawOffsetLine(left) == hasDrawOffsetLine(right);
+    }
     return left.guideLine == right.guideLine && static_cast<bool>(left.fin()) == static_cast<bool>(right.fin()) &&
         hasDrawOffsetLine(left) == hasDrawOffsetLine(right);
 }
 
 inline bool sameDrawVertices(const Geometry& left, const Geometry& right) {
+    const auto sameOffset = [&] {
+        const auto* leftOffset = left.offsetLine();
+        const auto* rightOffset = right.offsetLine();
+        return static_cast<bool>(leftOffset) == static_cast<bool>(rightOffset) &&
+            (!leftOffset || (leftOffset->start == rightOffset->start && leftOffset->end == rightOffset->end));
+    };
+    const auto* leftPart = left.partLines();
+    const auto* rightPart = right.partLines();
+    if (leftPart || rightPart) return leftPart && rightPart && leftPart->vertices == rightPart->vertices && sameOffset();
     const auto* leftFin = left.fin();
     const auto* rightFin = right.fin();
     return std::memcmp(left.vertices, right.vertices, sizeof(left.vertices)) == 0 &&
         static_cast<bool>(leftFin) == static_cast<bool>(rightFin) &&
         (!leftFin || std::memcmp(leftFin->vertices, rightFin->vertices, sizeof(leftFin->vertices)) == 0) &&
-        hasDrawOffsetLine(left) == hasDrawOffsetLine(right) &&
-        (!hasDrawOffsetLine(left) ||
-            (left.offsetLine()->start == right.offsetLine()->start &&
-             left.offsetLine()->end == right.offsetLine()->end));
+        sameOffset();
 }
 
 inline bool hasDefaultDrawVertices(const Geometry& geometry) {
     const auto* fin = geometry.fin();
     return std::memcmp(geometry.vertices, vertices, sizeof(vertices)) == 0 &&
         (!fin || std::memcmp(fin->vertices, defaultFinVertices, sizeof(defaultFinVertices)) == 0) &&
-        !hasDrawOffsetLine(geometry);
+        !hasDrawOffsetLine(geometry) && !geometry.partLines();
 }
 
 inline MBoundingBox transformedBounds(const Geometry& geometry, const MMatrix& matrix) {
@@ -267,6 +321,11 @@ inline MBoundingBox transformedBounds(const Geometry& geometry, const MMatrix& m
         return result;
     };
     if (matrix == MMatrix::identity) return expandOffset(geometry.bounds);
+    if (const auto* part = geometry.partLines()) {
+        MBoundingBox result;
+        for (const auto index : part->indices) result.expand(part->vertices[index] * matrix);
+        return expandOffset(result);
+    }
 #ifdef BD_CUBE_RESEARCH_FIN
     auto result = geometry.bodyBounds;
 #else

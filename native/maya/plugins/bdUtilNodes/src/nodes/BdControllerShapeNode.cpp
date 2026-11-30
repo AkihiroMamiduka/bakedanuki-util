@@ -60,6 +60,8 @@
 #include "bdUtilNodes/attributes/NumericAttribute.h"
 #include "bdUtilNodes/attributes/RotateAttribute.h"
 #include "bdUtilNodes/attributes/UnitAttribute.h"
+#include "bdUtilNodes/draw/FixedCubeGeometry.h"
+#include "bdUtilNodes/nodes/FixedCubePart.h"
 
 #include "BdControllerShapeDrawData.inc"
 
@@ -2883,6 +2885,115 @@ private:
 };
 
 }  // namespace
+
+bdUtilNodes::fixedCube::PartLines bdUtilNodes::fixedCube::makePartLines(const PartSettings& part,
+    const double (&endpoints)[3][2], const std::array<double, 12>& faceScale,
+    const MPoint (&bodyPositions)[8], const MPoint* finPositions, bool guideLine) {
+    ShapeSettings settings;
+    settings.part = true;
+    settings.partShape = std::clamp<short>(part.shape, 0, 10);
+    settings.partType = std::clamp<short>(part.type, 0, 2);
+    settings.partOffset = part.offset;
+    settings.partSize = part.size;
+    settings.partPrimarySizeScale = part.primarySizeScale;
+    settings.partOtherSizeScale = part.otherSizeScale;
+    settings.partLengthScale = part.lengthScale;
+    settings.partWidthScale = part.widthScale;
+    settings.partHeightScale = part.heightScale;
+    settings.baseSpaceFaceScale = faceScale;
+    for (unsigned int axis = 0; axis < 3; ++axis) {
+        settings.baseSpaceMinus[axis] = endpoints[axis][0];
+        settings.baseSpacePlus[axis] = endpoints[axis][1];
+    }
+
+    // ねじれた面の三角分割を bdControllerShape の Cube と揃える。
+    constexpr unsigned int faces[][4] = {
+        {1, 2, 6, 5}, {4, 7, 3, 0}, {3, 7, 6, 2},
+        {4, 0, 1, 5}, {4, 5, 6, 7}, {1, 0, 3, 2},
+    };
+    PartBuilder surface(true);
+    for (const auto& face : faces) {
+        surface.quad(bodyPositions[face[0]], bodyPositions[face[1]],
+            bodyPositions[face[2]], bodyPositions[face[3]]);
+    }
+    std::vector<OptionSite> sites;
+    auto heads = makeCageAttachmentHeads(settings, surface.geometry, sites, {bodyPositions, indices, indexCount});
+    if (heads.geometry.strokes.empty()) return {};
+    const auto isFinite = [](const auto& point) {
+        return std::isfinite(point.x) && std::isfinite(point.y) && std::isfinite(point.z);
+    };
+    for (const auto& stroke : heads.geometry.strokes) {
+        if (!std::all_of(stroke.begin(), stroke.end(), isFinite)) return {};
+    }
+    for (const auto& volume : heads.volumes) for (const auto& plane : volume) {
+        if (!isFinite(plane.normal) || !std::isfinite(plane.distance)) return {};
+    }
+
+    if (hasCageMapping(settings)) {
+        const auto center = cageBodyPoint(MPoint::origin, settings);
+        const auto volumes = cageAttachmentBodyVolumes(surface.geometry, true, center);
+        trimOptionGeometry(heads.geometry, volumes, false, settings.partShape >= 6);
+    } else {
+        auto volume = optionSolidVolume(surface.geometry);
+        if (!volume.empty()) trimOptionGeometry(heads.geometry, {std::move(volume)}, false, settings.partShape >= 6);
+    }
+
+    PartLines result;
+    result.vertices.assign(bodyPositions, bodyPositions + bodyVertexCount);
+    if (guideLine) {
+        for (const auto& face : faceCorners) {
+            MVector center;
+            for (const auto corner : face) center += bodyPositions[corner] - MPoint::origin;
+            result.vertices.push_back(MPoint::origin + center * 0.25);
+        }
+    }
+    const auto finStart = static_cast<unsigned int>(result.vertices.size());
+    if (finPositions) result.vertices.insert(result.vertices.end(), finPositions, finPositions + finVertexCount);
+
+    std::unordered_map<DrawPointBits, unsigned int, DrawPointBitsHash> lookup;
+    lookup.reserve(result.vertices.size() + heads.geometry.strokes.size() * 2);
+    for (unsigned int i = 0; i < result.vertices.size(); ++i) lookup.emplace(drawPointBits(result.vertices[i]), i);
+    const auto vertexIndex = [&](const MPoint& point) {
+        const auto entry = lookup.emplace(drawPointBits(point), static_cast<unsigned int>(result.vertices.size()));
+        if (entry.second) result.vertices.push_back(point);
+        return entry.first->second;
+    };
+    bool changed = false;
+    const auto appendEdge = [&](unsigned int a, unsigned int b, bool keepCoincident) {
+        if (heads.volumes.empty()) {
+            result.indices.insert(result.indices.end(), {a, b});
+            return;
+        }
+        // 頂点が追加されても参照が失効しないよう、切断判定の両端を保持する。
+        const OptionSegment source{result.vertices[a], result.vertices[b]};
+        const auto start = result.indices.size();
+        visitOutsideOptionSegments(source, heads.volumes, keepCoincident, [&](const auto& segment) {
+            if ((segment[1] - segment[0]).length() <= 1e-10) return;
+            result.indices.push_back(segment[0] == source[0] ? a : vertexIndex(segment[0]));
+            result.indices.push_back(segment[1] == source[1] ? b : vertexIndex(segment[1]));
+        });
+        changed |= result.indices.size() != start + 2 || result.indices[start] != a || result.indices[start + 1] != b;
+    };
+    for (unsigned int i = 0; i < indexCount; i += 2) appendEdge(indices[i], indices[i + 1], false);
+    if (finPositions) {
+        for (unsigned int i = 0; i < finIndexCount; i += 2) {
+            appendEdge(finStart + finIndices[i], finStart + finIndices[i + 1], true);
+        }
+    }
+    if (guideLine) {
+        for (unsigned int i = bodyVertexCount; i < finStart; i += 2) appendEdge(i, i + 1, false);
+    }
+    for (const auto& stroke : heads.geometry.strokes) {
+        for (unsigned int i = 1; i < stroke.length(); ++i) {
+            if ((stroke[i] - stroke[i - 1]).length() <= 1e-10) continue;
+            result.indices.push_back(vertexIndex(stroke[i - 1]));
+            result.indices.push_back(vertexIndex(stroke[i]));
+            changed = true;
+        }
+    }
+    if (!changed) return {};
+    return result;
+}
 
 struct BdControllerShapeNode::GeometryCache {
     std::mutex mutex;

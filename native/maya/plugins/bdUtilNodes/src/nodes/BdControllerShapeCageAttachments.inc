@@ -24,9 +24,16 @@ BaseSpacePartFrame cageAttachmentFrame(const MPoint& basePoint, const MVector& a
     return {aim, across, baseSpaceNormalized(aim ^ across)};
 }
 
+struct CageAttachmentEdges {
+    const MPoint* vertices = nullptr;
+    const unsigned int* indices = nullptr;
+    unsigned int indexCount = 0;
+};
+
 // 変形後の三角面または輪郭へ射線を当て、近い交点で接合する。
 bool cageAttachmentSurfacePoint(const MPoint& point, const MVector& direction,
-    const PartGeometry& body, MPoint& result, bool highest = false, bool includeStrokes = false) {
+    const PartGeometry& body, MPoint& result, bool highest = false, bool includeStrokes = false,
+    const CageAttachmentEdges& indexedEdges = {}) {
     bool found = false;
     double best = highest ? -1e100 : 1e100;
     const auto remember = [&](double distance) {
@@ -50,15 +57,21 @@ bool cageAttachmentSurfacePoint(const MPoint& point, const MVector& direction,
         if (u >= -1e-9 && v >= -1e-9 && u + v <= 1.0 + 1e-9) remember(distance);
     }
     if (found || (highest && !includeStrokes)) return found;
-    for (const auto& stroke : body.strokes) for (unsigned int i = 1; i < stroke.length(); ++i) {
-        const auto edge = stroke[i] - stroke[i - 1], delta = stroke[i - 1] - point;
+    const auto intersectEdge = [&](const MPoint& start, const MPoint& end) {
+        const auto edge = end - start, delta = start - point;
         const auto cross = direction ^ edge;
         const double squared = cross * cross;
-        if (squared == 0.0) continue;
+        if (squared == 0.0) return;
         const double distance = ((delta ^ edge) * cross) / squared;
         const double fraction = ((delta ^ direction) * cross) / squared;
-        if (fraction < -1e-9 || fraction > 1.0 + 1e-9) continue;
-        if ((point + direction * distance - stroke[i - 1] - edge * fraction).length() < 1e-8) remember(distance);
+        if (fraction < -1e-9 || fraction > 1.0 + 1e-9) return;
+        if ((point + direction * distance - start - edge * fraction).length() < 1e-8) remember(distance);
+    };
+    for (const auto& stroke : body.strokes) for (unsigned int i = 1; i < stroke.length(); ++i) {
+        intersectEdge(stroke[i - 1], stroke[i]);
+    }
+    for (unsigned int i = 0; i < indexedEdges.indexCount; i += 2) {
+        intersectEdge(indexedEdges.vertices[indexedEdges.indices[i]], indexedEdges.vertices[indexedEdges.indices[i + 1]]);
     }
     return found;
 }
@@ -224,7 +237,7 @@ std::vector<OptionSite> cageArcAttachmentSites(const ShapeSettings& settings) {
 }
 
 OptionHeads makeCageAttachmentHeads(const ShapeSettings& settings, const PartGeometry& actualBody,
-    std::vector<OptionSite>& physicalSites) {
+    std::vector<OptionSite>& physicalSites, const CageAttachmentEdges& indexedEdges = {}) {
     OptionHeads result;
     auto physical = settings;
     physical.baseSpaceMinus = MVector(-0.5, -0.5, -0.5);
@@ -287,7 +300,7 @@ OptionHeads makeCageAttachmentHeads(const ShapeSettings& settings, const PartGeo
             MPoint surface;
             // Wide頂点では内外の等距離判定を避け、外向きの輪郭へ接合する。
             if (cageAttachmentSurfacePoint(site.endpoint, site.along, surfaceBody, surface,
-                outermost, outermost || spatialArrow)) site.endpoint = surface;
+                outermost, outermost || spatialArrow, indexedEdges)) site.endpoint = surface;
             const short outline = outlinePresetIndex(settings.shape);
             if (hasCageMapping(settings) && !physicalArcSites && !cageCurvedSolid(outline)) {
                 if (cageAttachmentSolidBody(settings) &&
@@ -325,7 +338,7 @@ OptionHeads makeCageAttachmentHeads(const ShapeSettings& settings, const PartGeo
                 if (std::abs(delta * site.along) > 1e-9 || std::abs(delta * (site.along ^ site.side)) > 1e-9) return;
                 MPoint surface;
                 if (cageAttachmentSurfacePoint(point, site.along, surfaceBody, surface,
-                    outermost, outermost || spatialArrow)) point = surface;
+                    outermost, outermost || spatialArrow, indexedEdges)) point = surface;
             };
             for (auto& stroke : head.geometry.strokes) for (auto& point : stroke) root(point);
             for (auto& part : head.geometry.fillParts) for (auto& point : part.triangles) root(point);

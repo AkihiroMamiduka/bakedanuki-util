@@ -267,11 +267,12 @@ BdShpLDeformableCubeNode::Geometry BdShpLDeformableCubeNode::baseDrawGeometry() 
         MPoint finPositions[bdUtilNodes::fixedCube::finVertexCount];
         bool guideLine, fin, preciseBodyBounds;
         std::optional<bdUtilNodes::fixedCube::OffsetLineGeometry> offsetLine;
+        bdUtilNodes::fixedCube::PartLines partLines;
         if (attributes_.readPositions(
-                thisMObject(), positions, guideLine, finPositions, fin, &preciseBodyBounds, &offsetLine)) {
+                thisMObject(), positions, guideLine, finPositions, fin, &preciseBodyBounds, &offsetLine, &partLines)) {
             baseGeometry_ = bdUtilNodes::fixedCube::geometryFromPositions(
                 positions, revision, guideLine, fin ? finPositions : nullptr,
-                preciseBodyBounds, offsetLine ? &*offsetLine : nullptr);
+                preciseBodyBounds, offsetLine ? &*offsetLine : nullptr, std::move(partLines));
         }
     }
     return baseGeometry_;

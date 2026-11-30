@@ -84,6 +84,7 @@ Maya 2026 / 2027を対象にする場合は、対応するbuild scriptへ読み�
 各ノードは対応する固定版と同じ設定で形状を組み立て、`shapeDeformMatrix`（`sdm`）を適用してから親の DAG 階層の変換を反映します。
 第1・第2軸と6面の位置を決める属性は4種で共通です。[4種の属性](../../bakedanuki/bakedanuki-util/README.md#コントローラー用-cube)
 既定の基本形状は各軸 `±0.5 cm`、入力行列は単位行列です。行列は直接設定でき、毎フレーム変化する上流ノードにも接続できます。
+標準版の `shapePart`（`spt`、既定 `False`）で面中央に小形状を追加できます。Part は本体と同じ線の描画項目にまとまります。[Part の属性と配置](../../bakedanuki/bakedanuki-util/README.md#part)
 標準版の `shapeGuideLine`（`sgl`、既定 `False`）を ON にすると、対向面の中央を結ぶ3本の通常線を追加します。ガイドは静的設定で、本体と同じ変形・表示に追従し、境界を広げません。
 `shapeFin`（`sfn`、既定 `False`）で Plus 面に Fin を追加できます。本体と同じ描画アイテムで表示し、変形後の境界にも Fin の端点を含めます。[Fin の属性と寸法](../../bakedanuki/bakedanuki-util/README.md#固定-cube)
 `shapeOffsetLine`（`sol`、既定 `False`）で親のローカル原点から静的な基準中心に線を引けます。線の両端に本体と同じ変形行列を適用します。[OffsetLine の仕様](experiments/fixed_cube/README.md#原点を示す-offsetline)

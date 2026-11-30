@@ -95,14 +95,14 @@ public:
 #ifdef BD_CUBE_PROFILE
         cubeResearch::profiling::Scope scope(cubeResearch::profiling::Method::requiresGeometry);
 #endif
-        return geometryDirty_.load(std::memory_order_relaxed) ||
+        return pendingBuffers_.load(std::memory_order_relaxed) != 0 ||
             (node_ && node_->geometryRevision() != geometryRevision_.load(std::memory_order_acquire));
     }
     bool requiresUpdateRenderItems(const MDagPath&) const override {
 #ifdef BD_CUBE_PROFILE
         cubeResearch::profiling::Scope scope(cubeResearch::profiling::Method::requiresRenderItems);
 #endif
-        return node_ && node_->geometryRevision() != boundsRevision_.load(std::memory_order_acquire);
+        return node_ && node_->geometryRevision() != renderItemsRevision_.load(std::memory_order_acquire);
     }
     bool supportsEvaluationManagerParallelUpdate() const override { return true; }
     bool supportsVP2CustomCaching() const override { return false; }
@@ -114,9 +114,10 @@ public:
         if (!node_ || node_->geometryRevision() == geometryRevision_.load(std::memory_order_relaxed)) return;
         const auto geometry = node_->geometry();
         const bool topologyChanged = !bdUtilNodes::fixedCube::sameDrawTopology(geometry, geometry_);
-        if (topologyChanged) indexingDirty_.store(true, std::memory_order_relaxed);
-        if (topologyChanged || !bdUtilNodes::fixedCube::sameDrawVertices(geometry, geometry_)) {
-            geometryDirty_.store(true, std::memory_order_relaxed);
+        if (topologyChanged) {
+            pendingBuffers_.store(kAllBuffers, std::memory_order_relaxed);
+        } else if (!bdUtilNodes::fixedCube::sameDrawVertices(geometry, geometry_)) {
+            pendingBuffers_.fetch_or(kPositions, std::memory_order_relaxed);
         }
         geometry_ = geometry;
         geometryRevision_.store(geometry.revision, std::memory_order_release);
@@ -127,14 +128,14 @@ public:
 #ifdef BD_CUBE_PROFILE
         cubeResearch::profiling::Scope scope(cubeResearch::profiling::Method::indexingDirty);
 #endif
-        return indexingDirty_.load(std::memory_order_relaxed);
+        return (pendingBuffers_.load(std::memory_order_relaxed) & kIndices) != 0;
     }
 
     bool isStreamDirty(const MHWRender::MVertexBufferDescriptor&) override {
 #ifdef BD_CUBE_PROFILE
         cubeResearch::profiling::Scope scope(cubeResearch::profiling::Method::streamDirty);
 #endif
-        return geometryDirty_.load(std::memory_order_relaxed);
+        return (pendingBuffers_.load(std::memory_order_relaxed) & kPositions) != 0;
     }
 
     void updateRenderItems(
@@ -164,12 +165,11 @@ public:
                 MHWRender::MRenderItem::Destroy(item);
                 return;
             }
-            geometryDirty_.store(true, std::memory_order_relaxed);
-            indexingDirty_.store(true, std::memory_order_relaxed);
+            pendingBuffers_.store(kAllBuffers, std::memory_order_relaxed);
         }
 
         if (item->setBoundingBox(bdUtilNodes::fixedCube::transformedBounds(geometry_, MMatrix::identity))) {
-            boundsRevision_.store(geometry_.revision, std::memory_order_release);
+            renderItemsRevision_.store(geometry_.revision, std::memory_order_release);
         }
 
         const auto status = MHWRender::MGeometryUtilities::displayStatus(path);
@@ -207,8 +207,7 @@ public:
             renderer_ = shader->renderer;
             manager_ = shader->manager;
             api_ = shader->api;
-            geometryDirty_.store(true, std::memory_order_relaxed);
-            indexingDirty_.store(true, std::memory_order_relaxed);
+            pendingBuffers_.store(kAllBuffers, std::memory_order_relaxed);
         }
         auto binding = std::find_if(bindings_.begin(), bindings_.end(),
             [item](const auto& value) { return value.item == item; });
@@ -232,18 +231,27 @@ public:
 #ifdef BD_CUBE_PROFILE
         cubeResearch::profiling::Scope scope(cubeResearch::profiling::Method::populateGeometry);
 #endif
-        // 位置だけの変更では辺の接続を再利用し、資源の再要求時は両方を用意する。
-        bool positionsReady = false;
+        // Maya が要求した位置ストリームと描画項目だけを、この更新用のバッファに書く。
+        unsigned int uploaded = 0;
+        unsigned int failed = 0;
         const auto& descriptors = requirements.vertexRequirements();
         for (int i = 0; i < descriptors.length(); ++i) {
             MHWRender::MVertexBufferDescriptor descriptor;
-            if (!descriptors.getDescriptor(i, descriptor)) return;
+            if (!descriptors.getDescriptor(i, descriptor)) {
+                failed |= kPositions;
+                break;
+            }
             if (descriptor.semantic() != MHWRender::MGeometry::kPosition) continue;
-            if (descriptor.dataType() != MHWRender::MGeometry::kFloat || descriptor.dimension() != 3) return;
+            if (descriptor.dataType() != MHWRender::MGeometry::kFloat || descriptor.dimension() != 3) {
+                failed |= kPositions;
+                break;
+            }
             auto* buffer = data.createVertexBuffer(descriptor);
-            if (!buffer) return;
-            auto* values = buffer->acquire(bdUtilNodes::fixedCube::drawVertexCount(geometry_), true);
-            if (!values) return;
+            auto* values = buffer ? buffer->acquire(bdUtilNodes::fixedCube::drawVertexCount(geometry_), true) : nullptr;
+            if (!values) {
+                failed |= kPositions;
+                break;
+            }
             bdUtilNodes::fixedCube::writeDrawVertices(geometry_, values);
             {
 #ifdef BD_CUBE_PROFILE
@@ -251,35 +259,41 @@ public:
 #endif
                 buffer->commit(values);
             }
-            positionsReady = true;
+            uploaded |= kPositions;
         }
-        if (!positionsReady) return;
-        auto* buffer = data.indexBufferCount() > 0 ? data.indexBuffer(0) : nullptr;
-        if (indexingDirty_.load(std::memory_order_relaxed) || !buffer) {
-            if (!buffer) buffer = data.createIndexBuffer(MHWRender::MGeometry::kUnsignedInt32);
-            if (!buffer) return;
-            auto* values = buffer->acquire(bdUtilNodes::fixedCube::drawIndexCount(geometry_), true);
-            if (!values) return;
-            bdUtilNodes::fixedCube::writeDrawIndices(geometry_, values);
-#ifdef BD_CUBE_PROFILE
-            cubeResearch::profiling::Scope commitScope(cubeResearch::profiling::Method::geometryIndexCommit);
-#endif
-            buffer->commit(values);
-        }
-        bool associated = false;
+        MHWRender::MIndexBuffer* buffer = nullptr;
         for (int i = 0; i < renderItems.length(); ++i) {
             const auto* item = renderItems.itemAt(i);
             if (!item || item->name() != itemName()) continue;
-            if (!item->associateWithIndexBuffer(buffer)) return;
-            associated = true;
+            if (!buffer) {
+                buffer = data.createIndexBuffer(MHWRender::MGeometry::kUnsignedInt32);
+                auto* values = buffer ? buffer->acquire(bdUtilNodes::fixedCube::drawIndexCount(geometry_), true) : nullptr;
+                if (!values) {
+                    failed |= kIndices;
+                    break;
+                }
+                bdUtilNodes::fixedCube::writeDrawIndices(geometry_, values);
+#ifdef BD_CUBE_PROFILE
+                cubeResearch::profiling::Scope commitScope(cubeResearch::profiling::Method::geometryIndexCommit);
+#endif
+                buffer->commit(values);
+            }
+            if (!item->associateWithIndexBuffer(buffer)) {
+                failed |= kIndices;
+                break;
+            }
+            uploaded |= kIndices;
         }
-        if (associated) {
-            geometryDirty_.store(false, std::memory_order_relaxed);
-            indexingDirty_.store(false, std::memory_order_relaxed);
-        }
+        // 頂点だけを要求される場合もある。要求された同種の転送がすべて成功した時だけ完了にする。
+        const auto completed = uploaded & ~failed;
+        if (failed) pendingBuffers_.fetch_or(failed, std::memory_order_relaxed);
+        if (completed) pendingBuffers_.fetch_and(~completed, std::memory_order_relaxed);
     }
 
 private:
+    static constexpr unsigned int kPositions = 1;
+    static constexpr unsigned int kIndices = 2;
+    static constexpr unsigned int kAllBuffers = kPositions | kIndices;
     struct Binding {
         const MHWRender::MRenderItem* item;
         std::shared_ptr<CubeShader> shader;
@@ -294,12 +308,11 @@ private:
     BdShpLCubeNode* node_;
     BdShpLCubeNode::Geometry geometry_;
     std::atomic<std::uint64_t> geometryRevision_{0};
-    std::atomic<std::uint64_t> boundsRevision_{0};
+    std::atomic<std::uint64_t> renderItemsRevision_{0};
     MHWRender::MRenderer* renderer_ = nullptr;
     const MHWRender::MShaderManager* manager_ = nullptr;
     MHWRender::DrawAPI api_ = MHWRender::kNone;
-    std::atomic<bool> geometryDirty_{true};
-    std::atomic<bool> indexingDirty_{true};
+    std::atomic<unsigned int> pendingBuffers_{kAllBuffers};
 };
 
 }  // namespace

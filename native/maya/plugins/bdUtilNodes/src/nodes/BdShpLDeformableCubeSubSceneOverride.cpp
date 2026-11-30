@@ -7,6 +7,7 @@
 #include "DeformableCubeDisplayStateCache.h"
 #endif
 
+#include <map>
 #include <memory>
 #include <optional>
 #include <utility>
@@ -61,6 +62,18 @@ std::unique_ptr<MVertexBuffer> vertexBuffer(const cube::Geometry& geometry) {
     return buffer;
 }
 
+std::unique_ptr<MIndexBuffer> indexBuffer(const cube::Geometry& geometry) {
+    auto buffer = std::make_unique<MIndexBuffer>(MGeometry::kUnsignedInt32);
+    auto* indices = buffer->acquire(cube::drawIndexCount(geometry), true);
+    if (!indices) return nullptr;
+    cube::writeDrawIndices(geometry, indices);
+#ifdef BD_CUBE_PROFILE
+    Scope scope(Method::subSceneIndexCommit);
+#endif
+    buffer->commit(indices);
+    return buffer;
+}
+
 struct ColorShader {
     MColor color;
     MShaderInstance* shader = nullptr;
@@ -75,6 +88,7 @@ struct SharedResources {
         std::unique_ptr<MIndexBuffer> indices;
     };
     LineBuffers lines[2][2][2];
+    std::map<std::vector<unsigned int>, std::weak_ptr<MIndexBuffer>> partIndices;
     std::vector<ColorShader> shaders;
 
     ~SharedResources() {
@@ -102,19 +116,29 @@ struct SharedResources {
         const auto geometry = cube::defaultDrawGeometry(guideLine, fin, offsetLine);
         auto newVertices = offsetLine ? nullptr : vertexBuffer(geometry);
         if (!offsetLine && !newVertices) return false;
-        auto newIndices = std::make_unique<MIndexBuffer>(MGeometry::kUnsignedInt32);
-        auto* edges = newIndices->acquire(cube::drawIndexCount(geometry), true);
-        if (!edges) return false;
-        cube::writeDrawIndices(geometry, edges);
-        {
-#ifdef BD_CUBE_PROFILE
-            Scope scope(Method::subSceneIndexCommit);
-#endif
-            newIndices->commit(edges);
-        }
+        auto newIndices = indexBuffer(geometry);
+        if (!newIndices) return false;
         buffers.vertices = std::move(newVertices);
         buffers.indices = std::move(newIndices);
         return true;
+    }
+
+    std::shared_ptr<MIndexBuffer> partIndexBuffer(const cube::Geometry& geometry) {
+        // 頂点数が等しくても、切断位置が別の辺へ移れば接続順は変わる。
+        std::vector<unsigned int> layout(cube::drawIndexCount(geometry));
+        cube::writeDrawIndices(geometry, layout.data());
+        const auto existing = partIndices.find(layout);
+        if (existing != partIndices.end()) {
+            if (auto buffer = existing->second.lock()) return buffer;
+        }
+        for (auto it = partIndices.begin(); it != partIndices.end();) {
+            if (it->second.expired()) it = partIndices.erase(it);
+            else ++it;
+        }
+        std::shared_ptr<MIndexBuffer> buffer = indexBuffer(geometry);
+        if (!buffer) return nullptr;
+        partIndices.emplace(std::move(layout), buffer);
+        return buffer;
     }
 
     MShaderInstance* shader(const MColor& color) {
@@ -333,6 +357,7 @@ public:
         if (!resources_ || !resources_->matches(renderer)) {
             container.clear();
             ownedVertices_.reset();
+            partIndices_.reset();
             resources_ = resourcesFor(renderer);
             ready_ = false;
         }
@@ -445,13 +470,23 @@ public:
 private:
     bool bindGeometry(MRenderItem& item) {
         std::unique_ptr<MVertexBuffer> replacement;
-        const bool guide = geometry_.guideLine;
-        const bool fin = geometry_.fin() != nullptr;
-        const bool offset = cube::hasDrawOffsetLine(geometry_);
-        if (!resources_->ensureLines(guide, fin, offset)) return false;
-        const auto& shared = resources_->lines[guide][fin][offset];
-        auto* vertices = shared.vertices.get();
-        if (!cube::hasDefaultDrawVertices(geometry_)) {
+        std::shared_ptr<MIndexBuffer> partIndices;
+        MVertexBuffer* vertices = nullptr;
+        MIndexBuffer* indices = nullptr;
+        if (geometry_.partLines()) {
+            partIndices = resources_->partIndexBuffer(geometry_);
+            if (!partIndices) return false;
+            indices = partIndices.get();
+        } else {
+            const bool guide = geometry_.guideLine;
+            const bool fin = geometry_.fin() != nullptr;
+            const bool offset = cube::hasDrawOffsetLine(geometry_);
+            if (!resources_->ensureLines(guide, fin, offset)) return false;
+            const auto& shared = resources_->lines[guide][fin][offset];
+            indices = shared.indices.get();
+            if (cube::hasDefaultDrawVertices(geometry_)) vertices = shared.vertices.get();
+        }
+        if (!vertices) {
             replacement = vertexBuffer(geometry_);
             if (!replacement) return false;
             vertices = replacement.get();
@@ -463,12 +498,13 @@ private:
             Scope bindScope(Method::subSceneBindGeometry);
 #endif
             const auto bounds = cube::transformedBounds(geometry_, MMatrix::identity);
-            if (!setGeometryForRenderItem(item, buffers, *shared.indices, &bounds)) {
+            if (!setGeometryForRenderItem(item, buffers, *indices, &bounds)) {
                 return false;
             }
         }
         // 描画との関連付けが完了するまで旧バッファを保持する。
         ownedVertices_ = std::move(replacement);
+        partIndices_ = std::move(partIndices);
         return true;
     }
 
@@ -643,6 +679,7 @@ private:
     BdShpLDeformableCubeNode* node_;
     std::shared_ptr<SharedResources> resources_;
     std::unique_ptr<MVertexBuffer> ownedVertices_;
+    std::shared_ptr<MIndexBuffer> partIndices_;
     BdShpLDeformableCubeNode::Geometry geometry_{};
     DrawState current_;
     mutable DrawState pending_;

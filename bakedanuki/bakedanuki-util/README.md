@@ -283,9 +283,9 @@ multi.input[3].set((5.0, 6.0, 7.0))
 
 | ノード | 形状調整 | `shapeDeformMatrix` |
 | --- | --- | --- |
-| `bdCtrlShpL_Cube` | 軸、面位置・面スケール、静的変換、GuideLine、Fin、OffsetLine | — |
+| `bdCtrlShpL_Cube` | 軸、面位置・面スケール、静的変換、Part、Fin、GuideLine、OffsetLine | — |
 | `bdCtrlShpL_SimpleCube` | 第1・第2軸と6面の位置 | — |
-| `bdCtrlShpL_DeformableCube` | 軸、面位置・面スケール、静的変換、GuideLine、Fin、OffsetLine | 対応 |
+| `bdCtrlShpL_DeformableCube` | 軸、面位置・面スケール、静的変換、Part、Fin、GuideLine、OffsetLine | 対応 |
 | `bdCtrlShpL_DeformableSimpleCube` | 第1・第2軸と6面の位置 | 対応 |
 
 第1・第2軸と6面の位置を指定する8属性は4種で共通です。Simple 版で設定した属性値を、対応する標準版の同名属性へそのまま設定できます。
@@ -324,7 +324,7 @@ cmds.select(ctrl)
 距離は負値・ゼロ・面の反転を許容し、自動的には補正しません。
 4種の形状調整属性は、Channel Box や NodeOperator で直接編集する静的な設定です。
 親属性・子属性ともに `keyable=False`、`connectable=False` です。
-標準版は Channel Box に軸指定、面位置、面スケール、Fin、GuideLine、OffsetLine、全体変換をこの順に表示します。
+標準版は Channel Box に軸指定、面位置、面スケール、Part、Fin、GuideLine、OffsetLine、全体変換をこの順に表示します。
 
 標準版の面スケールは、`shapeBaseSpace1stAxisPlusScale` など各面に1個ずつある `double2` です。
 子の並びは、1st面が 2nd・3rd、2nd面が 1st・3rd、3rd面が 1st・2nd です。
@@ -348,6 +348,30 @@ cmds.select(ctrl)
 本体の色・選択可否に従い、各面の中央はその面の4頂点の平均です。
 境界の大きさは変わりません。NodeOperator では `shape.shapeGuideLine.set(True)` または `shape.sgl.set(True)` を使い、
 最後に `mod.do_it_dg()` で反映します。ガイドだけのテンプレート表示はありません。
+
+#### Part
+
+標準版の2種は、`shapePart` で Cube の面中央に小形状を追加できます。
+面位置と面スケールに応じて取り付け点と向きが変わり、Part の寸法は Part の倍率で決まります。
+通常線の Part は本体と同じ色・選択可否に従い、表示された輪郭を境界にも含めます。
+
+| 属性 | 短縮名 | 型・既定値 | 効果 |
+| --- | --- | --- | --- |
+| `shapePart` | `spt` | bool・`False` | Part を表示する |
+| `shapePartShape` | `spsh` | enum・`Arrow2D` | `bdControllerShape` と共通の11種類から選ぶ |
+| `shapePartType` | `sptp` | enum・`AtEnd` | `AtEnd` (0) と `AtApex` (2) は +1st 面、`AtEnds` (1) は6面に配置する |
+| `shapePartOffset` | `spo` | doubleLinear・0 cm | 取り付け方向に沿って移動する |
+| `shapePartSize` | `sps` | double・1 | Part の長さ・幅・高さへ共通の倍率を掛ける |
+| `shapePartPrimarySizeScale` | `sppss` | double・1 | `AtEnds` で +1st 面の Part へ掛ける倍率 |
+| `shapePartOtherSizeScale` | `sposs` | double・0.5 | `AtEnds` で残り5面の Part へ掛ける倍率 |
+| `shapePartLengthScale` | `spls` | double・1 | Part の長手方向の倍率 |
+| `shapePartWidthScale` | `spws` | double・1 | Part の局所幅の倍率 |
+| `shapePartHeightScale` | `sphs` | double・1 | Part の局所高さの倍率。`Arrow3D` では0で `Arrow2D` と同じ輪郭になる |
+
+`shapePartSize=0` や `AtEnds` の配置倍率が0の Part は省きます。
+Part の種類と寸法は [bdControllerShape の小形状](../../native/maya/docs/controller-shape.md#小形状の種類と配置) を参照してください。
+
+#### Fin
 
 標準版の2種は、次の静的属性で Fin を1枚追加できます。Channel Box で直接編集でき、Fin の線からも本体を選択できます。
 
@@ -386,7 +410,7 @@ Selection Highlighting OFF でも選択色が残る既存制約があります�
 `bdCtrlShpL_DeformableCube` と `bdCtrlShpL_DeformableSimpleCube` は、対応する固定版と同じ形状調整と、
 アフィン変換用の `shapeDeformMatrix`（`sdm`）を持ちます。
 既定値は単位行列です。直接設定するか、変形を制御する行列出力を接続します。
-静的に組み立てた本体・GuideLine・Fin・OffsetLine に入力行列を適用し、その結果を親の DAG 階層で変換します。
+静的に組み立てた本体・Part・Fin・GuideLine・OffsetLine に入力行列を適用し、その結果を親の DAG 階層で変換します。
 SubScene で描画し、Cached Playback の各フレームでも変形を反映します。
 独立した DAG ノードのオブジェクト選択に対応しています。
 

@@ -124,6 +124,100 @@ class Shape2ndAxisEnumField(
     PLUG_CLS = Shape2ndAxisEnumPlugOperator
 
 
+class ShapePartShapeEnumPlugOperator(
+    EnumPlugOperator["ShapePartShapeEnumAttrOperator"]
+):
+    __slots__ = ()
+
+    ARROW2D = 0
+    ARROW3D = 1
+    TRIANGLE = 2
+    SQUARE = 3
+    DIAMOND = 4
+    CIRCLE = 5
+    CUBE = 6
+    OCTAHEDRON = 7
+    SPHERE = 8
+    PYRAMID = 9
+    CONE = 10
+
+
+class ShapePartShapeEnumAttrOperator(
+    EnumAttrOperator[ShapePartShapeEnumPlugOperator]
+):
+    __slots__ = ()
+
+    ARROW2D = 0
+    ARROW3D = 1
+    TRIANGLE = 2
+    SQUARE = 3
+    DIAMOND = 4
+    CIRCLE = 5
+    CUBE = 6
+    OCTAHEDRON = 7
+    SPHERE = 8
+    PYRAMID = 9
+    CONE = 10
+
+    NAME_MAP = {
+        ARROW2D: "Arrow2D",
+        ARROW3D: "Arrow3D",
+        TRIANGLE: "Triangle",
+        SQUARE: "Square",
+        DIAMOND: "Diamond",
+        CIRCLE: "Circle",
+        CUBE: "Cube",
+        OCTAHEDRON: "Octahedron",
+        SPHERE: "Sphere",
+        PYRAMID: "Pyramid",
+        CONE: "Cone",
+    }
+
+
+class ShapePartShapeEnumField(
+    EnumField[ShapePartShapeEnumAttrOperator, ShapePartShapeEnumPlugOperator]
+):
+    __slots__ = ()
+
+    ATTR_CLS = ShapePartShapeEnumAttrOperator
+    PLUG_CLS = ShapePartShapeEnumPlugOperator
+
+
+class ShapePartTypeEnumPlugOperator(
+    EnumPlugOperator["ShapePartTypeEnumAttrOperator"]
+):
+    __slots__ = ()
+
+    ATEND = 0
+    ATENDS = 1
+    ATAPEX = 2
+
+
+class ShapePartTypeEnumAttrOperator(
+    EnumAttrOperator[ShapePartTypeEnumPlugOperator]
+):
+    __slots__ = ()
+
+    ATEND = 0
+    ATENDS = 1
+    ATAPEX = 2
+
+    NAME_MAP = {
+        ATEND: "AtEnd",
+        ATENDS: "AtEnds",
+        ATAPEX: "AtApex",
+    }
+
+
+class ShapePartTypeEnumField(
+    EnumField[ShapePartTypeEnumAttrOperator, ShapePartTypeEnumPlugOperator]
+):
+    __slots__ = ()
+
+    ATTR_CLS = ShapePartTypeEnumAttrOperator
+    PLUG_CLS = ShapePartTypeEnumPlugOperator
+
+
 class ShapeFinTypeEnumPlugOperator(
     EnumPlugOperator["ShapeFinTypeEnumAttrOperator"]
 ):
@@ -377,6 +471,36 @@ class GeneratedBdCtrlShpLDeformableCube(Shape):
         shapeBaseSpace3rdAxisMinusScale.shapeBaseSpace3rdAxisMinusScale2ndAxis
     )
     sbsp3ms2 = shapeBaseSpace3rdAxisMinusScale2ndAxis
+
+    shapePart = BoolField(default_value=False)
+    spt = shapePart
+
+    shapePartShape = ShapePartShapeEnumField(default_value=0)
+    spsh = shapePartShape
+
+    shapePartType = ShapePartTypeEnumField(default_value=0)
+    sptp = shapePartType
+
+    shapePartOffset = DoubleLinearField(default_value=0.0)
+    spo = shapePartOffset
+
+    shapePartSize = DoubleField(default_value=1.0)
+    sps = shapePartSize
+
+    shapePartPrimarySizeScale = DoubleField(default_value=1.0)
+    sppss = shapePartPrimarySizeScale
+
+    shapePartOtherSizeScale = DoubleField(default_value=0.5)
+    sposs = shapePartOtherSizeScale
+
+    shapePartLengthScale = DoubleField(default_value=1.0)
+    spls = shapePartLengthScale
+
+    shapePartWidthScale = DoubleField(default_value=1.0)
+    spws = shapePartWidthScale
+
+    shapePartHeightScale = DoubleField(default_value=1.0)
+    sphs = shapePartHeightScale
 
     shapeFin = BoolField(default_value=False)
     sfn = shapeFin

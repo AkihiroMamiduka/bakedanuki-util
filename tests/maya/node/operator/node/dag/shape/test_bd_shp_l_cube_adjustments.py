@@ -13,6 +13,7 @@ import bd_util as bdu
 
 from test_bd_shp_l_cube_fin import CASES as FIN_CASES
 from test_bd_shp_l_cube_fin import _bounds, _create, _fn, fin_scene
+from test_bd_shp_l_cube_part import PART_SPECS
 
 pytestmark = pytest.mark.maya
 NODE_TYPES = ("bdCtrlShpL_Cube", "bdCtrlShpL_DeformableCube")
@@ -275,8 +276,8 @@ def test_adjustment_schema_contract(node_type):
 
 
 @pytest.mark.parametrize("node_type", NODE_TYPES)
-def test_seven_channel_groups_and_locked_separators(node_type):
-    """7区画の厳密な順序と、値を持たない区切りの表示・保存制約を確認する。"""
+def test_eight_channel_groups_and_locked_separators(node_type):
+    """8区画の順序と、値を持たない区切りの表示・保存制約を確認する。"""
     _, shape = _create(node_type)
     ordered = ["_", "shape1stAxis", "shape2ndAxis", "__"]
     ordered += [
@@ -289,15 +290,17 @@ def test_seven_channel_groups_and_locked_separators(node_type):
         ordered += [parent, *(child for _, child in children)]
     ordered += [
         "____",
+        *(name for name, *_ in PART_SPECS),
+        "_____",
         "shapeFin",
         "shapeFinType",
         "shapeFinHeight",
         "shapeFinWidthScale",
-        "_____",
-        "shapeGuideLine",
         "______",
-        "shapeOffsetLine",
+        "shapeGuideLine",
         "_______",
+        "shapeOffsetLine",
+        "________",
         "shapeRootSize",
     ]
     for name, *_ in TRIPLES:
@@ -308,8 +311,8 @@ def test_seven_channel_groups_and_locked_separators(node_type):
         for name in cmds.listAttr(shape, channelBox=True)
         if name in set(ordered)
     ] == ordered
-    assert not cmds.attributeQuery("________", node=shape, exists=True)
-    for index in range(1, 8):
+    assert not cmds.attributeQuery("_________", node=shape, exists=True)
+    for index in range(1, 9):
         name = "_" * index
         plug = f"{shape}.{name}"
         assert cmds.attributeQuery(name, node=shape, shortName=True) == name
