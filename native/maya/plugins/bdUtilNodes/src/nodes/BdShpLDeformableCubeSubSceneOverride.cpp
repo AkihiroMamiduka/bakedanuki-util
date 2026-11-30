@@ -88,7 +88,7 @@ struct SharedResources {
         std::unique_ptr<MIndexBuffer> indices;
     };
     LineBuffers lines[2][2][2];
-    std::map<std::vector<unsigned int>, std::weak_ptr<MIndexBuffer>> partIndices;
+    std::map<std::vector<unsigned int>, std::weak_ptr<MIndexBuffer>> indexedBuffers;
     std::vector<ColorShader> shaders;
 
     ~SharedResources() {
@@ -123,21 +123,21 @@ struct SharedResources {
         return true;
     }
 
-    std::shared_ptr<MIndexBuffer> partIndexBuffer(const cube::Geometry& geometry) {
+    std::shared_ptr<MIndexBuffer> sharedIndexBuffer(const cube::Geometry& geometry) {
         // 頂点数が等しくても、切断位置が別の辺へ移れば接続順は変わる。
         std::vector<unsigned int> layout(cube::drawIndexCount(geometry));
         cube::writeDrawIndices(geometry, layout.data());
-        const auto existing = partIndices.find(layout);
-        if (existing != partIndices.end()) {
+        const auto existing = indexedBuffers.find(layout);
+        if (existing != indexedBuffers.end()) {
             if (auto buffer = existing->second.lock()) return buffer;
         }
-        for (auto it = partIndices.begin(); it != partIndices.end();) {
-            if (it->second.expired()) it = partIndices.erase(it);
+        for (auto it = indexedBuffers.begin(); it != indexedBuffers.end();) {
+            if (it->second.expired()) it = indexedBuffers.erase(it);
             else ++it;
         }
         std::shared_ptr<MIndexBuffer> buffer = indexBuffer(geometry);
         if (!buffer) return nullptr;
-        partIndices.emplace(std::move(layout), buffer);
+        indexedBuffers.emplace(std::move(layout), buffer);
         return buffer;
     }
 
@@ -357,7 +357,7 @@ public:
         if (!resources_ || !resources_->matches(renderer)) {
             container.clear();
             ownedVertices_.reset();
-            partIndices_.reset();
+            sharedIndices_.reset();
             resources_ = resourcesFor(renderer);
             ready_ = false;
         }
@@ -470,13 +470,13 @@ public:
 private:
     bool bindGeometry(MRenderItem& item) {
         std::unique_ptr<MVertexBuffer> replacement;
-        std::shared_ptr<MIndexBuffer> partIndices;
+        std::shared_ptr<MIndexBuffer> sharedIndices;
         MVertexBuffer* vertices = nullptr;
         MIndexBuffer* indices = nullptr;
-        if (geometry_.partLines()) {
-            partIndices = resources_->partIndexBuffer(geometry_);
-            if (!partIndices) return false;
-            indices = partIndices.get();
+        if (geometry_.indexedLines()) {
+            sharedIndices = resources_->sharedIndexBuffer(geometry_);
+            if (!sharedIndices) return false;
+            indices = sharedIndices.get();
         } else {
             const bool guide = geometry_.guideLine;
             const bool fin = geometry_.fin() != nullptr;
@@ -504,7 +504,7 @@ private:
         }
         // 描画との関連付けが完了するまで旧バッファを保持する。
         ownedVertices_ = std::move(replacement);
-        partIndices_ = std::move(partIndices);
+        sharedIndices_ = std::move(sharedIndices);
         return true;
     }
 
@@ -679,7 +679,7 @@ private:
     BdShpLDeformableCubeNode* node_;
     std::shared_ptr<SharedResources> resources_;
     std::unique_ptr<MVertexBuffer> ownedVertices_;
-    std::shared_ptr<MIndexBuffer> partIndices_;
+    std::shared_ptr<MIndexBuffer> sharedIndices_;
     BdShpLDeformableCubeNode::Geometry geometry_{};
     DrawState current_;
     mutable DrawState pending_;

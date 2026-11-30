@@ -276,8 +276,8 @@ def test_adjustment_schema_contract(node_type):
 
 
 @pytest.mark.parametrize("node_type", NODE_TYPES)
-def test_eight_channel_groups_and_locked_separators(node_type):
-    """8区画の順序と、値を持たない区切りの表示・保存制約を確認する。"""
+def test_nine_channel_groups_and_locked_separators(node_type):
+    """9区画の順序と、値を持たない区切りの表示・保存制約を確認する。"""
     _, shape = _create(node_type)
     ordered = ["_", "shape1stAxis", "shape2ndAxis", "__"]
     ordered += [
@@ -290,17 +290,20 @@ def test_eight_channel_groups_and_locked_separators(node_type):
         ordered += [parent, *(child for _, child in children)]
     ordered += [
         "____",
-        *(name for name, *_ in PART_SPECS),
+        "shapeWide",
+        "shapeWideWidth",
         "_____",
+        *(name for name, *_ in PART_SPECS),
+        "______",
         "shapeFin",
         "shapeFinType",
         "shapeFinHeight",
         "shapeFinWidthScale",
-        "______",
-        "shapeGuideLine",
         "_______",
-        "shapeOffsetLine",
+        "shapeGuideLine",
         "________",
+        "shapeOffsetLine",
+        "_________",
         "shapeRootSize",
     ]
     for name, *_ in TRIPLES:
@@ -311,8 +314,8 @@ def test_eight_channel_groups_and_locked_separators(node_type):
         for name in cmds.listAttr(shape, channelBox=True)
         if name in set(ordered)
     ] == ordered
-    assert not cmds.attributeQuery("_________", node=shape, exists=True)
-    for index in range(1, 9):
+    assert not cmds.attributeQuery("__________", node=shape, exists=True)
+    for index in range(1, 10):
         name = "_" * index
         plug = f"{shape}.{name}"
         assert cmds.attributeQuery(name, node=shape, shortName=True) == name

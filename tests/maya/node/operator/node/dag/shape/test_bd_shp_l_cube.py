@@ -184,7 +184,9 @@ def test_identity_and_attributes():
     attributes = {name for name, *_ in ATTRIBUTE_SPECS} | ADJUSTMENT_ATTRIBUTES
     if not RESEARCH_PLUGIN:
         attributes.update(name for name, *_ in PART_SPECS)
-        attributes.add("________")
+        attributes.update(
+            ("shapeWide", "shapeWideWidth", "________", "_________")
+        )
     if RESEARCH_SHAPE_MATRIX:
         attributes.add(ANIMATION_MATRIX_ATTR)
     else:

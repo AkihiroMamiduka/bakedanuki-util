@@ -283,9 +283,9 @@ multi.input[3].set((5.0, 6.0, 7.0))
 
 | ノード | 形状調整 | `shapeDeformMatrix` |
 | --- | --- | --- |
-| `bdCtrlShpL_Cube` | 軸、面位置・面スケール、静的変換、Part、Fin、GuideLine、OffsetLine | — |
+| `bdCtrlShpL_Cube` | 軸、面位置・面スケール、静的変換、Wide、Part、Fin、GuideLine、OffsetLine | — |
 | `bdCtrlShpL_SimpleCube` | 第1・第2軸と6面の位置 | — |
-| `bdCtrlShpL_DeformableCube` | 軸、面位置・面スケール、静的変換、Part、Fin、GuideLine、OffsetLine | 対応 |
+| `bdCtrlShpL_DeformableCube` | 軸、面位置・面スケール、静的変換、Wide、Part、Fin、GuideLine、OffsetLine | 対応 |
 | `bdCtrlShpL_DeformableSimpleCube` | 第1・第2軸と6面の位置 | 対応 |
 
 第1・第2軸と6面の位置を指定する8属性は4種で共通です。Simple 版で設定した属性値を、対応する標準版の同名属性へそのまま設定できます。
@@ -324,7 +324,7 @@ cmds.select(ctrl)
 距離は負値・ゼロ・面の反転を許容し、自動的には補正しません。
 4種の形状調整属性は、Channel Box や NodeOperator で直接編集する静的な設定です。
 親属性・子属性ともに `keyable=False`、`connectable=False` です。
-標準版は Channel Box に軸指定、面位置、面スケール、Part、Fin、GuideLine、OffsetLine、全体変換をこの順に表示します。
+標準版は Channel Box に軸指定、面位置、面スケール、Wide、Part、Fin、GuideLine、OffsetLine、全体変換をこの順に表示します。
 
 標準版の面スケールは、`shapeBaseSpace1stAxisPlusScale` など各面に1個ずつある `double2` です。
 子の並びは、1st面が 2nd・3rd、2nd面が 1st・3rd、3rd面が 1st・2nd です。
@@ -348,6 +348,21 @@ cmds.select(ctrl)
 本体の色・選択可否に従い、各面の中央はその面の4頂点の平均です。
 境界の大きさは変わりません。NodeOperator では `shape.shapeGuideLine.set(True)` または `shape.sgl.set(True)` を使い、
 最後に `mod.do_it_dg()` で反映します。ガイドだけのテンプレート表示はありません。
+
+#### Wide
+
+標準版の2種は、`shapeWide` で Cube の外側12辺を残し、各面に内枠を描けます。
+
+| 属性 | 短縮名 | 型・既定値 | 効果 |
+| --- | --- | --- | --- |
+| `shapeWide` | `swd` | bool・`False` | 各面の内枠を表示する |
+| `shapeWideWidth` | `sww` | doubleLinear・0.05 cm | 内枠を面の各辺からこの値の半分だけ内側に置く。最小値は0 |
+
+既定の一辺1 cmの Cube では、内枠の一辺は0.95 cmです。幅0では外側の辺だけを描きます。
+幅を広げて開口が閉じると、その面の内枠が消えます。長方形の面では、閉じる幅は面の短辺の長さです。
+幅は面位置と面スケールを反映した形状上で測り、ねじれた面では三角形上の距離で近似します。
+完成した内枠には本体と同じ全体変換と、変形対応版では `shapeDeformMatrix` がかかります。
+Part を併用すると、Part に入る内枠の線を接合部で切り詰めます。Part の取り付け位置と向きは元の Cube 面で決まります。
 
 #### Part
 

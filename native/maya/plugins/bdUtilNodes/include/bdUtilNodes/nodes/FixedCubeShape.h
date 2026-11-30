@@ -128,7 +128,9 @@ struct ShapeAttributes {
 #ifdef BD_CUBE_RESEARCH_LEGACY_NAMES
     MObject separators[7];
 #else
-    MObject separators[8];
+    MObject separators[9];
+    MObject wide;
+    MObject wideWidth;
     PartAttributes partAttributes;
 #endif
     AdjustmentAttributes adjustments;
@@ -184,6 +186,12 @@ struct ShapeAttributes {
         if (!status) return status;
 
 #ifndef BD_CUBE_RESEARCH_LEGACY_NAMES
+        wide = numeric.create("shapeWide", "swd", MFnNumericData::kBoolean, false, &status);
+        if (!status) return status;
+        wideWidth = unit.create("shapeWideWidth", "sww", MDistance(0.05, MDistance::kCentimeters), &status);
+        if (!status) return status;
+        status = unit.setMin(0.0);
+        if (!status) return status;
         status = partAttributes.create();
         if (!status) return status;
 #endif
@@ -198,7 +206,7 @@ struct ShapeAttributes {
         status = adjustments.create();
         if (!status) return status;
         MFnEnumAttribute enumAttribute;
-        const char* separatorNames[] = {"_", "__", "___", "____", "_____", "______", "_______", "________"};
+        const char* separatorNames[] = {"_", "__", "___", "____", "_____", "______", "_______", "________", "_________"};
         for (unsigned int i = 0; i < sizeof(separators) / sizeof(separators[0]); ++i) {
             separators[i] = enumAttribute.create(separatorNames[i], separatorNames[i], 0, &status);
             if (!status) return status;
@@ -233,6 +241,12 @@ struct ShapeAttributes {
         status = addSeparator();
         if (!status) return status;
 #ifndef BD_CUBE_RESEARCH_LEGACY_NAMES
+        for (const auto& attribute : {wide, wideWidth}) {
+            status = addStaticAttribute(attribute);
+            if (!status) return status;
+        }
+        status = addSeparator();
+        if (!status) return status;
         for (const auto& attribute : partAttributes.inputs()) {
             status = addStaticAttribute(attribute);
             if (!status) return status;
@@ -289,7 +303,7 @@ struct ShapeAttributes {
             attribute == offsetLine || adjustments.contains(attribute);
 #if !defined(BD_CUBE_RESEARCH_LEGACY_NAMES) && !defined(BD_CUBE_RESEARCH_FIN)
         return bodyAttribute || attribute == fin || finAttributes.contains(attribute) ||
-            partAttributes.contains(attribute);
+            attribute == wide || attribute == wideWidth || partAttributes.contains(attribute);
 #elif !defined(BD_CUBE_RESEARCH_FIN)
         return bodyAttribute || attribute == fin || finAttributes.contains(attribute);
 #elif defined(BD_CUBE_RESEARCH_FIN_ATTRIBUTES)
@@ -311,11 +325,11 @@ struct ShapeAttributes {
 
     bool readPositions(const MObject& object, MPoint (&positions)[vertexCount], bool& drawGuideLine,
         MPoint (&finPositions)[finVertexCount], bool& drawFin, bool* preciseBodyBounds = nullptr,
-        std::optional<OffsetLineGeometry>* drawOffsetLine = nullptr, PartLines* partLines = nullptr) const {
+        std::optional<OffsetLineGeometry>* drawOffsetLine = nullptr, IndexedLines* indexedLines = nullptr) const {
         drawFin = false;
         if (preciseBodyBounds) *preciseBodyBounds = false;
         if (drawOffsetLine) drawOffsetLine->reset();
-        if (partLines) *partLines = {};
+        if (indexedLines) *indexedLines = {};
         AdjustmentSettings adjustment;
 #ifdef BD_CUBE_RESEARCH_FIXED_BASE
         (void)object;
@@ -357,8 +371,8 @@ struct ShapeAttributes {
             if (drawFin) writeWarpedFinPositions(finPositions, settings, warp, endpoints);
         }
 #ifndef BD_CUBE_RESEARCH_LEGACY_NAMES
-        if (partLines && !simple &&
-            !readPartLines(object, warp, endpoints, transform, drawGuideLine, drawFin ? finPositions : nullptr, *partLines)) {
+        if (indexedLines && !simple && !readIndexedLines(
+            object, warp, endpoints, transform, drawGuideLine, drawFin ? finPositions : nullptr, *indexedLines)) {
             return false;
         }
 #endif
@@ -381,17 +395,27 @@ struct ShapeAttributes {
 
 private:
 #ifndef BD_CUBE_RESEARCH_LEGACY_NAMES
-    bool readPartLines(const MObject& object, const FaceWarp& warp, const double (&endpoints)[3][2],
+    bool readIndexedLines(const MObject& object, const FaceWarp& warp, const double (&endpoints)[3][2],
         const AdjustmentTransform& transform, bool drawGuideLine, const MPoint* finPositions,
-        PartLines& lines) const {
+        IndexedLines& lines) const {
         MStatus status;
-        const bool enabled = MPlug(object, partAttributes.enabled).asBool(&status);
+        const bool drawWide = MPlug(object, wide).asBool(&status);
         if (!status) return false;
-        if (!enabled) return true;
-        PartSettings settings;
-        if (!partAttributes.read(object, settings)) return false;
-        if (settings.size == 0.0 || (settings.type == 1 && settings.primarySizeScale == 0.0 &&
-            settings.otherSizeScale == 0.0)) return true;
+        double width = 0;
+        if (drawWide) {
+            width = MPlug(object, wideWidth).asMDistance(&status).asCentimeters();
+            if (!status) return false;
+        }
+        const bool drawPart = MPlug(object, partAttributes.enabled).asBool(&status);
+        if (!status) return false;
+        std::optional<PartSettings> part;
+        if (drawPart) {
+            auto& settings = part.emplace();
+            if (!partAttributes.read(object, settings)) return false;
+            if (settings.size == 0.0 || (settings.type == 1 && settings.primarySizeScale == 0.0 &&
+                settings.otherSizeScale == 0.0)) part.reset();
+        }
+        if (!(width > 1e-12) && !part) return true;
 
         MPoint bodyPositions[bodyVertexCount];
         for (unsigned int i = 0; i < bodyVertexCount; ++i) {
@@ -399,7 +423,8 @@ private:
             const MPoint point(endpoints[0][original[0] > 0], endpoints[1][original[1] > 0], endpoints[2][original[2] > 0]);
             bodyPositions[i] = warp.point(point);
         }
-        lines = makePartLines(settings, endpoints, warp.settings.faceScale, bodyPositions, finPositions, drawGuideLine);
+        lines = makeCubeLines(part ? &*part : nullptr, width, endpoints, warp.settings.faceScale,
+            bodyPositions, finPositions, drawGuideLine);
         for (auto& point : lines.vertices) point = transform.point(point);
         return true;
     }

@@ -134,7 +134,7 @@ void BdShpLCubeNode::dirtyGeometry() {
 #elif defined(BD_CUBE_RESEARCH_LEGACY_NAMES)
     MHWRender::MRenderer::setGeometryDrawDirty(thisMObject(), false);
 #else
-    // 標準版の静的編集では、Part の接合や補助線により線分数も変わり得る。
+    // 標準版では、Wide の開口や Part の接合で辺の接続も変わり得る。
     MHWRender::MRenderer::setGeometryDrawDirty(thisMObject(), !attributes_.simple);
 #endif
 }
@@ -196,9 +196,9 @@ bool BdShpLCubeNode::updateBaseGeometry(std::uint64_t revision) const {
     MPoint finPositions[bdUtilNodes::fixedCube::finVertexCount];
     bool guideLine, fin, preciseBodyBounds;
     std::optional<bdUtilNodes::fixedCube::OffsetLineGeometry> offsetLine;
-    bdUtilNodes::fixedCube::PartLines partLines;
+    bdUtilNodes::fixedCube::IndexedLines indexedLines;
     if (!attributes_.readPositions(thisMObject(), positions, guideLine, finPositions, fin,
-        &preciseBodyBounds, &offsetLine, &partLines)) {
+        &preciseBodyBounds, &offsetLine, &indexedLines)) {
         return false;
     }
 #ifdef BD_CUBE_RESEARCH_SHAPE_MATRIX
@@ -208,7 +208,7 @@ bool BdShpLCubeNode::updateBaseGeometry(std::uint64_t revision) const {
 #endif
     geometry_ = bdUtilNodes::fixedCube::geometryFromPositions(
         positions, revision, guideLine, fin ? finPositions : nullptr, preciseBodyBounds,
-        offsetLine ? &*offsetLine : nullptr, std::move(partLines));
+        offsetLine ? &*offsetLine : nullptr, std::move(indexedLines));
     return true;
 }
 

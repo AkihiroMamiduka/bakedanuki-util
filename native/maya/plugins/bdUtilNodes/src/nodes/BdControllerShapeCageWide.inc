@@ -506,7 +506,7 @@ void makeCageCross3AxisWide(const ShapeSettings& settings, PartGeometry& geometr
 }
 
 void makeCageSurfaceWide(const ShapeSettings& settings, const PartGeometry& canonical,
-    const std::vector<CageWidePath>& paths, PartGeometry& geometry, bool corner) {
+    const std::vector<CageWidePath>& paths, PartGeometry& geometry, bool corner, bool referenceLines = true) {
     const short outline = baseOutlineIndex(outlinePresetIndex(settings.shape));
     const auto mesh = makeCageWideMesh(canonical,
         [&](const MPoint& point) { return cageBodyPoint(point, settings); });
@@ -563,7 +563,7 @@ void makeCageSurfaceWide(const ShapeSettings& settings, const PartGeometry& cano
         return result;
     };
     PartGeometry result;
-    appendCageWideReference(result, paths, settings, outline, corner);
+    if (referenceLines) appendCageWideReference(result, paths, settings, outline, corner);
     PartBuilder fills(settings.fill), markers(true);
     markers.singleSided = true;
     fills.singleSided = corner && !settings.wide;

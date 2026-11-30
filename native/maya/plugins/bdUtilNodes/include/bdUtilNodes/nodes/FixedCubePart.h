@@ -18,11 +18,11 @@ struct PartSettings {
     double heightScale = 1.0;
 };
 
-struct PartLines;
+struct IndexedLines;
 
-// 軸指定と全体変換の前に本体・補助線と Part を接合し、共有頂点を参照する線を返す。
-[[nodiscard]] PartLines makePartLines(const PartSettings& part, const double (&endpoints)[3][2],
-    const std::array<double, 12>& faceScale, const MPoint (&bodyPositions)[8],
+// 軸指定と全体変換の前に Wide の輪郭と Part の接合を計算し、共有頂点を参照する線を返す。
+[[nodiscard]] IndexedLines makeCubeLines(const PartSettings* part, double wideWidth,
+    const double (&endpoints)[3][2], const std::array<double, 12>& faceScale, const MPoint (&bodyPositions)[8],
     const MPoint* finPositions, bool guideLine);
 
 }

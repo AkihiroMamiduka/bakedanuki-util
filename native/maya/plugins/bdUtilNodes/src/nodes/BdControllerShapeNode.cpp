@@ -2884,12 +2884,9 @@ private:
     bool boundsItemCreated_ = false;
 };
 
-}  // namespace
-
-bdUtilNodes::fixedCube::PartLines bdUtilNodes::fixedCube::makePartLines(const PartSettings& part,
-    const double (&endpoints)[3][2], const std::array<double, 12>& faceScale,
-    const MPoint (&bodyPositions)[8], const MPoint* finPositions, bool guideLine) {
-    ShapeSettings settings;
+OptionHeads makeFixedCubePartHeads(ShapeSettings settings, const bdUtilNodes::fixedCube::PartSettings& part,
+    const PartGeometry& surface, const MPoint (&bodyPositions)[8]) {
+    namespace cube = bdUtilNodes::fixedCube;
     settings.part = true;
     settings.partShape = std::clamp<short>(part.shape, 0, 10);
     settings.partType = std::clamp<short>(part.type, 0, 2);
@@ -2900,6 +2897,59 @@ bdUtilNodes::fixedCube::PartLines bdUtilNodes::fixedCube::makePartLines(const Pa
     settings.partLengthScale = part.lengthScale;
     settings.partWidthScale = part.widthScale;
     settings.partHeightScale = part.heightScale;
+    std::vector<OptionSite> sites;
+    auto heads = makeCageAttachmentHeads(settings, surface, sites, {bodyPositions, cube::indices, cube::indexCount});
+    if (heads.geometry.strokes.empty()) return {};
+    const auto isFinite = [](const auto& point) {
+        return std::isfinite(point.x) && std::isfinite(point.y) && std::isfinite(point.z);
+    };
+    for (const auto& stroke : heads.geometry.strokes) {
+        if (!std::all_of(stroke.begin(), stroke.end(), isFinite)) return {};
+    }
+    for (const auto& volume : heads.volumes) for (const auto& plane : volume) {
+        if (!isFinite(plane.normal) || !std::isfinite(plane.distance)) return {};
+    }
+
+    if (hasCageMapping(settings)) {
+        const auto center = cageBodyPoint(MPoint::origin, settings);
+        const auto volumes = cageAttachmentBodyVolumes(surface, true, center);
+        trimOptionGeometry(heads.geometry, volumes, false, settings.partShape >= 6);
+    } else {
+        auto volume = optionSolidVolume(surface);
+        if (!volume.empty()) trimOptionGeometry(heads.geometry, {std::move(volume)}, false, settings.partShape >= 6);
+    }
+    return heads;
+}
+
+PartGeometry makeFixedCubeWideLines(ShapeSettings settings, const PartGeometry& surface, double width) {
+    PartGeometry result;
+    ShapeSettings affine;
+    if (!hasCageMapping(settings) || cageAffineSettings(settings, affine)) {
+        // 実寸で並べた面を渡すので、基準空間の伸縮を重ねない。
+        ShapeSettings physical;
+        physical.wideWidth = width;
+        makeGenericWideSolidFaces(physical, result, &surface);
+    } else {
+        settings.wide = true;
+        settings.wideWidth = width;
+        const auto canonical = cageCanonicalBodyGeometry(settings);
+        std::vector<CageWidePath> paths;
+        paths.reserve(canonical.strokes.size());
+        for (std::size_t index = 0; index < canonical.strokes.size(); ++index) {
+            paths.emplace_back(canonical.strokes[index], canonical.strokeStyles[index]);
+        }
+        // 外側の稜線には元の Cube の頂点とインデックスを使う。
+        makeCageSurfaceWide(settings, canonical, paths, result, false, false);
+    }
+    return result;
+}
+
+}  // namespace
+
+bdUtilNodes::fixedCube::IndexedLines bdUtilNodes::fixedCube::makeCubeLines(const PartSettings* part,
+    double wideWidth, const double (&endpoints)[3][2], const std::array<double, 12>& faceScale,
+    const MPoint (&bodyPositions)[8], const MPoint* finPositions, bool guideLine) {
+    ShapeSettings settings;
     settings.baseSpaceFaceScale = faceScale;
     for (unsigned int axis = 0; axis < 3; ++axis) {
         settings.baseSpaceMinus[axis] = endpoints[axis][0];
@@ -2916,29 +2966,12 @@ bdUtilNodes::fixedCube::PartLines bdUtilNodes::fixedCube::makePartLines(const Pa
         surface.quad(bodyPositions[face[0]], bodyPositions[face[1]],
             bodyPositions[face[2]], bodyPositions[face[3]]);
     }
-    std::vector<OptionSite> sites;
-    auto heads = makeCageAttachmentHeads(settings, surface.geometry, sites, {bodyPositions, indices, indexCount});
-    if (heads.geometry.strokes.empty()) return {};
-    const auto isFinite = [](const auto& point) {
-        return std::isfinite(point.x) && std::isfinite(point.y) && std::isfinite(point.z);
-    };
-    for (const auto& stroke : heads.geometry.strokes) {
-        if (!std::all_of(stroke.begin(), stroke.end(), isFinite)) return {};
-    }
-    for (const auto& volume : heads.volumes) for (const auto& plane : volume) {
-        if (!isFinite(plane.normal) || !std::isfinite(plane.distance)) return {};
-    }
+    const auto wide = wideWidth > 1e-12 ? makeFixedCubeWideLines(settings, surface.geometry, wideWidth) : PartGeometry{};
+    const auto heads = part ? makeFixedCubePartHeads(settings, *part, surface.geometry, bodyPositions) : OptionHeads{};
+    if (wide.strokes.empty() && heads.geometry.strokes.empty() && heads.volumes.empty()) return {};
 
-    if (hasCageMapping(settings)) {
-        const auto center = cageBodyPoint(MPoint::origin, settings);
-        const auto volumes = cageAttachmentBodyVolumes(surface.geometry, true, center);
-        trimOptionGeometry(heads.geometry, volumes, false, settings.partShape >= 6);
-    } else {
-        auto volume = optionSolidVolume(surface.geometry);
-        if (!volume.empty()) trimOptionGeometry(heads.geometry, {std::move(volume)}, false, settings.partShape >= 6);
-    }
-
-    PartLines result;
+    IndexedLines result;
+    result.hasPart = !heads.geometry.strokes.empty() || !heads.volumes.empty();
     result.vertices.assign(bodyPositions, bodyPositions + bodyVertexCount);
     if (guideLine) {
         for (const auto& face : faceCorners) {
@@ -2951,7 +2984,7 @@ bdUtilNodes::fixedCube::PartLines bdUtilNodes::fixedCube::makePartLines(const Pa
     if (finPositions) result.vertices.insert(result.vertices.end(), finPositions, finPositions + finVertexCount);
 
     std::unordered_map<DrawPointBits, unsigned int, DrawPointBitsHash> lookup;
-    lookup.reserve(result.vertices.size() + heads.geometry.strokes.size() * 2);
+    lookup.reserve(result.vertices.size() + (wide.strokes.size() + heads.geometry.strokes.size()) * 2);
     for (unsigned int i = 0; i < result.vertices.size(); ++i) lookup.emplace(drawPointBits(result.vertices[i]), i);
     const auto vertexIndex = [&](const MPoint& point) {
         const auto entry = lookup.emplace(drawPointBits(point), static_cast<unsigned int>(result.vertices.size()));
@@ -2983,13 +3016,19 @@ bdUtilNodes::fixedCube::PartLines bdUtilNodes::fixedCube::makePartLines(const Pa
     if (guideLine) {
         for (unsigned int i = bodyVertexCount; i < finStart; i += 2) appendEdge(i, i + 1, false);
     }
-    for (const auto& stroke : heads.geometry.strokes) {
+    const auto appendSegment = [&](const OptionSegment& segment) {
+        if ((segment[1] - segment[0]).length() <= 1e-10) return;
+        result.indices.push_back(vertexIndex(segment[0]));
+        result.indices.push_back(vertexIndex(segment[1]));
+        changed = true;
+    };
+    for (const auto& stroke : wide.strokes) {
         for (unsigned int i = 1; i < stroke.length(); ++i) {
-            if ((stroke[i] - stroke[i - 1]).length() <= 1e-10) continue;
-            result.indices.push_back(vertexIndex(stroke[i - 1]));
-            result.indices.push_back(vertexIndex(stroke[i]));
-            changed = true;
+            visitOutsideOptionSegments({stroke[i - 1], stroke[i]}, heads.volumes, false, appendSegment);
         }
+    }
+    for (const auto& stroke : heads.geometry.strokes) {
+        for (unsigned int i = 1; i < stroke.length(); ++i) appendSegment({stroke[i - 1], stroke[i]});
     }
     if (!changed) return {};
     return result;
