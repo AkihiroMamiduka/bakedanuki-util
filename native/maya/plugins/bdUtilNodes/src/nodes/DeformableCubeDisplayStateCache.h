@@ -15,6 +15,7 @@
 #include <maya/MDagPath.h>
 #include <maya/MEventMessage.h>
 #include <maya/MFnDependencyNode.h>
+#include <maya/MHWGeometryUtilities.h>
 #include <maya/MMessage.h>
 #include <maya/MModelMessage.h>
 #include <maya/MNodeMessage.h>
@@ -266,7 +267,7 @@ public:
     template <typename Probe>
     bool canReuse(const DisplayMonitor* monitor, unsigned int displayStyle, Probe probe) const {
         return canReuseWithoutStatus(monitor, displayStyle) &&
-            static_cast<unsigned int>(probe()) == displayStatus_;
+            probe() == displayStatus_;
     }
 
     const DisplayValues& cachedValue() const { return value_; }
@@ -274,7 +275,7 @@ public:
     template <typename Probe, typename Read>
     DisplayValues read(DisplayMonitor* monitor, const MDagPath& path, unsigned int displayStyle,
         Probe probe, Read readDisplay) {
-        if (!monitor || !monitor->ready()) return readDisplay();
+        if (!monitor || !monitor->ready()) return readDisplay(probe());
         const auto graph = monitor->graphRevision();
         if (graph != graph_ || !(path == path_)) {
             // 表示属性が接続されているパスは毎回読み、監視はキャッシュするパスだけに登録する。
@@ -295,13 +296,13 @@ public:
             path_ = path;
             valid_ = false;
         }
-        if (!cacheable_) return readDisplay();
+        if (!cacheable_) return readDisplay(probe());
 
         const auto appearance = monitor->displayRevision();
-        const auto displayStatus = static_cast<unsigned int>(probe());
+        const auto displayStatus = probe();
         if (valid_ && appearance == appearance_ && displayStyle == displayStyle_ &&
             displayStatus == displayStatus_) return value_;
-        value_ = readDisplay();
+        value_ = readDisplay(displayStatus);
         appearance_ = appearance;
         displayStyle_ = displayStyle;
         displayStatus_ = displayStatus;
@@ -316,7 +317,7 @@ private:
     std::uint64_t graph_ = 0;
     std::uint64_t appearance_ = 0;
     unsigned int displayStyle_ = 0;
-    unsigned int displayStatus_ = 0;
+    MHWRender::DisplayStatus displayStatus_ = MHWRender::kDormant;
     bool cacheable_ = false;
     bool valid_ = false;
 };

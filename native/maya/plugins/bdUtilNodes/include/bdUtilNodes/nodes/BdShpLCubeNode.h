@@ -31,6 +31,7 @@ public:
     static void* creator();
     static MStatus initialize();
     static MHWRender::MPxGeometryOverride* createGeometryOverride(const MObject& node);
+    static void startDisplayStateMonitoring();
     static void cleanupDrawResources();
 
     void postConstructor() override;

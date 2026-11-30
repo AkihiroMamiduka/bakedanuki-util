@@ -60,6 +60,7 @@
 #include "bdUtilNodes/attributes/NumericAttribute.h"
 #include "bdUtilNodes/attributes/RotateAttribute.h"
 #include "bdUtilNodes/attributes/UnitAttribute.h"
+#include "bdUtilNodes/draw/CubeDisplayColor.h"
 #include "bdUtilNodes/draw/FixedCubeGeometry.h"
 #include "bdUtilNodes/nodes/FixedCubePart.h"
 
@@ -2186,29 +2187,7 @@ MColor dormantWireframeColor(
         return status ? color : fallback;
     }
     if (!selected) return fallback;
-    MFnDagNode dagNode(path, &status);
-    if (!status) return fallback;
-    MColor color = dagNode.dormantColor(&status);
-    if (!status) return fallback;
-    if (overrides.fOverrideEnabled) {
-        // 実効overrideと同じく、DAG path上で最初の有効な設定だけを使う。
-        auto overridePath = path;
-        while (overridePath.length() != 0) {
-            MFnDagNode overrideNode(overridePath, &status);
-            if (!status) break;
-            const bool enabled = overrideNode.drawOverrideEnabled(&status);
-            if (!status) break;
-            if (enabled) {
-                MColor overrideColor;
-                if (overrideNode.drawOverrideColor(overrideColor, &status) && status) {
-                    color = overrideColor;
-                }
-                break;
-            }
-            if (!overridePath.pop()) break;
-        }
-    }
-    return color;
+    return bdUtilNodes::cubeDisplay::dormantNormalColor(path, overrides, fallback);
 }
 
 MColor axisStyledColor(

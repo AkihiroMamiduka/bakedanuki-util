@@ -108,9 +108,12 @@ MStatus initializePlugin(MObject object) {
         deregisterCube<BdShpLCubeNode>(plugin);
     }
 #endif
+    if (status) {
+        BdShpLCubeNode::startDisplayStateMonitoring();
 #ifdef BD_CUBE_CACHE_DISPLAY_STATE
-    if (status) BdShpLDeformableCubeNode::startDisplayStateMonitoring();
+        BdShpLDeformableCubeNode::startDisplayStateMonitoring();
 #endif
+    }
     return status;
 }
 

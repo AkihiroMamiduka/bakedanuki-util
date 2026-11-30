@@ -412,7 +412,9 @@ Fin とガイドは同時に表示できます。ガイドは本体の面中央�
 形状へ適用しません。チャンネルボックスでは `localPositionX/Y/Z` と `localScaleX/Y/Z` を非表示にします。
 DAG instance と component 編集は対象外です。
 
-Selection Highlighting OFF でも選択色が残る既存制約があります。
+Cube 4種は、ビューポートごとの **Show > Selection Highlighting** に従って線の色を決めます。
+OFF にしたパネルでは選択中も非選択時と同じ線色で描き、有効なシェイプ・親階層・Display Layer の
+`drawOverride` で設定した RGB 色やインデックス色を反映します。線は引き続きクリックして選択できます。
 形状調整後の表示と選択、既定形状の速度は Maya 2025 / OpenGL で確認しています。
 [固定・変形 Cube の速度研究](../../native/maya/experiments/fixed_cube/README.md)
 

@@ -1315,6 +1315,7 @@ MStatus initializePlugin(MObject pluginObject) {
         return status;
     }
 
+    BdShpLCubeNode::startDisplayStateMonitoring();
     BdShpLDeformableCubeNode::startDisplayStateMonitoring();
     return MS::kSuccess;
 }

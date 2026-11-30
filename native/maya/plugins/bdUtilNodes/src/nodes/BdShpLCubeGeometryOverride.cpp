@@ -1,36 +1,143 @@
 #include "bdUtilNodes/nodes/BdShpLCubeNode.h"
+#include "bdUtilNodes/draw/CubeDisplayColor.h"
 #include "bdUtilNodes/draw/FixedCubeGeometry.h"
+#include "FixedCubePanelVisibility.h"
 
 #ifdef BD_CUBE_PROFILE
 #include "CubeDiagnostics.h"
 #endif
 
-#include <algorithm>
 #include <atomic>
 #include <cstring>
 #include <memory>
+#include <mutex>
+#include <unordered_map>
 #include <vector>
 
 #include <maya/M3dView.h>
 #include <maya/MColor.h>
 #include <maya/MDagPath.h>
+#include <maya/MDrawContext.h>
+#include <maya/MEventMessage.h>
 #include <maya/MFnDependencyNode.h>
 #include <maya/MFrameContext.h>
+#include <maya/MGlobal.h>
 #include <maya/MHWGeometry.h>
 #include <maya/MHWGeometryUtilities.h>
+#include <maya/MObjectHandle.h>
 #include <maya/MPxGeometryOverride.h>
 #include <maya/MSelectionMask.h>
 #include <maya/MShaderManager.h>
+#include <maya/MSharedPtr.h>
+#include <maya/MStringArray.h>
+#include <maya/MUserData.h>
 #include <maya/MViewport2Renderer.h>
 
 namespace {
+
+using bdUtilNodes::cubeDisplay::HighlightMode;
+std::atomic<HighlightMode> panelMode{HighlightMode::mixed};
+MCallbackId editorCallback = 0;
+bool panelQueryPending = false;
+bdUtilNodes::cubeDisplay::FixedCubePanelVisibility panelVisibility;
+
+// 主スレッドで UI 設定を照会する。設定を取得できない場合は VP2 が各パネルで項目を選ぶ。
+HighlightMode queryModelEditors() {
+    MStringArray editors;
+    if (!MGlobal::executeCommand("lsUI -editors", editors)) return panelVisibility.setEditors({});
+    std::vector<bdUtilNodes::cubeDisplay::FixedCubePanelVisibility::Editor> editorVisibility;
+    for (unsigned int i = 0; i < editors.length(); ++i) {
+        M3dView view;
+        if (!M3dView::getM3dViewFromModelEditor(editors[i], view)) continue;
+        MStatus visibility;
+        const bool visible = view.isVisible(&visibility) || !visibility;
+        MString name = editors[i];
+        name.substitute("\\", "\\\\");
+        name.substitute("\"", "\\\"");
+        name = MString("\"") + name + "\"";
+        int enabled = 0;
+        if (!MGlobal::executeCommand(MString("modelEditor -q -selectionHiliteDisplay ") + name, enabled)) {
+            return panelVisibility.setEditors({});
+        }
+        editorVisibility.push_back({editors[i], visible, enabled != 0});
+    }
+    return panelVisibility.setEditors(std::move(editorVisibility));
+}
+
+// 選択色を使う固定 Cube のみを記録する。シーン全体の列挙は不要。
+std::mutex watchedMutex;
+std::unordered_map<const MHWRender::MPxGeometryOverride*, MObjectHandle> watchedCubes;
+
+void publishPanelMode(HighlightMode mode) {
+    if (panelMode.exchange(mode, std::memory_order_relaxed) == mode) return;
+
+    std::vector<MObjectHandle> affected;
+    {
+        const std::lock_guard<std::mutex> lock(watchedMutex);
+        affected.reserve(watchedCubes.size());
+        for (const auto& entry : watchedCubes) affected.push_back(entry.second);
+    }
+    for (const auto& node : affected) {
+        if (node.isValid()) MHWRender::MRenderer::setGeometryDrawDirty(node.object(), false);
+    }
+}
+
+void refreshModelEditors(void*) {
+    static bool querying = false;
+    if (querying) return;
+    {
+        const std::lock_guard<std::mutex> lock(watchedMutex);
+        if (watchedCubes.empty()) {
+            panelQueryPending = true;
+            return;
+        }
+    }
+    querying = true;
+    const auto mode = queryModelEditors();
+    querying = false;
+    panelQueryPending = false;
+    publishPanelMode(mode);
+}
+
+void modelEditorsChanged(void*) {
+    panelVisibility.editorChanged();
+    refreshModelEditors(nullptr);
+}
+
+struct PanelColors final : public MUserData {
+    PanelColors(const MColor& base, const MColor& alternate) : base(base), alternate(alternate) {}
+    const MColor base;
+    const MColor alternate;
+};
+
+// 新規・再表示直後のパネルは変更通知を伴わない場合がある。その描画だけ色を補い、元に戻す。
+template<bool baseHighlighting, bool restore>
+void usePanelColor(MHWRender::MDrawContext& context, const MHWRender::MRenderItemList& items,
+                   MHWRender::MShaderInstance* shader) {
+#ifdef BD_CUBE_DRAW_PROFILE
+    if constexpr (!restore) cubeResearch::profiling::recordDraw(context, items, shader);
+#endif
+    const bool highlighting = (context.getDisplayStyle() & MHWRender::MFrameContext::kSelectionHighlighting) != 0;
+    if (highlighting == baseHighlighting || !shader || !items.length()) return;
+    if constexpr (!restore) {
+        MString destination;
+        if (context.renderingDestination(destination) == MHWRender::MFrameContext::k3dViewport) {
+            panelVisibility.unexpectedViewport(destination);
+        }
+    }
+    const auto* item = items.itemAt(0);
+    if (!item) return;
+    const auto colors = MSharedPtr<PanelColors>::dynamic_pointer_cast(item->getCustomData());
+    if (colors) shader->setParameter("solidColor", restore ? &colors->base.r : &colors->alternate.r);
+}
 
 struct CubeShader {
     MHWRender::MRenderer* renderer = nullptr;
     const MHWRender::MShaderManager* manager = nullptr;
     MHWRender::MShaderInstance* shader = nullptr;
     MHWRender::DrawAPI api = MHWRender::kNone;
-    MColor color;
+    MSharedPtr<PanelColors> colors;
+    bool baseHighlighting = false;
 
     ~CubeShader() {
         auto* current = MHWRender::MRenderer::theRenderer(false);
@@ -44,7 +151,7 @@ struct CubeShader {
 // shaderをDLL終了時のstatic破棄へ残さず、unload時に明示解放する。
 std::vector<std::shared_ptr<CubeShader>>* shaderCache = nullptr;
 
-std::shared_ptr<CubeShader> cubeShader(const MColor& color) {
+std::shared_ptr<CubeShader> cubeShader(const MColor& color, const MColor& alternate, bool baseHighlighting) {
     auto* renderer = MHWRender::MRenderer::theRenderer();
     const auto* manager = renderer ? renderer->getShaderManager() : nullptr;
     if (!manager) return nullptr;
@@ -52,16 +159,24 @@ std::shared_ptr<CubeShader> cubeShader(const MColor& color) {
     auto& shaders = *shaderCache;
     for (const auto& value : shaders) {
         if (value->renderer == renderer && value->manager == manager &&
-            value->api == renderer->drawAPI() && value->color == color) {
+            value->api == renderer->drawAPI() && value->colors->base == color &&
+            value->colors->alternate == alternate && value->baseHighlighting == baseHighlighting) {
             return value;
         }
     }
+    const auto type = MHWRender::MShaderManager::k3dSolidShader;
+    MHWRender::MShaderInstance* shader = nullptr;
+    if (color == alternate) {
 #ifdef BD_CUBE_DRAW_PROFILE
-    auto* shader = manager->getStockShader(MHWRender::MShaderManager::k3dSolidShader,
-        cubeResearch::profiling::recordDraw, nullptr);
+        shader = manager->getStockShader(type, cubeResearch::profiling::recordDraw, nullptr);
 #else
-    auto* shader = manager->getStockShader(MHWRender::MShaderManager::k3dSolidShader);
+        shader = manager->getStockShader(type);
 #endif
+    } else if (baseHighlighting) {
+        shader = manager->getStockShader(type, usePanelColor<true, false>, usePanelColor<true, true>);
+    } else {
+        shader = manager->getStockShader(type, usePanelColor<false, false>, usePanelColor<false, true>);
+    }
     if (!shader) return nullptr;
     if (!shader->setParameter("solidColor", &color.r)) {
         manager->releaseShader(shader);
@@ -72,7 +187,8 @@ std::shared_ptr<CubeShader> cubeShader(const MColor& color) {
     value->manager = manager;
     value->shader = shader;
     value->api = renderer->drawAPI();
-    value->color = color;
+    value->colors = MSharedPtr<PanelColors>::make(color, alternate);
+    value->baseHighlighting = baseHighlighting;
     shaders.push_back(value);
     return value;
 }
@@ -84,6 +200,14 @@ public:
           node_(static_cast<BdShpLCubeNode*>(MFnDependencyNode(node).userNode())) {
         std::memcpy(geometry_.vertices, bdUtilNodes::fixedCube::vertices, sizeof(geometry_.vertices));
         geometry_.bounds = bdUtilNodes::fixedCube::bounds();
+    }
+
+    ~CubeGeometryOverride() override {
+        if (watchingPanels_.load(std::memory_order_relaxed)) {
+            const std::lock_guard<std::mutex> lock(watchedMutex);
+            watchedCubes.erase(this);
+            panelVisibility.setInUse(!watchedCubes.empty());
+        }
     }
 
     MHWRender::DrawAPI supportedDrawAPIs() const override {
@@ -102,7 +226,9 @@ public:
 #ifdef BD_CUBE_PROFILE
         cubeResearch::profiling::Scope scope(cubeResearch::profiling::Method::requiresRenderItems);
 #endif
-        return node_ && node_->geometryRevision() != renderItemsRevision_.load(std::memory_order_acquire);
+        return node_ && (node_->geometryRevision() != renderItemsRevision_.load(std::memory_order_acquire) ||
+            (watchingPanels_.load(std::memory_order_relaxed) &&
+             appliedMode_.load(std::memory_order_relaxed) != panelMode.load(std::memory_order_relaxed)));
     }
     bool supportsEvaluationManagerParallelUpdate() const override { return true; }
     bool supportsVP2CustomCaching() const override { return false; }
@@ -144,34 +270,6 @@ public:
 #ifdef BD_CUBE_PROFILE
         cubeResearch::profiling::Scope scope(cubeResearch::profiling::Method::updateRenderItems);
 #endif
-        const int index = list.indexOf(itemName());
-        auto* item = index >= 0 ? list.itemAt(index) : nullptr;
-        const bool created = item == nullptr;
-        if (!item) {
-            item = MHWRender::MRenderItem::Create(
-                itemName(), MHWRender::MRenderItem::NonMaterialSceneItem,
-                MHWRender::MGeometry::kLines
-            );
-            if (!item) return;
-            item->setDrawMode(MHWRender::MGeometry::kAll);
-            item->setWantConsolidation(true);
-            item->castsShadows(false);
-            item->receivesShadows(false);
-            item->setExcludedFromPostEffects(true);
-            item->setExcludedFromDefaultMaterialOverride(true);
-            item->setObjectTypeExclusionFlag(MHWRender::MFrameContext::kExcludePluginShapes);
-            item->depthPriority(MHWRender::MRenderItem::sDormantWireDepthPriority);
-            if (!list.append(item)) {
-                MHWRender::MRenderItem::Destroy(item);
-                return;
-            }
-            pendingBuffers_.store(kAllBuffers, std::memory_order_relaxed);
-        }
-
-        if (item->setBoundingBox(bdUtilNodes::fixedCube::transformedBounds(geometry_, MMatrix::identity))) {
-            renderItemsRevision_.store(geometry_.revision, std::memory_order_release);
-        }
-
         const auto status = MHWRender::MGeometryUtilities::displayStatus(path);
         const auto overrides = path.getDrawOverrideInfo();
         const bool templated = path.isTemplated() ||
@@ -180,25 +278,99 @@ public:
             : (overrides.fOverrideEnabled ? overrides.fDisplayType
                 : MDAGDrawOverrideInfo::kDisplayTypeNormal);
         const bool selectable = displayType == MDAGDrawOverrideInfo::kDisplayTypeNormal;
-        item->setSelectionMask(selectable
-            ? MSelectionMask(MSelectionMask::kSelectLocators) : MSelectionMask());
-        item->setHideOnPlayback(overrides.fOverrideEnabled && !overrides.fPlaybackVisible);
+        const bool hideOnPlayback = overrides.fOverrideEnabled && !overrides.fPlaybackVisible;
         const bool visible = path.isVisible() && status != MHWRender::kInvisible &&
             status != MHWRender::kIntermediateObject &&
             (!overrides.fOverrideEnabled || overrides.fEnableVisible);
+        const auto bounds = bdUtilNodes::fixedCube::transformedBounds(geometry_, MMatrix::identity);
+        auto* item = ensureItem(list, false);
+        if (!item) return;
+        if (item->setBoundingBox(bounds)) {
+            renderItemsRevision_.store(geometry_.revision, std::memory_order_release);
+        }
+        item->setSelectionMask(selectable
+            ? MSelectionMask(MSelectionMask::kSelectLocators) : MSelectionMask());
+        item->setHideOnPlayback(hideOnPlayback);
+        const int highlightIndex = list.indexOf(highlightItemName());
+        auto* highlight = highlightIndex >= 0 ? list.itemAt(highlightIndex) : nullptr;
         if (!visible) {
+            watchPanelChanges(path, false);
             item->enable(false);
+            if (highlight) highlight->enable(false);
             return;
         }
-
-        auto color = MHWRender::MGeometryUtilities::wireframeColor(path);
-        if (displayType == MDAGDrawOverrideInfo::kDisplayTypeTemplate) {
-            color = M3dView::templateColor();
-        } else if (displayType == MDAGDrawOverrideInfo::kDisplayTypeReference) {
-            color = M3dView::referenceLayerColor();
+        const bool selected = selectable && bdUtilNodes::cubeDisplay::selected(status);
+        const auto dormant = bdUtilNodes::cubeDisplay::wireColor(path, status, displayType, overrides, false);
+        const auto active = selected
+            ? bdUtilNodes::cubeDisplay::wireColor(path, status, displayType, overrides, true) : dormant;
+        const bool usesSelectionColor = active != dormant;
+        watchPanelChanges(path, usesSelectionColor);
+        const auto mode = panelMode.load(std::memory_order_relaxed);
+        appliedMode_.store(mode, std::memory_order_relaxed);
+        if (mode == HighlightMode::allOn && usesSelectionColor) {
+            setItemColor(item, active, dormant, true);
+        } else {
+            setItemColor(item, dormant, mode == HighlightMode::allOff ? active : dormant, false);
         }
-        color.a = 1.0f;
-        auto shader = cubeShader(color);
+        if (mode == HighlightMode::mixed && usesSelectionColor) {
+            if (!highlight) highlight = ensureItem(list, true);
+            if (highlight) {
+                highlight->setBoundingBox(bounds);
+                highlight->setHideOnPlayback(hideOnPlayback);
+                setItemColor(highlight, active, active, false);
+            }
+        } else if (highlight) {
+            highlight->enable(false);
+        }
+        // 親階層の最終行列はMayaが適用し、ローカル頂点を変換しない。
+    }
+
+private:
+    void watchPanelChanges(const MDagPath& path, bool selected) {
+        const bool watching = watchingPanels_.load(std::memory_order_relaxed);
+        if (watching == selected) return;
+        // 1 個の override を複数の DAG パスが共有する場合、別パスの選択を維持する。
+        if (!selected && path.isInstanced()) return;
+        if (selected && panelQueryPending) {
+            // 選択 Cube がない間の UI 変更を、最初の選択項目の作成時に一度だけ反映する。
+            panelQueryPending = false;
+            panelMode.store(queryModelEditors(), std::memory_order_relaxed);
+        }
+        const std::lock_guard<std::mutex> lock(watchedMutex);
+        if (selected) watchedCubes.emplace(this, path.node());
+        else watchedCubes.erase(this);
+        panelVisibility.setInUse(!watchedCubes.empty());
+        watchingPanels_.store(selected, std::memory_order_relaxed);
+    }
+
+    MHWRender::MRenderItem* ensureItem(MHWRender::MRenderItemList& list, bool highlight) {
+        using namespace MHWRender;
+        const auto& name = highlight ? highlightItemName() : itemName();
+        const int index = list.indexOf(name);
+        if (index >= 0) return list.itemAt(index);
+        auto* item = MRenderItem::Create(name, MRenderItem::NonMaterialSceneItem, MGeometry::kLines);
+        if (!item) return nullptr;
+        // 同じ Cube を映す各パネルのハイライト設定は VP2 が描画時に反映する。
+        item->setDrawMode(highlight ? static_cast<MGeometry::DrawMode>(MGeometry::kAll | MGeometry::kSelectionHighlighting)
+            : MGeometry::kAll);
+        item->setWantConsolidation(true);
+        item->castsShadows(false);
+        item->receivesShadows(false);
+        item->setExcludedFromPostEffects(true);
+        item->setExcludedFromDefaultMaterialOverride(true);
+        item->setObjectTypeExclusionFlag(MFrameContext::kExcludePluginShapes);
+        item->depthPriority(highlight ? MRenderItem::sActiveWireDepthPriority : MRenderItem::sDormantWireDepthPriority);
+        if (highlight) item->setSelectionMask(MSelectionMask());
+        if (!list.append(item)) {
+            MRenderItem::Destroy(item);
+            return nullptr;
+        }
+        pendingBuffers_.fetch_or(highlight ? kIndices : kAllBuffers, std::memory_order_relaxed);
+        return item;
+    }
+
+    void setItemColor(MHWRender::MRenderItem* item, const MColor& color, const MColor& alternate, bool baseHighlighting) {
+        auto shader = cubeShader(color, alternate, baseHighlighting);
         if (!shader) {
             item->enable(false);
             return;
@@ -209,20 +381,17 @@ public:
             api_ = shader->api;
             pendingBuffers_.store(kAllBuffers, std::memory_order_relaxed);
         }
-        auto binding = std::find_if(bindings_.begin(), bindings_.end(),
-            [item](const auto& value) { return value.item == item; });
-        if (created || binding == bindings_.end() || binding->shader != shader) {
+        if (item->getCustomData().get() != shader->colors.get()) {
             if (!item->setShader(shader->shader)) {
                 item->enable(false);
                 return;
             }
-            if (binding == bindings_.end()) bindings_.push_back({item, shader});
-            else binding->shader = std::move(shader);
+            item->setCustomData(MSharedPtr<MUserData>(shader->colors));
         }
         item->enable(true);
-        // 親階層の最終行列はMayaが適用し、ローカル頂点を変換しない。
     }
 
+public:
     void populateGeometry(
         const MHWRender::MGeometryRequirements& requirements,
         const MHWRender::MRenderItemList& renderItems,
@@ -264,7 +433,7 @@ public:
         MHWRender::MIndexBuffer* buffer = nullptr;
         for (int i = 0; i < renderItems.length(); ++i) {
             const auto* item = renderItems.itemAt(i);
-            if (!item || item->name() != itemName()) continue;
+            if (!item || (item->name() != itemName() && item->name() != highlightItemName())) continue;
             if (!buffer) {
                 buffer = data.createIndexBuffer(MHWRender::MGeometry::kUnsignedInt32);
                 auto* values = buffer ? buffer->acquire(bdUtilNodes::fixedCube::drawIndexCount(geometry_), true) : nullptr;
@@ -294,18 +463,18 @@ private:
     static constexpr unsigned int kPositions = 1;
     static constexpr unsigned int kIndices = 2;
     static constexpr unsigned int kAllBuffers = kPositions | kIndices;
-    struct Binding {
-        const MHWRender::MRenderItem* item;
-        std::shared_ptr<CubeShader> shader;
-    };
-
     static const MString& itemName() {
         static const MString name("bdCubeGeometryWire");
         return name;
     }
+    static const MString& highlightItemName() {
+        static const MString name("bdCubeGeometryHighlight");
+        return name;
+    }
 
-    std::vector<Binding> bindings_;
     BdShpLCubeNode* node_;
+    std::atomic<bool> watchingPanels_{false};
+    std::atomic<HighlightMode> appliedMode_{HighlightMode::mixed};
     BdShpLCubeNode::Geometry geometry_;
     std::atomic<std::uint64_t> geometryRevision_{0};
     std::atomic<std::uint64_t> renderItemsRevision_{0};
@@ -317,11 +486,28 @@ private:
 
 }  // namespace
 
+void BdShpLCubeNode::startDisplayStateMonitoring() {
+    if (editorCallback || MGlobal::mayaState() != MGlobal::kInteractive) return;
+    MStatus status;
+    editorCallback = MEventMessage::addEventCallback("modelEditorChanged", modelEditorsChanged, nullptr, &status);
+    if (status) {
+        panelVisibility.start(refreshModelEditors, publishPanelMode);
+        panelQueryPending = true;
+    } else {
+        editorCallback = 0;
+    }
+}
+
 MHWRender::MPxGeometryOverride* BdShpLCubeNode::createGeometryOverride(const MObject& node) {
     return new CubeGeometryOverride(node);
 }
 
 void BdShpLCubeNode::cleanupDrawResources() {
+    if (editorCallback) MMessage::removeCallback(editorCallback);
+    panelVisibility.stop();
+    editorCallback = 0;
+    panelQueryPending = false;
+    panelMode.store(HighlightMode::mixed, std::memory_order_relaxed);
     delete shaderCache;
     shaderCache = nullptr;
 }

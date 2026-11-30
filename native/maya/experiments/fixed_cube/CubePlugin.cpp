@@ -58,6 +58,9 @@ MStatus initializePlugin(MObject object) {
         }
     }
 #endif
+#if !defined(BD_CUBE_SUBSCENE) && !defined(BD_CUBE_DRAW_OVERRIDE)
+    if (status) BdShpLCubeNode::startDisplayStateMonitoring();
+#endif
     return status;
 }
 

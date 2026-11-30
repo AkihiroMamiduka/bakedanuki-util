@@ -1,4 +1,5 @@
 #include "bdUtilNodes/nodes/BdShpLDeformableCubeNode.h"
+#include "bdUtilNodes/draw/CubeDisplayColor.h"
 #include "bdUtilNodes/draw/FixedCubeGeometry.h"
 #ifdef BD_CUBE_PROFILE
 #include "CubeDiagnostics.h"
@@ -13,7 +14,6 @@
 #include <utility>
 #include <vector>
 
-#include <maya/M3dView.h>
 #ifdef BD_CUBE_CACHE_DISPLAY_STATE
 #include <maya/MAnimControl.h>
 #include <maya/MTime.h>
@@ -627,7 +627,17 @@ private:
         }
         const auto local = localForThisDraw ? *localForThisDraw : node_->shapeDrawMatrix(&drawMatrixCache_);
         state.matrix = local * parentMatrix;
-        const auto readValues = [&] { return readDisplay(state.path, MFnDagNode(object_)); };
+        const auto displayStyle = frame.getDisplayStyle();
+        const auto displayStatus = [&] {
+#ifdef BD_CUBE_PROFILE
+            Scope scope(Method::subSceneProbeDisplayStatus);
+#endif
+            return MGeometryUtilities::displayStatus(state.path);
+        };
+        const auto readValues = [&](DisplayStatus status) {
+            return readDisplay(state.path, MFnDagNode(object_), status,
+                (displayStyle & MFrameContext::kSelectionHighlighting) != 0);
+        };
 #ifdef BD_CUBE_CACHE_DISPLAY_STATE
         if constexpr (cacheTransforms) {
             lastWorld_ = parentMatrix;
@@ -637,22 +647,16 @@ private:
                 drawMatrixCache_.validAtCurrentTime();
         }
         static_cast<DisplayValues&>(state) = displayCache_.read(
-            displayMonitor, state.path, frame.getDisplayStyle(), [&] {
-#ifdef BD_CUBE_PROFILE
-                Scope scope(Method::subSceneProbeDisplayStatus);
-#endif
-                // ハイライト解除など、選択コールバックを送らない変化も確認する。
-                return MGeometryUtilities::displayStatus(state.path);
-            }, readValues
+            displayMonitor, state.path, displayStyle, displayStatus, readValues
         );
 #else
-        (void)frame;
-        static_cast<DisplayValues&>(state) = readValues();
+        static_cast<DisplayValues&>(state) = readValues(displayStatus());
 #endif
         return state;
     }
 
-    static DisplayValues readDisplay(const MDagPath& path, const MFnDagNode& node) {
+    static DisplayValues readDisplay(const MDagPath& path, const MFnDagNode& node,
+        DisplayStatus displayStatus, bool highlighting) {
 #ifdef BD_CUBE_PROFILE
         Scope displayScope(Method::subSceneReadDisplayState);
 #endif
@@ -665,13 +669,7 @@ private:
         if (overrides.fOverrideEnabled) state.visible = state.visible && overrides.fEnableVisible;
         state.hideOnPlayback = overrides.fOverrideEnabled && !overrides.fPlaybackVisible;
         state.selectable = state.visible && type == MDAGDrawOverrideInfo::kDisplayTypeNormal;
-        state.color = MGeometryUtilities::wireframeColor(path);
-        if (type == MDAGDrawOverrideInfo::kDisplayTypeTemplate) {
-            state.color = M3dView::templateColor();
-        } else if (type == MDAGDrawOverrideInfo::kDisplayTypeReference) {
-            state.color = M3dView::referenceLayerColor();
-        }
-        state.color.a = 1.0f;
+        state.color = bdUtilNodes::cubeDisplay::wireColor(path, displayStatus, type, overrides, highlighting);
         return state;
     }
 
