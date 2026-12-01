@@ -171,10 +171,11 @@ std::shared_ptr<SharedResources> resourcesFor(MRenderer* renderer) {
     return value;
 }
 
-MRenderItem* createItem(MSubSceneContainer& container) {
+MRenderItem* createItem(MSubSceneContainer& container, bool drawOnTop) {
     auto* item = MRenderItem::Create(itemName(), MRenderItem::NonMaterialSceneItem, MGeometry::kLines);
     if (!item) return nullptr;
     item->setDrawMode(MGeometry::kAll);
+    item->setDrawLast(drawOnTop);
     item->setWantConsolidation(true);
     item->castsShadows(false);
     item->receivesShadows(false);
@@ -202,9 +203,11 @@ struct DisplayValues {
 struct DrawState : DisplayValues {
     MDagPath path;
     MMatrix matrix;
+    bool drawOnTop = false;
 
     bool operator==(const DrawState& other) const {
-        return path == other.path && matrix == other.matrix && DisplayValues::operator==(other);
+        return drawOnTop == other.drawOnTop && path == other.path && matrix == other.matrix &&
+            DisplayValues::operator==(other);
     }
 };
 
@@ -223,9 +226,14 @@ public:
         Scope scope(Method::subSceneRequiresUpdate);
 #endif
         if (!node_) return false;
+        drawOnTop_ = node_->drawOnTop(drawOrderRevision_, drawOnTop_);
 #ifdef BD_CUBE_CACHE_DISPLAY_STATE
         matrixUpdate_ = MatrixUpdate::none;
         transientRevision_ = 0;
+        if (drawOnTop_ != current_.drawOnTop) {
+            readFullState(frame, nullptr, nullptr, graphRevision());
+            return true;
+        }
         const bool deformChanged = drawMatrixCache_.revision != 0 &&
             (drawMatrixCache_.revision != node_->shapeMatrixRevision() ||
                 !drawMatrixCache_.validAtCurrentTime());
@@ -365,7 +373,7 @@ public:
 
         auto* item = container.find(itemName());
         const bool created = item == nullptr;
-        if (created) item = createItem(container);
+        if (created) item = createItem(container, drawOnTop_);
         if (!item) return;
 
 #ifdef BD_CUBE_CACHE_DISPLAY_STATE
@@ -431,7 +439,13 @@ public:
             geometry_ = geometry;
             geometryReady_ = true;
         }
-        if ((reinitialize || geometryChanged) && !bindGeometry(*item)) {
+        const bool orderChanged = pending_.drawOnTop != current_.drawOnTop;
+        if ((reinitialize || orderChanged) && item->isDrawLast() != pending_.drawOnTop) {
+            item->setDrawLast(pending_.drawOnTop);
+        }
+        // SubScene では setDrawLast だけで遮蔽が切り替わらないため、既存バッファを再関連付けする。
+        if ((reinitialize || geometryChanged || orderChanged) &&
+            !bindGeometry(*item, orderChanged && ready_ && !geometryChanged)) {
             fail();
             return;
         }
@@ -468,13 +482,13 @@ public:
     }
 
 private:
-    bool bindGeometry(MRenderItem& item) {
+    bool bindGeometry(MRenderItem& item, bool reuseBuffers) {
         std::unique_ptr<MVertexBuffer> replacement;
-        std::shared_ptr<MIndexBuffer> sharedIndices;
-        MVertexBuffer* vertices = nullptr;
+        auto sharedIndices = reuseBuffers ? sharedIndices_ : nullptr;
+        MVertexBuffer* vertices = reuseBuffers ? ownedVertices_.get() : nullptr;
         MIndexBuffer* indices = nullptr;
         if (geometry_.indexedLines()) {
-            sharedIndices = resources_->sharedIndexBuffer(geometry_);
+            if (!sharedIndices) sharedIndices = resources_->sharedIndexBuffer(geometry_);
             if (!sharedIndices) return false;
             indices = sharedIndices.get();
         } else {
@@ -503,7 +517,7 @@ private:
             }
         }
         // 描画との関連付けが完了するまで旧バッファを保持する。
-        ownedVertices_ = std::move(replacement);
+        if (!reuseBuffers || replacement) ownedVertices_ = std::move(replacement);
         sharedIndices_ = std::move(sharedIndices);
         return true;
     }
@@ -610,6 +624,7 @@ private:
         Scope scope(Method::subSceneReadState);
 #endif
         DrawState state;
+        state.drawOnTop = drawOnTop_;
         MStatus status;
         if (knownPath) {
             state.path = *knownPath;
@@ -681,6 +696,8 @@ private:
     BdShpLDeformableCubeNode::Geometry geometry_{};
     DrawState current_;
     mutable DrawState pending_;
+    mutable std::uint64_t drawOrderRevision_ = 0;
+    mutable bool drawOnTop_ = false;
     mutable BdShpLDeformableCubeNode::DrawMatrixCache drawMatrixCache_;
 #ifdef BD_CUBE_CACHE_DISPLAY_STATE
     mutable display::DisplayCache<DisplayValues> displayCache_;

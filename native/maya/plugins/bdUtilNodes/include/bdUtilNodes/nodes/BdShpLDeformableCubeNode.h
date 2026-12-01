@@ -74,6 +74,7 @@ public:
 
     Geometry baseDrawGeometry() const;
     std::uint64_t geometryRevision() const;
+    bool drawOnTop(std::uint64_t& cachedRevision, bool cachedValue) const;
     std::uint64_t shapeMatrixRevision() const {
         return matrixRevision_.load(std::memory_order_acquire);
     }
@@ -138,9 +139,11 @@ private:
     static MObject shapeDeformMatrix;
 
     void dirtyMatrix();
+    void dirtyDrawOrder();
     bool readShapeMatrix(MMatrix& deformMatrix) const;
 
     std::atomic<std::uint64_t> geometryRevision_{1};
+    std::atomic<std::uint64_t> drawOrderRevision_{1};
     std::atomic<std::uint64_t> matrixRevision_{1};
     std::atomic<bool> matrixConnected_{false};
     mutable std::mutex dataMutex_;

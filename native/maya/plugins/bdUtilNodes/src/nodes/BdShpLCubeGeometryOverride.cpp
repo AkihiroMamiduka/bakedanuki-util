@@ -220,13 +220,15 @@ public:
         cubeResearch::profiling::Scope scope(cubeResearch::profiling::Method::requiresGeometry);
 #endif
         return pendingBuffers_.load(std::memory_order_relaxed) != 0 ||
-            (node_ && node_->geometryRevision() != geometryRevision_.load(std::memory_order_acquire));
+            (node_ && (node_->geometryRevision() != geometryRevision_.load(std::memory_order_acquire) ||
+                node_->needsDrawOnTopUpdate(appliedDrawOnTopRevision_.load(std::memory_order_acquire))));
     }
     bool requiresUpdateRenderItems(const MDagPath&) const override {
 #ifdef BD_CUBE_PROFILE
         cubeResearch::profiling::Scope scope(cubeResearch::profiling::Method::requiresRenderItems);
 #endif
         return node_ && (node_->geometryRevision() != renderItemsRevision_.load(std::memory_order_acquire) ||
+            node_->needsDrawOnTopUpdate(appliedDrawOnTopRevision_.load(std::memory_order_acquire)) ||
             (watchingPanels_.load(std::memory_order_relaxed) &&
              appliedMode_.load(std::memory_order_relaxed) != panelMode.load(std::memory_order_relaxed)));
     }
@@ -237,7 +239,9 @@ public:
 #ifdef BD_CUBE_PROFILE
         cubeResearch::profiling::Scope scope(cubeResearch::profiling::Method::updateDG);
 #endif
-        if (!node_ || node_->geometryRevision() == geometryRevision_.load(std::memory_order_relaxed)) return;
+        if (!node_) return;
+        node_->readDrawOnTop(drawOnTop_, drawOnTopRevision_);
+        if (node_->geometryRevision() == geometryRevision_.load(std::memory_order_relaxed)) return;
         const auto geometry = node_->geometry();
         const bool topologyChanged = !bdUtilNodes::fixedCube::sameDrawTopology(geometry, geometry_);
         if (topologyChanged) {
@@ -285,6 +289,8 @@ public:
         const auto bounds = bdUtilNodes::fixedCube::transformedBounds(geometry_, MMatrix::identity);
         auto* item = ensureItem(list, false);
         if (!item) return;
+        if (item->isDrawLast() != drawOnTop_) item->setDrawLast(drawOnTop_);
+        appliedDrawOnTopRevision_.store(drawOnTopRevision_, std::memory_order_release);
         if (item->setBoundingBox(bounds)) {
             renderItemsRevision_.store(geometry_.revision, std::memory_order_release);
         }
@@ -315,6 +321,7 @@ public:
         if (mode == HighlightMode::mixed && usesSelectionColor) {
             if (!highlight) highlight = ensureItem(list, true);
             if (highlight) {
+                if (highlight->isDrawLast() != drawOnTop_) highlight->setDrawLast(drawOnTop_);
                 highlight->setBoundingBox(bounds);
                 highlight->setHideOnPlayback(hideOnPlayback);
                 setItemColor(highlight, active, active, false);
@@ -478,6 +485,9 @@ private:
     BdShpLCubeNode::Geometry geometry_;
     std::atomic<std::uint64_t> geometryRevision_{0};
     std::atomic<std::uint64_t> renderItemsRevision_{0};
+    bool drawOnTop_ = false;
+    std::uint64_t drawOnTopRevision_ = 0;
+    std::atomic<std::uint64_t> appliedDrawOnTopRevision_{0};
     MHWRender::MRenderer* renderer_ = nullptr;
     const MHWRender::MShaderManager* manager_ = nullptr;
     MHWRender::DrawAPI api_ = MHWRender::kNone;

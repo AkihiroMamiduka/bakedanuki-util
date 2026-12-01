@@ -324,7 +324,14 @@ cmds.select(ctrl)
 距離は負値・ゼロ・面の反転を許容し、自動的には補正しません。
 4種の形状調整属性は、Channel Box や NodeOperator で直接編集する静的な設定です。
 親属性・子属性ともに `keyable=False`、`connectable=False` です。
-標準版は Channel Box に軸指定・軸交換、面位置、面スケール、Wide、Part、Fin、GuideLine、OffsetLine、全体変換をこの順に表示します。
+標準版は Channel Box に軸指定・軸交換、面位置、面スケール、表示設定、Wide、Part、Fin、GuideLine、OffsetLine、全体変換をこの順に表示します。
+
+表示設定の `shapeDrawOnTop`（`sdot`、bool、既定 `False`）を ON にすると、不透明なモデルの後ろにある
+Cube の線もビューポートの前面に表示します。Wide・Part・Fin・GuideLine・OffsetLine にも適用します。
+線の色は各パネルの Selection Highlighting とノードの drawOverride に従います。
+この属性は Channel Box で直接編集でき、外部からの接続と属性を明示したキー設定にも対応します。
+クリック選択は Maya の奥行きと選択設定に従います。検証した通常のオブジェクト選択では、
+手前のメッシュと重なる線をクリックするとメッシュが選ばれ、遮蔽物のない線では Cube が選ばれます。
 
 標準版の `shapeAxisSwap`（`sasw`、bool、既定 `False`）は `shape2ndAxis` の直後にあります。
 ON は原型の基準座標を `(1st, 2nd, 3rd) → (2nd, 1st, -3rd)` に対応させます。

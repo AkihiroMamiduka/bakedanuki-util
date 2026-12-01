@@ -44,18 +44,16 @@ public:
         MNodeCacheSetupInfo& cacheSetupInfo,
         MObjectArray& monitoredAttributes
     ) const override;
-#ifdef BD_CUBE_RESEARCH_SHAPE_MATRIX
     void configCache(const MEvaluationNode& evalNode, MCacheSchema& schema) const override;
-#endif
     bool excludeAsLocator() const override;
     bool setInternalValue(const MPlug& plug, const MDataHandle& data) override;
     MStatus legalConnection(
         const MPlug& plug, const MPlug& otherPlug, bool asSrc, bool& isLegal
     ) const override;
-#ifdef BD_CUBE_RESEARCH_SHAPE_MATRIX
     MStatus connectionMade(const MPlug& plug, const MPlug& otherPlug, bool asSrc) override;
     MStatus connectionBroken(const MPlug& plug, const MPlug& otherPlug, bool asSrc) override;
-#endif
+    bool needsDrawOnTopUpdate(std::uint64_t revision) const;
+    void readDrawOnTop(bool& value, std::uint64_t& revision) const;
     Geometry geometry() const;
     std::uint64_t geometryRevision() const;
 #if defined(BD_CUBE_RESEARCH_SHAPE_MATRIX) && (defined(BD_CUBE_DRAW_OVERRIDE) || defined(BD_CUBE_SUBSCENE_MATRIX))
@@ -92,6 +90,7 @@ private:
 #endif
 
     static bdUtilNodes::fixedCube::ShapeAttributes shapeAttributes_;
+    void dirtyDrawOnTop();
     void dirtyGeometry();
     bool updateBaseGeometry(std::uint64_t revision) const;
 #ifdef BD_CUBE_RESEARCH_SHAPE_MATRIX
@@ -100,6 +99,8 @@ private:
 #endif
 
     std::atomic<std::uint64_t> geometryRevision_{1};
+    std::atomic<std::uint64_t> drawOnTopRevision_{0};
+    std::atomic<bool> drawOnTopConnected_{false};
     mutable std::mutex geometryMutex_;
     mutable Geometry geometry_;
 #ifdef BD_CUBE_RESEARCH_SHAPE_MATRIX

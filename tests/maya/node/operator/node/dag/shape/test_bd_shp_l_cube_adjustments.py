@@ -281,8 +281,8 @@ def test_adjustment_schema_contract(node_type):
 
 
 @pytest.mark.parametrize("node_type", NODE_TYPES)
-def test_nine_channel_groups_and_locked_separators(node_type):
-    """9区画の順序と、値を持たない区切りの表示・保存制約を確認する。"""
+def test_channel_groups_and_locked_separators(node_type):
+    """10区画の順序と、値を持たない区切りの表示・保存制約を確認する。"""
     _, shape = _create(node_type)
     ordered = ["_", "shape1stAxis", "shape2ndAxis", "shapeAxisSwap", "__"]
     ordered += [
@@ -295,20 +295,22 @@ def test_nine_channel_groups_and_locked_separators(node_type):
         ordered += [parent, *(child for _, child in children)]
     ordered += [
         "____",
+        "shapeDrawOnTop",
+        "_____",
         "shapeWide",
         "shapeWideWidth",
-        "_____",
-        *(name for name, *_ in PART_SPECS),
         "______",
+        *(name for name, *_ in PART_SPECS),
+        "_______",
         "shapeFin",
         "shapeFinType",
         "shapeFinHeight",
         "shapeFinWidthScale",
-        "_______",
-        "shapeGuideLine",
         "________",
-        "shapeOffsetLine",
+        "shapeGuideLine",
         "_________",
+        "shapeOffsetLine",
+        "__________",
         "shapeRootSize",
     ]
     for name, *_ in TRIPLES:
@@ -319,8 +321,8 @@ def test_nine_channel_groups_and_locked_separators(node_type):
         for name in cmds.listAttr(shape, channelBox=True)
         if name in set(ordered)
     ] == ordered
-    assert not cmds.attributeQuery("__________", node=shape, exists=True)
-    for index in range(1, 10):
+    assert not cmds.attributeQuery("___________", node=shape, exists=True)
+    for index in range(1, 11):
         name = "_" * index
         plug = f"{shape}.{name}"
         assert cmds.attributeQuery(name, node=shape, shortName=True) == name
@@ -336,6 +338,47 @@ def test_nine_channel_groups_and_locked_separators(node_type):
         assert not cmds.attributeQuery(name, node=shape, storable=True)
         with pytest.raises(RuntimeError):
             cmds.setAttr(plug, 1)
+
+
+@pytest.mark.parametrize("node_type", NODE_TYPES)
+def test_draw_on_top_is_an_animatable_display_setting(node_type, tmp_path):
+    """独立した表示属性のキー・接続・保存復元と境界を確認する。"""
+    _, shape = _create(node_type)
+    plug = f"{shape}.shapeDrawOnTop"
+    assert (
+        cmds.attributeQuery("shapeDrawOnTop", node=shape, shortName=True)
+        == "sdot"
+    )
+    assert cmds.getAttr(plug, type=True) == "bool"
+    assert not cmds.getAttr(plug)
+    assert cmds.getAttr(plug, channelBox=True)
+    assert not cmds.getAttr(plug, keyable=True)
+    for flag in ("readable", "writable", "connectable", "storable"):
+        assert cmds.attributeQuery("sdot", node=shape, **{flag: True})
+    cmds.setAttr(shape + ".shapeFin", True)
+    original_bounds = _bounds(shape)
+    cmds.setAttr(shape + ".sdot", True)
+    assert cmds.getAttr(plug)
+    assert _bounds(shape) == original_bounds
+    cmds.undo()
+    assert not cmds.getAttr(plug)
+    cmds.redo()
+    assert cmds.getAttr(plug)
+    for frame, value in ((1, 0), (5, 1)):
+        assert (
+            cmds.setKeyframe(shape, attribute="sdot", time=frame, value=value)
+            == 1
+        )
+    _, driven = _create(node_type)
+    cmds.connectAttr(plug, driven + ".sdot")
+    cmds.file(rename=str(tmp_path / "draw_on_top.ma"))
+    path = cmds.file(save=True, type="mayaAscii")
+    cmds.file(path, open=True, force=True)
+    for frame, expected in ((5, True), (1, False), (5, True)):
+        cmds.currentTime(frame)
+        assert cmds.getAttr(plug) == expected
+        assert cmds.getAttr(driven + ".sdot") == expected
+        assert _bounds(shape) == original_bounds
 
 
 @pytest.mark.parametrize("node_type", NODE_TYPES)

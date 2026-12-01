@@ -109,6 +109,7 @@ void BdShpLDeformableCubeNode::copyInternalData(MPxNode* source) {
     // 複製先の datablock から、Maya が複製した基準形状と行列を読み直す。
     geometryRevision_.fetch_add(1, std::memory_order_release);
     matrixRevision_.fetch_add(1, std::memory_order_release);
+    drawOrderRevision_.fetch_add(1, std::memory_order_release);
 }
 
 bool BdShpLDeformableCubeNode::isBounded() const {
@@ -201,6 +202,11 @@ bool BdShpLDeformableCubeNode::setInternalValue(const MPlug& plug, const MDataHa
         MHWRender::MRenderer::setGeometryDrawDirty(thisMObject(), false);
         return false;
     }
+    if (attribute == attributes_.drawOnTop) {
+        // 接続値は描画ごとに評価する。描画側の読み取りで新しい描画を要求しない。
+        if (!plug.isDestination()) dirtyDrawOrder();
+        return false;
+    }
     return MPxLocatorNode::setInternalValue(plug, data);
 }
 
@@ -218,6 +224,8 @@ MStatus BdShpLDeformableCubeNode::connectionMade(const MPlug& plug, const MPlug&
     if (!asSrc && plug.attribute() == matrixAttribute_) {
         matrixConnected_.store(true, std::memory_order_release);
         dirtyMatrix();
+    } else if (!asSrc && plug.attribute() == attributes_.drawOnTop) {
+        dirtyDrawOrder();
     }
     return MPxLocatorNode::connectionMade(plug, otherPlug, asSrc);
 }
@@ -226,6 +234,8 @@ MStatus BdShpLDeformableCubeNode::connectionBroken(const MPlug& plug, const MPlu
     if (!asSrc && plug.attribute() == matrixAttribute_) {
         matrixConnected_.store(false, std::memory_order_release);
         dirtyMatrix();
+    } else if (!asSrc && plug.attribute() == attributes_.drawOnTop) {
+        dirtyDrawOrder();
     }
     return MPxLocatorNode::connectionBroken(plug, otherPlug, asSrc);
 }
@@ -247,6 +257,30 @@ void BdShpLDeformableCubeNode::configCache(const MEvaluationNode& evalNode, MCac
         const auto status = schema.add(matrixAttribute_);
         if (!status) status.perror("Could not cache shapeDeformMatrix");
     }
+    if (!attributes_.drawOnTop.isNull() && MPlug(thisMObject(), attributes_.drawOnTop).isDestination()) {
+        const auto status = schema.add(attributes_.drawOnTop);
+        if (!status) status.perror("Could not cache shapeDrawOnTop");
+    }
+}
+
+void BdShpLDeformableCubeNode::dirtyDrawOrder() {
+    drawOrderRevision_.fetch_add(1, std::memory_order_release);
+    MHWRender::MRenderer::setGeometryDrawDirty(thisMObject(), false);
+}
+
+bool BdShpLDeformableCubeNode::drawOnTop(std::uint64_t& cachedRevision, bool cachedValue) const {
+    const auto revision = drawOrderRevision_.load(std::memory_order_acquire);
+    if (cachedRevision == revision) return cachedValue;
+    if (attributes_.drawOnTop.isNull()) {
+        cachedRevision = revision;
+        return false;
+    }
+    const MPlug plug(thisMObject(), attributes_.drawOnTop);
+    MStatus status;
+    const bool value = plug.asBool(&status);
+    // 接続値は現在の評価コンテキストから取得し、未接続の設定だけを再利用する。
+    cachedRevision = status && !plug.isDestination() ? revision : 0;
+    return status && value;
 }
 
 std::uint64_t BdShpLDeformableCubeNode::geometryRevision() const {

@@ -125,11 +125,12 @@ struct ShapeAttributes {
     MObject limits[3][2];
     MObject guideLine;
     MObject offsetLine;
+    MObject drawOnTop;
 #ifdef BD_CUBE_RESEARCH_LEGACY_NAMES
     MObject separators[7];
 #else
     MObject axisSwap;
-    MObject separators[9];
+    MObject separators[10];
     MObject wide;
     MObject wideWidth;
     PartAttributes partAttributes;
@@ -184,6 +185,14 @@ struct ShapeAttributes {
 #ifndef BD_CUBE_RESEARCH_LEGACY_NAMES
         axisSwap = numeric.create("shapeAxisSwap", "sasw", MFnNumericData::kBoolean, false, &status);
         if (!status) return status;
+        drawOnTop = numeric.create("shapeDrawOnTop", "sdot", MFnNumericData::kBoolean, false, &status);
+        if (!status) return status;
+        status = numeric.setChannelBox(true);
+        if (!status) return status;
+        status = numeric.setInternal(true);
+        if (!status) return status;
+        status = numeric.setAffectsAppearance(true);
+        if (!status) return status;
 #endif
         guideLine = numeric.create("shapeGuideLine", "sgl", MFnNumericData::kBoolean, false, &status);
         if (!status) return status;
@@ -211,7 +220,7 @@ struct ShapeAttributes {
         status = adjustments.create();
         if (!status) return status;
         MFnEnumAttribute enumAttribute;
-        const char* separatorNames[] = {"_", "__", "___", "____", "_____", "______", "_______", "________", "_________"};
+        const char* separatorNames[] = {"_", "__", "___", "____", "_____", "______", "_______", "________", "_________", "__________"};
         for (unsigned int i = 0; i < sizeof(separators) / sizeof(separators[0]); ++i) {
             separators[i] = enumAttribute.create(separatorNames[i], separatorNames[i], 0, &status);
             if (!status) return status;
@@ -250,6 +259,11 @@ struct ShapeAttributes {
         status = addSeparator();
         if (!status) return status;
 #ifndef BD_CUBE_RESEARCH_LEGACY_NAMES
+        // 表示入力は接続とキー設定を許可し、静的形状の更新対象から独立させる。
+        status = MPxNode::addAttribute(drawOnTop);
+        if (!status) return status;
+        status = addSeparator();
+        if (!status) return status;
         for (const auto& attribute : {wide, wideWidth}) {
             status = addStaticAttribute(attribute);
             if (!status) return status;
