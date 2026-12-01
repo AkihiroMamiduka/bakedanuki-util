@@ -218,10 +218,14 @@ def _point_bounds(points, matrix=None):
 
 @pytest.mark.parametrize("node_type", NODE_TYPES)
 def test_adjustment_schema_contract(node_type):
-    """面倍率と TRS の型・親子関係・既定値・単位・静的属性制約を確認する。"""
+    """軸交換・面倍率・TRS の型、既定値、静的属性制約を確認する。"""
     _, shape = _create(node_type)
     specs = [
-        (name, short, "double", default) for name, short, default in SCALARS
+        ("shapeAxisSwap", "sasw", "bool", False),
+        *(
+            (name, short, "double", default)
+            for name, short, default in SCALARS
+        ),
     ]
     specs += [
         (name, short, "double", 1.0) for _, _, _, name, short in FACE_CHILDREN
@@ -245,8 +249,9 @@ def test_adjustment_schema_contract(node_type):
         assert cmds.getAttr(plug, type=True) == kind
         assert cmds.getAttr(plug) == pytest.approx(default)
         assert cmds.getAttr(f"{shape}.{short}") == pytest.approx(default)
-        assert not cmds.attributeQuery(name, node=shape, minExists=True)
-        assert not cmds.attributeQuery(name, node=shape, maxExists=True)
+        if kind != "bool":
+            assert not cmds.attributeQuery(name, node=shape, minExists=True)
+            assert not cmds.attributeQuery(name, node=shape, maxExists=True)
     for name, short, children, default in parents:
         assert cmds.attributeQuery(name, node=shape, shortName=True) == short
         assert cmds.attributeQuery(
@@ -263,7 +268,7 @@ def test_adjustment_schema_contract(node_type):
             assert cmds.attributeQuery(child, node=shape, listParent=True) == [
                 name
             ]
-    for name in ADJUSTMENT_ATTRIBUTES:
+    for name in ADJUSTMENT_ATTRIBUTES | {"shapeAxisSwap"}:
         if name.startswith("_"):
             continue
         plug = f"{shape}.{name}"
@@ -279,7 +284,7 @@ def test_adjustment_schema_contract(node_type):
 def test_nine_channel_groups_and_locked_separators(node_type):
     """9区画の順序と、値を持たない区切りの表示・保存制約を確認する。"""
     _, shape = _create(node_type)
-    ordered = ["_", "shape1stAxis", "shape2ndAxis", "__"]
+    ordered = ["_", "shape1stAxis", "shape2ndAxis", "shapeAxisSwap", "__"]
     ordered += [
         f"shapeBaseSpace{axis}Axis{side}"
         for axis in AXES
@@ -417,12 +422,94 @@ def test_cage_static_trs_deform_order_and_exact_bounds(node_type, limits):
         _cage_corners(limits, MIXED_FACES), STATIC_SETTINGS, (4, 1)
     )
     expected = _point_bounds(points, matrix)
-    for guide in (False, True, False):
+    for swap, guide in ((False, False), (True, True), (True, False)):
+        cmds.setAttr(shape + ".sasw", swap)
         cmds.setAttr(shape + ".sgl", guide)
         assert _bounds(shape) == pytest.approx(expected, abs=1e-6)
     assert list(_fn(shape).dagPath().inclusiveMatrix()) == pytest.approx(
         parent_matrix
     )
+
+
+@pytest.mark.parametrize("node_type", NODE_TYPES)
+def test_axis_swap_moves_attachments_before_static_and_deform_transforms(
+    node_type, tmp_path
+):
+    """非対称な面で Part と Fin だけが付け替わり、全体の変換順を保つ。"""
+    _, shape = _create(node_type)
+    limits = ((-1.5, 1.25), (-2, 0.75), (0.25, 1.25))
+    axes = (1, 4)
+    settings = {
+        "shapeAxisTranslate": (1.1, -0.55, 0.21),
+        "shapeAxisScale": (1.2, 1.5, 0.82),
+        "shapeTranslate": (0.2, 0.3, 0.4),
+        "shapeRootSize": 1.1,
+    }
+    _set_limits(shape, limits)
+    _set_static(shape, settings)
+    _set_static(
+        shape,
+        dict(
+            s1a=axes[0],
+            s2a=axes[1],
+            spt=True,
+            spsh=6,
+            spo=0.5,
+            sfn=True,
+            sfnh=0.6,
+            sgl=True,
+            sol=True,
+        ),
+    )
+    matrix = DEFORM if node_type == NODE_TYPES[1] else None
+    if matrix is not None:
+        cmds.setAttr(shape + ".sdm", *matrix, type="matrix")
+
+    for swap, part_limits, fin_points in (
+        (
+            False,
+            ((1.7, 1.8), (-0.675, -0.575), (0.7, 0.8)),
+            (
+                (-1.5, 0.75, 0.75),
+                (-1.5, 1.35, 0.75),
+                (1.25, 1.35, 0.75),
+                (1.25, 0.75, 0.75),
+            ),
+        ),
+        (
+            True,
+            ((-0.175, -0.075), (1.2, 1.3), (0.7, 0.8)),
+            (
+                (1.25, -2, 0.75),
+                (1.85, -2, 0.75),
+                (1.85, 0.75, 0.75),
+                (1.25, 0.75, 0.75),
+            ),
+        ),
+    ):
+        if not swap:
+            assert cmds.getAttr(shape + ".shapeAxisSwap") is False
+        else:
+            cmds.setAttr(shape + ".sasw", True)
+        points = [*product(*limits), *product(*part_limits), *fin_points]
+        expected = _point_bounds(
+            [(0, 0, 0), *_static_points(points, settings, axes)], matrix
+        )
+        assert _bounds(shape) == pytest.approx(expected, abs=1e-8)
+        if not swap:
+            original = expected
+
+    assert expected != pytest.approx(original)
+    cmds.undo()
+    assert _bounds(shape) == pytest.approx(original, abs=1e-8)
+    cmds.redo()
+    assert _bounds(shape) == pytest.approx(expected, abs=1e-8)
+    scene = str(tmp_path / "axis_swap.ma")
+    cmds.file(rename=scene)
+    cmds.file(save=True, type="mayaAscii")
+    cmds.file(scene, open=True, force=True)
+    assert cmds.getAttr(shape + ".shapeAxisSwap") is True
+    assert _bounds(shape) == pytest.approx(expected, abs=1e-8)
 
 
 @pytest.mark.parametrize("node_type", NODE_TYPES)
@@ -495,6 +582,7 @@ def test_default_face_fin_receives_static_trs_before_deform(node_type, case):
 
 
 @pytest.mark.parametrize("node_type", NODE_TYPES)
+@pytest.mark.parametrize("swap", (False, True))
 @pytest.mark.parametrize(
     "limits,faces,kind,height,width,fin_points",
     (
@@ -553,10 +641,25 @@ def test_default_face_fin_receives_static_trs_before_deform(node_type, case):
     ),
 )
 def test_face_warp_fin_attachment_points(
-    node_type, limits, faces, kind, height, width, fin_points
+    node_type, swap, limits, faces, kind, height, width, fin_points
 ):
     """斜面・幅の外挿・反転・接線縮退を、手計算した Fin 端点で検証する。"""
     _, shape = _create(node_type)
+    if swap:
+        # 既知の端点と面設定を同じ向きへ写し、交換後の取り付け面を検証する。
+        limits = (limits[1], limits[0], (-limits[2][1], -limits[2][0]))
+        swapped_axes = (1, 0, 2)
+        flipped_sides = {"Plus": "Minus", "Minus": "Plus"}
+        faces = {
+            (
+                swapped_axes[normal],
+                flipped_sides[side] if normal == 2 else side,
+                swapped_axes[component],
+            ): scale
+            for (normal, side, component), scale in faces.items()
+        }
+        fin_points = [(y, x, -z) for x, y, z in fin_points]
+    cmds.setAttr(shape + ".sasw", swap)
     _set_limits(shape, limits)
     _set_faces(shape, faces)
     _set_static(shape, STATIC_SETTINGS)
@@ -612,7 +715,7 @@ def test_adjustments_reject_incoming_connections_and_keys(node_type):
     """親 compound と子属性の入力接続・直接キー・modifier接続を拒否する。"""
     _, shape = _create(node_type)
     _, source = _create(node_type)
-    for name in sorted(ADJUSTMENT_ATTRIBUTES):
+    for name in sorted(ADJUSTMENT_ATTRIBUTES | {"shapeAxisSwap"}):
         if name.startswith("_"):
             continue
         plug = f"{shape}.{name}"
@@ -622,6 +725,7 @@ def test_adjustments_reject_incoming_connections_and_keys(node_type):
         assert cmds.setKeyframe(shape, attribute=name, time=1) == 0
         assert not cmds.listConnections(plug, source=True, destination=False)
     for name in (
+        "shapeAxisSwap",
         "shapeBaseSpace1stAxisPlusScale",
         "shapeBaseSpace1stAxisPlusScale2ndAxis",
         "shapeAxisRotate",

@@ -148,6 +148,11 @@ def test_part_modes_and_zero_multipliers(node_type):
     assert _bounds(shape) == body
     _set_settings(shape, sptp=0, sps=0)
     assert _bounds(shape) == body
+    _set_settings(shape, sasw=True, sps=2, sptp=1, sppss=1)
+    swapped_primary = _bounds(shape)
+    assert swapped_primary == pytest.approx((-0.5, -0.5, -0.5, 0.5, 1.1, 0.5))
+    _set_settings(shape, sptp=2, sppss=0)
+    assert _bounds(shape) == swapped_primary
 
 
 def test_part_uses_the_same_static_and_deform_transforms_as_the_body():

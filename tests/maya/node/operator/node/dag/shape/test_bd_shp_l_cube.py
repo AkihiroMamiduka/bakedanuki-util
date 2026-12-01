@@ -51,6 +51,8 @@ RESEARCH_PLUGIN = bool(
     os.environ.get("BD_FIXED_CUBE_PLUGIN_PATH")
     and Path(os.environ["BD_FIXED_CUBE_PLUGIN_PATH"]).stem != "bdUtilNodes"
 )
+if not RESEARCH_PLUGIN:
+    ATTRIBUTE_SPECS += (("shapeAxisSwap", "sasw", "bool", False),)
 CUBE_TYPE = "bdShpL_Cube" if RESEARCH_PLUGIN else "bdCtrlShpL_Cube"
 RESEARCH_SHAPE_MATRIX = bool(
     os.environ.get("BD_FIXED_CUBE_PLUGIN_PATH")

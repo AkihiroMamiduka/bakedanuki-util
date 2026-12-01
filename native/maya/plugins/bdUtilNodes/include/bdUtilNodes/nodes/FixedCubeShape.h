@@ -128,6 +128,7 @@ struct ShapeAttributes {
 #ifdef BD_CUBE_RESEARCH_LEGACY_NAMES
     MObject separators[7];
 #else
+    MObject axisSwap;
     MObject separators[9];
     MObject wide;
     MObject wideWidth;
@@ -180,6 +181,10 @@ struct ShapeAttributes {
         }
 
         MFnNumericAttribute numeric;
+#ifndef BD_CUBE_RESEARCH_LEGACY_NAMES
+        axisSwap = numeric.create("shapeAxisSwap", "sasw", MFnNumericData::kBoolean, false, &status);
+        if (!status) return status;
+#endif
         guideLine = numeric.create("shapeGuideLine", "sgl", MFnNumericData::kBoolean, false, &status);
         if (!status) return status;
         offsetLine = numeric.create("shapeOffsetLine", "sol", MFnNumericData::kBoolean, false, &status);
@@ -228,6 +233,10 @@ struct ShapeAttributes {
         if (!status) return status;
         status = addAxisAttributes();
         if (!status) return status;
+#ifndef BD_CUBE_RESEARCH_LEGACY_NAMES
+        status = addStaticAttribute(axisSwap);
+        if (!status) return status;
+#endif
         status = addSeparator();
         if (!status) return status;
         status = addLimitAttributes();
@@ -302,7 +311,7 @@ struct ShapeAttributes {
             attribute == limits[2][1] || attribute == limits[2][0] || attribute == guideLine ||
             attribute == offsetLine || adjustments.contains(attribute);
 #if !defined(BD_CUBE_RESEARCH_LEGACY_NAMES) && !defined(BD_CUBE_RESEARCH_FIN)
-        return bodyAttribute || attribute == fin || finAttributes.contains(attribute) ||
+        return bodyAttribute || attribute == axisSwap || attribute == fin || finAttributes.contains(attribute) ||
             attribute == wide || attribute == wideWidth || partAttributes.contains(attribute);
 #elif !defined(BD_CUBE_RESEARCH_FIN)
         return bodyAttribute || attribute == fin || finAttributes.contains(attribute);
@@ -364,15 +373,24 @@ struct ShapeAttributes {
         writeWarpedFinPositions(positions + bodyVertexCount, fin, warp, endpoints);
         for (unsigned int i = bodyVertexCount; i < vertexCount; ++i) positions[i] = transform.point(positions[i]);
 #elif !defined(BD_CUBE_RESEARCH_FIXED_BASE)
+        bool swapAxes = false;
+#ifndef BD_CUBE_RESEARCH_LEGACY_NAMES
+        if (!simple) {
+            MStatus status;
+            swapAxes = MPlug(object, axisSwap).asBool(&status);
+            if (!status) return false;
+        }
+#endif
         if (drawFin) {
             FinSettings settings;
             if (!finAttributes.read(object, settings)) return false;
             drawFin = settings.height != 0.0;
-            if (drawFin) writeWarpedFinPositions(finPositions, settings, warp, endpoints);
+            if (drawFin) writeWarpedFinPositions(finPositions, settings, warp, endpoints, swapAxes);
         }
 #ifndef BD_CUBE_RESEARCH_LEGACY_NAMES
         if (indexedLines && !simple && !readIndexedLines(
-            object, warp, endpoints, transform, drawGuideLine, drawFin ? finPositions : nullptr, *indexedLines)) {
+            object, warp, endpoints, transform, drawGuideLine, drawFin ? finPositions : nullptr, swapAxes,
+            *indexedLines)) {
             return false;
         }
 #endif
@@ -397,7 +415,7 @@ private:
 #ifndef BD_CUBE_RESEARCH_LEGACY_NAMES
     bool readIndexedLines(const MObject& object, const FaceWarp& warp, const double (&endpoints)[3][2],
         const AdjustmentTransform& transform, bool drawGuideLine, const MPoint* finPositions,
-        IndexedLines& lines) const {
+        bool swapAxes, IndexedLines& lines) const {
         MStatus status;
         const bool drawWide = MPlug(object, wide).asBool(&status);
         if (!status) return false;
@@ -424,7 +442,7 @@ private:
             bodyPositions[i] = warp.point(point);
         }
         lines = makeCubeLines(part ? &*part : nullptr, width, endpoints, warp.settings.faceScale,
-            bodyPositions, finPositions, drawGuideLine);
+            bodyPositions, finPositions, drawGuideLine, swapAxes);
         for (auto& point : lines.vertices) point = transform.point(point);
         return true;
     }

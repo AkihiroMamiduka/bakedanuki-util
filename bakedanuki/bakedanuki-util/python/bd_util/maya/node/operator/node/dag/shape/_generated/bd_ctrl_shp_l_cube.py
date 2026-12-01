@@ -375,6 +375,9 @@ class GeneratedBdCtrlShpLCube(Shape):
     shape2ndAxis = Shape2ndAxisEnumField(default_value=2)
     s2a = shape2ndAxis
 
+    shapeAxisSwap = BoolField(default_value=False)
+    sasw = shapeAxisSwap
+
     shapeBaseSpace1stAxisPlus = DoubleLinearField(default_value=0.5)
     sbsp1p = shapeBaseSpace1stAxisPlus
 

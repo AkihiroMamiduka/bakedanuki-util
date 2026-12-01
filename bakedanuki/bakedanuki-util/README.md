@@ -283,9 +283,9 @@ multi.input[3].set((5.0, 6.0, 7.0))
 
 | ノード | 形状調整 | `shapeDeformMatrix` |
 | --- | --- | --- |
-| `bdCtrlShpL_Cube` | 軸、面位置・面スケール、静的変換、Wide、Part、Fin、GuideLine、OffsetLine | — |
+| `bdCtrlShpL_Cube` | 軸・軸交換、面位置・面スケール、静的変換、Wide、Part、Fin、GuideLine、OffsetLine | — |
 | `bdCtrlShpL_SimpleCube` | 第1・第2軸と6面の位置 | — |
-| `bdCtrlShpL_DeformableCube` | 軸、面位置・面スケール、静的変換、Wide、Part、Fin、GuideLine、OffsetLine | 対応 |
+| `bdCtrlShpL_DeformableCube` | 軸・軸交換、面位置・面スケール、静的変換、Wide、Part、Fin、GuideLine、OffsetLine | 対応 |
 | `bdCtrlShpL_DeformableSimpleCube` | 第1・第2軸と6面の位置 | 対応 |
 
 第1・第2軸と6面の位置を指定する8属性は4種で共通です。Simple 版で設定した属性値を、対応する標準版の同名属性へそのまま設定できます。
@@ -324,7 +324,14 @@ cmds.select(ctrl)
 距離は負値・ゼロ・面の反転を許容し、自動的には補正しません。
 4種の形状調整属性は、Channel Box や NodeOperator で直接編集する静的な設定です。
 親属性・子属性ともに `keyable=False`、`connectable=False` です。
-標準版は Channel Box に軸指定、面位置、面スケール、Wide、Part、Fin、GuideLine、OffsetLine、全体変換をこの順に表示します。
+標準版は Channel Box に軸指定・軸交換、面位置、面スケール、Wide、Part、Fin、GuideLine、OffsetLine、全体変換をこの順に表示します。
+
+標準版の `shapeAxisSwap`（`sasw`、bool、既定 `False`）は `shape2ndAxis` の直後にあります。
+ON は原型の基準座標を `(1st, 2nd, 3rd) → (2nd, 1st, -3rd)` に対応させます。
+面位置と面スケール、および Axis 系 TRS は指定した軸に適用されるため、たとえば
+`shapeBaseSpace1stAxisPlus` は ON でも第1軸の Plus 面の位置を決めます。
+外周12辺は同じ位置を通り、Part と Fin は交換後の面へ移ります。ねじれた面では、
+交換後の角順で三角分割し、Wide の内枠と Part の接合に使います。
 
 標準版の面スケールは、`shapeBaseSpace1stAxisPlusScale` など各面に1個ずつある `double2` です。
 子の並びは、1st面が 2nd・3rd、2nd面が 1st・3rd、3rd面が 1st・2nd です。
@@ -374,10 +381,10 @@ Part を併用すると、Part に入る内枠の線を接合部で切り詰め�
 | --- | --- | --- | --- |
 | `shapePart` | `spt` | bool・`False` | Part を表示する |
 | `shapePartShape` | `spsh` | enum・`Arrow2D` | `bdControllerShape` と共通の11種類から選ぶ |
-| `shapePartType` | `sptp` | enum・`AtEnd` | `AtEnd` (0) と `AtApex` (2) は +1st 面、`AtEnds` (1) は6面に配置する |
+| `shapePartType` | `sptp` | enum・`AtEnd` | `AtEnd` (0) と `AtApex` (2) は代表面、`AtEnds` (1) は6面に配置する。代表面は `shapeAxisSwap` が OFF なら +1st、ON なら +2nd |
 | `shapePartOffset` | `spo` | doubleLinear・0 cm | 取り付け方向に沿って移動する |
 | `shapePartSize` | `sps` | double・1 | Part の長さ・幅・高さへ共通の倍率を掛ける |
-| `shapePartPrimarySizeScale` | `sppss` | double・1 | `AtEnds` で +1st 面の Part へ掛ける倍率 |
+| `shapePartPrimarySizeScale` | `sppss` | double・1 | `AtEnds` で代表面の Part へ掛ける倍率 |
 | `shapePartOtherSizeScale` | `sposs` | double・0.5 | `AtEnds` で残り5面の Part へ掛ける倍率 |
 | `shapePartLengthScale` | `spls` | double・1 | Part の長手方向の倍率 |
 | `shapePartWidthScale` | `spws` | double・1 | Part の局所幅の倍率 |
@@ -392,13 +399,13 @@ Part の種類と寸法は [bdControllerShape の小形状](../../native/maya/do
 
 | 属性 | 短縮名 | 型・既定値 | 効果 |
 | --- | --- | --- | --- |
-| `shapeFin` | `sfn` | bool・`False` | 第2軸の Plus 面に Fin を表示する |
-| `shapeFinType` | `sfnt` | enum・`Standard` (0) | `Standard` は両端を指定した高さだけ伸ばし、`Tapered` (1) は既定の向きで第1軸の Plus 側へ低くなる |
+| `shapeFin` | `sfn` | bool・`False` | `shapeAxisSwap` が OFF なら +2nd 面、ON なら +1st 面に Fin を表示する |
+| `shapeFinType` | `sfnt` | enum・`Standard` (0) | `Standard` は両端が張り出し、`Tapered` (1) は既定の幅倍率で幅方向の Plus 側へ低くなる |
 | `shapeFinHeight` | `sfnh` | doubleLinear・0.5 cm | 面からの張り出し量。負値で伸び方向が反転し、0で Fin を省略する |
-| `shapeFinWidthScale` | `sfnws` | double・1.0 | 本体の第1軸幅に対する倍率。負値で傾きが反転し、0では高さ方向の線になる |
+| `shapeFinWidthScale` | `sfnws` | double・1.0 | 本体の幅に対する倍率。幅方向は軸交換が OFF なら第1軸、ON なら第2軸。負値で傾きが反転し、0では高さ方向の線になる |
 
 Fin は第3軸の中央に置き、付け根と幅が面位置・面スケールに追従します。
-面スケールを使うと、Standard の高さは基準の第2軸方向、Tapered の高さは取り付け位置での面法線方向です。
+面スケールを使うと、Standard は取り付け面の軸方向、Tapered は取り付け位置での面法線方向へ伸びます。
 法線を決められない縮退面では、両方とも基準の高さ方向を使います。
 高さは組み立て時点の距離で、組み立てた Fin には本体と同じ全体変換を適用します。
 Fin とガイドは同時に表示できます。ガイドは本体の面中央まで伸び、シェイプの境界は Fin の先端まで含みます。

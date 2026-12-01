@@ -111,20 +111,22 @@ struct FaceWarp {
         }
         return result;
     }
-    MVector secondFaceNormal(const MPoint& source) const {
-        const MVector fallback(0, span.y < 0.0 ? -1.0 : 1.0, 0);
-        if (span.x == 0.0 || span.z == 0.0) return fallback;
-        auto along = derivative(source, 0), across = derivative(source, 2);
-        const auto depth = derivative(source, 1);
+    MVector faceNormal(const MPoint& source, unsigned int axis) const {
+        MVector fallback;
+        fallback[axis] = span[axis] < 0.0 ? -1.0 : 1.0;
+        const auto first = (axis + 1) % 3, second = (axis + 2) % 3;
+        if (span[first] == 0.0 || span[second] == 0.0) return fallback;
+        const auto along = derivative(source, first), across = derivative(source, second);
+        const auto depth = derivative(source, axis);
         const double a = std::hypot(along.x, along.y, along.z);
         const double b = std::hypot(across.x, across.y, across.z);
         const double d = std::hypot(depth.x, depth.y, depth.z);
         if (!std::isfinite(a) || !std::isfinite(b) || !std::isfinite(d) || a == 0.0 || b == 0.0 || d == 0.0) return fallback;
-        auto normal = (across / b) ^ (along / a);
+        auto normal = (along / a) ^ (across / b);
         const double length = std::hypot(normal.x, normal.y, normal.z);
         const double orientation = normal * (depth / d);
         if (!std::isfinite(length) || length < 1e-12 || std::abs(orientation) < 1e-12) return fallback;
-        normal *= (orientation < 0.0 ? -1.0 : 1.0) * (span.y < 0.0 ? -1.0 : 1.0) / length;
+        normal *= (orientation < 0.0 ? -1.0 : 1.0) * fallback[axis] / length;
         return normal;
     }
 };

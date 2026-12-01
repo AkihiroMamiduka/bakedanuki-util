@@ -132,14 +132,17 @@ def main():
             )
             self._camera(0, 0)
             defaults = dict(
+                sasw=False,
                 swd=True,
                 sww=0.2,
                 spt=False,
                 spsh=6,
+                spo=0,
                 spls=2,
                 spws=3,
                 sphs=12,
                 sfn=False,
+                sfnt=0,
                 sgl=False,
                 sol=False,
                 sbsp1p=0.5,
@@ -149,7 +152,9 @@ def main():
                 sbsp3p=0.5,
                 sbsp3m=0.5,
                 sbsp1ps2=1,
+                sbsp1ps3=1,
                 sbsp2ps1=1,
+                sbsp3ps1=1,
                 stx=0,
             )
             inner = (0.4, 0, 0.5)
@@ -169,6 +174,15 @@ def main():
             combined = dict(
                 spt=True, sfn=True, sgl=True, sol=True, stx=0.35, **warp
             )
+            twisted = dict(
+                sbsp1p=0.7,
+                sbsp2p=0.8,
+                sbsp3p=0.55,
+                sbsp1ps3=0.55,
+                sbsp3ps1=1.25,
+                **warp,
+            )
+            swapped_fin_tip = (0.85, -0.5, 0)
             cases = (
                 (
                     "off",
@@ -227,7 +241,70 @@ def main():
                 ),
                 ("restored", {}, oblique, (((0.5, 0.4, 0), True),), True),
                 ("combined", combined, oblique, (), False),
+                ("before_swap", twisted, oblique, (), True),
+                (
+                    "swap_twisted_wide",
+                    dict(twisted, sasw=True),
+                    oblique,
+                    (),
+                    True,
+                ),
+                (
+                    "swap_clipped_part",
+                    dict(sasw=True, spt=True),
+                    (146, 50),
+                    (
+                        ((0.4, 0.5, 0), False),
+                        ((0.4, 0.5, -0.31), True),
+                        ((0.6, 0.6, 0), True),
+                    ),
+                    False,
+                ),
+                (
+                    "swap_arrow3d",
+                    dict(
+                        sasw=True,
+                        swd=False,
+                        spt=True,
+                        spsh=1,
+                        spo=0.16,
+                        sphs=1.5,
+                    ),
+                    oblique,
+                    (),
+                    True,
+                ),
+                (
+                    "swap_tapered_fin",
+                    dict(sasw=True, swd=False, sfn=True, sfnt=1),
+                    oblique,
+                    ((swapped_fin_tip, True), ((-0.5, 0.85, 0), False)),
+                    True,
+                ),
+                (
+                    "swap_twisted_combined",
+                    dict(
+                        twisted,
+                        sasw=True,
+                        spt=True,
+                        sfn=True,
+                        sfnt=1,
+                        sgl=True,
+                        sol=True,
+                    ),
+                    oblique,
+                    (),
+                    False,
+                ),
+                ("swap_restored", twisted, oblique, (), True),
                 ("matrix", combined, oblique, (), False),
+                (
+                    "swap_matrix",
+                    dict(combined, **twisted, sasw=True),
+                    oblique,
+                    (),
+                    False,
+                ),
             )
             cases_result = self.result["wide_cases"] = []
             first_masks = {}
@@ -242,7 +319,7 @@ def main():
                 for shape in self.shapes:
                     for name, value in (defaults | settings).items():
                         self.cmds.setAttr(f"{shape}.{name}", value)
-                if label == "matrix":
+                if label in ("matrix", "swap_matrix"):
                     matrix = (
                         -1.1,
                         0.2,
@@ -280,7 +357,7 @@ def main():
                     row["controller_unmatched"] = self._compare(
                         masks[0], masks[1]
                     )
-                if label in ("off", "before_part"):
+                if label in ("off", "before_part", "before_swap"):
                     first_masks[label] = masks[1]
                 if label in ("zero", "restored"):
                     row["restored_exact"] = (
@@ -288,6 +365,15 @@ def main():
                         == first_masks[
                             "off" if label == "zero" else "before_part"
                         ]
+                    )
+                if label == "swap_twisted_wide":
+                    row["changed_wide_lines"] = (
+                        masks[1] != first_masks["before_swap"]
+                    )
+                    assert row["changed_wide_lines"], row
+                if label == "swap_restored":
+                    row["restored_exact"] = (
+                        masks[1] == first_masks["before_swap"]
                     )
                 cases_result.append(row)
                 base._write(self.output / "results.json", self.result)
@@ -308,6 +394,10 @@ def main():
                             i,
                             "hole",
                         )
+                if label == "swap_tapered_fin":
+                    for i in (1, 2):
+                        self._render("select_swapped_fin", i)
+                        assert self._pick(i, swapped_fin_tip), (label, i)
             self.result["status"] = "passed"
 
     base.CubeBenchmark = WideProbe

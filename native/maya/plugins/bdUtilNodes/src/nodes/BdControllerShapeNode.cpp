@@ -2927,8 +2927,9 @@ PartGeometry makeFixedCubeWideLines(ShapeSettings settings, const PartGeometry& 
 
 bdUtilNodes::fixedCube::IndexedLines bdUtilNodes::fixedCube::makeCubeLines(const PartSettings* part,
     double wideWidth, const double (&endpoints)[3][2], const std::array<double, 12>& faceScale,
-    const MPoint (&bodyPositions)[8], const MPoint* finPositions, bool guideLine) {
+    const MPoint (&bodyPositions)[8], const MPoint* finPositions, bool guideLine, bool swapAxes) {
     ShapeSettings settings;
+    settings.axisSwap = swapAxes;
     settings.baseSpaceFaceScale = faceScale;
     for (unsigned int axis = 0; axis < 3; ++axis) {
         settings.baseSpaceMinus[axis] = endpoints[axis][0];
@@ -2940,10 +2941,15 @@ bdUtilNodes::fixedCube::IndexedLines bdUtilNodes::fixedCube::makeCubeLines(const
         {1, 2, 6, 5}, {4, 7, 3, 0}, {3, 7, 6, 2},
         {4, 0, 1, 5}, {4, 5, 6, 7}, {1, 0, 3, 2},
     };
+    // 軸交換は原型の (x, y, z) を (y, x, -z) に対応させる。
+    // 外周の稜線は同じでも、ねじれた面の対角線は交換後の角順で決まる。
+    constexpr unsigned int swappedCorners[] = {4, 7, 6, 5, 0, 3, 2, 1};
+    const auto corner = [&](unsigned int index) -> const MPoint& {
+        return bodyPositions[swapAxes ? swappedCorners[index] : index];
+    };
     PartBuilder surface(true);
     for (const auto& face : faces) {
-        surface.quad(bodyPositions[face[0]], bodyPositions[face[1]],
-            bodyPositions[face[2]], bodyPositions[face[3]]);
+        surface.quad(corner(face[0]), corner(face[1]), corner(face[2]), corner(face[3]));
     }
     const auto wide = wideWidth > 1e-12 ? makeFixedCubeWideLines(settings, surface.geometry, wideWidth) : PartGeometry{};
     const auto heads = part ? makeFixedCubePartHeads(settings, *part, surface.geometry, bodyPositions) : OptionHeads{};
