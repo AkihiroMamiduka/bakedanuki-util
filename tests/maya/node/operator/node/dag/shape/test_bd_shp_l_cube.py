@@ -189,6 +189,7 @@ def test_identity_and_attributes():
         attributes.update(
             (
                 "shapeDrawOnTop",
+                "shapeDrawLineWidth",
                 "shapeWide",
                 "shapeWideWidth",
                 "________",

@@ -329,9 +329,14 @@ cmds.select(ctrl)
 表示設定の `shapeDrawOnTop`（`sdot`、bool、既定 `False`）を ON にすると、不透明なモデルの後ろにある
 Cube の線もビューポートの前面に表示します。Wide・Part・Fin・GuideLine・OffsetLine にも適用します。
 線の色は各パネルの Selection Highlighting とノードの drawOverride に従います。
-この属性は Channel Box で直接編集でき、外部からの接続と属性を明示したキー設定にも対応します。
 クリック選択は Maya の奥行きと選択設定に従います。検証した通常のオブジェクト選択では、
 手前のメッシュと重なる線をクリックするとメッシュが選ばれ、遮蔽物のない線では Cube が選ばれます。
+
+`shapeDrawLineWidth`（`sdlw`）は標準版の全描画線の幅を画面上のピクセル数で指定します。
+既定値と最小値は `1.0` で、`2.5` などの小数も指定できます。拡大表示や変形行列の適用後も
+同じピクセル幅で描き、形状の頂点とバウンディングボックスは線幅に依存しません。
+`shapeDrawOnTop` と `shapeDrawLineWidth` はともに Channel Box で直接編集でき、
+外部からの接続と属性を明示したキー設定にも対応します。
 
 標準版の `shapeAxisSwap`（`sasw`、bool、既定 `False`）は `shape2ndAxis` の直後にあります。
 ON は原型の基準座標を `(1st, 2nd, 3rd) → (2nd, 1st, -3rd)` に対応させます。

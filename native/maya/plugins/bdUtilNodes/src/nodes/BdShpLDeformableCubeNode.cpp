@@ -109,7 +109,7 @@ void BdShpLDeformableCubeNode::copyInternalData(MPxNode* source) {
     // 複製先の datablock から、Maya が複製した基準形状と行列を読み直す。
     geometryRevision_.fetch_add(1, std::memory_order_release);
     matrixRevision_.fetch_add(1, std::memory_order_release);
-    drawOrderRevision_.fetch_add(1, std::memory_order_release);
+    drawSettingsRevision_.fetch_add(1, std::memory_order_release);
 }
 
 bool BdShpLDeformableCubeNode::isBounded() const {
@@ -202,9 +202,9 @@ bool BdShpLDeformableCubeNode::setInternalValue(const MPlug& plug, const MDataHa
         MHWRender::MRenderer::setGeometryDrawDirty(thisMObject(), false);
         return false;
     }
-    if (attribute == attributes_.drawOnTop) {
+    if (attribute == attributes_.drawOnTop || attribute == attributes_.lineWidth) {
         // 接続値は描画ごとに評価する。描画側の読み取りで新しい描画を要求しない。
-        if (!plug.isDestination()) dirtyDrawOrder();
+        if (!plug.isDestination()) dirtyDrawSettings();
         return false;
     }
     return MPxLocatorNode::setInternalValue(plug, data);
@@ -224,8 +224,8 @@ MStatus BdShpLDeformableCubeNode::connectionMade(const MPlug& plug, const MPlug&
     if (!asSrc && plug.attribute() == matrixAttribute_) {
         matrixConnected_.store(true, std::memory_order_release);
         dirtyMatrix();
-    } else if (!asSrc && plug.attribute() == attributes_.drawOnTop) {
-        dirtyDrawOrder();
+    } else if (!asSrc && (plug.attribute() == attributes_.drawOnTop || plug.attribute() == attributes_.lineWidth)) {
+        dirtyDrawSettings();
     }
     return MPxLocatorNode::connectionMade(plug, otherPlug, asSrc);
 }
@@ -234,8 +234,8 @@ MStatus BdShpLDeformableCubeNode::connectionBroken(const MPlug& plug, const MPlu
     if (!asSrc && plug.attribute() == matrixAttribute_) {
         matrixConnected_.store(false, std::memory_order_release);
         dirtyMatrix();
-    } else if (!asSrc && plug.attribute() == attributes_.drawOnTop) {
-        dirtyDrawOrder();
+    } else if (!asSrc && (plug.attribute() == attributes_.drawOnTop || plug.attribute() == attributes_.lineWidth)) {
+        dirtyDrawSettings();
     }
     return MPxLocatorNode::connectionBroken(plug, otherPlug, asSrc);
 }
@@ -261,26 +261,35 @@ void BdShpLDeformableCubeNode::configCache(const MEvaluationNode& evalNode, MCac
         const auto status = schema.add(attributes_.drawOnTop);
         if (!status) status.perror("Could not cache shapeDrawOnTop");
     }
+    if (!attributes_.lineWidth.isNull() && MPlug(thisMObject(), attributes_.lineWidth).isDestination()) {
+        const auto status = schema.add(attributes_.lineWidth);
+        if (!status) status.perror("Could not cache shapeDrawLineWidth");
+    }
 }
 
-void BdShpLDeformableCubeNode::dirtyDrawOrder() {
-    drawOrderRevision_.fetch_add(1, std::memory_order_release);
+void BdShpLDeformableCubeNode::dirtyDrawSettings() {
+    drawSettingsRevision_.fetch_add(1, std::memory_order_release);
     MHWRender::MRenderer::setGeometryDrawDirty(thisMObject(), false);
 }
 
-bool BdShpLDeformableCubeNode::drawOnTop(std::uint64_t& cachedRevision, bool cachedValue) const {
-    const auto revision = drawOrderRevision_.load(std::memory_order_acquire);
-    if (cachedRevision == revision) return cachedValue;
-    if (attributes_.drawOnTop.isNull()) {
-        cachedRevision = revision;
-        return false;
+void BdShpLDeformableCubeNode::updateDrawSettings(DrawSettingsCache& cache) const {
+    const auto revision = drawSettingsRevision_.load(std::memory_order_acquire);
+    const bool changed = revision != cache.revision;
+    // 手動設定と接続変更は revision で検出し、接続値だけを描画時のコンテキストで読み直す。
+    if ((changed || cache.readDrawOnTop) && !attributes_.drawOnTop.isNull()) {
+        MStatus status;
+        const MPlug plug(thisMObject(), attributes_.drawOnTop);
+        cache.values.drawOnTop = plug.asBool(&status) && status;
+        cache.readDrawOnTop = !status || plug.isDestination();
     }
-    const MPlug plug(thisMObject(), attributes_.drawOnTop);
-    MStatus status;
-    const bool value = plug.asBool(&status);
-    // 接続値は現在の評価コンテキストから取得し、未接続の設定だけを再利用する。
-    cachedRevision = status && !plug.isDestination() ? revision : 0;
-    return status && value;
+    if ((changed || cache.readLineWidth) && !attributes_.lineWidth.isNull()) {
+        MStatus status;
+        const MPlug plug(thisMObject(), attributes_.lineWidth);
+        const float width = plug.asFloat(&status);
+        cache.values.lineWidth = status ? bdUtilNodes::fixedCube::validLineWidth(width) : 1.0f;
+        cache.readLineWidth = !status || plug.isDestination();
+    }
+    cache.revision = revision;
 }
 
 std::uint64_t BdShpLDeformableCubeNode::geometryRevision() const {

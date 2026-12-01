@@ -478,6 +478,9 @@ class GeneratedBdCtrlShpLDeformableCube(Shape):
     shapeDrawOnTop = BoolField(default_value=False)
     sdot = shapeDrawOnTop
 
+    shapeDrawLineWidth = FloatField(default_value=1.0, min_value=1.0)
+    sdlw = shapeDrawLineWidth
+
     shapeWide = BoolField(default_value=False)
     swd = shapeWide
 

@@ -90,10 +90,13 @@ struct SharedResources {
     LineBuffers lines[2][2][2];
     std::map<std::vector<unsigned int>, std::weak_ptr<MIndexBuffer>> indexedBuffers;
     std::vector<ColorShader> shaders;
+    ColorShader lastThickShader;
+    float lastThickWidth = 1.0f;
 
     ~SharedResources() {
-        if (!shaders.empty() && matches(MRenderer::theRenderer(false))) {
+        if (manager && matches(MRenderer::theRenderer(false))) {
             for (const auto& entry : shaders) manager->releaseShader(entry.shader);
+            if (lastThickShader.shader) manager->releaseShader(lastThickShader.shader);
         }
     }
 
@@ -141,17 +144,30 @@ struct SharedResources {
         return buffer;
     }
 
-    MShaderInstance* shader(const MColor& color) {
-        for (const auto& entry : shaders) {
-            if (entry.color == color) return entry.shader;
+    MShaderInstance* shader(const MColor& color, float width) {
+        const bool thick = width > 1.0f;
+        if (thick) {
+            if (lastThickWidth == width && lastThickShader.color == color) return lastThickShader.shader;
+        } else {
+            for (const auto& entry : shaders) {
+                if (entry.color == color) return entry.shader;
+            }
         }
-        auto* result = manager->getStockShader(MShaderManager::k3dSolidShader);
+        auto* result = manager->getStockShader(thick ? MShaderManager::k3dThickLineShader : MShaderManager::k3dSolidShader);
         if (!result) return nullptr;
-        if (!result->setParameter("solidColor", &color.r)) {
+        const float widths[] = {width, width};
+        if (!result->setParameter("solidColor", &color.r) || (thick && !result->setParameter("lineWidth", widths))) {
             manager->releaseShader(result);
             return nullptr;
         }
-        shaders.push_back({color, result});
+        if (thick) {
+            // setShader はインスタンスを複製する。連続する個体で共有し、過去のアニメーション値は蓄積しない。
+            if (lastThickShader.shader) manager->releaseShader(lastThickShader.shader);
+            lastThickShader = {color, result};
+            lastThickWidth = width;
+        } else {
+            shaders.push_back({color, result});
+        }
         return result;
     }
 };
@@ -203,10 +219,11 @@ struct DisplayValues {
 struct DrawState : DisplayValues {
     MDagPath path;
     MMatrix matrix;
-    bool drawOnTop = false;
+    cube::DrawSettings settings;
 
     bool operator==(const DrawState& other) const {
-        return drawOnTop == other.drawOnTop && path == other.path && matrix == other.matrix &&
+        return settings.lineWidth == other.settings.lineWidth && settings.drawOnTop == other.settings.drawOnTop &&
+            path == other.path && matrix == other.matrix &&
             DisplayValues::operator==(other);
     }
 };
@@ -226,11 +243,12 @@ public:
         Scope scope(Method::subSceneRequiresUpdate);
 #endif
         if (!node_) return false;
-        drawOnTop_ = node_->drawOnTop(drawOrderRevision_, drawOnTop_);
+        node_->updateDrawSettings(drawSettings_);
 #ifdef BD_CUBE_CACHE_DISPLAY_STATE
         matrixUpdate_ = MatrixUpdate::none;
         transientRevision_ = 0;
-        if (drawOnTop_ != current_.drawOnTop) {
+        if (drawSettings_.values.drawOnTop != current_.settings.drawOnTop ||
+            drawSettings_.values.lineWidth != current_.settings.lineWidth) {
             readFullState(frame, nullptr, nullptr, graphRevision());
             return true;
         }
@@ -373,7 +391,7 @@ public:
 
         auto* item = container.find(itemName());
         const bool created = item == nullptr;
-        if (created) item = createItem(container, drawOnTop_);
+        if (created) item = createItem(container, drawSettings_.values.drawOnTop);
         if (!item) return;
 
 #ifdef BD_CUBE_CACHE_DISPLAY_STATE
@@ -417,11 +435,11 @@ public:
             item->enable(false);
             ready_ = false;
         };
-        if (reinitialize || pending_.color != current_.color) {
+        if (reinitialize || pending_.color != current_.color || pending_.settings.lineWidth != current_.settings.lineWidth) {
 #ifdef BD_CUBE_PROFILE
             Scope shaderScope(Method::subSceneUpdateShader);
 #endif
-            auto* shader = resources_->shader(pending_.color);
+            auto* shader = resources_->shader(pending_.color, pending_.settings.lineWidth);
             if (!shader || !item->setShader(shader)) {
                 fail();
                 return;
@@ -439,9 +457,9 @@ public:
             geometry_ = geometry;
             geometryReady_ = true;
         }
-        const bool orderChanged = pending_.drawOnTop != current_.drawOnTop;
-        if ((reinitialize || orderChanged) && item->isDrawLast() != pending_.drawOnTop) {
-            item->setDrawLast(pending_.drawOnTop);
+        const bool orderChanged = pending_.settings.drawOnTop != current_.settings.drawOnTop;
+        if ((reinitialize || orderChanged) && item->isDrawLast() != pending_.settings.drawOnTop) {
+            item->setDrawLast(pending_.settings.drawOnTop);
         }
         // SubScene では setDrawLast だけで遮蔽が切り替わらないため、既存バッファを再関連付けする。
         if ((reinitialize || geometryChanged || orderChanged) &&
@@ -624,7 +642,7 @@ private:
         Scope scope(Method::subSceneReadState);
 #endif
         DrawState state;
-        state.drawOnTop = drawOnTop_;
+        state.settings = drawSettings_.values;
         MStatus status;
         if (knownPath) {
             state.path = *knownPath;
@@ -696,8 +714,7 @@ private:
     BdShpLDeformableCubeNode::Geometry geometry_{};
     DrawState current_;
     mutable DrawState pending_;
-    mutable std::uint64_t drawOrderRevision_ = 0;
-    mutable bool drawOnTop_ = false;
+    mutable BdShpLDeformableCubeNode::DrawSettingsCache drawSettings_;
     mutable BdShpLDeformableCubeNode::DrawMatrixCache drawMatrixCache_;
 #ifdef BD_CUBE_CACHE_DISPLAY_STATE
     mutable display::DisplayCache<DisplayValues> displayCache_;

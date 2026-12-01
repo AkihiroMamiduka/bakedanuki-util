@@ -138,6 +138,7 @@ struct CubeShader {
     MHWRender::DrawAPI api = MHWRender::kNone;
     MSharedPtr<PanelColors> colors;
     bool baseHighlighting = false;
+    float lineWidth = 1.0f;
 
     ~CubeShader() {
         auto* current = MHWRender::MRenderer::theRenderer(false);
@@ -149,22 +150,32 @@ struct CubeShader {
 };
 
 // shaderをDLL終了時のstatic破棄へ残さず、unload時に明示解放する。
-std::vector<std::shared_ptr<CubeShader>>* shaderCache = nullptr;
+struct CubeShaderCache {
+    std::vector<std::shared_ptr<CubeShader>> thin;
+    std::vector<std::shared_ptr<CubeShader>> thick;
+    std::size_t nextThick = 0;
+};
+CubeShaderCache* shaderCache = nullptr;
 
-std::shared_ptr<CubeShader> cubeShader(const MColor& color, const MColor& alternate, bool baseHighlighting) {
+std::shared_ptr<CubeShader> cubeShader(
+    const MColor& color, const MColor& alternate, bool baseHighlighting, float lineWidth
+) {
     auto* renderer = MHWRender::MRenderer::theRenderer();
     const auto* manager = renderer ? renderer->getShaderManager() : nullptr;
     if (!manager) return nullptr;
-    if (!shaderCache) shaderCache = new std::vector<std::shared_ptr<CubeShader>>;
-    auto& shaders = *shaderCache;
+    if (!shaderCache) shaderCache = new CubeShaderCache;
+    const bool thick = lineWidth > 1.0f;
+    auto& shaders = thick ? shaderCache->thick : shaderCache->thin;
     for (const auto& value : shaders) {
         if (value->renderer == renderer && value->manager == manager &&
             value->api == renderer->drawAPI() && value->colors->base == color &&
-            value->colors->alternate == alternate && value->baseHighlighting == baseHighlighting) {
+            value->colors->alternate == alternate && value->baseHighlighting == baseHighlighting &&
+            value->lineWidth == lineWidth) {
             return value;
         }
     }
-    const auto type = MHWRender::MShaderManager::k3dSolidShader;
+    const auto type = thick ? MHWRender::MShaderManager::k3dThickLineShader
+                            : MHWRender::MShaderManager::k3dSolidShader;
     MHWRender::MShaderInstance* shader = nullptr;
     if (color == alternate) {
 #ifdef BD_CUBE_DRAW_PROFILE
@@ -178,7 +189,9 @@ std::shared_ptr<CubeShader> cubeShader(const MColor& color, const MColor& altern
         shader = manager->getStockShader(type, usePanelColor<false, false>, usePanelColor<false, true>);
     }
     if (!shader) return nullptr;
-    if (!shader->setParameter("solidColor", &color.r)) {
+    const float width[2] = {lineWidth, lineWidth};
+    if (!shader->setParameter("solidColor", &color.r) ||
+        (thick && !shader->setParameter("lineWidth", width))) {
         manager->releaseShader(shader);
         return nullptr;
     }
@@ -189,7 +202,15 @@ std::shared_ptr<CubeShader> cubeShader(const MColor& color, const MColor& altern
     value->api = renderer->drawAPI();
     value->colors = MSharedPtr<PanelColors>::make(color, alternate);
     value->baseHighlighting = baseHighlighting;
-    shaders.push_back(value);
+    value->lineWidth = lineWidth;
+    // 太線のアニメーションで過去の全幅を保持しない。割当済みの項目は VP2 が所有する。
+    constexpr std::size_t maxThickShaders = 64;
+    if (thick && shaders.size() == maxThickShaders) {
+        shaders[shaderCache->nextThick] = value;
+        shaderCache->nextThick = (shaderCache->nextThick + 1) % maxThickShaders;
+    } else {
+        shaders.push_back(value);
+    }
     return value;
 }
 
@@ -221,14 +242,14 @@ public:
 #endif
         return pendingBuffers_.load(std::memory_order_relaxed) != 0 ||
             (node_ && (node_->geometryRevision() != geometryRevision_.load(std::memory_order_acquire) ||
-                node_->needsDrawOnTopUpdate(appliedDrawOnTopRevision_.load(std::memory_order_acquire))));
+                node_->needsDrawSettingsUpdate(appliedDrawSettingsRevision_.load(std::memory_order_acquire))));
     }
     bool requiresUpdateRenderItems(const MDagPath&) const override {
 #ifdef BD_CUBE_PROFILE
         cubeResearch::profiling::Scope scope(cubeResearch::profiling::Method::requiresRenderItems);
 #endif
         return node_ && (node_->geometryRevision() != renderItemsRevision_.load(std::memory_order_acquire) ||
-            node_->needsDrawOnTopUpdate(appliedDrawOnTopRevision_.load(std::memory_order_acquire)) ||
+            node_->needsDrawSettingsUpdate(appliedDrawSettingsRevision_.load(std::memory_order_acquire)) ||
             (watchingPanels_.load(std::memory_order_relaxed) &&
              appliedMode_.load(std::memory_order_relaxed) != panelMode.load(std::memory_order_relaxed)));
     }
@@ -240,7 +261,7 @@ public:
         cubeResearch::profiling::Scope scope(cubeResearch::profiling::Method::updateDG);
 #endif
         if (!node_) return;
-        node_->readDrawOnTop(drawOnTop_, drawOnTopRevision_);
+        node_->readDrawSettings(drawSettings_, drawSettingsRevision_);
         if (node_->geometryRevision() == geometryRevision_.load(std::memory_order_relaxed)) return;
         const auto geometry = node_->geometry();
         const bool topologyChanged = !bdUtilNodes::fixedCube::sameDrawTopology(geometry, geometry_);
@@ -289,8 +310,8 @@ public:
         const auto bounds = bdUtilNodes::fixedCube::transformedBounds(geometry_, MMatrix::identity);
         auto* item = ensureItem(list, false);
         if (!item) return;
-        if (item->isDrawLast() != drawOnTop_) item->setDrawLast(drawOnTop_);
-        appliedDrawOnTopRevision_.store(drawOnTopRevision_, std::memory_order_release);
+        if (item->isDrawLast() != drawSettings_.drawOnTop) item->setDrawLast(drawSettings_.drawOnTop);
+        appliedDrawSettingsRevision_.store(drawSettingsRevision_, std::memory_order_release);
         if (item->setBoundingBox(bounds)) {
             renderItemsRevision_.store(geometry_.revision, std::memory_order_release);
         }
@@ -321,7 +342,7 @@ public:
         if (mode == HighlightMode::mixed && usesSelectionColor) {
             if (!highlight) highlight = ensureItem(list, true);
             if (highlight) {
-                if (highlight->isDrawLast() != drawOnTop_) highlight->setDrawLast(drawOnTop_);
+                if (highlight->isDrawLast() != drawSettings_.drawOnTop) highlight->setDrawLast(drawSettings_.drawOnTop);
                 highlight->setBoundingBox(bounds);
                 highlight->setHideOnPlayback(hideOnPlayback);
                 setItemColor(highlight, active, active, false);
@@ -377,7 +398,7 @@ private:
     }
 
     void setItemColor(MHWRender::MRenderItem* item, const MColor& color, const MColor& alternate, bool baseHighlighting) {
-        auto shader = cubeShader(color, alternate, baseHighlighting);
+        auto shader = cubeShader(color, alternate, baseHighlighting, drawSettings_.lineWidth);
         if (!shader) {
             item->enable(false);
             return;
@@ -485,9 +506,9 @@ private:
     BdShpLCubeNode::Geometry geometry_;
     std::atomic<std::uint64_t> geometryRevision_{0};
     std::atomic<std::uint64_t> renderItemsRevision_{0};
-    bool drawOnTop_ = false;
-    std::uint64_t drawOnTopRevision_ = 0;
-    std::atomic<std::uint64_t> appliedDrawOnTopRevision_{0};
+    bdUtilNodes::fixedCube::DrawSettings drawSettings_;
+    std::uint64_t drawSettingsRevision_ = 0;
+    std::atomic<std::uint64_t> appliedDrawSettingsRevision_{0};
     MHWRender::MRenderer* renderer_ = nullptr;
     const MHWRender::MShaderManager* manager_ = nullptr;
     MHWRender::DrawAPI api_ = MHWRender::kNone;

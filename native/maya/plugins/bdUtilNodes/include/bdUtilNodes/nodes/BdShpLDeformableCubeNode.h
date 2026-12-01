@@ -1,5 +1,6 @@
 #pragma once
 
+#include "bdUtilNodes/draw/CubeDrawSettings.h"
 #include "bdUtilNodes/draw/FixedCubeGeometry.h"
 
 #include <atomic>
@@ -28,6 +29,13 @@ struct ShapeAttributes;
 class BdShpLDeformableCubeNode : public MPxLocatorNode {
 public:
     using Geometry = bdUtilNodes::fixedCube::Geometry;
+
+    struct DrawSettingsCache {
+        bdUtilNodes::fixedCube::DrawSettings values;
+        std::uint64_t revision = 0;
+        bool readDrawOnTop = false;
+        bool readLineWidth = false;
+    };
 
     struct DrawMatrixCache {
         MMatrix matrix;
@@ -74,7 +82,7 @@ public:
 
     Geometry baseDrawGeometry() const;
     std::uint64_t geometryRevision() const;
-    bool drawOnTop(std::uint64_t& cachedRevision, bool cachedValue) const;
+    void updateDrawSettings(DrawSettingsCache& cache) const;
     std::uint64_t shapeMatrixRevision() const {
         return matrixRevision_.load(std::memory_order_acquire);
     }
@@ -139,11 +147,11 @@ private:
     static MObject shapeDeformMatrix;
 
     void dirtyMatrix();
-    void dirtyDrawOrder();
+    void dirtyDrawSettings();
     bool readShapeMatrix(MMatrix& deformMatrix) const;
 
     std::atomic<std::uint64_t> geometryRevision_{1};
-    std::atomic<std::uint64_t> drawOrderRevision_{1};
+    std::atomic<std::uint64_t> drawSettingsRevision_{1};
     std::atomic<std::uint64_t> matrixRevision_{1};
     std::atomic<bool> matrixConnected_{false};
     mutable std::mutex dataMutex_;

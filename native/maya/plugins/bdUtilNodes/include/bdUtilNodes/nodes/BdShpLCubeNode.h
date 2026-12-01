@@ -1,5 +1,6 @@
 #pragma once
 
+#include "bdUtilNodes/draw/CubeDrawSettings.h"
 #include "bdUtilNodes/draw/FixedCubeGeometry.h"
 
 #include <atomic>
@@ -52,8 +53,8 @@ public:
     ) const override;
     MStatus connectionMade(const MPlug& plug, const MPlug& otherPlug, bool asSrc) override;
     MStatus connectionBroken(const MPlug& plug, const MPlug& otherPlug, bool asSrc) override;
-    bool needsDrawOnTopUpdate(std::uint64_t revision) const;
-    void readDrawOnTop(bool& value, std::uint64_t& revision) const;
+    bool needsDrawSettingsUpdate(std::uint64_t revision) const;
+    void readDrawSettings(bdUtilNodes::fixedCube::DrawSettings& settings, std::uint64_t& revision) const;
     Geometry geometry() const;
     std::uint64_t geometryRevision() const;
 #if defined(BD_CUBE_RESEARCH_SHAPE_MATRIX) && (defined(BD_CUBE_DRAW_OVERRIDE) || defined(BD_CUBE_SUBSCENE_MATRIX))
@@ -90,7 +91,11 @@ private:
 #endif
 
     static bdUtilNodes::fixedCube::ShapeAttributes shapeAttributes_;
-    void dirtyDrawOnTop();
+    static constexpr unsigned kDrawOnTopInput = 1;
+    static constexpr unsigned kLineWidthInput = 2;
+    unsigned drawInput(const MObject& attribute) const;
+    void setDrawConnection(const MObject& attribute, bool connected);
+    void dirtyDrawSettings();
     void dirtyGeometry();
     bool updateBaseGeometry(std::uint64_t revision) const;
 #ifdef BD_CUBE_RESEARCH_SHAPE_MATRIX
@@ -99,8 +104,8 @@ private:
 #endif
 
     std::atomic<std::uint64_t> geometryRevision_{1};
-    std::atomic<std::uint64_t> drawOnTopRevision_{0};
-    std::atomic<bool> drawOnTopConnected_{false};
+    std::atomic<std::uint64_t> drawSettingsRevision_{0};
+    std::atomic<unsigned> connectedDrawInputs_{0};
     mutable std::mutex geometryMutex_;
     mutable Geometry geometry_;
 #ifdef BD_CUBE_RESEARCH_SHAPE_MATRIX

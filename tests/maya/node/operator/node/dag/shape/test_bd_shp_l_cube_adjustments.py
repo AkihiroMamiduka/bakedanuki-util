@@ -296,6 +296,7 @@ def test_channel_groups_and_locked_separators(node_type):
     ordered += [
         "____",
         "shapeDrawOnTop",
+        "shapeDrawLineWidth",
         "_____",
         "shapeWide",
         "shapeWideWidth",
@@ -341,43 +342,56 @@ def test_channel_groups_and_locked_separators(node_type):
 
 
 @pytest.mark.parametrize("node_type", NODE_TYPES)
-def test_draw_on_top_is_an_animatable_display_setting(node_type, tmp_path):
+@pytest.mark.parametrize(
+    "name, short, kind, default, edited",
+    [
+        ("shapeDrawOnTop", "sdot", "bool", False, True),
+        ("shapeDrawLineWidth", "sdlw", "float", 1.0, 2.5),
+    ],
+)
+def test_animatable_display_setting(
+    node_type, name, short, kind, default, edited, tmp_path
+):
     """独立した表示属性のキー・接続・保存復元と境界を確認する。"""
     _, shape = _create(node_type)
-    plug = f"{shape}.shapeDrawOnTop"
-    assert (
-        cmds.attributeQuery("shapeDrawOnTop", node=shape, shortName=True)
-        == "sdot"
-    )
-    assert cmds.getAttr(plug, type=True) == "bool"
-    assert not cmds.getAttr(plug)
+    plug = f"{shape}.{name}"
+    assert cmds.attributeQuery(name, node=shape, shortName=True) == short
+    assert cmds.getAttr(plug, type=True) == kind
+    assert cmds.getAttr(plug) == default
     assert cmds.getAttr(plug, channelBox=True)
     assert not cmds.getAttr(plug, keyable=True)
     for flag in ("readable", "writable", "connectable", "storable"):
-        assert cmds.attributeQuery("sdot", node=shape, **{flag: True})
+        assert cmds.attributeQuery(short, node=shape, **{flag: True})
+    if name == "shapeDrawLineWidth":
+        assert cmds.attributeQuery(short, node=shape, minimum=True) == [1.0]
+        assert not cmds.attributeQuery(short, node=shape, maxExists=True)
+        assert not cmds.attributeQuery(
+            "shapeLineWidth", node=shape, exists=True
+        )
     cmds.setAttr(shape + ".shapeFin", True)
     original_bounds = _bounds(shape)
-    cmds.setAttr(shape + ".sdot", True)
-    assert cmds.getAttr(plug)
+    cmds.setAttr(f"{shape}.{short}", edited)
+    assert cmds.getAttr(plug) == edited
     assert _bounds(shape) == original_bounds
     cmds.undo()
-    assert not cmds.getAttr(plug)
+    assert cmds.getAttr(plug) == default
     cmds.redo()
-    assert cmds.getAttr(plug)
-    for frame, value in ((1, 0), (5, 1)):
+    assert cmds.getAttr(plug) == edited
+    for frame, value in ((1, default), (5, edited)):
         assert (
-            cmds.setKeyframe(shape, attribute="sdot", time=frame, value=value)
+            cmds.setKeyframe(shape, attribute=short, time=frame, value=value)
             == 1
         )
     _, driven = _create(node_type)
-    cmds.connectAttr(plug, driven + ".sdot")
-    cmds.file(rename=str(tmp_path / "draw_on_top.ma"))
+    driven_plug = f"{driven}.{short}"
+    cmds.connectAttr(plug, driven_plug)
+    cmds.file(rename=str(tmp_path / f"{name}.ma"))
     path = cmds.file(save=True, type="mayaAscii")
     cmds.file(path, open=True, force=True)
-    for frame, expected in ((5, True), (1, False), (5, True)):
+    for frame, expected in ((5, edited), (1, default), (5, edited)):
         cmds.currentTime(frame)
         assert cmds.getAttr(plug) == expected
-        assert cmds.getAttr(driven + ".sdot") == expected
+        assert cmds.getAttr(driven_plug) == expected
         assert _bounds(shape) == original_bounds
 
 

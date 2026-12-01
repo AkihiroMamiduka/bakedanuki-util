@@ -126,6 +126,7 @@ struct ShapeAttributes {
     MObject guideLine;
     MObject offsetLine;
     MObject drawOnTop;
+    MObject lineWidth;
 #ifdef BD_CUBE_RESEARCH_LEGACY_NAMES
     MObject separators[7];
 #else
@@ -187,12 +188,20 @@ struct ShapeAttributes {
         if (!status) return status;
         drawOnTop = numeric.create("shapeDrawOnTop", "sdot", MFnNumericData::kBoolean, false, &status);
         if (!status) return status;
-        status = numeric.setChannelBox(true);
+        lineWidth = numeric.create("shapeDrawLineWidth", "sdlw", MFnNumericData::kFloat, 1.0f, &status);
         if (!status) return status;
-        status = numeric.setInternal(true);
+        status = numeric.setMin(1.0f);
         if (!status) return status;
-        status = numeric.setAffectsAppearance(true);
-        if (!status) return status;
+        for (const auto& attribute : {drawOnTop, lineWidth}) {
+            MFnNumericAttribute display(attribute, &status);
+            if (!status) return status;
+            status = display.setChannelBox(true);
+            if (!status) return status;
+            status = display.setInternal(true);
+            if (!status) return status;
+            status = display.setAffectsAppearance(true);
+            if (!status) return status;
+        }
 #endif
         guideLine = numeric.create("shapeGuideLine", "sgl", MFnNumericData::kBoolean, false, &status);
         if (!status) return status;
@@ -261,6 +270,8 @@ struct ShapeAttributes {
 #ifndef BD_CUBE_RESEARCH_LEGACY_NAMES
         // 表示入力は接続とキー設定を許可し、静的形状の更新対象から独立させる。
         status = MPxNode::addAttribute(drawOnTop);
+        if (!status) return status;
+        status = MPxNode::addAttribute(lineWidth);
         if (!status) return status;
         status = addSeparator();
         if (!status) return status;

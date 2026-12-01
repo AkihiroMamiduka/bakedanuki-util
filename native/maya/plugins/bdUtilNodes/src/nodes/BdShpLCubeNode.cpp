@@ -64,7 +64,7 @@ void BdShpLCubeNode::copyInternalData(MPxNode* source) {
     MPxLocatorNode::copyInternalData(source);
     // 複製された入力は、初期状態の形状キャッシュへ読み直す。
     geometryRevision_.fetch_add(1, std::memory_order_release);
-    if (!attributes_.drawOnTop.isNull()) drawOnTopRevision_.fetch_add(1, std::memory_order_release);
+    if (!attributes_.drawOnTop.isNull()) drawSettingsRevision_.fetch_add(1, std::memory_order_release);
 #ifdef BD_CUBE_RESEARCH_SHAPE_MATRIX
     // 複製時は Maya が入力値をコピーするため、行列を参照する状態だけ引き継ぐ。
     const auto* cube = static_cast<const BdShpLCubeNode*>(source);
@@ -103,9 +103,9 @@ MStatus BdShpLCubeNode::initialize() {
 
 bool BdShpLCubeNode::setInternalValue(const MPlug& plug, const MDataHandle& data) {
     const auto attribute = plug.attribute();
-    if (attribute == attributes_.drawOnTop) {
+    if (const auto input = drawInput(attribute)) {
         // 接続入力は描画ごとに読む。評価中の入力取得から次の描画更新を要求しない。
-        if (!drawOnTopConnected_.load(std::memory_order_relaxed)) dirtyDrawOnTop();
+        if (!(connectedDrawInputs_.load(std::memory_order_relaxed) & input)) dirtyDrawSettings();
         return false;
     }
 #ifdef BD_CUBE_RESEARCH_SHAPE_MATRIX
@@ -160,10 +160,7 @@ MStatus BdShpLCubeNode::connectionMade(const MPlug& plug, const MPlug& otherPlug
 #ifdef BD_CUBE_RESEARCH_SHAPE_MATRIX
     if (!asSrc && plug.attribute() == shapeTransformMatrix) setAnimationConnection(true);
 #endif
-    if (!asSrc && plug.attribute() == attributes_.drawOnTop) {
-        drawOnTopConnected_.store(true, std::memory_order_release);
-        dirtyDrawOnTop();
-    }
+    if (!asSrc) setDrawConnection(plug.attribute(), true);
     return MPxLocatorNode::connectionMade(plug, otherPlug, asSrc);
 }
 
@@ -171,32 +168,52 @@ MStatus BdShpLCubeNode::connectionBroken(const MPlug& plug, const MPlug& otherPl
 #ifdef BD_CUBE_RESEARCH_SHAPE_MATRIX
     if (!asSrc && plug.attribute() == shapeTransformMatrix) setAnimationConnection(false);
 #endif
-    if (!asSrc && plug.attribute() == attributes_.drawOnTop) {
-        drawOnTopConnected_.store(false, std::memory_order_release);
-        dirtyDrawOnTop();
-    }
+    if (!asSrc) setDrawConnection(plug.attribute(), false);
     return MPxLocatorNode::connectionBroken(plug, otherPlug, asSrc);
 }
 
-void BdShpLCubeNode::dirtyDrawOnTop() {
-    drawOnTopRevision_.fetch_add(1, std::memory_order_release);
+unsigned BdShpLCubeNode::drawInput(const MObject& attribute) const {
+    if (attribute == attributes_.drawOnTop) return kDrawOnTopInput;
+    if (attribute == attributes_.lineWidth) return kLineWidthInput;
+    return 0;
+}
+
+void BdShpLCubeNode::setDrawConnection(const MObject& attribute, bool connected) {
+    const auto input = drawInput(attribute);
+    if (!input) return;
+    if (connected) connectedDrawInputs_.fetch_or(input, std::memory_order_release);
+    else connectedDrawInputs_.fetch_and(~input, std::memory_order_release);
+    dirtyDrawSettings();
+}
+
+void BdShpLCubeNode::dirtyDrawSettings() {
+    drawSettingsRevision_.fetch_add(1, std::memory_order_release);
     MHWRender::MRenderer::setGeometryDrawDirty(thisMObject(), false);
 }
 
-bool BdShpLCubeNode::needsDrawOnTopUpdate(std::uint64_t revision) const {
-    return drawOnTopRevision_.load(std::memory_order_acquire) != revision ||
-        drawOnTopConnected_.load(std::memory_order_acquire);
+bool BdShpLCubeNode::needsDrawSettingsUpdate(std::uint64_t revision) const {
+    return drawSettingsRevision_.load(std::memory_order_acquire) != revision ||
+        connectedDrawInputs_.load(std::memory_order_acquire) != 0;
 }
 
-void BdShpLCubeNode::readDrawOnTop(bool& value, std::uint64_t& revision) const {
-    const auto current = drawOnTopRevision_.load(std::memory_order_acquire);
-    if (revision == current && !drawOnTopConnected_.load(std::memory_order_acquire)) return;
+void BdShpLCubeNode::readDrawSettings(bdUtilNodes::fixedCube::DrawSettings& settings,
+                                     std::uint64_t& revision) const {
+    const auto current = drawSettingsRevision_.load(std::memory_order_acquire);
+    const auto inputs = revision != current ? kDrawOnTopInput | kLineWidthInput
+                                           : connectedDrawInputs_.load(std::memory_order_acquire);
+    if (!inputs) return;
     MStatus status;
-    const bool enabled = MPlug(thisMObject(), attributes_.drawOnTop).asBool(&status);
-    if (status) {
-        value = enabled;
-        revision = current;
+    if (inputs & kDrawOnTopInput) {
+        const bool enabled = MPlug(thisMObject(), attributes_.drawOnTop).asBool(&status);
+        if (!status) return;
+        settings.drawOnTop = enabled;
     }
+    if (inputs & kLineWidthInput) {
+        const float width = MPlug(thisMObject(), attributes_.lineWidth).asFloat(&status);
+        if (!status) return;
+        settings.lineWidth = bdUtilNodes::fixedCube::validLineWidth(width);
+    }
+    revision = current;
 }
 
 std::uint64_t BdShpLCubeNode::geometryRevision() const {
@@ -352,9 +369,14 @@ void BdShpLCubeNode::getCacheSetup(
 
 void BdShpLCubeNode::configCache(const MEvaluationNode& evalNode, MCacheSchema& schema) const {
     MPxLocatorNode::configCache(evalNode, schema);
-    if (drawOnTopConnected_.load(std::memory_order_acquire)) {
+    const auto inputs = connectedDrawInputs_.load(std::memory_order_acquire);
+    if (inputs & kDrawOnTopInput) {
         const auto status = schema.add(attributes_.drawOnTop);
         if (!status) status.perror("Could not cache shapeDrawOnTop");
+    }
+    if (inputs & kLineWidthInput) {
+        const auto status = schema.add(attributes_.lineWidth);
+        if (!status) status.perror("Could not cache shapeDrawLineWidth");
     }
 #ifdef BD_CUBE_RESEARCH_SHAPE_MATRIX
     // 描画更新から読む入力行列を、接続がある場合はフレームごとに復元する。
