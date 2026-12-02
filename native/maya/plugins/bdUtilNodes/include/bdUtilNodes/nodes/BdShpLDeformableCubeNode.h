@@ -32,9 +32,13 @@ public:
 
     struct DrawSettingsCache {
         bdUtilNodes::fixedCube::DrawSettings values;
-        std::uint64_t revision = 0;
-        bool readDrawOnTop = false;
-        bool readLineWidth = false;
+        std::uint64_t readRevision = 0;
+        std::uint64_t appliedStaticRevision = 0;
+        unsigned liveInputs = 0;
+
+        void markApplied() {
+            appliedStaticRevision = liveInputs ? 0 : readRevision;
+        }
     };
 
     struct DrawMatrixCache {
@@ -82,7 +86,10 @@ public:
 
     Geometry baseDrawGeometry() const;
     std::uint64_t geometryRevision() const;
-    void updateDrawSettings(DrawSettingsCache& cache) const;
+    bool updateDrawSettings(DrawSettingsCache& cache, const bdUtilNodes::fixedCube::DrawSettings& applied) const {
+        const auto revision = drawSettingsRevision_.load(std::memory_order_acquire);
+        return revision != cache.appliedStaticRevision && readDrawSettings(cache, revision, applied);
+    }
     std::uint64_t shapeMatrixRevision() const {
         return matrixRevision_.load(std::memory_order_acquire);
     }
@@ -148,6 +155,9 @@ private:
 
     void dirtyMatrix();
     void dirtyDrawSettings();
+    bool isDrawSetting(const MObject& attribute) const;
+    bool readDrawSettings(DrawSettingsCache& cache, std::uint64_t revision,
+        const bdUtilNodes::fixedCube::DrawSettings& applied) const;
     bool readShapeMatrix(MMatrix& deformMatrix) const;
 
     std::atomic<std::uint64_t> geometryRevision_{1};

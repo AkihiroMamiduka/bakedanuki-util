@@ -127,6 +127,7 @@ struct ShapeAttributes {
     MObject offsetLine;
     MObject drawOnTop;
     MObject lineWidth;
+    MObject transparency;
 #ifdef BD_CUBE_RESEARCH_LEGACY_NAMES
     MObject separators[7];
 #else
@@ -192,7 +193,13 @@ struct ShapeAttributes {
         if (!status) return status;
         status = numeric.setMin(1.0f);
         if (!status) return status;
-        for (const auto& attribute : {drawOnTop, lineWidth}) {
+        transparency = numeric.create("shapeTransparency", "stp", MFnNumericData::kFloat, 0.0f, &status);
+        if (!status) return status;
+        status = numeric.setMin(0.0f);
+        if (!status) return status;
+        status = numeric.setMax(1.0f);
+        if (!status) return status;
+        for (const auto& attribute : {drawOnTop, lineWidth, transparency}) {
             MFnNumericAttribute display(attribute, &status);
             if (!status) return status;
             status = display.setChannelBox(true);
@@ -269,10 +276,10 @@ struct ShapeAttributes {
         if (!status) return status;
 #ifndef BD_CUBE_RESEARCH_LEGACY_NAMES
         // 表示入力は接続とキー設定を許可し、静的形状の更新対象から独立させる。
-        status = MPxNode::addAttribute(drawOnTop);
-        if (!status) return status;
-        status = MPxNode::addAttribute(lineWidth);
-        if (!status) return status;
+        for (const auto& attribute : {drawOnTop, lineWidth, transparency}) {
+            status = MPxNode::addAttribute(attribute);
+            if (!status) return status;
+        }
         status = addSeparator();
         if (!status) return status;
         for (const auto& attribute : {wide, wideWidth}) {

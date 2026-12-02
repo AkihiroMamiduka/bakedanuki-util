@@ -90,13 +90,14 @@ struct SharedResources {
     LineBuffers lines[2][2][2];
     std::map<std::vector<unsigned int>, std::weak_ptr<MIndexBuffer>> indexedBuffers;
     std::vector<ColorShader> shaders;
-    ColorShader lastThickShader;
-    float lastThickWidth = 1.0f;
+    ColorShader lastAdjustedShader;
+    float lastWidth = 1.0f;
+    float lastTransparency = 0.0f;
 
     ~SharedResources() {
         if (manager && matches(MRenderer::theRenderer(false))) {
             for (const auto& entry : shaders) manager->releaseShader(entry.shader);
-            if (lastThickShader.shader) manager->releaseShader(lastThickShader.shader);
+            if (lastAdjustedShader.shader) manager->releaseShader(lastAdjustedShader.shader);
         }
     }
 
@@ -144,27 +145,33 @@ struct SharedResources {
         return buffer;
     }
 
-    MShaderInstance* shader(const MColor& color, float width) {
-        const bool thick = width > 1.0f;
-        if (thick) {
-            if (lastThickWidth == width && lastThickShader.color == color) return lastThickShader.shader;
+    MShaderInstance* shader(const MColor& color, float width, float transparency) {
+        const bool transparent = transparency > 0.0f;
+        const bool useLineShader = width > 1.0f || transparent;
+        if (useLineShader) {
+            if (lastWidth == width && lastTransparency == transparency && lastAdjustedShader.color == color) {
+                return lastAdjustedShader.shader;
+            }
         } else {
             for (const auto& entry : shaders) {
                 if (entry.color == color) return entry.shader;
             }
         }
-        auto* result = manager->getStockShader(thick ? MShaderManager::k3dThickLineShader : MShaderManager::k3dSolidShader);
+        auto* result = manager->getStockShader(useLineShader ? MShaderManager::k3dThickLineShader : MShaderManager::k3dSolidShader);
         if (!result) return nullptr;
         const float widths[] = {width, width};
-        if (!result->setParameter("solidColor", &color.r) || (thick && !result->setParameter("lineWidth", widths))) {
+        const auto rgba = transparent ? bdUtilNodes::cubeDisplay::withTransparency(color, transparency) : color;
+        if (!result->setParameter("solidColor", &rgba.r) || (useLineShader && !result->setParameter("lineWidth", widths)) ||
+            (transparent && !result->setIsTransparent(true))) {
             manager->releaseShader(result);
             return nullptr;
         }
-        if (thick) {
+        if (useLineShader) {
             // setShader はインスタンスを複製する。連続する個体で共有し、過去のアニメーション値は蓄積しない。
-            if (lastThickShader.shader) manager->releaseShader(lastThickShader.shader);
-            lastThickShader = {color, result};
-            lastThickWidth = width;
+            if (lastAdjustedShader.shader) manager->releaseShader(lastAdjustedShader.shader);
+            lastAdjustedShader = {color, result};
+            lastWidth = width;
+            lastTransparency = transparency;
         } else {
             shaders.push_back({color, result});
         }
@@ -220,11 +227,11 @@ struct DrawState : DisplayValues {
     MDagPath path;
     MMatrix matrix;
     cube::DrawSettings settings;
+    bool linesVisible = false;
+    bool linesSelectable = false;
 
-    bool operator==(const DrawState& other) const {
-        return settings.lineWidth == other.settings.lineWidth && settings.drawOnTop == other.settings.drawOnTop &&
-            path == other.path && matrix == other.matrix &&
-            DisplayValues::operator==(other);
+    bool sameSceneState(const DrawState& other) const {
+        return path == other.path && matrix == other.matrix && DisplayValues::operator==(other);
     }
 };
 
@@ -243,12 +250,11 @@ public:
         Scope scope(Method::subSceneRequiresUpdate);
 #endif
         if (!node_) return false;
-        node_->updateDrawSettings(drawSettings_);
+        const bool settingsChanged = node_->updateDrawSettings(drawSettings_, current_.settings);
 #ifdef BD_CUBE_CACHE_DISPLAY_STATE
         matrixUpdate_ = MatrixUpdate::none;
         transientRevision_ = 0;
-        if (drawSettings_.values.drawOnTop != current_.settings.drawOnTop ||
-            drawSettings_.values.lineWidth != current_.settings.lineWidth) {
+        if (settingsChanged) {
             readFullState(frame, nullptr, nullptr, graphRevision());
             return true;
         }
@@ -304,7 +310,7 @@ public:
                         if (publicationTime) {
                             const auto* item = container.find(itemName());
                             if (item && item->InternalObjectId() == lastItemId_ &&
-                                item->isEnabled() == current_.visible &&
+                                item->isEnabled() == current_.linesVisible &&
                                 MDGContext::current().isNormal() &&
                                 MAnimControl::currentTime() == *publicationTime &&
                                 node_->shapeMatrixRevision() == connectedReadRevision &&
@@ -358,7 +364,7 @@ public:
                 return true;
             }
             readFullState(frame, haveWorld ? &cachedPath_ : nullptr, haveWorld ? &world : nullptr, graph);
-            const bool changed = !available || !(pending_ == current_);
+            const bool changed = !available || !pending_.sameSceneState(current_);
             canSkip_ = !changed && cachedPathRevision_ != 0;
             return changed;
         }
@@ -366,7 +372,7 @@ public:
         pending_ = readState(frame);
 #endif
         return !ready_ || !resources_ || !resources_->matches(MRenderer::theRenderer()) ||
-            container.count() != 1 || !(pending_ == current_) ||
+            container.count() != 1 || settingsChanged || !pending_.sameSceneState(current_) ||
             node_->geometryRevision() != geometry_.revision;
     }
 
@@ -402,7 +408,7 @@ public:
                 item->InternalObjectId() == lastItemId_ && graph != 0 && graph == cachedPathRevision_ &&
                 node_->geometryRevision() == geometry_.revision &&
                 displayMonitor->displayRevision() == pendingDisplayRevision_ &&
-                frame.getDisplayStyle() == pendingDisplayStyle_ && item->isEnabled() == current_.visible;
+                frame.getDisplayStyle() == pendingDisplayStyle_ && item->isEnabled() == current_.linesVisible;
             const auto resolved = deferred && currentItem ? resolveDeferred(frame, transientRevision, graph)
                                                          : DeferredResult::rejected;
             if (resolved == DeferredResult::sameMatrix) return;
@@ -435,11 +441,12 @@ public:
             item->enable(false);
             ready_ = false;
         };
-        if (reinitialize || pending_.color != current_.color || pending_.settings.lineWidth != current_.settings.lineWidth) {
+        if (reinitialize || pending_.color != current_.color || pending_.settings.lineWidth != current_.settings.lineWidth ||
+            pending_.settings.transparency != current_.settings.transparency) {
 #ifdef BD_CUBE_PROFILE
             Scope shaderScope(Method::subSceneUpdateShader);
 #endif
-            auto* shader = resources_->shader(pending_.color, pending_.settings.lineWidth);
+            auto* shader = resources_->shader(pending_.color, pending_.settings.lineWidth, pending_.settings.transparency);
             if (!shader || !item->setShader(shader)) {
                 fail();
                 return;
@@ -478,24 +485,25 @@ public:
                 return;
             }
         }
-        if (reinitialize || pending_.selectable != current_.selectable) {
-            item->setSelectionMask(pending_.selectable
+        if (reinitialize || pending_.linesSelectable != current_.linesSelectable) {
+            item->setSelectionMask(pending_.linesSelectable
                 ? MSelectionMask(MSelectionMask::kSelectLocators) : MSelectionMask());
         }
         if (reinitialize || pending_.hideOnPlayback != current_.hideOnPlayback) {
             item->setHideOnPlayback(pending_.hideOnPlayback);
         }
-        if (item->isEnabled() != pending_.visible) item->enable(pending_.visible);
+        if (item->isEnabled() != pending_.linesVisible) item->enable(pending_.linesVisible);
 #ifdef BD_CUBE_CACHE_DISPLAY_STATE
         lastItemId_ = item->InternalObjectId();
         canSkip_ = cachedPathRevision_ != 0;
 #endif
         current_ = pending_;
+        drawSettings_.markApplied();
         ready_ = true;
     }
 
     bool getSelectionPath(const MRenderItem&, MDagPath& path) const override {
-        path = ready_ && current_.selectable ? current_.path : MDagPath();
+        path = ready_ && current_.linesSelectable ? current_.path : MDagPath();
         return true;
     }
 
@@ -685,6 +693,9 @@ private:
 #else
         static_cast<DisplayValues&>(state) = readValues(displayStatus());
 #endif
+        const bool hasVisibleLines = state.settings.transparency < 1.0f;
+        state.linesVisible = state.visible && hasVisibleLines;
+        state.linesSelectable = state.selectable && hasVisibleLines;
         return state;
     }
 

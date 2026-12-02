@@ -10,7 +10,7 @@ import os
 from pathlib import Path
 
 
-def main():
+def main(probe_factory=None):
     """`launch.ps1 -Mode geometry -BenchmarkScript` から起動する。"""
     import numpy as np
     from PySide6 import QtCore, QtGui
@@ -308,6 +308,24 @@ def main():
                 c.deleteUI(window, window=True)
                 self._activate()
 
+        def _animation_samples(self):
+            return {
+                1: (1, -0.25),
+                2: (1, -0.25),
+                3: (4, -0.25),
+                4: (4, 0.25),
+                5: (6, 0.25),
+                6: (2.5, 0.25),
+                7: (2.5, 0.25),
+                8: (1, 0.25),
+            }
+
+        def _animation_reference(self, rgb, value, pos):
+            self._check_width(rgb, value, 0.5 + pos)
+
+        def _animation_digest(self, rgb):
+            return hashlib.sha256(self._ink(rgb).tobytes()).hexdigest()
+
         def _animated(self):
             c = self.cmds
             shape = self.shapes[0]
@@ -319,27 +337,15 @@ def main():
                 )
                 moving = matrix + ".inputTranslateX"
             rows = self.report["playback"] = {}
-            samples = {
-                1: (1, -0.25),
-                2: (1, -0.25),
-                3: (4, -0.25),
-                4: (4, 0.25),
-                5: (6, 0.25),
-                6: (2.5, 0.25),
-                7: (2.5, 0.25),
-                8: (1, 0.25),
-            }
-
-            def digest(rgb):
-                return hashlib.sha256(self._ink(rgb).tobytes()).hexdigest()
-
+            samples = self._animation_samples()
+            digest = self._animation_digest
             expected = {}
             c.select(clear=True)
-            for frame, (width, pos) in samples.items():
+            for frame, (value, pos) in samples.items():
                 c.setAttr(moving, pos)
-                c.setAttr(self.plug, width)
+                c.setAttr(self.plug, value)
                 rgb = self._image()
-                self._check_width(rgb, width, 0.5 + pos)
+                self._animation_reference(rgb, value, pos)
                 expected[frame] = digest(rgb)
             assert len(set(expected.values())) == len(set(samples.values()))
             for frame in (1, 4):
@@ -356,11 +362,11 @@ def main():
                     driver = c.createNode("network")
                     c.addAttr(
                         driver,
-                        longName="width",
+                        longName="displayValue",
                         attributeType="float",
                         keyable=True,
                     )
-                    target = driver + ".width"
+                    target = driver + ".displayValue"
                     c.connectAttr(target, self.plug)
                 for frame in (1, 3, 5, 6, 8):
                     c.setKeyframe(
@@ -422,7 +428,7 @@ def main():
                 if source == "incoming":
                     c.disconnectAttr(target, self.plug)
                 c.delete(curves)
-                c.setAttr(self.plug, 1)
+                c.setAttr(self.plug, samples[8][0])
                 c.currentTime(4)
                 assert digest(self._image()) == expected[8]
 
@@ -467,7 +473,9 @@ def main():
                 base._write(self.output / "results.json", self.result)
             self.result["status"] = "passed"
 
-    base.CubeBenchmark = LineWidthProbe
+    base.CubeBenchmark = (
+        probe_factory(LineWidthProbe, base) if probe_factory else LineWidthProbe
+    )
     QtCore.QTimer.singleShot(10000, base.main)
 
 

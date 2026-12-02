@@ -151,9 +151,9 @@ struct CubeShader {
 
 // shaderをDLL終了時のstatic破棄へ残さず、unload時に明示解放する。
 struct CubeShaderCache {
-    std::vector<std::shared_ptr<CubeShader>> thin;
-    std::vector<std::shared_ptr<CubeShader>> thick;
-    std::size_t nextThick = 0;
+    std::vector<std::shared_ptr<CubeShader>> opaqueThin;
+    std::vector<std::shared_ptr<CubeShader>> styled;
+    std::size_t nextStyled = 0;
 };
 CubeShaderCache* shaderCache = nullptr;
 
@@ -164,18 +164,20 @@ std::shared_ptr<CubeShader> cubeShader(
     const auto* manager = renderer ? renderer->getShaderManager() : nullptr;
     if (!manager) return nullptr;
     if (!shaderCache) shaderCache = new CubeShaderCache;
-    const bool thick = lineWidth > 1.0f;
-    auto& shaders = thick ? shaderCache->thick : shaderCache->thin;
+    const bool translucent = color.a < 1.0f;
+    // VP2 の透明描画で細線も一度だけ合成されるよう、画面幅を持つ帯として描く。
+    const bool styled = lineWidth > 1.0f || translucent;
+    auto& shaders = styled ? shaderCache->styled : shaderCache->opaqueThin;
     for (const auto& value : shaders) {
         if (value->renderer == renderer && value->manager == manager &&
             value->api == renderer->drawAPI() && value->colors->base == color &&
             value->colors->alternate == alternate && value->baseHighlighting == baseHighlighting &&
-            value->lineWidth == lineWidth) {
+            value->lineWidth == lineWidth && value->colors->base.a == color.a) {
             return value;
         }
     }
-    const auto type = thick ? MHWRender::MShaderManager::k3dThickLineShader
-                            : MHWRender::MShaderManager::k3dSolidShader;
+    const auto type = styled ? MHWRender::MShaderManager::k3dThickLineShader
+                             : MHWRender::MShaderManager::k3dSolidShader;
     MHWRender::MShaderInstance* shader = nullptr;
     if (color == alternate) {
 #ifdef BD_CUBE_DRAW_PROFILE
@@ -191,7 +193,8 @@ std::shared_ptr<CubeShader> cubeShader(
     if (!shader) return nullptr;
     const float width[2] = {lineWidth, lineWidth};
     if (!shader->setParameter("solidColor", &color.r) ||
-        (thick && !shader->setParameter("lineWidth", width))) {
+        (translucent && !shader->setIsTransparent(true)) ||
+        (styled && !shader->setParameter("lineWidth", width))) {
         manager->releaseShader(shader);
         return nullptr;
     }
@@ -203,11 +206,11 @@ std::shared_ptr<CubeShader> cubeShader(
     value->colors = MSharedPtr<PanelColors>::make(color, alternate);
     value->baseHighlighting = baseHighlighting;
     value->lineWidth = lineWidth;
-    // 太線のアニメーションで過去の全幅を保持しない。割当済みの項目は VP2 が所有する。
-    constexpr std::size_t maxThickShaders = 64;
-    if (thick && shaders.size() == maxThickShaders) {
-        shaders[shaderCache->nextThick] = value;
-        shaderCache->nextThick = (shaderCache->nextThick + 1) % maxThickShaders;
+    // 線幅・透明度のアニメーションで過去の全設定を保持しない。割当済みの項目は VP2 が所有する。
+    constexpr std::size_t maxStyledShaders = 64;
+    if (styled && shaders.size() == maxStyledShaders) {
+        shaders[shaderCache->nextStyled] = value;
+        shaderCache->nextStyled = (shaderCache->nextStyled + 1) % maxStyledShaders;
     } else {
         shaders.push_back(value);
     }
@@ -302,7 +305,8 @@ public:
         const auto displayType = templated ? MDAGDrawOverrideInfo::kDisplayTypeTemplate
             : (overrides.fOverrideEnabled ? overrides.fDisplayType
                 : MDAGDrawOverrideInfo::kDisplayTypeNormal);
-        const bool selectable = displayType == MDAGDrawOverrideInfo::kDisplayTypeNormal;
+        const bool fullyTransparent = drawSettings_.transparency == 1.0f;
+        const bool selectable = displayType == MDAGDrawOverrideInfo::kDisplayTypeNormal && !fullyTransparent;
         const bool hideOnPlayback = overrides.fOverrideEnabled && !overrides.fPlaybackVisible;
         const bool visible = path.isVisible() && status != MHWRender::kInvisible &&
             status != MHWRender::kIntermediateObject &&
@@ -320,26 +324,32 @@ public:
         item->setHideOnPlayback(hideOnPlayback);
         const int highlightIndex = list.indexOf(highlightItemName());
         auto* highlight = highlightIndex >= 0 ? list.itemAt(highlightIndex) : nullptr;
-        if (!visible) {
+        if (!visible || fullyTransparent) {
             watchPanelChanges(path, false);
             item->enable(false);
             if (highlight) highlight->enable(false);
             return;
         }
         const bool selected = selectable && bdUtilNodes::cubeDisplay::selected(status);
-        const auto dormant = bdUtilNodes::cubeDisplay::wireColor(path, status, displayType, overrides, false);
-        const auto active = selected
+        auto dormant = bdUtilNodes::cubeDisplay::wireColor(path, status, displayType, overrides, false);
+        auto active = selected
             ? bdUtilNodes::cubeDisplay::wireColor(path, status, displayType, overrides, true) : dormant;
         const bool usesSelectionColor = active != dormant;
+        const bool translucent = drawSettings_.transparency > 0.0f;
+        if (translucent) {
+            dormant = bdUtilNodes::cubeDisplay::withTransparency(dormant, drawSettings_.transparency);
+            active = bdUtilNodes::cubeDisplay::withTransparency(active, drawSettings_.transparency);
+        }
         watchPanelChanges(path, usesSelectionColor);
         const auto mode = panelMode.load(std::memory_order_relaxed);
         appliedMode_.store(mode, std::memory_order_relaxed);
-        if (mode == HighlightMode::allOn && usesSelectionColor) {
+        // 混在パネルの半透明線は1項目の色を切り替え、強調色を二重に合成しない。
+        if ((mode == HighlightMode::allOn || (mode == HighlightMode::mixed && translucent)) && usesSelectionColor) {
             setItemColor(item, active, dormant, true);
         } else {
             setItemColor(item, dormant, mode == HighlightMode::allOff ? active : dormant, false);
         }
-        if (mode == HighlightMode::mixed && usesSelectionColor) {
+        if (mode == HighlightMode::mixed && usesSelectionColor && !translucent) {
             if (!highlight) highlight = ensureItem(list, true);
             if (highlight) {
                 if (highlight->isDrawLast() != drawSettings_.drawOnTop) highlight->setDrawLast(drawSettings_.drawOnTop);

@@ -175,6 +175,7 @@ MStatus BdShpLCubeNode::connectionBroken(const MPlug& plug, const MPlug& otherPl
 unsigned BdShpLCubeNode::drawInput(const MObject& attribute) const {
     if (attribute == attributes_.drawOnTop) return kDrawOnTopInput;
     if (attribute == attributes_.lineWidth) return kLineWidthInput;
+    if (attribute == attributes_.transparency) return kTransparencyInput;
     return 0;
 }
 
@@ -199,7 +200,7 @@ bool BdShpLCubeNode::needsDrawSettingsUpdate(std::uint64_t revision) const {
 void BdShpLCubeNode::readDrawSettings(bdUtilNodes::fixedCube::DrawSettings& settings,
                                      std::uint64_t& revision) const {
     const auto current = drawSettingsRevision_.load(std::memory_order_acquire);
-    const auto inputs = revision != current ? kDrawOnTopInput | kLineWidthInput
+    const auto inputs = revision != current ? kDrawOnTopInput | kLineWidthInput | kTransparencyInput
                                            : connectedDrawInputs_.load(std::memory_order_acquire);
     if (!inputs) return;
     MStatus status;
@@ -212,6 +213,11 @@ void BdShpLCubeNode::readDrawSettings(bdUtilNodes::fixedCube::DrawSettings& sett
         const float width = MPlug(thisMObject(), attributes_.lineWidth).asFloat(&status);
         if (!status) return;
         settings.lineWidth = bdUtilNodes::fixedCube::validLineWidth(width);
+    }
+    if (inputs & kTransparencyInput) {
+        const float transparency = MPlug(thisMObject(), attributes_.transparency).asFloat(&status);
+        if (!status) return;
+        settings.transparency = bdUtilNodes::fixedCube::validTransparency(transparency);
     }
     revision = current;
 }
@@ -377,6 +383,10 @@ void BdShpLCubeNode::configCache(const MEvaluationNode& evalNode, MCacheSchema& 
     if (inputs & kLineWidthInput) {
         const auto status = schema.add(attributes_.lineWidth);
         if (!status) status.perror("Could not cache shapeDrawLineWidth");
+    }
+    if (inputs & kTransparencyInput) {
+        const auto status = schema.add(attributes_.transparency);
+        if (!status) status.perror("Could not cache shapeTransparency");
     }
 #ifdef BD_CUBE_RESEARCH_SHAPE_MATRIX
     // 描画更新から読む入力行列を、接続がある場合はフレームごとに復元する。

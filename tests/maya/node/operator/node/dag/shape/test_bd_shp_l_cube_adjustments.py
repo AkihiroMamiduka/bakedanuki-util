@@ -297,6 +297,7 @@ def test_channel_groups_and_locked_separators(node_type):
         "____",
         "shapeDrawOnTop",
         "shapeDrawLineWidth",
+        "shapeTransparency",
         "_____",
         "shapeWide",
         "shapeWideWidth",
@@ -347,6 +348,7 @@ def test_channel_groups_and_locked_separators(node_type):
     [
         ("shapeDrawOnTop", "sdot", "bool", False, True),
         ("shapeDrawLineWidth", "sdlw", "float", 1.0, 2.5),
+        ("shapeTransparency", "stp", "float", 0.0, 0.375),
     ],
 )
 def test_animatable_display_setting(
@@ -367,6 +369,11 @@ def test_animatable_display_setting(
         assert not cmds.attributeQuery(short, node=shape, maxExists=True)
         assert not cmds.attributeQuery(
             "shapeLineWidth", node=shape, exists=True
+        )
+    if name == "shapeTransparency":
+        assert cmds.attributeQuery(short, node=shape, range=True) == [0.0, 1.0]
+        assert not cmds.attributeQuery(
+            "shapeLineTransparency", node=shape, exists=True
         )
     cmds.setAttr(shape + ".shapeFin", True)
     original_bounds = _bounds(shape)

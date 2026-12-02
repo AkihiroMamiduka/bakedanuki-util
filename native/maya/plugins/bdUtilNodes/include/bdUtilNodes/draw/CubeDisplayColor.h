@@ -6,6 +6,11 @@
 #include <maya/MHWGeometryUtilities.h>
 
 namespace bdUtilNodes::cubeDisplay {
+inline MColor withTransparency(MColor color, float transparency) {
+    color.a = 1.0f - transparency;
+    return color;
+}
+
 inline bool selected(MHWRender::DisplayStatus status) {
     return status == MHWRender::kActive || status == MHWRender::kLead ||
         status == MHWRender::kActiveComponent || status == MHWRender::kHilite;

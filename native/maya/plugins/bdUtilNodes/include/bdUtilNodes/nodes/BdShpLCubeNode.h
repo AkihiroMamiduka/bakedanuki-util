@@ -93,6 +93,7 @@ private:
     static bdUtilNodes::fixedCube::ShapeAttributes shapeAttributes_;
     static constexpr unsigned kDrawOnTopInput = 1;
     static constexpr unsigned kLineWidthInput = 2;
+    static constexpr unsigned kTransparencyInput = 4;
     unsigned drawInput(const MObject& attribute) const;
     void setDrawConnection(const MObject& attribute, bool connected);
     void dirtyDrawSettings();

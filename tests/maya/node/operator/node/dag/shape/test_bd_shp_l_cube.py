@@ -190,6 +190,7 @@ def test_identity_and_attributes():
             (
                 "shapeDrawOnTop",
                 "shapeDrawLineWidth",
+                "shapeTransparency",
                 "shapeWide",
                 "shapeWideWidth",
                 "________",
