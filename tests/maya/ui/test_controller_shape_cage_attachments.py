@@ -49,10 +49,8 @@ def test_cage_solid_parts_use_the_sloping_face_frame_without_scaling(
         shapePartSize=2,
         shapePartOffset=0.6,
     ) as (_, shape, camera, camera_shape, panel):
-        attribute = (
-            "1stAxisPlusScale2ndAxis" if swapped else "2ndAxisPlusScale1stAxis"
-        )
-        maya_cmds.setAttr(f"{shape}.shapeBaseSpace{attribute}", 2)
+        attribute = "shapeFaceScale1P2" if swapped else "shapeFaceScale2P1"
+        maya_cmds.setAttr(f"{shape}.{attribute}", 2)
         maya_cmds.setAttr(f"{camera_shape}.orthographicWidth", 3.2)
         along = (
             (-1 / math.sqrt(5), 2 / math.sqrt(5), 0)
@@ -87,7 +85,7 @@ def test_cage_arrow_part_root_stays_connected_to_the_sloping_face(
         shapePartSize=2,
         shapePartOffset=0.15,
     ) as (_, shape, camera, camera_shape, panel):
-        maya_cmds.setAttr(f"{shape}.shapeBaseSpace2ndAxisPlusScale1stAxis", 2)
+        maya_cmds.setAttr(f"{shape}.shapeFaceScale2P1", 2)
         maya_cmds.setAttr(f"{camera_shape}.orthographicWidth", 1.6)
         root = (0.75, 0, 0)
         along = (2 / math.sqrt(5), -1 / math.sqrt(5), 0)
@@ -117,7 +115,7 @@ def test_cage_wire_part_remains_normal_when_the_body_line_is_templated(
         shapePartSize=3,
         shapePartOffset=0.15,
     ) as (_, shape, camera, camera_shape, panel):
-        maya_cmds.setAttr(f"{shape}.shapeBaseSpace2ndAxisPlusScale1stAxis", 2)
+        maya_cmds.setAttr(f"{shape}.shapeFaceScale2P1", 2)
         maya_cmds.setAttr(f"{camera_shape}.orthographicWidth", 1.6)
         root = (0.75, 0, 0)
         along = (2 / math.sqrt(5), -1 / math.sqrt(5), 0)
@@ -145,7 +143,7 @@ def test_cage_standard_fin_keeps_its_top_parallel_to_the_main_axis(
         shapeFin=True,
         shapeFinHeight=0.4,
     ) as (_, shape, camera, camera_shape, panel):
-        maya_cmds.setAttr(f"{shape}.shapeBaseSpace1stAxisPlusScale2ndAxis", 2)
+        maya_cmds.setAttr(f"{shape}.shapeFaceScale1P2", 2)
         maya_cmds.setAttr(f"{camera_shape}.orthographicWidth", 3.2)
         _look_at(maya_cmds, camera, (0, 0.4, 0), (0, 0, 1))
         shown = _capture_view(panel, tmp_path / "fin.png")
@@ -170,7 +168,7 @@ def test_cage_guide_reaches_the_new_face_center(
         camera_shape,
         panel,
     ):
-        maya_cmds.setAttr(f"{shape}.shapeBaseSpace2ndAxisPlusScale1stAxis", 2)
+        maya_cmds.setAttr(f"{shape}.shapeFaceScale2P1", 2)
         maya_cmds.setAttr(f"{camera_shape}.orthographicWidth", 2.4)
         _look_at(maya_cmds, camera, (0, 0, 0), (0, 0, 1))
         sample = (0.65, 0, 0)
@@ -197,7 +195,7 @@ def test_cage_wrapped_cross_arc_wire_hides_the_flat_join_internal_lines(
         shapePartShape=3,
         shapePartType=1,
     ) as (_, shape, camera, camera_shape, panel):
-        maya_cmds.setAttr(f"{shape}.shapeBaseSpace2ndAxisPlusScale1stAxis", 2)
+        maya_cmds.setAttr(f"{shape}.shapeFaceScale2P1", 2)
         _look_at(maya_cmds, camera, (0.7, 0, 0), (1, 0, 0))
         maya_cmds.setAttr(f"{camera}.translate", 0.9, 0, 0)
         maya_cmds.setAttr(f"{camera_shape}.orthographicWidth", 0.5)
@@ -231,7 +229,7 @@ def test_cage_double2_parent_direct_change_updates_both_drawn_components(
         )
         for sample in samples:
             assert _brightness_near_world(panel, baseline, sample) < 180
-        parent = f"{shape}.shapeBaseSpace1stAxisPlusScale"
+        parent = f"{shape}.shapeFaceScale1P"
         maya_cmds.setAttr(parent, 2, 3, type="double2")
         expanded = _capture_view(
             panel, tmp_path / "double2_parent_changed.png"
@@ -277,7 +275,7 @@ def test_cage_double2_parent_direct_edit_updates_draw_and_undo(
         with pytest.raises(RuntimeError):
             maya_cmds.connectAttr(
                 f"{driver}.faceScale",
-                f"{shape}.shapeBaseSpace1stAxisPlusScale",
+                f"{shape}.shapeFaceScale1P",
             )
         samples = ((0.5, 1, 0), (0.5, 0, 1.5))
         baseline = _capture_view(panel, tmp_path / "double2_before_edit.png")
@@ -285,7 +283,7 @@ def test_cage_double2_parent_direct_edit_updates_draw_and_undo(
             assert _brightness_near_world(panel, baseline, sample) < 180
         mod = bdu.ModifierManager()
         node = bdu.Nodes(modifier_manager=mod).existing(shape)
-        node.shapeBaseSpace1stAxisPlusScale.set(2, 3)
+        node.shapeFaceScale1P.set(2, 3)
         mod.do_it_dg()
         changed = _capture_view(panel, tmp_path / "double2_after_edit.png")
         for sample in samples:

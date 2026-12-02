@@ -39,6 +39,12 @@
 
 ### Changed
 
+- Cube 4種、`bdShpL_FocusBoundingBox`、`bdControllerShape` の面位置6属性を `shapeFaceOffset1P` から
+  `shapeFaceOffset3N` の形式へ改名。面スケールの親と子も `shapeFaceScale1P`、`shapeFaceScale1P2` の形式に揃える。
+- 標準 Cube 2種で、Channel Box の付属線を Fin、Part、Wide、GuideLine、OffsetLine の順に整理。
+  描画3属性は末尾に置き、Node Editor の Custom Mode に接続ポートを追加。
+- `bdShpL_FocusBoundingBox` の XYZ 基準の面距離を、標準 Cube と共通の
+  `shape1stAxis`、`shape2ndAxis` と6面の距離指定に変更。
 - `bd_util.ui.qt.QComboBox`を、画面内で可能な限り全候補を表示する共通サブクラスへ変更。
   `EnumComboBox`と`BoolComboBox`にも適用し、画面を超える候補はQt標準でスクロールする。
   利用側の`setMaxVisibleItems()`は優先する。`qt.QtWidgets.QComboBox`は元クラスを維持し、

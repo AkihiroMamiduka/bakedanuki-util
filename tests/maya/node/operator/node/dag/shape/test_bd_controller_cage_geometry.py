@@ -13,20 +13,19 @@ from test_bd_controller_shape import _bounds, _load_bd_util_nodes
 
 pytestmark = pytest.mark.maya
 
-AXES = ("1st", "2nd", "3rd")
 LIMITS = ((1, 3), (-2, 4), (4, 7))
 FACE_CASES = (
-    {(0, "Plus", 1): 2, (0, "Plus", 2): 1.5},
-    {(0, "Plus", 1): 2, (2, "Plus", 1): 3},
-    {(0, "Minus", 2): 0.2, (1, "Plus", 0): 1.7, (2, "Minus", 1): 0.3},
-    {(0, "Plus", 1): -2, (1, "Minus", 2): 0, (2, "Plus", 0): 1.5},
+    {(0, "P", 1): 2, (0, "P", 2): 1.5},
+    {(0, "P", 1): 2, (2, "P", 1): 3},
+    {(0, "N", 2): 0.2, (1, "P", 0): 1.7, (2, "N", 1): 0.3},
+    {(0, "P", 1): -2, (1, "N", 2): 0, (2, "P", 0): 1.5},
 )
 
 
 def _set_faces(cmds, shape, scales):
     for (normal, side, component), value in scales.items():
         cmds.setAttr(
-            f"{shape}.shapeBaseSpace{AXES[normal]}Axis{side}Scale{AXES[component]}Axis",
+            f"{shape}.shapeFaceScale{normal + 1}{side}{component + 1}",
             value,
         )
 
@@ -44,9 +43,9 @@ def _cage_point(point, scales, limits=LIMITS):
             if normal == component:
                 continue
             factor *= (0.5 - coordinate[normal]) * scales.get(
-                (normal, "Minus", component), 1
+                (normal, "N", component), 1
             ) + (0.5 + coordinate[normal]) * scales.get(
-                (normal, "Plus", component), 1
+                (normal, "P", component), 1
             )
         result.append(
             center[component] + (point[component] - center[component]) * factor
@@ -166,7 +165,7 @@ def test_constant_opposing_face_scales_match_the_existing_base_space_path(
                 (0, 1, 0.7),
                 (0, 2, 1.5),
             )
-            for side in ("Plus", "Minus")
+            for side in ("P", "N")
         },
     )
     effective = tuple(

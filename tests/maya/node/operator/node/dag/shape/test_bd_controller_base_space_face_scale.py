@@ -10,17 +10,17 @@ from test_bd_controller_shape import _bounds, _load_bd_util_nodes
 
 pytestmark = pytest.mark.maya
 
-AXES = ("1st", "2nd", "3rd")
+AXES = ("1", "2", "3")
 FACE_SCALES = tuple(
     (
         normal,
         side,
         component,
-        f"shapeBaseSpace{axis}Axis{side}Scale{other}Axis",
-        f"sbsp{normal + 1}{'p' if side == 'Plus' else 'm'}s{component + 1}",
+        f"shapeFaceScale{axis}{side}{other}",
+        f"sfs{axis}{side.lower()}{other}",
     )
     for normal, axis in enumerate(AXES)
-    for side in ("Plus", "Minus")
+    for side in ("P", "N")
     for component, other in enumerate(AXES)
     if component != normal
 )
@@ -28,13 +28,13 @@ FACE_SCALE_PARENTS = tuple(
     (
         normal,
         side,
-        f"shapeBaseSpace{axis}Axis{side}Scale",
-        f"sbsp{normal + 1}{'p' if side == 'Plus' else 'm'}s",
+        f"shapeFaceScale{axis}{side}",
+        f"sfs{axis}{side.lower()}",
         tuple(component for component in range(3) if component != normal),
         tuple(item[3] for item in FACE_SCALES if item[:2] == (normal, side)),
     )
     for normal, axis in enumerate(AXES)
-    for side in ("Plus", "Minus")
+    for side in ("P", "N")
 )
 
 
@@ -72,7 +72,7 @@ def test_face_scale_children_keep_schema_and_belong_to_the_face_parent(
     )
     assert not maya_cmds.getAttr(f"{shape}.{attribute}", keyable=True)
     assert maya_cmds.getAttr(f"{shape}.{attribute}", channelBox=True)
-    parent = f"shapeBaseSpace{AXES[normal]}Axis{side}Scale"
+    parent = f"shapeFaceScale{normal + 1}{side}"
     assert maya_cmds.attributeQuery(
         attribute, node=shape, listParent=True
     ) == [parent]
@@ -355,7 +355,7 @@ def test_signed_face_scale_changes_plain_shape_but_color_uses_absolute_value(
         "signedFaceScale",
         "ColorCrossLine3Axis" if color else "CrossLine3Axis",
     )
-    attribute = "shapeBaseSpace2ndAxisPlusScale1stAxis"
+    attribute = "shapeFaceScale2P1"
     maya_cmds.setAttr(f"{shape}.{attribute}", -1)
     expected = (
         (-0.5,) * 3 + (0.5,) * 3 if color else (0, -0.5, -0.5, 0, 0.5, 0.5)

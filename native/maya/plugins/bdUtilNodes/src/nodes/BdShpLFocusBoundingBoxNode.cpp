@@ -1,14 +1,11 @@
 #include "bdUtilNodes/nodes/BdShpLFocusBoundingBoxNode.h"
 #include "bdUtilNodes/draw/FixedCubeGeometry.h"
+#include "bdUtilNodes/nodes/FixedCubeBaseSpace.h"
 #include "bdUtilNodes/nodes/LocatorChannelBox.h"
 
-#include <algorithm>
-
-#include <maya/MDistance.h>
 #include <maya/MFnAttribute.h>
 #include <maya/MFnDependencyNode.h>
 #include <maya/MFnNumericAttribute.h>
-#include <maya/MFnUnitAttribute.h>
 #include <maya/MNodeCacheSetupInfo.h>
 #include <maya/MObjectArray.h>
 #include <maya/MPlug.h>
@@ -20,8 +17,7 @@ const MString BdShpLFocusBoundingBoxNode::drawClassification("drawdb/geometry/bd
 const MString BdShpLFocusBoundingBoxNode::drawRegistrantId("bdShpLFocusBoundingBoxGeometryOverride");
 
 MObject BdShpLFocusBoundingBoxNode::showShape;
-std::array<std::array<MObject, 2>, BdShpLFocusBoundingBoxNode::AxisCount>
-    BdShpLFocusBoundingBoxNode::distances;
+bdUtilNodes::fixedCube::BaseSpaceAttributes BdShpLFocusBoundingBoxNode::baseSpace;
 
 BdShpLFocusBoundingBoxNode::BdShpLFocusBoundingBoxNode() {
     preview_.bounds = bdUtilNodes::fixedCube::bounds();
@@ -76,20 +72,15 @@ MStatus BdShpLFocusBoundingBoxNode::initialize() {
     status = registerPreviewAttribute(showShape, false);
     if (!status) return status;
 
-    struct AttributeNames { const char* name; const char* shortName; };
-    constexpr AttributeNames names[AxisCount][2] = {
-        {{"shapeBaseSpaceXPlus", "sbsxp"}, {"shapeBaseSpaceXMinus", "sbsxm"}},
-        {{"shapeBaseSpaceYPlus", "sbsyp"}, {"shapeBaseSpaceYMinus", "sbsym"}},
-        {{"shapeBaseSpaceZPlus", "sbszp"}, {"shapeBaseSpaceZMinus", "sbszm"}},
-    };
-    MFnUnitAttribute unitFn;
-    for (unsigned int axis = 0; axis < AxisCount; ++axis) {
-        for (unsigned int side = 0; side < 2; ++side) {
-            const auto& name = names[axis][side];
-            auto& attribute = distances[axis][side];
-            attribute = unitFn.create(name.name, name.shortName, MDistance(0.5, MDistance::kCentimeters), &status);
-            if (!status) return status;
-            status = registerPreviewAttribute(attribute, true);
+    status = baseSpace.create();
+    if (!status) return status;
+    for (const auto& axis : {baseSpace.firstAxis, baseSpace.secondAxis}) {
+        status = registerPreviewAttribute(axis, true);
+        if (!status) return status;
+    }
+    for (const auto& sides : baseSpace.limits) {
+        for (unsigned int side : {1U, 0U}) {
+            status = registerPreviewAttribute(sides[side], true);
             if (!status) return status;
         }
     }
@@ -97,11 +88,7 @@ MStatus BdShpLFocusBoundingBoxNode::initialize() {
 }
 
 bool BdShpLFocusBoundingBoxNode::isPreviewAttribute(const MObject& attribute) {
-    if (attribute == showShape) return true;
-    for (const auto& sides : distances) {
-        if (attribute == sides[0] || attribute == sides[1]) return true;
-    }
-    return false;
+    return attribute == showShape || baseSpace.contains(attribute);
 }
 
 bool BdShpLFocusBoundingBoxNode::setInternalValue(const MPlug& plug, const MDataHandle& data) {
@@ -142,18 +129,22 @@ BdShpLFocusBoundingBoxNode::Preview BdShpLFocusBoundingBoxNode::preview() const 
     const bool visible = MPlug(object, showShape).asBool(&status);
     if (!status) return previous;
 
-    MPoint lower, upper;
-    for (unsigned int axis = 0; axis < AxisCount; ++axis) {
-        const double minus = -MPlug(object, distances[axis][1]).asMDistance(&status).asCentimeters();
-        if (!status) return previous;
-        const double plus = MPlug(object, distances[axis][0]).asMDistance(&status).asCentimeters();
-        if (!status) return previous;
-        lower[axis] = std::min(minus, plus);
-        upper[axis] = std::max(minus, plus);
+    short first, second;
+    double endpoints[3][2];
+    if (!baseSpace.read(object, first, second, endpoints)) return previous;
+    const auto axes = bdUtilNodes::resolveSignedShapeAxes(first, second);
+    const auto firstVector = axes.first.vector();
+    const auto secondVector = axes.second.vector();
+    const auto thirdVector = firstVector ^ secondVector;
+    MBoundingBox bounds;
+    // 軸が符号付きの直交座標軸なので、対角の2点でローカル境界が決まる。
+    for (unsigned int side = 0; side < 2; ++side) {
+        bounds.expand(MPoint::origin + firstVector * endpoints[0][side] +
+            secondVector * endpoints[1][side] + thirdVector * endpoints[2][side]);
     }
     lock.lock();
     if (previewRevision_.load(std::memory_order_acquire) == revision) {
-        preview_ = {MBoundingBox(lower, upper), visible, revision};
+        preview_ = {bounds, visible, revision};
     }
     return preview_;
 }

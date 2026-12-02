@@ -145,16 +145,16 @@ def main():
                 sfnt=0,
                 sgl=False,
                 sol=False,
-                sbsp1p=0.5,
-                sbsp1m=0.5,
-                sbsp2p=0.5,
-                sbsp2m=0.5,
-                sbsp3p=0.5,
-                sbsp3m=0.5,
-                sbsp1ps2=1,
-                sbsp1ps3=1,
-                sbsp2ps1=1,
-                sbsp3ps1=1,
+                sfo1p=0.5,
+                sfo1n=0.5,
+                sfo2p=0.5,
+                sfo2n=0.5,
+                sfo3p=0.5,
+                sfo3n=0.5,
+                sfs1p2=1,
+                sfs1p3=1,
+                sfs2p1=1,
+                sfs3p1=1,
                 stx=0,
             )
             inner = (0.4, 0, 0.5)
@@ -163,23 +163,23 @@ def main():
             oblique = (55, 21)
             thin = dict(
                 sww=0.5,
-                sbsp1p=0.7,
-                sbsp1m=0.7,
-                sbsp2p=0.2,
-                sbsp2m=0.2,
-                sbsp3p=0.6,
-                sbsp3m=0.6,
+                sfo1p=0.7,
+                sfo1n=0.7,
+                sfo2p=0.2,
+                sfo2n=0.2,
+                sfo3p=0.6,
+                sfo3n=0.6,
             )
-            warp = dict(sbsp1ps2=1.6, sbsp2ps1=0.7)
+            warp = dict(sfs1p2=1.6, sfs2p1=0.7)
             combined = dict(
                 spt=True, sfn=True, sgl=True, sol=True, stx=0.35, **warp
             )
             twisted = dict(
-                sbsp1p=0.7,
-                sbsp2p=0.8,
-                sbsp3p=0.55,
-                sbsp1ps3=0.55,
-                sbsp3ps1=1.25,
+                sfo1p=0.7,
+                sfo2p=0.8,
+                sfo3p=0.55,
+                sfs1p3=0.55,
+                sfs3p1=1.25,
                 **warp,
             )
             swapped_fin_tip = (0.85, -0.5, 0)

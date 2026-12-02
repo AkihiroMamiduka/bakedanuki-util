@@ -20,8 +20,8 @@ def _union_bounds(first, second):
     )
 
 
-def _set_cage(cmds, shape, attribute="1stAxisPlusScale3rdAxis", value=1.8):
-    cmds.setAttr(f"{shape}.shapeBaseSpace{attribute}", value)
+def _set_cage(cmds, shape, attribute="shapeFaceScale1P3", value=1.8):
+    cmds.setAttr(f"{shape}.{attribute}", value)
 
 
 @pytest.mark.parametrize("part", range(11))
@@ -44,9 +44,7 @@ def test_cage_all_part_profiles_keep_dimensions_in_the_tilted_face_frame(
         shapeAxisSwap=swapped,
     )
     actual = _controller(maya_cmds, "tiltedFace", preset, **options)
-    attribute = (
-        "1stAxisPlusScale2ndAxis" if swapped else "2ndAxisPlusScale1stAxis"
-    )
+    attribute = "shapeFaceScale1P2" if swapped else "shapeFaceScale2P1"
     _set_cage(maya_cmds, actual, attribute, 2)
     # 一面だけを傾けた基準空間では、接合面の単位法線と回転角が解析的に決まる。
     reference = _controller(maya_cmds, "rigidPartReference", preset, **options)
@@ -81,9 +79,7 @@ def test_cage_standard_fin_keeps_axis_parallel_edges_and_physical_height(
         shapeFin=True,
         shapeFinHeight=height,
     )
-    attribute = (
-        "2ndAxisPlusScale1stAxis" if swapped else "1stAxisPlusScale2ndAxis"
-    )
+    attribute = "shapeFaceScale2P1" if swapped else "shapeFaceScale1P2"
     _set_cage(maya_cmds, shape, attribute, 2)
     expected = (
         (-1, -0.5, -0.5, 1 + height, 0.5, 0.5)
@@ -111,7 +107,7 @@ def test_cage_keeps_primary_and_other_part_sizes_and_hides_zero_sites(
         shapePartPrimarySizeScale=primary,
         shapePartOtherSizeScale=other,
     )
-    _set_cage(maya_cmds, shape, "2ndAxisPlusScale1stAxis", 2)
+    _set_cage(maya_cmds, shape, "shapeFaceScale2P1", 2)
     half_width = 0.05 * max(primary, other)
     expected = (
         -2.75 - 0.05 * other if other else -0.75,
@@ -168,7 +164,7 @@ def test_cage_wrapped_square_uses_deformed_arc_length_and_preserves_local_width(
     _set_cage(
         maya_cmds,
         shape,
-        "2ndAxisPlusScale3rdAxis" if swapped else "1stAxisPlusScale3rdAxis",
+        "shapeFaceScale2P3" if swapped else "shapeFaceScale1P3",
         2,
     )
     low, high = -math.pi / 2, 0.0
@@ -208,7 +204,7 @@ def test_cage_solid_arc_part_applies_offset_once_in_the_new_unit_frame(
     _set_cage(
         maya_cmds,
         shape,
-        "2ndAxisPlusScale3rdAxis" if swapped else "1stAxisPlusScale3rdAxis",
+        "shapeFaceScale2P3" if swapped else "shapeFaceScale1P3",
         2,
     )
     box = _bounds(maya_om, shape)
@@ -235,7 +231,7 @@ def test_cage_cross_arc_keeps_wrapping_on_the_remaining_nondegenerate_plane(
         shapePartWidthScale=1.6,
     )
     _set_base_space(maya_cmds, shape, ((-0.5, 0.5), (-0.5, 0.5), (0, 0)))
-    _set_cage(maya_cmds, shape, "1stAxisPlusScale2ndAxis", 1.8)
+    _set_cage(maya_cmds, shape, "shapeFaceScale1P2", 1.8)
     box = _bounds(maya_om, shape)
     assert all(math.isfinite(value) for value in box)
     assert (box[2], box[5]) == pytest.approx((-0.08, 0.08), abs=1e-9)
@@ -258,7 +254,7 @@ def test_cage_straight_body_stops_at_a_part_moved_inward(
         shapePartShape=6,
         shapePartOffset=-0.3,
     )
-    _set_cage(maya_cmds, shape, "2ndAxisPlusScale1stAxis", 2)
+    _set_cage(maya_cmds, shape, "shapeFaceScale2P1", 2)
     box = _bounds(maya_om, shape)
     assert box[3] == pytest.approx(0.75 - 0.3 + 0.05, abs=1e-8)
     assert all(math.isfinite(value) for value in box)
@@ -281,7 +277,7 @@ def test_cage_wide_part_join_moves_once_with_the_base_space_center(
         shapePartShape=6,
         shapePartOffset=0.2,
     )
-    _set_cage(maya_cmds, shape, "2ndAxisPlusScale1stAxis", 2)
+    _set_cage(maya_cmds, shape, "shapeFaceScale2P1", 2)
     original = _bounds(maya_om, shape)
     shift = (2, 3, 4)
     _set_base_space(

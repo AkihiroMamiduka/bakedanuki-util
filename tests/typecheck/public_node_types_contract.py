@@ -20,12 +20,12 @@ from bd_util.maya.node.operator.attr.define.std.dt.matrix import (
     DataMatrixPlugOperator,
 )
 from bd_util.maya.node.operator.attr.define.node_attr.bd_controller_shape import (
-    ShapeBaseSpace1stAxisPlusScalePlugOperator,
-    ShapeBaseSpace1stAxisMinusScalePlugOperator,
-    ShapeBaseSpace2ndAxisPlusScalePlugOperator,
-    ShapeBaseSpace2ndAxisMinusScalePlugOperator,
-    ShapeBaseSpace3rdAxisPlusScalePlugOperator,
-    ShapeBaseSpace3rdAxisMinusScalePlugOperator,
+    ShapeFaceScale1PPlugOperator,
+    ShapeFaceScale1NPlugOperator,
+    ShapeFaceScale2PPlugOperator,
+    ShapeFaceScale2NPlugOperator,
+    ShapeFaceScale3PPlugOperator,
+    ShapeFaceScale3NPlugOperator,
     ShapeAxisRotatePlugOperator,
     ShapeAxisScalePlugOperator,
     ShapeAxisTranslatePlugOperator,
@@ -58,6 +58,10 @@ from bd_util.maya.node.operator.node.dag.shape._generated.bd_ctrl_shp_l_simple_c
 from bd_util.maya.node.operator.node.dag.shape._generated.bd_ctrl_shp_l_deformable_simple_cube import (
     Shape1stAxisEnumPlugOperator as SimpleDeformableCubeShape1stAxisEnumPlugOperator,
     Shape2ndAxisEnumPlugOperator as SimpleDeformableCubeShape2ndAxisEnumPlugOperator,
+)
+from bd_util.maya.node.operator.node.dag.shape._generated.bd_shp_l_focus_bounding_box import (
+    Shape1stAxisEnumPlugOperator as FocusShape1stAxisEnumPlugOperator,
+    Shape2ndAxisEnumPlugOperator as FocusShape2ndAxisEnumPlugOperator,
 )
 from bd_util.maya.node.operator.node.dag.transform.joint import Joint
 
@@ -102,18 +106,18 @@ def custom_cube_public_node_contract() -> None:
     assert_type(shape.s2a, CubeShape2ndAxisEnumPlugOperator)
     shape.shape1stAxis.set(shape.s1a.PLUS_X)
     shape.shape2ndAxis.set(shape.s2a.PLUS_Y)
-    assert_type(shape.shapeBaseSpace1stAxisPlus, DoubleLinearPlugOperator)
-    assert_type(shape.sbsp1p, DoubleLinearPlugOperator)
-    assert_type(shape.shapeBaseSpace1stAxisMinus, DoubleLinearPlugOperator)
-    assert_type(shape.sbsp1m, DoubleLinearPlugOperator)
-    assert_type(shape.shapeBaseSpace2ndAxisPlus, DoubleLinearPlugOperator)
-    assert_type(shape.sbsp2p, DoubleLinearPlugOperator)
-    assert_type(shape.shapeBaseSpace2ndAxisMinus, DoubleLinearPlugOperator)
-    assert_type(shape.sbsp2m, DoubleLinearPlugOperator)
-    assert_type(shape.shapeBaseSpace3rdAxisPlus, DoubleLinearPlugOperator)
-    assert_type(shape.sbsp3p, DoubleLinearPlugOperator)
-    assert_type(shape.shapeBaseSpace3rdAxisMinus, DoubleLinearPlugOperator)
-    assert_type(shape.sbsp3m, DoubleLinearPlugOperator)
+    assert_type(shape.shapeFaceOffset1P, DoubleLinearPlugOperator)
+    assert_type(shape.sfo1p, DoubleLinearPlugOperator)
+    assert_type(shape.shapeFaceOffset1N, DoubleLinearPlugOperator)
+    assert_type(shape.sfo1n, DoubleLinearPlugOperator)
+    assert_type(shape.shapeFaceOffset2P, DoubleLinearPlugOperator)
+    assert_type(shape.sfo2p, DoubleLinearPlugOperator)
+    assert_type(shape.shapeFaceOffset2N, DoubleLinearPlugOperator)
+    assert_type(shape.sfo2n, DoubleLinearPlugOperator)
+    assert_type(shape.shapeFaceOffset3P, DoubleLinearPlugOperator)
+    assert_type(shape.sfo3p, DoubleLinearPlugOperator)
+    assert_type(shape.shapeFaceOffset3N, DoubleLinearPlugOperator)
+    assert_type(shape.sfo3n, DoubleLinearPlugOperator)
     assert_type(shape.shapeGuideLine, BoolPlugOperator)
     assert_type(shape.sgl, BoolPlugOperator)
     assert_type(shape.shapeGuideLine.get(), bool)
@@ -136,12 +140,12 @@ def custom_cube_public_node_contract() -> None:
     shape.sfnt.set(CubeShapeFinTypeEnumPlugOperator.TAPERED)
     shape.sfnh.set(0.75)
     shape.sfnws.set(-1.5)
-    assert_type(shape.shapeBaseSpace1stAxisPlusScale.get(), bdu.Double2)
+    assert_type(shape.shapeFaceScale1P.get(), bdu.Double2)
     assert_type(
-        shape.shapeBaseSpace1stAxisPlusScale.shapeBaseSpace1stAxisPlusScale2ndAxis,
+        shape.shapeFaceScale1P.shapeFaceScale1P2,
         DoublePlugOperator,
     )
-    assert_type(shape.sbsp1ps2, DoublePlugOperator)
+    assert_type(shape.sfs1p2, DoublePlugOperator)
     assert_type(shape.shapeRootSize, DoublePlugOperator)
     assert_type(shape.shapeTranslate.get(), bdu.DoubleLinear3)
     assert_type(shape.shapeRotate.get(), bdu.DoubleAngle3)
@@ -154,9 +158,9 @@ def custom_cube_public_node_contract() -> None:
     )
     assert_type(shape.shapeRotateZ, DoubleAnglePlugOperator)
     shape.shapeSize.set(0.8)
-    assert_type(shape.shapeBaseSpace1stAxisPlus.get(), float)
-    shape.shapeBaseSpace1stAxisPlus.set(1.0)
-    shape.sbsp1m.set(0.25)
+    assert_type(shape.shapeFaceOffset1P.get(), float)
+    shape.shapeFaceOffset1P.set(1.0)
+    shape.sfo1n.set(0.25)
     assert_type(
         bd_nodes.existing.bdCtrlShpL_Cube("cubeShape"),
         bdu.node_types.BdCtrlShpLCube,
@@ -199,7 +203,7 @@ def deformable_custom_cube_public_node_contract() -> None:
     shape.sptp.set(shape.shapePartType.ATAPEX)
     assert_type(shape.shapeDeformMatrix, DataMatrixPlugOperator)
     assert_type(shape.sdm, DataMatrixPlugOperator)
-    assert_type(shape.shapeBaseSpace1stAxisPlus, DoubleLinearPlugOperator)
+    assert_type(shape.shapeFaceOffset1P, DoubleLinearPlugOperator)
     assert_type(shape.shapeGuideLine, BoolPlugOperator)
     assert_type(shape.sgl, BoolPlugOperator)
     assert_type(shape.shapeGuideLine.get(), bool)
@@ -222,11 +226,9 @@ def deformable_custom_cube_public_node_contract() -> None:
     shape.sfnt.set(DeformableCubeShapeFinTypeEnumPlugOperator.TAPERED)
     shape.sfnh.set(0.75)
     shape.sfnws.set(-1.5)
-    assert_type(shape.shapeBaseSpace3rdAxisMinusScale.get(), bdu.Double2)
-    assert_type(shape.sbsp3ms.sbsp3ms2, DoublePlugOperator)
-    assert_type(
-        shape.shapeBaseSpace3rdAxisMinusScale2ndAxis, DoublePlugOperator
-    )
+    assert_type(shape.shapeFaceScale3N.get(), bdu.Double2)
+    assert_type(shape.sfs3n.sfs3n2, DoublePlugOperator)
+    assert_type(shape.shapeFaceScale3N2, DoublePlugOperator)
     assert_type(shape.shapeRootSize, DoublePlugOperator)
     assert_type(shape.shapeTranslate.get(), bdu.DoubleLinear3)
     assert_type(shape.shapeRotate.get(), bdu.DoubleAngle3)
@@ -264,21 +266,21 @@ def simple_cube_public_node_contract() -> None:
     assert_type(shape.s2a, SimpleCubeShape2ndAxisEnumPlugOperator)
     shape.shape1stAxis.set(shape.s1a.MINUS_Z)
     shape.shape2ndAxis.set(shape.s2a.PLUS_Y)
-    assert_type(shape.shapeBaseSpace1stAxisPlus, DoubleLinearPlugOperator)
-    assert_type(shape.sbsp1p, DoubleLinearPlugOperator)
-    assert_type(shape.shapeBaseSpace1stAxisMinus, DoubleLinearPlugOperator)
-    assert_type(shape.sbsp1m, DoubleLinearPlugOperator)
-    assert_type(shape.shapeBaseSpace2ndAxisPlus, DoubleLinearPlugOperator)
-    assert_type(shape.sbsp2p, DoubleLinearPlugOperator)
-    assert_type(shape.shapeBaseSpace2ndAxisMinus, DoubleLinearPlugOperator)
-    assert_type(shape.sbsp2m, DoubleLinearPlugOperator)
-    assert_type(shape.shapeBaseSpace3rdAxisPlus, DoubleLinearPlugOperator)
-    assert_type(shape.sbsp3p, DoubleLinearPlugOperator)
-    assert_type(shape.shapeBaseSpace3rdAxisMinus, DoubleLinearPlugOperator)
-    assert_type(shape.sbsp3m, DoubleLinearPlugOperator)
-    assert_type(shape.shapeBaseSpace1stAxisPlus.get(), float)
-    shape.shapeBaseSpace1stAxisPlus.set(2.0)
-    shape.sbsp1m.set(-1.0)
+    assert_type(shape.shapeFaceOffset1P, DoubleLinearPlugOperator)
+    assert_type(shape.sfo1p, DoubleLinearPlugOperator)
+    assert_type(shape.shapeFaceOffset1N, DoubleLinearPlugOperator)
+    assert_type(shape.sfo1n, DoubleLinearPlugOperator)
+    assert_type(shape.shapeFaceOffset2P, DoubleLinearPlugOperator)
+    assert_type(shape.sfo2p, DoubleLinearPlugOperator)
+    assert_type(shape.shapeFaceOffset2N, DoubleLinearPlugOperator)
+    assert_type(shape.sfo2n, DoubleLinearPlugOperator)
+    assert_type(shape.shapeFaceOffset3P, DoubleLinearPlugOperator)
+    assert_type(shape.sfo3p, DoubleLinearPlugOperator)
+    assert_type(shape.shapeFaceOffset3N, DoubleLinearPlugOperator)
+    assert_type(shape.sfo3n, DoubleLinearPlugOperator)
+    assert_type(shape.shapeFaceOffset1P.get(), float)
+    shape.shapeFaceOffset1P.set(2.0)
+    shape.sfo1n.set(-1.0)
     assert_type(
         bd_nodes.existing.bdCtrlShpL_SimpleCube("cubeShape"),
         bdu.node_types.BdCtrlShpLSimpleCube,
@@ -312,21 +314,21 @@ def simple_deformable_cube_public_node_contract() -> None:
     shape.shape2ndAxis.set(shape.s2a.PLUS_Y)
     assert_type(shape.shapeDeformMatrix, DataMatrixPlugOperator)
     assert_type(shape.sdm, DataMatrixPlugOperator)
-    assert_type(shape.shapeBaseSpace1stAxisPlus, DoubleLinearPlugOperator)
-    assert_type(shape.sbsp1p, DoubleLinearPlugOperator)
-    assert_type(shape.shapeBaseSpace1stAxisMinus, DoubleLinearPlugOperator)
-    assert_type(shape.sbsp1m, DoubleLinearPlugOperator)
-    assert_type(shape.shapeBaseSpace2ndAxisPlus, DoubleLinearPlugOperator)
-    assert_type(shape.sbsp2p, DoubleLinearPlugOperator)
-    assert_type(shape.shapeBaseSpace2ndAxisMinus, DoubleLinearPlugOperator)
-    assert_type(shape.sbsp2m, DoubleLinearPlugOperator)
-    assert_type(shape.shapeBaseSpace3rdAxisPlus, DoubleLinearPlugOperator)
-    assert_type(shape.sbsp3p, DoubleLinearPlugOperator)
-    assert_type(shape.shapeBaseSpace3rdAxisMinus, DoubleLinearPlugOperator)
-    assert_type(shape.sbsp3m, DoubleLinearPlugOperator)
-    assert_type(shape.shapeBaseSpace1stAxisPlus.get(), float)
-    shape.shapeBaseSpace1stAxisPlus.set(2.0)
-    shape.sbsp1m.set(-1.0)
+    assert_type(shape.shapeFaceOffset1P, DoubleLinearPlugOperator)
+    assert_type(shape.sfo1p, DoubleLinearPlugOperator)
+    assert_type(shape.shapeFaceOffset1N, DoubleLinearPlugOperator)
+    assert_type(shape.sfo1n, DoubleLinearPlugOperator)
+    assert_type(shape.shapeFaceOffset2P, DoubleLinearPlugOperator)
+    assert_type(shape.sfo2p, DoubleLinearPlugOperator)
+    assert_type(shape.shapeFaceOffset2N, DoubleLinearPlugOperator)
+    assert_type(shape.sfo2n, DoubleLinearPlugOperator)
+    assert_type(shape.shapeFaceOffset3P, DoubleLinearPlugOperator)
+    assert_type(shape.sfo3p, DoubleLinearPlugOperator)
+    assert_type(shape.shapeFaceOffset3N, DoubleLinearPlugOperator)
+    assert_type(shape.sfo3n, DoubleLinearPlugOperator)
+    assert_type(shape.shapeFaceOffset1P.get(), float)
+    shape.shapeFaceOffset1P.set(2.0)
+    shape.sfo1n.set(-1.0)
     assert_type(
         bd_nodes.existing.bdCtrlShpL_DeformableSimpleCube(
             "deformableCubeShape"
@@ -357,13 +359,24 @@ def focus_bounding_box_public_node_contract() -> None:
     shape = bd_nodes.create.bdShpL_FocusBoundingBox(parent=transform)
     assert_type(shape.showShape, BoolPlugOperator)
     assert_type(shape.ss, BoolPlugOperator)
-    assert_type(shape.shapeBaseSpaceXPlus, DoubleLinearPlugOperator)
-    assert_type(shape.shapeBaseSpaceXMinus, DoubleLinearPlugOperator)
-    assert_type(shape.shapeBaseSpaceYPlus, DoubleLinearPlugOperator)
-    assert_type(shape.shapeBaseSpaceYMinus, DoubleLinearPlugOperator)
-    assert_type(shape.shapeBaseSpaceZPlus, DoubleLinearPlugOperator)
-    assert_type(shape.shapeBaseSpaceZMinus, DoubleLinearPlugOperator)
-    assert_type(shape.sbsxp, DoubleLinearPlugOperator)
+    assert_type(shape.shape1stAxis, FocusShape1stAxisEnumPlugOperator)
+    assert_type(shape.s1a, FocusShape1stAxisEnumPlugOperator)
+    assert_type(shape.shape2ndAxis, FocusShape2ndAxisEnumPlugOperator)
+    assert_type(shape.s2a, FocusShape2ndAxisEnumPlugOperator)
+    shape.shape1stAxis.set(shape.s1a.MINUS_Z)
+    shape.shape2ndAxis.set(shape.s2a.PLUS_Y)
+    assert_type(shape.shapeFaceOffset1P, DoubleLinearPlugOperator)
+    assert_type(shape.sfo1p, DoubleLinearPlugOperator)
+    assert_type(shape.shapeFaceOffset1N, DoubleLinearPlugOperator)
+    assert_type(shape.sfo1n, DoubleLinearPlugOperator)
+    assert_type(shape.shapeFaceOffset2P, DoubleLinearPlugOperator)
+    assert_type(shape.sfo2p, DoubleLinearPlugOperator)
+    assert_type(shape.shapeFaceOffset2N, DoubleLinearPlugOperator)
+    assert_type(shape.sfo2n, DoubleLinearPlugOperator)
+    assert_type(shape.shapeFaceOffset3P, DoubleLinearPlugOperator)
+    assert_type(shape.sfo3p, DoubleLinearPlugOperator)
+    assert_type(shape.shapeFaceOffset3N, DoubleLinearPlugOperator)
+    assert_type(shape.sfo3n, DoubleLinearPlugOperator)
     assert_type(
         bd_nodes.existing.bdShpL_FocusBoundingBox("focusShape"),
         bdu.node_types.BdShpLFocusBoundingBox,
@@ -376,149 +389,125 @@ def focus_bounding_box_public_node_contract() -> None:
 def controller_shape_face_scale_compound_contract() -> None:
     _, shape = bdu.Nodes().create.controllerShape()
     assert_type(
-        shape.shapeBaseSpace1stAxisPlusScale,
-        ShapeBaseSpace1stAxisPlusScalePlugOperator,
+        shape.shapeFaceScale1P,
+        ShapeFaceScale1PPlugOperator,
     )
-    assert_type(shape.sbsp1ps, ShapeBaseSpace1stAxisPlusScalePlugOperator)
-    assert_type(shape.shapeBaseSpace1stAxisPlusScale.get(), bdu.Double2)
-    shape.shapeBaseSpace1stAxisPlusScale.set(0.5, 1.5)
-    shape.sbsp1ps.set((1.0, 1.0))
+    assert_type(shape.sfs1p, ShapeFaceScale1PPlugOperator)
+    assert_type(shape.shapeFaceScale1P.get(), bdu.Double2)
+    shape.shapeFaceScale1P.set(0.5, 1.5)
+    shape.sfs1p.set((1.0, 1.0))
     assert_type(
-        shape.shapeBaseSpace1stAxisPlusScale.shapeBaseSpace1stAxisPlusScale2ndAxis,
+        shape.shapeFaceScale1P.shapeFaceScale1P2,
         DoublePlugOperator,
     )
-    assert_type(shape.sbsp1ps.sbsp1ps2, DoublePlugOperator)
-    shape.shapeBaseSpace1stAxisPlusScale.shapeBaseSpace1stAxisPlusScale2ndAxis.set(
-        1.25
-    )
+    assert_type(shape.sfs1p.sfs1p2, DoublePlugOperator)
+    shape.shapeFaceScale1P.shapeFaceScale1P2.set(1.25)
     assert_type(
-        shape.shapeBaseSpace1stAxisPlusScale.shapeBaseSpace1stAxisPlusScale3rdAxis,
+        shape.shapeFaceScale1P.shapeFaceScale1P3,
         DoublePlugOperator,
     )
-    assert_type(shape.sbsp1ps.sbsp1ps3, DoublePlugOperator)
-    shape.shapeBaseSpace1stAxisPlusScale.shapeBaseSpace1stAxisPlusScale3rdAxis.set(
-        1.25
-    )
+    assert_type(shape.sfs1p.sfs1p3, DoublePlugOperator)
+    shape.shapeFaceScale1P.shapeFaceScale1P3.set(1.25)
     assert_type(
-        shape.shapeBaseSpace1stAxisMinusScale,
-        ShapeBaseSpace1stAxisMinusScalePlugOperator,
+        shape.shapeFaceScale1N,
+        ShapeFaceScale1NPlugOperator,
     )
-    assert_type(shape.sbsp1ms, ShapeBaseSpace1stAxisMinusScalePlugOperator)
-    assert_type(shape.shapeBaseSpace1stAxisMinusScale.get(), bdu.Double2)
-    shape.shapeBaseSpace1stAxisMinusScale.set(0.5, 1.5)
-    shape.sbsp1ms.set((1.0, 1.0))
+    assert_type(shape.sfs1n, ShapeFaceScale1NPlugOperator)
+    assert_type(shape.shapeFaceScale1N.get(), bdu.Double2)
+    shape.shapeFaceScale1N.set(0.5, 1.5)
+    shape.sfs1n.set((1.0, 1.0))
     assert_type(
-        shape.shapeBaseSpace1stAxisMinusScale.shapeBaseSpace1stAxisMinusScale2ndAxis,
+        shape.shapeFaceScale1N.shapeFaceScale1N2,
         DoublePlugOperator,
     )
-    assert_type(shape.sbsp1ms.sbsp1ms2, DoublePlugOperator)
-    shape.shapeBaseSpace1stAxisMinusScale.shapeBaseSpace1stAxisMinusScale2ndAxis.set(
-        1.25
-    )
+    assert_type(shape.sfs1n.sfs1n2, DoublePlugOperator)
+    shape.shapeFaceScale1N.shapeFaceScale1N2.set(1.25)
     assert_type(
-        shape.shapeBaseSpace1stAxisMinusScale.shapeBaseSpace1stAxisMinusScale3rdAxis,
+        shape.shapeFaceScale1N.shapeFaceScale1N3,
         DoublePlugOperator,
     )
-    assert_type(shape.sbsp1ms.sbsp1ms3, DoublePlugOperator)
-    shape.shapeBaseSpace1stAxisMinusScale.shapeBaseSpace1stAxisMinusScale3rdAxis.set(
-        1.25
-    )
+    assert_type(shape.sfs1n.sfs1n3, DoublePlugOperator)
+    shape.shapeFaceScale1N.shapeFaceScale1N3.set(1.25)
     assert_type(
-        shape.shapeBaseSpace2ndAxisPlusScale,
-        ShapeBaseSpace2ndAxisPlusScalePlugOperator,
+        shape.shapeFaceScale2P,
+        ShapeFaceScale2PPlugOperator,
     )
-    assert_type(shape.sbsp2ps, ShapeBaseSpace2ndAxisPlusScalePlugOperator)
-    assert_type(shape.shapeBaseSpace2ndAxisPlusScale.get(), bdu.Double2)
-    shape.shapeBaseSpace2ndAxisPlusScale.set(0.5, 1.5)
-    shape.sbsp2ps.set((1.0, 1.0))
+    assert_type(shape.sfs2p, ShapeFaceScale2PPlugOperator)
+    assert_type(shape.shapeFaceScale2P.get(), bdu.Double2)
+    shape.shapeFaceScale2P.set(0.5, 1.5)
+    shape.sfs2p.set((1.0, 1.0))
     assert_type(
-        shape.shapeBaseSpace2ndAxisPlusScale.shapeBaseSpace2ndAxisPlusScale1stAxis,
+        shape.shapeFaceScale2P.shapeFaceScale2P1,
         DoublePlugOperator,
     )
-    assert_type(shape.sbsp2ps.sbsp2ps1, DoublePlugOperator)
-    shape.shapeBaseSpace2ndAxisPlusScale.shapeBaseSpace2ndAxisPlusScale1stAxis.set(
-        1.25
-    )
+    assert_type(shape.sfs2p.sfs2p1, DoublePlugOperator)
+    shape.shapeFaceScale2P.shapeFaceScale2P1.set(1.25)
     assert_type(
-        shape.shapeBaseSpace2ndAxisPlusScale.shapeBaseSpace2ndAxisPlusScale3rdAxis,
+        shape.shapeFaceScale2P.shapeFaceScale2P3,
         DoublePlugOperator,
     )
-    assert_type(shape.sbsp2ps.sbsp2ps3, DoublePlugOperator)
-    shape.shapeBaseSpace2ndAxisPlusScale.shapeBaseSpace2ndAxisPlusScale3rdAxis.set(
-        1.25
-    )
+    assert_type(shape.sfs2p.sfs2p3, DoublePlugOperator)
+    shape.shapeFaceScale2P.shapeFaceScale2P3.set(1.25)
     assert_type(
-        shape.shapeBaseSpace2ndAxisMinusScale,
-        ShapeBaseSpace2ndAxisMinusScalePlugOperator,
+        shape.shapeFaceScale2N,
+        ShapeFaceScale2NPlugOperator,
     )
-    assert_type(shape.sbsp2ms, ShapeBaseSpace2ndAxisMinusScalePlugOperator)
-    assert_type(shape.shapeBaseSpace2ndAxisMinusScale.get(), bdu.Double2)
-    shape.shapeBaseSpace2ndAxisMinusScale.set(0.5, 1.5)
-    shape.sbsp2ms.set((1.0, 1.0))
+    assert_type(shape.sfs2n, ShapeFaceScale2NPlugOperator)
+    assert_type(shape.shapeFaceScale2N.get(), bdu.Double2)
+    shape.shapeFaceScale2N.set(0.5, 1.5)
+    shape.sfs2n.set((1.0, 1.0))
     assert_type(
-        shape.shapeBaseSpace2ndAxisMinusScale.shapeBaseSpace2ndAxisMinusScale1stAxis,
+        shape.shapeFaceScale2N.shapeFaceScale2N1,
         DoublePlugOperator,
     )
-    assert_type(shape.sbsp2ms.sbsp2ms1, DoublePlugOperator)
-    shape.shapeBaseSpace2ndAxisMinusScale.shapeBaseSpace2ndAxisMinusScale1stAxis.set(
-        1.25
-    )
+    assert_type(shape.sfs2n.sfs2n1, DoublePlugOperator)
+    shape.shapeFaceScale2N.shapeFaceScale2N1.set(1.25)
     assert_type(
-        shape.shapeBaseSpace2ndAxisMinusScale.shapeBaseSpace2ndAxisMinusScale3rdAxis,
+        shape.shapeFaceScale2N.shapeFaceScale2N3,
         DoublePlugOperator,
     )
-    assert_type(shape.sbsp2ms.sbsp2ms3, DoublePlugOperator)
-    shape.shapeBaseSpace2ndAxisMinusScale.shapeBaseSpace2ndAxisMinusScale3rdAxis.set(
-        1.25
-    )
+    assert_type(shape.sfs2n.sfs2n3, DoublePlugOperator)
+    shape.shapeFaceScale2N.shapeFaceScale2N3.set(1.25)
     assert_type(
-        shape.shapeBaseSpace3rdAxisPlusScale,
-        ShapeBaseSpace3rdAxisPlusScalePlugOperator,
+        shape.shapeFaceScale3P,
+        ShapeFaceScale3PPlugOperator,
     )
-    assert_type(shape.sbsp3ps, ShapeBaseSpace3rdAxisPlusScalePlugOperator)
-    assert_type(shape.shapeBaseSpace3rdAxisPlusScale.get(), bdu.Double2)
-    shape.shapeBaseSpace3rdAxisPlusScale.set(0.5, 1.5)
-    shape.sbsp3ps.set((1.0, 1.0))
+    assert_type(shape.sfs3p, ShapeFaceScale3PPlugOperator)
+    assert_type(shape.shapeFaceScale3P.get(), bdu.Double2)
+    shape.shapeFaceScale3P.set(0.5, 1.5)
+    shape.sfs3p.set((1.0, 1.0))
     assert_type(
-        shape.shapeBaseSpace3rdAxisPlusScale.shapeBaseSpace3rdAxisPlusScale1stAxis,
+        shape.shapeFaceScale3P.shapeFaceScale3P1,
         DoublePlugOperator,
     )
-    assert_type(shape.sbsp3ps.sbsp3ps1, DoublePlugOperator)
-    shape.shapeBaseSpace3rdAxisPlusScale.shapeBaseSpace3rdAxisPlusScale1stAxis.set(
-        1.25
-    )
+    assert_type(shape.sfs3p.sfs3p1, DoublePlugOperator)
+    shape.shapeFaceScale3P.shapeFaceScale3P1.set(1.25)
     assert_type(
-        shape.shapeBaseSpace3rdAxisPlusScale.shapeBaseSpace3rdAxisPlusScale2ndAxis,
+        shape.shapeFaceScale3P.shapeFaceScale3P2,
         DoublePlugOperator,
     )
-    assert_type(shape.sbsp3ps.sbsp3ps2, DoublePlugOperator)
-    shape.shapeBaseSpace3rdAxisPlusScale.shapeBaseSpace3rdAxisPlusScale2ndAxis.set(
-        1.25
-    )
+    assert_type(shape.sfs3p.sfs3p2, DoublePlugOperator)
+    shape.shapeFaceScale3P.shapeFaceScale3P2.set(1.25)
     assert_type(
-        shape.shapeBaseSpace3rdAxisMinusScale,
-        ShapeBaseSpace3rdAxisMinusScalePlugOperator,
+        shape.shapeFaceScale3N,
+        ShapeFaceScale3NPlugOperator,
     )
-    assert_type(shape.sbsp3ms, ShapeBaseSpace3rdAxisMinusScalePlugOperator)
-    assert_type(shape.shapeBaseSpace3rdAxisMinusScale.get(), bdu.Double2)
-    shape.shapeBaseSpace3rdAxisMinusScale.set(0.5, 1.5)
-    shape.sbsp3ms.set((1.0, 1.0))
+    assert_type(shape.sfs3n, ShapeFaceScale3NPlugOperator)
+    assert_type(shape.shapeFaceScale3N.get(), bdu.Double2)
+    shape.shapeFaceScale3N.set(0.5, 1.5)
+    shape.sfs3n.set((1.0, 1.0))
     assert_type(
-        shape.shapeBaseSpace3rdAxisMinusScale.shapeBaseSpace3rdAxisMinusScale1stAxis,
+        shape.shapeFaceScale3N.shapeFaceScale3N1,
         DoublePlugOperator,
     )
-    assert_type(shape.sbsp3ms.sbsp3ms1, DoublePlugOperator)
-    shape.shapeBaseSpace3rdAxisMinusScale.shapeBaseSpace3rdAxisMinusScale1stAxis.set(
-        1.25
-    )
+    assert_type(shape.sfs3n.sfs3n1, DoublePlugOperator)
+    shape.shapeFaceScale3N.shapeFaceScale3N1.set(1.25)
     assert_type(
-        shape.shapeBaseSpace3rdAxisMinusScale.shapeBaseSpace3rdAxisMinusScale2ndAxis,
+        shape.shapeFaceScale3N.shapeFaceScale3N2,
         DoublePlugOperator,
     )
-    assert_type(shape.sbsp3ms.sbsp3ms2, DoublePlugOperator)
-    shape.shapeBaseSpace3rdAxisMinusScale.shapeBaseSpace3rdAxisMinusScale2ndAxis.set(
-        1.25
-    )
+    assert_type(shape.sfs3n.sfs3n2, DoublePlugOperator)
+    shape.shapeFaceScale3N.shapeFaceScale3N2.set(1.25)
 
 
 def joint_list_contract() -> None:
@@ -696,90 +685,66 @@ def controller_shape_offset_line_contract() -> None:
     assert_type(shape.shape2ndAxis, Shape2ndAxisEnumPlugOperator)
     assert_type(shape.shapeTransformMatrix, DataMatrixPlugOperator)
     assert_type(shape.stm, DataMatrixPlugOperator)
-    assert_type(shape.shapeBaseSpace1stAxisMinus, DoubleLinearPlugOperator)
-    assert_type(shape.shapeBaseSpace1stAxisPlus, DoubleLinearPlugOperator)
-    assert_type(shape.shapeBaseSpace2ndAxisMinus, DoubleLinearPlugOperator)
-    assert_type(shape.shapeBaseSpace2ndAxisPlus, DoubleLinearPlugOperator)
-    assert_type(shape.shapeBaseSpace3rdAxisMinus, DoubleLinearPlugOperator)
-    assert_type(shape.shapeBaseSpace3rdAxisPlus, DoubleLinearPlugOperator)
-    assert_type(
-        shape.shapeBaseSpace1stAxisPlusScale2ndAxis, DoublePlugOperator
-    )
-    assert_type(shape.sbsp1ps2, DoublePlugOperator)
-    assert_type(
-        shape.shapeBaseSpace1stAxisPlusScale3rdAxis, DoublePlugOperator
-    )
-    assert_type(shape.sbsp1ps3, DoublePlugOperator)
-    assert_type(
-        shape.shapeBaseSpace1stAxisMinusScale2ndAxis, DoublePlugOperator
-    )
-    assert_type(shape.sbsp1ms2, DoublePlugOperator)
-    assert_type(
-        shape.shapeBaseSpace1stAxisMinusScale3rdAxis, DoublePlugOperator
-    )
-    assert_type(shape.sbsp1ms3, DoublePlugOperator)
-    assert_type(
-        shape.shapeBaseSpace2ndAxisPlusScale1stAxis, DoublePlugOperator
-    )
-    assert_type(shape.sbsp2ps1, DoublePlugOperator)
-    assert_type(
-        shape.shapeBaseSpace2ndAxisPlusScale3rdAxis, DoublePlugOperator
-    )
-    assert_type(shape.sbsp2ps3, DoublePlugOperator)
-    assert_type(
-        shape.shapeBaseSpace2ndAxisMinusScale1stAxis, DoublePlugOperator
-    )
-    assert_type(shape.sbsp2ms1, DoublePlugOperator)
-    assert_type(
-        shape.shapeBaseSpace2ndAxisMinusScale3rdAxis, DoublePlugOperator
-    )
-    assert_type(shape.sbsp2ms3, DoublePlugOperator)
-    assert_type(
-        shape.shapeBaseSpace3rdAxisPlusScale1stAxis, DoublePlugOperator
-    )
-    assert_type(shape.sbsp3ps1, DoublePlugOperator)
-    assert_type(
-        shape.shapeBaseSpace3rdAxisPlusScale2ndAxis, DoublePlugOperator
-    )
-    assert_type(shape.sbsp3ps2, DoublePlugOperator)
-    assert_type(
-        shape.shapeBaseSpace3rdAxisMinusScale1stAxis, DoublePlugOperator
-    )
-    assert_type(shape.sbsp3ms1, DoublePlugOperator)
-    assert_type(
-        shape.shapeBaseSpace3rdAxisMinusScale2ndAxis, DoublePlugOperator
-    )
-    assert_type(shape.sbsp3ms2, DoublePlugOperator)
-    shape.shapeBaseSpace1stAxisMinus.set(-1.0)
-    shape.shapeBaseSpace1stAxisPlus.set(2.0)
-    shape.shapeBaseSpace2ndAxisMinus.set(0.75)
-    shape.shapeBaseSpace2ndAxisPlus.set(0.75)
-    shape.shapeBaseSpace3rdAxisMinus.set(1.0)
-    shape.shapeBaseSpace3rdAxisPlus.set(1.0)
-    shape.shapeBaseSpace1stAxisPlusScale2ndAxis.set(0.75)
-    shape.sbsp1ps2.set(1.0)
-    shape.shapeBaseSpace1stAxisPlusScale3rdAxis.set(0.75)
-    shape.sbsp1ps3.set(1.0)
-    shape.shapeBaseSpace1stAxisMinusScale2ndAxis.set(0.75)
-    shape.sbsp1ms2.set(1.0)
-    shape.shapeBaseSpace1stAxisMinusScale3rdAxis.set(0.75)
-    shape.sbsp1ms3.set(1.0)
-    shape.shapeBaseSpace2ndAxisPlusScale1stAxis.set(0.75)
-    shape.sbsp2ps1.set(1.0)
-    shape.shapeBaseSpace2ndAxisPlusScale3rdAxis.set(0.75)
-    shape.sbsp2ps3.set(1.0)
-    shape.shapeBaseSpace2ndAxisMinusScale1stAxis.set(0.75)
-    shape.sbsp2ms1.set(1.0)
-    shape.shapeBaseSpace2ndAxisMinusScale3rdAxis.set(0.75)
-    shape.sbsp2ms3.set(1.0)
-    shape.shapeBaseSpace3rdAxisPlusScale1stAxis.set(0.75)
-    shape.sbsp3ps1.set(1.0)
-    shape.shapeBaseSpace3rdAxisPlusScale2ndAxis.set(0.75)
-    shape.sbsp3ps2.set(1.0)
-    shape.shapeBaseSpace3rdAxisMinusScale1stAxis.set(0.75)
-    shape.sbsp3ms1.set(1.0)
-    shape.shapeBaseSpace3rdAxisMinusScale2ndAxis.set(0.75)
-    shape.sbsp3ms2.set(1.0)
+    assert_type(shape.shapeFaceOffset1N, DoubleLinearPlugOperator)
+    assert_type(shape.shapeFaceOffset1P, DoubleLinearPlugOperator)
+    assert_type(shape.shapeFaceOffset2N, DoubleLinearPlugOperator)
+    assert_type(shape.shapeFaceOffset2P, DoubleLinearPlugOperator)
+    assert_type(shape.shapeFaceOffset3N, DoubleLinearPlugOperator)
+    assert_type(shape.shapeFaceOffset3P, DoubleLinearPlugOperator)
+    assert_type(shape.shapeFaceScale1P2, DoublePlugOperator)
+    assert_type(shape.sfs1p2, DoublePlugOperator)
+    assert_type(shape.shapeFaceScale1P3, DoublePlugOperator)
+    assert_type(shape.sfs1p3, DoublePlugOperator)
+    assert_type(shape.shapeFaceScale1N2, DoublePlugOperator)
+    assert_type(shape.sfs1n2, DoublePlugOperator)
+    assert_type(shape.shapeFaceScale1N3, DoublePlugOperator)
+    assert_type(shape.sfs1n3, DoublePlugOperator)
+    assert_type(shape.shapeFaceScale2P1, DoublePlugOperator)
+    assert_type(shape.sfs2p1, DoublePlugOperator)
+    assert_type(shape.shapeFaceScale2P3, DoublePlugOperator)
+    assert_type(shape.sfs2p3, DoublePlugOperator)
+    assert_type(shape.shapeFaceScale2N1, DoublePlugOperator)
+    assert_type(shape.sfs2n1, DoublePlugOperator)
+    assert_type(shape.shapeFaceScale2N3, DoublePlugOperator)
+    assert_type(shape.sfs2n3, DoublePlugOperator)
+    assert_type(shape.shapeFaceScale3P1, DoublePlugOperator)
+    assert_type(shape.sfs3p1, DoublePlugOperator)
+    assert_type(shape.shapeFaceScale3P2, DoublePlugOperator)
+    assert_type(shape.sfs3p2, DoublePlugOperator)
+    assert_type(shape.shapeFaceScale3N1, DoublePlugOperator)
+    assert_type(shape.sfs3n1, DoublePlugOperator)
+    assert_type(shape.shapeFaceScale3N2, DoublePlugOperator)
+    assert_type(shape.sfs3n2, DoublePlugOperator)
+    shape.shapeFaceOffset1N.set(-1.0)
+    shape.shapeFaceOffset1P.set(2.0)
+    shape.shapeFaceOffset2N.set(0.75)
+    shape.shapeFaceOffset2P.set(0.75)
+    shape.shapeFaceOffset3N.set(1.0)
+    shape.shapeFaceOffset3P.set(1.0)
+    shape.shapeFaceScale1P2.set(0.75)
+    shape.sfs1p2.set(1.0)
+    shape.shapeFaceScale1P3.set(0.75)
+    shape.sfs1p3.set(1.0)
+    shape.shapeFaceScale1N2.set(0.75)
+    shape.sfs1n2.set(1.0)
+    shape.shapeFaceScale1N3.set(0.75)
+    shape.sfs1n3.set(1.0)
+    shape.shapeFaceScale2P1.set(0.75)
+    shape.sfs2p1.set(1.0)
+    shape.shapeFaceScale2P3.set(0.75)
+    shape.sfs2p3.set(1.0)
+    shape.shapeFaceScale2N1.set(0.75)
+    shape.sfs2n1.set(1.0)
+    shape.shapeFaceScale2N3.set(0.75)
+    shape.sfs2n3.set(1.0)
+    shape.shapeFaceScale3P1.set(0.75)
+    shape.sfs3p1.set(1.0)
+    shape.shapeFaceScale3P2.set(0.75)
+    shape.sfs3p2.set(1.0)
+    shape.shapeFaceScale3N1.set(0.75)
+    shape.sfs3n1.set(1.0)
+    shape.shapeFaceScale3N2.set(0.75)
+    shape.sfs3n2.set(1.0)
     assert_type(shape.shapeWideWidth, DoubleLinearPlugOperator)
     assert_type(shape.sww, DoubleLinearPlugOperator)
     assert_type(shape.shapePart, BoolPlugOperator)

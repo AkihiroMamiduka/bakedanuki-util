@@ -70,15 +70,15 @@ def _point(point, swapped=False, reverse=False, deformed=False):
 
 
 def _main_options(plus, swapped=False, reverse=False, deformed=False):
-    axis = "2nd" if swapped else "1st"
+    axis = "2" if swapped else "1"
     sign = -1 if reverse else 1
     options = {
         "shapeAxisSwap": swapped,
-        f"shapeBaseSpace{axis}AxisMinus": 0,
-        f"shapeBaseSpace{axis}AxisPlus": plus * sign,
+        f"shapeFaceOffset{axis}N": 0,
+        f"shapeFaceOffset{axis}P": plus * sign,
     }
     if deformed:
-        options[f"shapeBaseSpace{axis}AxisPlusScale3rdAxis"] = 1.6
+        options[f"shapeFaceScale{axis}P3"] = 1.6
     return options
 
 
@@ -143,15 +143,15 @@ def test_public_default_minus_places_arrow_center_on_the_negative_half_axis(
     maya_cmds, new_scene, tmp_path, preset
 ):
     _require_viewport(maya_cmds)
-    with _drawing_view(maya_cmds, preset, shapeBaseSpace1stAxisMinus=0.5) as (
+    with _drawing_view(maya_cmds, preset, shapeFaceOffset1N=0.5) as (
         _,
         shape,
         camera,
         camera_shape,
         panel,
     ):
-        assert maya_cmds.getAttr(f"{shape}.shapeBaseSpace1stAxisMinus") == 0.5
-        assert maya_cmds.getAttr(f"{shape}.shapeBaseSpace1stAxisPlus") == 0.5
+        assert maya_cmds.getAttr(f"{shape}.shapeFaceOffset1N") == 0.5
+        assert maya_cmds.getAttr(f"{shape}.shapeFaceOffset1P") == 0.5
         maya_cmds.setAttr(f"{camera}.translate", -0.25, 4, 0)
         maya_cmds.setAttr(f"{camera}.rotate", -90, 0, 0)
         maya_cmds.setAttr(f"{camera_shape}.orthographicWidth", 2.3)
@@ -176,8 +176,8 @@ def test_arrow_axial_radii_follow_width_without_using_face_scales(
     maya_cmds, new_scene, tmp_path, preset, swapped, center, sign
 ):
     _require_viewport(maya_cmds)
-    axis = "2nd" if swapped else "1st"
-    lateral = "1st" if swapped else "2nd"
+    axis = "2" if swapped else "1"
+    lateral = "1" if swapped else "2"
     planar = preset in PLANAR_ARROWS
     arrow = preset in ("ArrowPlanar", "ArrowSpatial")
     radius = 0.6 if planar else 0.5
@@ -186,16 +186,16 @@ def test_arrow_axial_radii_follow_width_without_using_face_scales(
     rear, front = center - radius_minus, center + radius_plus
     options = {
         "shapeAxisSwap": swapped,
-        f"shapeBaseSpace{axis}AxisMinus": -center,
-        f"shapeBaseSpace{axis}AxisPlus": center + 0.1,
-        f"shapeBaseSpace{lateral}AxisMinus": 0.4,
-        f"shapeBaseSpace{lateral}AxisPlus": 0.4,
-        "shapeBaseSpace3rdAxisMinus": 0.6,
-        "shapeBaseSpace3rdAxisPlus": 0.6,
-        f"shapeBaseSpace{axis}AxisMinusScale{lateral}Axis": sign * 2,
-        f"shapeBaseSpace{axis}AxisMinusScale3rdAxis": 0.5,
-        f"shapeBaseSpace{axis}AxisPlusScale{lateral}Axis": sign * 0.5,
-        f"shapeBaseSpace{axis}AxisPlusScale3rdAxis": 2,
+        f"shapeFaceOffset{axis}N": -center,
+        f"shapeFaceOffset{axis}P": center + 0.1,
+        f"shapeFaceOffset{lateral}N": 0.4,
+        f"shapeFaceOffset{lateral}P": 0.4,
+        "shapeFaceOffset3N": 0.6,
+        "shapeFaceOffset3P": 0.6,
+        f"shapeFaceScale{axis}N{lateral}": sign * 2,
+        f"shapeFaceScale{axis}N3": 0.5,
+        f"shapeFaceScale{axis}P{lateral}": sign * 0.5,
+        f"shapeFaceScale{axis}P3": 2,
     }
     with _drawing_view(maya_cmds, preset, **options) as (
         _,
@@ -295,7 +295,7 @@ def test_default_and_short_arrow_bodies_keep_the_complete_mother_shape(
     with _drawing_view(
         maya_cmds,
         preset,
-        shapeBaseSpace1stAxisPlus=plus,
+        shapeFaceOffset1P=plus,
         shapeFill=filled,
         shapeFillTransparency=0,
         shapeLineTransparency=1 if filled else 0,
@@ -309,8 +309,8 @@ def test_default_and_short_arrow_bodies_keep_the_complete_mother_shape(
         maya_cmds.setAttr(f"{camera_shape}.orthographicWidth", 1.6)
         arrow = _capture_view(panel, tmp_path / "unextended_arrow.png")
         set_preset(maya_cmds, shape, mother)
-        maya_cmds.setAttr(f"{shape}.shapeBaseSpace1stAxisMinus", 0.5)
-        maya_cmds.setAttr(f"{shape}.shapeBaseSpace1stAxisPlus", 0.5)
+        maya_cmds.setAttr(f"{shape}.shapeFaceOffset1N", 0.5)
+        maya_cmds.setAttr(f"{shape}.shapeFaceOffset1P", 0.5)
         reference = _capture_view(panel, tmp_path / "mother_shape.png")
         # Sphereの緯度軸による微小なメッシュ差を許容して、線または外殻全体を比べる。
         _assert_same_outline(panel, arrow, reference)
@@ -597,9 +597,9 @@ def test_arrow_parts_keep_the_four_sides_and_rear_fixed_while_the_front_follows(
         shapePartOtherSizeScale=1,
         **_main_options(0.5, swapped),
     ) as (_, shape, camera, camera_shape, panel):
-        axis = "2nd" if swapped else "1st"
+        axis = "2" if swapped else "1"
         for plus in (0.5, 2):
-            maya_cmds.setAttr(f"{shape}.shapeBaseSpace{axis}AxisPlus", plus)
+            maya_cmds.setAttr(f"{shape}.shapeFaceOffset{axis}P", plus)
             arrow = preset in ("ArrowPlanar", "ArrowSpatial")
             axial = preset == "DiamondArrowAxial"
             front = plus if axial else max(plus, 0.75 if arrow else 0.5)
@@ -748,13 +748,13 @@ def test_anisotropic_arrow_spatial_wide_planes_join_the_front_cube_without_a_gap
     maya_cmds, new_scene, tmp_path, swapped
 ):
     _require_viewport(maya_cmds)
-    lateral = "1st" if swapped else "2nd"
+    lateral = "1" if swapped else "2"
     options = {
         **_main_options(2, swapped),
-        f"shapeBaseSpace{lateral}AxisMinus": 1,
-        f"shapeBaseSpace{lateral}AxisPlus": 1,
-        "shapeBaseSpace3rdAxisMinus": 0.5,
-        "shapeBaseSpace3rdAxisPlus": 0.5,
+        f"shapeFaceOffset{lateral}N": 1,
+        f"shapeFaceOffset{lateral}P": 1,
+        "shapeFaceOffset3N": 0.5,
+        "shapeFaceOffset3P": 0.5,
     }
     with _drawing_view(
         maya_cmds,

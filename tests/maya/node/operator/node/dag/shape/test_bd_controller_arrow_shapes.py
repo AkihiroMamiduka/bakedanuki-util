@@ -632,7 +632,7 @@ def test_new_arrow_public_enum_direct_edits_history_and_reload(
     node = bdu.Nodes(modifier_manager=mod).existing(name)
     assert getattr(node.shape, preset.upper()) == enum
     before = _bounds(maya_om, name)
-    node.shapeBaseSpace1stAxisPlus.set(3)
+    node.shapeFaceOffset1P.set(3)
     mod.do_it_dg()
     assert _bounds(maya_om, name)[3] == pytest.approx(3)
     mod.undo_it()
@@ -641,7 +641,7 @@ def test_new_arrow_public_enum_direct_edits_history_and_reload(
     values = ((1, 3), (5, 0.2), (10, -2))
     expected = []
     for frame, end in values:
-        maya_cmds.setAttr(f"{name}.shapeBaseSpace1stAxisPlus", end)
+        maya_cmds.setAttr(f"{name}.shapeFaceOffset1P", end)
         limits = ((-0.5, end), (-0.5, 0.5), (-0.5, 0.5))
         box = _body_bounds(preset, limits, False)
         assert _bounds(maya_om, name) == pytest.approx(box, abs=1e-9)
@@ -651,10 +651,8 @@ def test_new_arrow_public_enum_direct_edits_history_and_reload(
     maya_cmds.file(save=True, type="mayaAscii", force=True)
     maya_cmds.file(new=True, force=True)
     maya_cmds.file(str(scene), open=True, force=True)
-    assert (
-        maya_cmds.getAttr(f"{name}.shapeBaseSpace1stAxisPlus") == values[-1][1]
-    )
+    assert maya_cmds.getAttr(f"{name}.shapeFaceOffset1P") == values[-1][1]
     assert _bounds(maya_om, name) == pytest.approx(expected[-1], abs=1e-9)
     for (_, end), box in zip(values, expected):
-        maya_cmds.setAttr(f"{name}.shapeBaseSpace1stAxisPlus", end)
+        maya_cmds.setAttr(f"{name}.shapeFaceOffset1P", end)
         assert _bounds(maya_om, name) == pytest.approx(box, abs=1e-9)

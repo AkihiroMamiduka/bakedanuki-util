@@ -137,11 +137,11 @@ def _drawing_view(cmds, preset, *, fixed_viewport=False, **options):
     ):
         # 中心基準の矢印は比較図の中心を原点へ揃え、公開既定値は独立して確認する。
         axis = (
-            "2nd"
+            "2"
             if options.get("shapeAxisSwap", preset.endswith("Swapped"))
-            else "1st"
+            else "1"
         )
-        cmds.setAttr(f"{shape}.shapeBaseSpace{axis}AxisMinus", 0)
+        cmds.setAttr(f"{shape}.shapeFaceOffset{axis}N", 0)
     if "Arc" in preset and not preset.endswith("Swapped"):
         # 曲面と接合の画像回帰は、明示した軸で従来のYZ基準座標へ戻す。
         cmds.setAttr(f"{shape}.shape1stAxis", 2)
@@ -3605,12 +3605,12 @@ def test_template_wide_short_octahedron_arrow_keeps_the_parent_edge(
         "DiamondArrowSpatial",
         shapePart=False,
         shapeFin=False,
-        shapeBaseSpace1stAxisMinus=0,
-        shapeBaseSpace1stAxisPlus=-0.125,
-        shapeBaseSpace2ndAxisMinus=0.25,
-        shapeBaseSpace2ndAxisPlus=0.25,
-        shapeBaseSpace3rdAxisMinus=0.25,
-        shapeBaseSpace3rdAxisPlus=0.25,
+        shapeFaceOffset1N=0,
+        shapeFaceOffset1P=-0.125,
+        shapeFaceOffset2N=0.25,
+        shapeFaceOffset2P=0.25,
+        shapeFaceOffset3N=0.25,
+        shapeFaceOffset3P=0.25,
         shapeWide=True,
         shapeWideWidth=0.04,
         shape1stAxis=0,
@@ -4272,12 +4272,8 @@ def test_template_wide_cross_caps_follow_part_junctions_without_templating_the_h
         shape2ndAxis=2,
     ) as (_, shape, camera, camera_shape, panel):
         maya_cmds.setAttr(f"{camera_shape}.orthographicWidth", 3)
-        maya_cmds.setAttr(
-            f"{shape}.shapeBaseSpace3rdAxisMinus", base_side_span * 0.5
-        )
-        maya_cmds.setAttr(
-            f"{shape}.shapeBaseSpace3rdAxisPlus", base_side_span * 0.5
-        )
+        maya_cmds.setAttr(f"{shape}.shapeFaceOffset3N", base_side_span * 0.5)
+        maya_cmds.setAttr(f"{shape}.shapeFaceOffset3P", base_side_span * 0.5)
         maya_cmds.setAttr(
             f"{camera}.translate", *((4, 0, 0) if swapped else (0, 4, 0))
         )
@@ -4435,15 +4431,15 @@ def test_base_space_uniform_expansion_matches_existing_size_with_fixed_parts(
     ) as (_, shape, camera, camera_shape, panel):
         _aim_at_origin(maya_cmds, camera, (4, 3, 5))
         maya_cmds.setAttr(f"{camera_shape}.orthographicWidth", 3.4)
-        for axis in ("1st", "2nd", "3rd"):
-            maya_cmds.setAttr(f"{shape}.shapeBaseSpace{axis}AxisMinus", 1)
-            maya_cmds.setAttr(f"{shape}.shapeBaseSpace{axis}AxisPlus", 1)
+        for axis in ("1", "2", "3"):
+            maya_cmds.setAttr(f"{shape}.shapeFaceOffset{axis}N", 1)
+            maya_cmds.setAttr(f"{shape}.shapeFaceOffset{axis}P", 1)
         actual = _capture_view(panel, tmp_path / "base_space_expansion.png")
 
         # 従来の全体Sizeと部品寸法の調整で、同じ本体・Part・Finを作る。
-        for axis in ("1st", "2nd", "3rd"):
-            maya_cmds.setAttr(f"{shape}.shapeBaseSpace{axis}AxisMinus", 0.5)
-            maya_cmds.setAttr(f"{shape}.shapeBaseSpace{axis}AxisPlus", 0.5)
+        for axis in ("1", "2", "3"):
+            maya_cmds.setAttr(f"{shape}.shapeFaceOffset{axis}N", 0.5)
+            maya_cmds.setAttr(f"{shape}.shapeFaceOffset{axis}P", 0.5)
         maya_cmds.setAttr(f"{shape}.shapeSize", 2)
         maya_cmds.setAttr(f"{shape}.shapePartSize", 0.5)
         maya_cmds.setAttr(f"{shape}.shapePartOffset", 0.04)
@@ -4472,10 +4468,10 @@ def test_base_space_wide_cube_keeps_face_inset_and_inner_line_width(
         shapeFill=True,
         shapeFillTransparency=0,
         shapeLineTransparency=1,
-        shapeBaseSpace1stAxisMinus=2,
-        shapeBaseSpace1stAxisPlus=2,
-        shapeBaseSpace2ndAxisMinus=-1 if reflected else 1,
-        shapeBaseSpace2ndAxisPlus=-1 if reflected else 1,
+        shapeFaceOffset1N=2,
+        shapeFaceOffset1P=2,
+        shapeFaceOffset2N=-1 if reflected else 1,
+        shapeFaceOffset2P=-1 if reflected else 1,
     ) as (_, shape, _, camera_shape, panel):
         maya_cmds.setAttr(f"{camera_shape}.orthographicWidth", 5.2)
         pixels = _capture_view(panel, tmp_path / "constant_face_band.png")
@@ -4522,13 +4518,13 @@ def test_base_space_wide_body_matches_existing_width_in_the_finished_space(
     ) as (_, shape, camera, camera_shape, panel):
         _aim_at_origin(maya_cmds, camera, (4, 3, 5))
         maya_cmds.setAttr(f"{camera_shape}.orthographicWidth", 3.4)
-        for axis in ("1st", "2nd", "3rd"):
-            maya_cmds.setAttr(f"{shape}.shapeBaseSpace{axis}AxisMinus", 1)
-            maya_cmds.setAttr(f"{shape}.shapeBaseSpace{axis}AxisPlus", 1)
+        for axis in ("1", "2", "3"):
+            maya_cmds.setAttr(f"{shape}.shapeFaceOffset{axis}N", 1)
+            maya_cmds.setAttr(f"{shape}.shapeFaceOffset{axis}P", 1)
         actual = _capture_view(panel, tmp_path / "physical_wide_body.png")
-        for axis in ("1st", "2nd", "3rd"):
-            maya_cmds.setAttr(f"{shape}.shapeBaseSpace{axis}AxisMinus", 0.5)
-            maya_cmds.setAttr(f"{shape}.shapeBaseSpace{axis}AxisPlus", 0.5)
+        for axis in ("1", "2", "3"):
+            maya_cmds.setAttr(f"{shape}.shapeFaceOffset{axis}N", 0.5)
+            maya_cmds.setAttr(f"{shape}.shapeFaceOffset{axis}P", 0.5)
         maya_cmds.setAttr(f"{shape}.shapeSize", 2)
         maya_cmds.setAttr(f"{shape}.shapeWideWidth", 0.06)
         reference = _capture_view(panel, tmp_path / "equivalent_wide_body.png")
@@ -4590,8 +4586,8 @@ def test_base_space_flat_unused_line_axis_keeps_part_fin_and_template_partition(
         _aim_at_origin(maya_cmds, camera, (4, 3, 5))
         maya_cmds.setAttr(f"{camera_shape}.orthographicWidth", 2.2)
         reference = _capture_view(panel, tmp_path / "line_original_axis.png")
-        maya_cmds.setAttr(f"{shape}.shapeBaseSpace2ndAxisMinus", 0)
-        maya_cmds.setAttr(f"{shape}.shapeBaseSpace2ndAxisPlus", 0)
+        maya_cmds.setAttr(f"{shape}.shapeFaceOffset2N", 0)
+        maya_cmds.setAttr(f"{shape}.shapeFaceOffset2P", 0)
         actual = _capture_view(panel, tmp_path / "line_flat_unused_axis.png")
         _assert_base_space_image_match(
             actual, reference, (part, filled, inverted)
@@ -4629,13 +4625,13 @@ def test_base_space_flat_arc_normal_keeps_wrapped_parts_and_template_display(
         maya_cmds.setAttr(f"{camera_shape}.orthographicWidth", 2.2)
         for enabled in (False, True):
             maya_cmds.setAttr(f"{shape}.shapePart", enabled)
-            maya_cmds.setAttr(f"{shape}.shapeBaseSpace2ndAxisMinus", 0.5)
-            maya_cmds.setAttr(f"{shape}.shapeBaseSpace2ndAxisPlus", 0.5)
+            maya_cmds.setAttr(f"{shape}.shapeFaceOffset2N", 0.5)
+            maya_cmds.setAttr(f"{shape}.shapeFaceOffset2P", 0.5)
             reference = _capture_view(
                 panel, tmp_path / f"arc_original_normal_part_{enabled}.png"
             )
-            maya_cmds.setAttr(f"{shape}.shapeBaseSpace2ndAxisMinus", 0)
-            maya_cmds.setAttr(f"{shape}.shapeBaseSpace2ndAxisPlus", 0)
+            maya_cmds.setAttr(f"{shape}.shapeFaceOffset2N", 0)
+            maya_cmds.setAttr(f"{shape}.shapeFaceOffset2P", 0)
             actual = _capture_view(
                 panel, tmp_path / f"arc_flat_normal_part_{enabled}.png"
             )
@@ -4675,8 +4671,8 @@ def test_base_space_octahedron_arrow_fills_each_half_outward(
     with _drawing_view(
         maya_cmds,
         "DiamondArrowSpatial",
-        shapeBaseSpace1stAxisMinus=-minus,
-        shapeBaseSpace1stAxisPlus=plus,
+        shapeFaceOffset1N=-minus,
+        shapeFaceOffset1P=plus,
         shapeFill=True,
         shapeLineTransparency=1,
         shapeFillTransparency=0.2,
@@ -4743,9 +4739,9 @@ def test_arrow_wide_tip_keeps_the_sharp_offset_intersection_and_is_selectable(
         shape1stAxis=0,
         shape2ndAxis=2,
     ) as (_, shape, camera, camera_shape, panel):
-        axis = "2nd" if swapped else "1st"
-        maya_cmds.setAttr(f"{shape}.shapeBaseSpace{axis}AxisMinus", -minus)
-        maya_cmds.setAttr(f"{shape}.shapeBaseSpace{axis}AxisPlus", plus)
+        axis = "2" if swapped else "1"
+        maya_cmds.setAttr(f"{shape}.shapeFaceOffset{axis}N", -minus)
+        maya_cmds.setAttr(f"{shape}.shapeFaceOffset{axis}P", plus)
         maya_cmds.setAttr(
             f"{camera_shape}.orthographicWidth", max(0.35, extension * 3)
         )
@@ -4836,9 +4832,9 @@ def test_corner_marker_size_keeps_point_two_centimeters_and_clips_to_the_body(
         shapeFillTransparency=0.5,
         shapeTemplateLineRate=0.6,
     ) as (_, shape, camera, camera_shape, panel):
-        for axis, (minus, plus) in zip(("1st", "2nd", "3rd"), limits):
-            maya_cmds.setAttr(f"{shape}.shapeBaseSpace{axis}AxisMinus", -minus)
-            maya_cmds.setAttr(f"{shape}.shapeBaseSpace{axis}AxisPlus", plus)
+        for axis, (minus, plus) in zip(("1", "2", "3"), limits):
+            maya_cmds.setAttr(f"{shape}.shapeFaceOffset{axis}N", -minus)
+            maya_cmds.setAttr(f"{shape}.shapeFaceOffset{axis}P", plus)
         _aim_at_origin(maya_cmds, camera, (4, 3, 5))
         maya_cmds.setAttr(
             f"{camera}.translate",
@@ -4929,9 +4925,9 @@ def test_corner_marker_size_distinguishes_base_space_from_common_size(
         _aim_at_origin(maya_cmds, camera, (4, 3, 5))
         maya_cmds.setAttr(f"{camera}.translate", 4.85, 3.85, 5.85)
         maya_cmds.setAttr(f"{camera_shape}.orthographicWidth", 0.75)
-        for axis in ("1st", "2nd", "3rd"):
-            maya_cmds.setAttr(f"{shape}.shapeBaseSpace{axis}AxisMinus", 1)
-            maya_cmds.setAttr(f"{shape}.shapeBaseSpace{axis}AxisPlus", 1)
+        for axis in ("1", "2", "3"):
+            maya_cmds.setAttr(f"{shape}.shapeFaceOffset{axis}N", 1)
+            maya_cmds.setAttr(f"{shape}.shapeFaceOffset{axis}P", 1)
         base_space = _capture_view(
             panel, tmp_path / "base_space_marker_size.png"
         )
@@ -4939,9 +4935,9 @@ def test_corner_marker_size_distinguishes_base_space_from_common_size(
         difference_point = (1, 0.7, 0.9)
         color = _rgb_near_world(panel, base_space, difference_point)
         assert color[0] - max(color[1:]) < 100, color
-        for axis in ("1st", "2nd", "3rd"):
-            maya_cmds.setAttr(f"{shape}.shapeBaseSpace{axis}AxisMinus", 0.5)
-            maya_cmds.setAttr(f"{shape}.shapeBaseSpace{axis}AxisPlus", 0.5)
+        for axis in ("1", "2", "3"):
+            maya_cmds.setAttr(f"{shape}.shapeFaceOffset{axis}N", 0.5)
+            maya_cmds.setAttr(f"{shape}.shapeFaceOffset{axis}P", 0.5)
         maya_cmds.setAttr(f"{shape}.shapeSize", 2)
         maya_cmds.setAttr(f"{shape}.shapeWideWidth", 0.03)
         common_size = _capture_view(
@@ -4960,7 +4956,7 @@ def test_cage_wide_cube_insets_the_stretched_face_by_a_fixed_physical_width(
         "Cube",
         shapeWide=True,
         shapeWideWidth=0.1,
-        shapeBaseSpace1stAxisPlusScale2ndAxis=2,
+        shapeFaceScale1P2=2,
     ) as (_, shape, camera, camera_shape, panel):
         maya_cmds.setAttr(f"{camera}.translate", 4, 0, 0)
         maya_cmds.setAttr(f"{camera}.rotate", 0, 90, 0)
@@ -5014,7 +5010,7 @@ def test_cage_wide_curved_surface_keeps_real_open_holes(
         shapeFill=True,
         shapeFillTransparency=0,
         shapeLineTransparency=1,
-        shapeBaseSpace1stAxisPlusScale2ndAxis=2,
+        shapeFaceScale1P2=2,
     ) as (_, shape, camera, camera_shape, panel):
         _aim_at_origin(maya_cmds, camera, tuple(value * 4 for value in normal))
         maya_cmds.setAttr(
@@ -5049,17 +5045,13 @@ def test_cage_corner_marker_keeps_surface_size_color_and_template_protection(
         "ColorCornerCube",
         shapeWide=True,
         shapeWideWidth=0.06,
-        shapeBaseSpace1stAxisPlusScale2ndAxis=2,
+        shapeFaceScale1P2=2,
         shapeTemplateLineRate=0.6,
     ) as (_, shape, camera, camera_shape, panel):
         if small:
-            for axis in ("1st", "2nd", "3rd"):
-                maya_cmds.setAttr(
-                    f"{shape}.shapeBaseSpace{axis}AxisMinus", 0.05
-                )
-                maya_cmds.setAttr(
-                    f"{shape}.shapeBaseSpace{axis}AxisPlus", 0.05
-                )
+            for axis in ("1", "2", "3"):
+                maya_cmds.setAttr(f"{shape}.shapeFaceOffset{axis}N", 0.05)
+                maya_cmds.setAttr(f"{shape}.shapeFaceOffset{axis}P", 0.05)
             points = ((0.05, 0, 0), (0, 0.075, 0), (0, 0, 0.05))
             focus = (0, 0, 0)
         else:
@@ -5119,9 +5111,9 @@ def test_cage_swapped_octahedron_arrow_keeps_reflected_faces_outward(
         maya_cmds,
         "DiamondArrowSpatial",
         shapeAxisSwap=True,
-        shapeBaseSpace1stAxisMinus=-0.5,
-        shapeBaseSpace1stAxisPlus=-0.5,
-        shapeBaseSpace2ndAxisPlusScale1stAxis=2,
+        shapeFaceOffset1N=-0.5,
+        shapeFaceOffset1P=-0.5,
+        shapeFaceScale2P1=2,
         shapeFill=True,
         shapeFillTransparency=0,
         shapeLineTransparency=1,

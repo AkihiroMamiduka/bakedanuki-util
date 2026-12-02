@@ -50,7 +50,7 @@ def test_triangle_face_scale_keeps_edges_straight_with_fill_and_template(
     maya_cmds, new_scene, tmp_path, swapped, template, filled
 ):
     _require_viewport(maya_cmds)
-    axis = "2nd" if swapped else "1st"
+    axis = "2" if swapped else "1"
     with _drawing_view(
         maya_cmds,
         "Triangle",
@@ -59,7 +59,7 @@ def test_triangle_face_scale_keeps_edges_straight_with_fill_and_template(
         shapeFillTransparency=0,
         shapeTemplateLine=template,
         shapeTemplateLineRate=0.5,
-        **{f"shapeBaseSpace{axis}AxisPlusScale3rdAxis": 2},
+        **{f"shapeFaceScale{axis}P3": 2},
     ) as (_, _, camera, camera_shape, panel):
         _camera(maya_cmds, camera, camera_shape, swapped, planar=True)
         image = _capture_view(panel, tmp_path / "straight_triangle.png")
@@ -79,7 +79,7 @@ def test_triangle_wide_band_follows_the_straight_deformed_edge(
     maya_cmds, new_scene, tmp_path, swapped
 ):
     _require_viewport(maya_cmds)
-    axis = "2nd" if swapped else "1st"
+    axis = "2" if swapped else "1"
     with _drawing_view(
         maya_cmds,
         "Triangle",
@@ -89,7 +89,7 @@ def test_triangle_wide_band_follows_the_straight_deformed_edge(
         shapeFill=True,
         shapeFillTransparency=0,
         shapeLineTransparency=1,
-        **{f"shapeBaseSpace{axis}AxisPlusScale3rdAxis": 2},
+        **{f"shapeFaceScale{axis}P3": 2},
     ) as (_, _, camera, camera_shape, panel):
         _camera(maya_cmds, camera, camera_shape, swapped, planar=True)
         image = _capture_view(panel, tmp_path / "straight_triangle_wide.png")
@@ -117,15 +117,15 @@ def test_axial_guides_start_at_the_minus_base_center(
     maya_cmds, new_scene, tmp_path, preset, swapped
 ):
     _require_viewport(maya_cmds)
-    axis = "2nd" if swapped else "1st"
+    axis = "2" if swapped else "1"
     with _drawing_view(
         maya_cmds,
         preset,
         shapeAxisSwap=swapped,
         shapeDrawOnTop=True,
         **{
-            f"shapeBaseSpace{axis}AxisMinus": 0.5,
-            f"shapeBaseSpace{axis}AxisPlus": 1.5,
+            f"shapeFaceOffset{axis}N": 0.5,
+            f"shapeFaceOffset{axis}P": 1.5,
         },
     ) as (_, shape, camera, camera_shape, panel):
         _aim_at_origin(maya_cmds, camera, _point((4, 3, 5), swapped))
@@ -149,7 +149,7 @@ def test_arrow_planar_fin_rises_from_the_minus_notch(
     maya_cmds, new_scene, tmp_path, swapped
 ):
     _require_viewport(maya_cmds)
-    axis = "2nd" if swapped else "1st"
+    axis = "2" if swapped else "1"
     with _drawing_view(
         maya_cmds,
         "ArrowPlanar",
@@ -157,8 +157,8 @@ def test_arrow_planar_fin_rises_from_the_minus_notch(
         shapeFin=True,
         shapeFinHeight=0.6,
         **{
-            f"shapeBaseSpace{axis}AxisMinus": 0.5,
-            f"shapeBaseSpace{axis}AxisPlus": 1.5,
+            f"shapeFaceOffset{axis}N": 0.5,
+            f"shapeFaceOffset{axis}P": 1.5,
         },
     ) as (_, _, camera, camera_shape, panel):
         _camera(maya_cmds, camera, camera_shape, swapped)
@@ -193,14 +193,14 @@ def test_standard_arrow_fin_top_remains_parallel_to_the_main_axis(
     maya_cmds, new_scene, tmp_path, preset, swapped, deformed
 ):
     _require_viewport(maya_cmds)
-    axis = "2nd" if swapped else "1st"
-    lateral = "1st" if swapped else "2nd"
+    axis = "2" if swapped else "1"
+    lateral = "1" if swapped else "2"
     options = {
-        f"shapeBaseSpace{axis}AxisMinus": 0.5,
-        f"shapeBaseSpace{axis}AxisPlus": 1.5,
+        f"shapeFaceOffset{axis}N": 0.5,
+        f"shapeFaceOffset{axis}P": 1.5,
     }
     if deformed:
-        options[f"shapeBaseSpace{axis}AxisMinusScale{lateral}Axis"] = 1.6
+        options[f"shapeFaceScale{axis}N{lateral}"] = 1.6
     with _drawing_view(
         maya_cmds,
         preset,
@@ -224,15 +224,15 @@ def test_arrow_spatial_keeps_the_downward_standard_fin_edge(
     maya_cmds, new_scene, tmp_path, swapped
 ):
     _require_viewport(maya_cmds)
-    axis = "2nd" if swapped else "1st"
+    axis = "2" if swapped else "1"
     with _drawing_view(
         maya_cmds,
         "ArrowSpatial",
         shapeAxisSwap=swapped,
         shapeFinHeight=0.1,
         **{
-            f"shapeBaseSpace{axis}AxisMinus": 0.5,
-            f"shapeBaseSpace{axis}AxisPlus": 1.5,
+            f"shapeFaceOffset{axis}N": 0.5,
+            f"shapeFaceOffset{axis}P": 1.5,
         },
     ) as (_, shape, camera, camera_shape, panel):
         _camera(maya_cmds, camera, camera_shape, swapped)
@@ -249,8 +249,8 @@ def test_capsule_minus_face_scale_leaves_the_plus_cap_unchanged(
     maya_cmds, new_scene, tmp_path, swapped
 ):
     _require_viewport(maya_cmds)
-    axis = "2nd" if swapped else "1st"
-    lateral = "1st" if swapped else "2nd"
+    axis = "2" if swapped else "1"
+    lateral = "1" if swapped else "2"
     with _drawing_view(maya_cmds, "Capsule", shapeAxisSwap=swapped) as (
         _,
         shape,
@@ -261,10 +261,8 @@ def test_capsule_minus_face_scale_leaves_the_plus_cap_unchanged(
         _camera(maya_cmds, camera, camera_shape, swapped, planar=True)
         maya_cmds.setAttr(f"{camera_shape}.orthographicWidth", 3.5)
         before = _capture_view(panel, tmp_path / "capsule_equal_caps.png")
-        for component in (lateral, "3rd"):
-            maya_cmds.setAttr(
-                f"{shape}.shapeBaseSpace{axis}AxisMinusScale{component}Axis", 2
-            )
+        for component in (lateral, "3"):
+            maya_cmds.setAttr(f"{shape}.shapeFaceScale{axis}N{component}", 2)
         after = _capture_view(panel, tmp_path / "capsule_larger_minus_cap.png")
         for angle in (math.pi / 8, math.pi / 4, 3 * math.pi / 8):
             plus = _point(
@@ -284,8 +282,8 @@ def test_wide_three_axis_standard_fin_keeps_its_center_height_and_parallel_top(
     maya_cmds, new_scene, tmp_path, preset, swapped
 ):
     _require_viewport(maya_cmds)
-    axis = "2nd" if swapped else "1st"
-    lateral = "1st" if swapped else "2nd"
+    axis = "2" if swapped else "1"
+    lateral = "1" if swapped else "2"
     with _drawing_view(
         maya_cmds,
         preset,
@@ -293,7 +291,7 @@ def test_wide_three_axis_standard_fin_keeps_its_center_height_and_parallel_top(
         shapeWideWidth=0.2,
         shapeAxisSwap=swapped,
         shapeFinHeight=1.2,
-        **{f"shapeBaseSpace{axis}AxisPlusScale{lateral}Axis": 2},
+        **{f"shapeFaceScale{axis}P{lateral}": 2},
     ) as (_, shape, camera, camera_shape, panel):
         _camera(maya_cmds, camera, camera_shape, swapped)
         before = _capture_view(panel, tmp_path / "wide_cross_without_fin.png")

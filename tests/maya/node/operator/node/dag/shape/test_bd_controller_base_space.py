@@ -14,14 +14,14 @@ from test_bd_controller_shape import _bounds, _load_bd_util_nodes
 pytestmark = pytest.mark.maya
 
 BASE_LIMITS = ((1.0, 3.0), (-2.0, 4.0), (4.0, 7.0))
-AXES = ("1st", "2nd", "3rd")
+AXES = ("1", "2", "3")
 
 
 def _set_base_space(cmds, shape, limits=BASE_LIMITS):
     """物理端座標を公開属性の符号付き方向距離へ変換して設定する。"""
     for axis, (minus, plus) in zip(AXES, limits):
-        cmds.setAttr(f"{shape}.shapeBaseSpace{axis}AxisMinus", -minus)
-        cmds.setAttr(f"{shape}.shapeBaseSpace{axis}AxisPlus", plus)
+        cmds.setAttr(f"{shape}.shapeFaceOffset{axis}N", -minus)
+        cmds.setAttr(f"{shape}.shapeFaceOffset{axis}P", plus)
 
 
 def _mapped_bounds(bounds, limits=BASE_LIMITS):
@@ -49,7 +49,7 @@ def test_direct_shape_distance_and_custom_bounds_driver_expand_symmetrically(
         defaultValue=0.5,
         keyable=True,
     )
-    for axis, custom_axis in zip(AXES, "XYZ"):
+    for custom_axis in "XYZ":
         for side in ("Minus", "Plus"):
             maya_cmds.connectAttr(
                 f"{driver}.distance",
@@ -58,17 +58,15 @@ def test_direct_shape_distance_and_custom_bounds_driver_expand_symmetrically(
     for value in (0.5, 2, -0.4, 0):
         maya_cmds.setAttr(f"{driver}.distance", value)
         for axis in AXES:
-            for side in ("Minus", "Plus"):
+            for side in ("N", "P"):
                 maya_cmds.setAttr(
-                    f"{shape}.shapeBaseSpace{axis}Axis{side}", value
+                    f"{shape}.shapeFaceOffset{axis}{side}", value
                 )
         expected = (-abs(value),) * 3 + (abs(value),) * 3
         for mode in (0, 2):
             maya_cmds.setAttr(f"{shape}.boundsMode", mode)
             assert _bounds(maya_om, shape) == pytest.approx(expected, abs=1e-9)
-        assert (
-            maya_cmds.getAttr(f"{shape}.shapeBaseSpace1stAxisMinus") == value
-        )
+        assert maya_cmds.getAttr(f"{shape}.shapeFaceOffset1N") == value
         assert (
             maya_cmds.getAttr(f"{shape}.customBoundsBaseSpaceXMinus") == value
         )
@@ -98,8 +96,8 @@ def test_base_space_maps_all_body_shapes_without_normalizing_their_bounds(
     )
     original = _bounds(maya_om, shape)
     for axis in AXES:
-        for side, expected in (("Minus", 0.5), ("Plus", 0.5)):
-            attribute = f"shapeBaseSpace{axis}Axis{side}"
+        for side, expected in (("N", 0.5), ("P", 0.5)):
+            attribute = f"shapeFaceOffset{axis}{side}"
             assert (
                 maya_cmds.getAttr(f"{shape}.{attribute}", type=True)
                 == "doubleLinear"
@@ -129,8 +127,8 @@ def test_base_space_endpoints_are_coordinates_and_move_the_original_center(
 ):
     _load_bd_util_nodes(maya_cmds)
     shape = _controller(maya_cmds, "translatedCube", "Cube")
-    maya_cmds.setAttr(f"{shape}.shapeBaseSpace1stAxisMinus", -1)
-    maya_cmds.setAttr(f"{shape}.shapeBaseSpace1stAxisPlus", 2)
+    maya_cmds.setAttr(f"{shape}.shapeFaceOffset1N", -1)
+    maya_cmds.setAttr(f"{shape}.shapeFaceOffset1P", 2)
     assert _bounds(maya_om, shape) == pytest.approx(
         (1, -0.5, -0.5, 2, 0.5, 0.5), abs=1e-9
     )
@@ -420,16 +418,16 @@ def test_base_space_distances_follow_scene_units_without_changing_geometry(
     try:
         maya_cmds.currentUnit(linear="mm")
         shape = _controller(maya_cmds, "unitSpace", "Cube")
-        maya_cmds.setAttr(f"{shape}.shapeBaseSpace1stAxisMinus", -10)
-        maya_cmds.setAttr(f"{shape}.shapeBaseSpace1stAxisPlus", 20)
+        maya_cmds.setAttr(f"{shape}.shapeFaceOffset1N", -10)
+        maya_cmds.setAttr(f"{shape}.shapeFaceOffset1P", 20)
         expected = (1, -0.5, -0.5, 2, 0.5, 0.5)
         assert _bounds(maya_om, shape) == pytest.approx(expected)
         maya_cmds.currentUnit(linear="cm")
         assert maya_cmds.getAttr(
-            f"{shape}.shapeBaseSpace1stAxisMinus"
+            f"{shape}.shapeFaceOffset1N"
         ) == pytest.approx(-1)
         assert maya_cmds.getAttr(
-            f"{shape}.shapeBaseSpace1stAxisPlus"
+            f"{shape}.shapeFaceOffset1P"
         ) == pytest.approx(2)
         assert _bounds(maya_om, shape) == pytest.approx(expected)
     finally:
@@ -445,8 +443,8 @@ def test_base_space_api_direct_edits_history_and_scene_reload(
     bd_nodes = bdu.Nodes(modifier_manager=mod)
     node = bd_nodes.existing(shape)
     original = _bounds(maya_om, shape)
-    node.shapeBaseSpace1stAxisMinus.set(-1)
-    node.shapeBaseSpace1stAxisPlus.set(2)
+    node.shapeFaceOffset1N.set(-1)
+    node.shapeFaceOffset1P.set(2)
     mod.do_it_dg()
     expected = (1, -0.5, -0.5, 2, 0.5, 0.5)
     assert _bounds(maya_om, shape) == pytest.approx(expected)
@@ -457,8 +455,8 @@ def test_base_space_api_direct_edits_history_and_scene_reload(
     values = ((1, 2), (-2, 1), (3, 5))
     boxes = []
     for minus, plus in values:
-        maya_cmds.setAttr(f"{shape}.shapeBaseSpace1stAxisMinus", -minus)
-        maya_cmds.setAttr(f"{shape}.shapeBaseSpace1stAxisPlus", plus)
+        maya_cmds.setAttr(f"{shape}.shapeFaceOffset1N", -minus)
+        maya_cmds.setAttr(f"{shape}.shapeFaceOffset1P", plus)
         box = (minus, -0.5, -0.5, plus, 0.5, 0.5)
         assert _bounds(maya_om, shape) == pytest.approx(box)
         boxes.append(box)
@@ -469,6 +467,6 @@ def test_base_space_api_direct_edits_history_and_scene_reload(
     maya_cmds.file(str(scene), open=True, force=True)
     assert _bounds(maya_om, shape) == pytest.approx(boxes[-1], abs=1e-9)
     for (minus, plus), expected in zip(values, boxes):
-        maya_cmds.setAttr(f"{shape}.shapeBaseSpace1stAxisMinus", -minus)
-        maya_cmds.setAttr(f"{shape}.shapeBaseSpace1stAxisPlus", plus)
+        maya_cmds.setAttr(f"{shape}.shapeFaceOffset1N", -minus)
+        maya_cmds.setAttr(f"{shape}.shapeFaceOffset1P", plus)
         assert _bounds(maya_om, shape) == pytest.approx(expected, abs=1e-9)

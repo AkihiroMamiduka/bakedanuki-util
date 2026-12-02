@@ -15,13 +15,12 @@ class BdControllerShape(GeneratedBdControllerShape):
     全被覆時のFill OFFでは通常の3大円へ戻る。
     `shapeAxisSwap` は基準形状の主軸と補助軸を交換し、第3軸を反転する。
     軸属性値やAxis系TRSの意味を変えず、形状・Part・Fin・GuideLineの基準配置へ作用する。
-    `shapeBaseSpace1stAxisMinus` / `shapeBaseSpace1stAxisPlus` は各方向への符号付き距離を指定する。
-    `shapeBaseSpace2ndAxisMinus` / `shapeBaseSpace2ndAxisPlus` と
-    `shapeBaseSpace3rdAxisMinus` / `shapeBaseSpace3rdAxisPlus` も各軸を同様に調整する。
-    全軸の既定値は両方 `+0.5 cm`。内部のMinus座標は入力値の符号を反転し、負値と0も許容する。
+    `shapeFaceOffset1P` / `shapeFaceOffset1N` は基準空間の原点から各面の方向への距離を指定する。
+    `shapeFaceOffset2P` / `shapeFaceOffset2N` と `shapeFaceOffset3P` / `shapeFaceOffset3N` も各軸を同様に調整する。
+    全軸の既定値は両方 `+0.5 cm`。負側面の座標は入力値の符号を反転し、負値と0も許容する。
     通常の端座標写像では、両方を同じ正値にすると基準中心を保って広がる。
-    `shapeBaseSpace1stAxisPlusScale2ndAxis` など12個の面内倍率は、6面の各2軸を独立して拡縮する。
-    `shapeBaseSpace1stAxisPlusScale` など6個の `double2` 親へ各面の2軸をまとめ、既定値は `(1, 1)`。
+    `shapeFaceScale1P2` など12個の面内倍率は、6面の各2軸を独立して拡縮する。
+    `shapeFaceScale1P` など6個の `double2` 親へ各面の2軸をまとめ、既定値は `(1, 1)`。
     親の `.set(0.5, 1.5)` で一括設定でき、`.get()` は `Double2` を返す。子への直接アクセスも維持する。
     面内倍率の既定値は1で、隣接面の影響を乗算し、8頂点から補間した基準空間で本体の元頂点を変形する。
     元の直線辺は変形後の両端を直線で結び、曲線は既存サンプル頂点を維持する。

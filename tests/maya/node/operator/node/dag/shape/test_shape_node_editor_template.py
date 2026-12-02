@@ -12,18 +12,21 @@ pytestmark = pytest.mark.maya
 _REPOSITORY_ROOT = Path(__file__).resolve().parents[7]
 _PACKAGE_ROOT = _REPOSITORY_ROOT / "bakedanuki" / "bakedanuki-util"
 _TEMPLATE_DIRECTORY = _PACKAGE_ROOT / "templates" / "node_editor"
-_TRANSFORM_MATRIX = "shapeTransformMatrix"
-_DEFORM_MATRIX = "shapeDeformMatrix"
-_DEFORMABLE_CUBE_TYPES = (
-    "bdCtrlShpL_DeformableCube",
-    "bdCtrlShpL_DeformableSimpleCube",
+_TRANSFORM_MATRIX = ("shapeTransformMatrix", "stm", "matrix")
+_DEFORM_MATRIX = ("shapeDeformMatrix", "sdm", "matrix")
+_DRAW_PORTS = (
+    ("shapeDrawOnTop", "sdot", "bool"),
+    ("shapeDrawLineWidth", "sdlw", "float"),
+    ("shapeTransparency", "stp", "float"),
 )
 _FOCUS_BOX_TYPE = "bdShpL_FocusBoundingBox"
-_STATIC_NODE_TYPES = (
-    "bdCtrlShpL_Cube",
-    "bdCtrlShpL_SimpleCube",
-    _FOCUS_BOX_TYPE,
-)
+_SHAPE_PORTS = {
+    "bdCtrlShpL_Cube": _DRAW_PORTS,
+    "bdCtrlShpL_DeformableCube": (_DEFORM_MATRIX, *_DRAW_PORTS),
+    "bdCtrlShpL_SimpleCube": (),
+    "bdCtrlShpL_DeformableSimpleCube": (_DEFORM_MATRIX,),
+    _FOCUS_BOX_TYPE: (),
+}
 
 
 @pytest.fixture
@@ -40,25 +43,18 @@ def load_plugin(maya_cmds, new_scene):
 
 
 @pytest.mark.parametrize(
-    ("node_type", "matrix_port", "short_name"),
+    ("node_type", "ports"),
     [
         pytest.param(
             "bdControllerShape",
-            _TRANSFORM_MATRIX,
-            "stm",
+            (_TRANSFORM_MATRIX,),
             marks=pytest.mark.controller_shape,
         ),
-        *(
-            (node_type, _DEFORM_MATRIX, "sdm")
-            for node_type in _DEFORMABLE_CUBE_TYPES
-        ),
-        *((node_type, None, None) for node_type in _STATIC_NODE_TYPES),
+        *_SHAPE_PORTS.items(),
     ],
 )
-def test_custom_view_ports(
-    maya_cmds, load_plugin, node_type, matrix_port, short_name
-):
-    expected_ports = (matrix_port,) if matrix_port else ()
+def test_custom_view_ports(maya_cmds, load_plugin, node_type, ports):
+    expected_ports = tuple(name for name, _, _ in ports)
     root = ET.parse(
         _TEMPLATE_DIRECTORY / f"NE{node_type}Template.xml"
     ).getroot()
@@ -83,30 +79,39 @@ def test_custom_view_ports(
         tuple(attribute.attrib["name"] for attribute in attributes)
         == expected_ports
     )
-    if not attributes:
-        for name in (_TRANSFORM_MATRIX, "stm", _DEFORM_MATRIX, "sdm"):
+    if node_type in _SHAPE_PORTS:
+        for port in (_TRANSFORM_MATRIX, _DEFORM_MATRIX, *_DRAW_PORTS):
+            if port in ports:
+                continue
+            name, short_name, _ = port
             assert not maya_cmds.attributeQuery(name, node=shape, exists=True)
-        if node_type == _FOCUS_BOX_TYPE:
-            assert maya_cmds.attributeQuery(
-                "showShape", node=shape, exists=True
+            assert not maya_cmds.attributeQuery(
+                short_name, node=shape, exists=True
             )
-        return
+    if node_type == _FOCUS_BOX_TYPE:
+        assert maya_cmds.attributeQuery("showShape", node=shape, exists=True)
 
-    assert root.find("using").attrib == {"package": "maya"}
-    (attribute,) = attributes
-    assert attribute.tag == "attribute"
-    assert attribute.attrib == {
-        "name": matrix_port,
-        "type": "maya.matrix",
-    }
-    assert maya_cmds.getAttr(f"{shape}.{matrix_port}", type=True) == "matrix"
-    assert (
-        maya_cmds.attributeQuery(matrix_port, node=shape, shortName=True)
-        == short_name
-    )
-    assert attribute.findtext("label") == maya_cmds.attributeQuery(
-        matrix_port, node=shape, niceName=True
-    )
+    if ports:
+        assert root.find("using").attrib == {"package": "maya"}
+    for attribute, (name, short_name, attribute_type) in zip(
+        attributes, ports
+    ):
+        assert attribute.tag == "attribute"
+        assert attribute.attrib == {
+            "name": name,
+            "type": f"maya.{attribute_type}",
+        }
+        assert (
+            maya_cmds.getAttr(f"{shape}.{name}", type=True) == attribute_type
+        )
+        assert (
+            maya_cmds.attributeQuery(name, node=shape, shortName=True)
+            == short_name
+        )
+        assert maya_cmds.attributeQuery(name, node=shape, connectable=True)
+        assert attribute.findtext("label") == maya_cmds.attributeQuery(
+            name, node=shape, niceName=True
+        )
 
 
 def test_every_module_version_resolves_the_distributed_templates():
@@ -132,11 +137,7 @@ def test_every_module_version_resolves_the_distributed_templates():
             module_path.parent / header[-1] / assignments[0]
         ).resolve()
         assert template_directory == _TEMPLATE_DIRECTORY.resolve()
-        for node_type in (
-            "bdControllerShape",
-            *_DEFORMABLE_CUBE_TYPES,
-            *_STATIC_NODE_TYPES,
-        ):
+        for node_type in ("bdControllerShape", *_SHAPE_PORTS):
             assert (
                 template_directory / f"NE{node_type}Template.xml"
             ).is_file()

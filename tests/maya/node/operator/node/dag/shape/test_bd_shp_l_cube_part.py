@@ -88,12 +88,12 @@ def test_part_dimensions_are_independent_of_face_positions(node_type, part):
     _, shape = _create(node_type)
     _set_settings(
         shape,
-        sbsp1m=-1.0,
-        sbsp1p=3.0,
-        sbsp2m=-0.99,
-        sbsp2p=1.01,
-        sbsp3m=-5.485,
-        sbsp3p=5.515,
+        sfo1n=-1.0,
+        sfo1p=3.0,
+        sfo2n=-0.99,
+        sfo2p=1.01,
+        sfo3n=-5.485,
+        sfo3p=5.515,
     )
     body = _bounds(shape)
     _set_settings(

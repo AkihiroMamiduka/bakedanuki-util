@@ -17,23 +17,23 @@ from test_bd_shp_l_cube_part import PART_SPECS
 
 pytestmark = pytest.mark.maya
 NODE_TYPES = ("bdCtrlShpL_Cube", "bdCtrlShpL_DeformableCube")
-AXES = ("1st", "2nd", "3rd")
+AXES = ("1", "2", "3")
 VECTORS = ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1))
 DEFAULT_LIMITS = ((-0.5, 0.5),) * 3
 FACE_PARENTS = tuple(
     (
         normal,
         side,
-        f"shapeBaseSpace{axis}Axis{side}Scale",
-        f"sbsp{normal + 1}{'p' if side == 'Plus' else 'm'}s",
+        f"shapeFaceScale{axis}{side}",
+        f"sfs{axis}{side.lower()}",
         tuple(
-            (component, f"shapeBaseSpace{axis}Axis{side}Scale{other}Axis")
+            (component, f"shapeFaceScale{axis}{side}{other}")
             for component, other in enumerate(AXES)
             if component != normal
         ),
     )
     for normal, axis in enumerate(AXES)
-    for side in ("Plus", "Minus")
+    for side in ("P", "N")
 )
 FACE_CHILDREN = tuple(
     (normal, side, component, child, f"{short}{component + 1}")
@@ -67,12 +67,12 @@ STATIC_SETTINGS = {
     "shapeRootSize": 1.7,
 }
 MIXED_FACES = {
-    (0, "Plus", 1): 2.0,
-    (0, "Minus", 2): -0.75,
-    (1, "Plus", 0): 0.4,
-    (1, "Minus", 2): 1.3,
-    (2, "Plus", 1): 3.0,
-    (2, "Minus", 0): 0.0,
+    (0, "P", 1): 2.0,
+    (0, "N", 2): -0.75,
+    (1, "P", 0): 0.4,
+    (1, "N", 2): 1.3,
+    (2, "P", 1): 3.0,
+    (2, "N", 0): 0.0,
 }
 DEFORM = om.MMatrix(
     (
@@ -101,8 +101,8 @@ def adjustment_scene(fin_scene):
 def _set_limits(shape, limits):
     """端座標を公開されている符号付き距離へ変換して設定する。"""
     for axis, (minus, plus) in zip(AXES, limits):
-        cmds.setAttr(f"{shape}.shapeBaseSpace{axis}AxisMinus", -minus)
-        cmds.setAttr(f"{shape}.shapeBaseSpace{axis}AxisPlus", plus)
+        cmds.setAttr(f"{shape}.shapeFaceOffset{axis}N", -minus)
+        cmds.setAttr(f"{shape}.shapeFaceOffset{axis}P", plus)
 
 
 def _set_faces(shape, faces):
@@ -134,9 +134,8 @@ def _cage_corners(limits, faces):
         vertex = []
         for component in range(3):
             factor = math.prod(
-                (1 - weights[normal])
-                * faces.get((normal, "Minus", component), 1)
-                + weights[normal] * faces.get((normal, "Plus", component), 1)
+                (1 - weights[normal]) * faces.get((normal, "N", component), 1)
+                + weights[normal] * faces.get((normal, "P", component), 1)
                 for normal in range(3)
                 if normal != component
             )
@@ -282,49 +281,49 @@ def test_adjustment_schema_contract(node_type):
 
 @pytest.mark.parametrize("node_type", NODE_TYPES)
 def test_channel_groups_and_locked_separators(node_type):
-    """10区画の順序と、値を持たない区切りの表示・保存制約を確認する。"""
+    """軸から始まる10区画と、間に置く9本の区切りの制約を確認する。"""
     _, shape = _create(node_type)
-    ordered = ["_", "shape1stAxis", "shape2ndAxis", "shapeAxisSwap", "__"]
+    ordered = ["shape1stAxis", "shape2ndAxis", "shapeAxisSwap", "_"]
     ordered += [
-        f"shapeBaseSpace{axis}Axis{side}"
-        for axis in AXES
-        for side in ("Plus", "Minus")
+        f"shapeFaceOffset{axis}{side}" for axis in AXES for side in ("P", "N")
     ]
-    ordered += ["___"]
+    ordered += ["__"]
     for _, _, parent, _, children in FACE_PARENTS:
         ordered += [parent, *(child for _, child in children)]
     ordered += [
-        "____",
-        "shapeDrawOnTop",
-        "shapeDrawLineWidth",
-        "shapeTransparency",
-        "_____",
-        "shapeWide",
-        "shapeWideWidth",
-        "______",
-        *(name for name, *_ in PART_SPECS),
-        "_______",
+        "___",
         "shapeFin",
         "shapeFinType",
         "shapeFinHeight",
         "shapeFinWidthScale",
-        "________",
+        "____",
+        *(name for name, *_ in PART_SPECS),
+        "_____",
+        "shapeWide",
+        "shapeWideWidth",
+        "______",
         "shapeGuideLine",
-        "_________",
+        "_______",
         "shapeOffsetLine",
-        "__________",
+        "________",
         "shapeRootSize",
     ]
     for name, *_ in TRIPLES:
         ordered += [name, *(name + axis for axis in "XYZ")]
-    ordered += ["shapeSize"]
+    ordered += [
+        "shapeSize",
+        "_________",
+        "shapeDrawOnTop",
+        "shapeDrawLineWidth",
+        "shapeTransparency",
+    ]
     assert [
         name
         for name in cmds.listAttr(shape, channelBox=True)
         if name in set(ordered)
     ] == ordered
-    assert not cmds.attributeQuery("___________", node=shape, exists=True)
-    for index in range(1, 11):
+    assert not cmds.attributeQuery("__________", node=shape, exists=True)
+    for index in range(1, 10):
         name = "_" * index
         plug = f"{shape}.{name}"
         assert cmds.attributeQuery(name, node=shape, shortName=True) == name
@@ -581,11 +580,11 @@ def test_collapsed_normal_averages_opposing_face_scales(node_type):
     """潰れたX軸ではX両面の倍率を平均し、Y幅を1.5倍にする。"""
     _, shape = _create(node_type)
     _set_limits(shape, ((2, 2), (-1, 3), (-0.5, 0.5)))
-    cmds.setAttr(shape + ".sbsp1ps2", 2)
+    cmds.setAttr(shape + ".sfs1p2", 2)
     assert _bounds(shape) == pytest.approx((2, -2, -0.5, 2, 4, 0.5))
-    cmds.setAttr(shape + ".sbsp1ms2", -2)
+    cmds.setAttr(shape + ".sfs1n2", -2)
     assert _bounds(shape) == pytest.approx((2, 1, -0.5, 2, 1, 0.5))
-    cmds.setAttr(shape + ".sbsp1ps2", -2)
+    cmds.setAttr(shape + ".sfs1p2", -2)
     assert _bounds(shape) == pytest.approx((2, -3, -0.5, 2, 5, 0.5))
 
 
@@ -652,7 +651,7 @@ def test_default_face_fin_receives_static_trs_before_deform(node_type, case):
     (
         (
             DEFAULT_LIMITS,
-            {(0, "Plus", 1): 3},
+            {(0, "P", 1): 3},
             0,
             0.75,
             1,
@@ -660,7 +659,7 @@ def test_default_face_fin_receives_static_trs_before_deform(node_type, case):
         ),
         (
             DEFAULT_LIMITS,
-            {(0, "Plus", 1): 3},
+            {(0, "P", 1): 3},
             1,
             0.5,
             -1.5,
@@ -673,7 +672,7 @@ def test_default_face_fin_receives_static_trs_before_deform(node_type, case):
         ),
         (
             DEFAULT_LIMITS,
-            {(0, "Plus", 1): -1, (0, "Minus", 1): -1},
+            {(0, "P", 1): -1, (0, "N", 1): -1},
             0,
             2,
             1,
@@ -681,7 +680,7 @@ def test_default_face_fin_receives_static_trs_before_deform(node_type, case):
         ),
         (
             DEFAULT_LIMITS,
-            {(0, "Plus", 1): -1, (0, "Minus", 1): -1},
+            {(0, "P", 1): -1, (0, "N", 1): -1},
             1,
             2,
             1,
@@ -689,7 +688,7 @@ def test_default_face_fin_receives_static_trs_before_deform(node_type, case):
         ),
         (
             ((2, 2), (-0.5, 0.5), (-0.5, 0.5)),
-            {(0, "Plus", 1): 3},
+            {(0, "P", 1): 3},
             1,
             0.75,
             1,
@@ -713,7 +712,7 @@ def test_face_warp_fin_attachment_points(
         # 既知の端点と面設定を同じ向きへ写し、交換後の取り付け面を検証する。
         limits = (limits[1], limits[0], (-limits[2][1], -limits[2][0]))
         swapped_axes = (1, 0, 2)
-        flipped_sides = {"Plus": "Minus", "Minus": "Plus"}
+        flipped_sides = {"P": "N", "N": "P"}
         faces = {
             (
                 swapped_axes[normal],
@@ -750,7 +749,7 @@ def test_adjustment_units_are_distances_angles_and_unitless_scales(node_type):
     cmds.setAttr(shape + ".sat", -5, 15, 20, type="double3")
     cmds.setAttr(shape + ".sr", 0.2, -0.4, 0.6, type="double3")
     cmds.setAttr(shape + ".sar", -0.3, 0.5, 0.7, type="double3")
-    cmds.setAttr(shape + ".sbsp1ps", -2, 3, type="double2")
+    cmds.setAttr(shape + ".sfs1p", -2, 3, type="double2")
     cmds.setAttr(shape + ".ss", -1.5)
     settings = {
         "shapeTranslate": (1, -2, 3),
@@ -759,9 +758,7 @@ def test_adjustment_units_are_distances_angles_and_unitless_scales(node_type):
         "shapeAxisRotate": tuple(map(math.degrees, (-0.3, 0.5, 0.7))),
         "shapeSize": -1.5,
     }
-    points = _cage_corners(
-        DEFAULT_LIMITS, {(0, "Plus", 1): -2, (0, "Plus", 2): 3}
-    )
+    points = _cage_corners(DEFAULT_LIMITS, {(0, "P", 1): -2, (0, "P", 2): 3})
     expected = _point_bounds(_static_points(points, settings))
     assert _bounds(shape) == pytest.approx(expected, abs=1e-7)
     cmds.currentUnit(linear="cm", angle="deg")
@@ -770,7 +767,7 @@ def test_adjustment_units_are_distances_angles_and_unitless_scales(node_type):
         assert (
             actual[0] if isinstance(value, tuple) else actual
         ) == pytest.approx(value)
-    assert cmds.getAttr(shape + ".sbsp1ps")[0] == (-2, 3)
+    assert cmds.getAttr(shape + ".sfs1p")[0] == (-2, 3)
     assert _bounds(shape) == pytest.approx(expected, abs=1e-7)
 
 
@@ -790,8 +787,8 @@ def test_adjustments_reject_incoming_connections_and_keys(node_type):
         assert not cmds.listConnections(plug, source=True, destination=False)
     for name in (
         "shapeAxisSwap",
-        "shapeBaseSpace1stAxisPlusScale",
-        "shapeBaseSpace1stAxisPlusScale2ndAxis",
+        "shapeFaceScale1P",
+        "shapeFaceScale1P2",
         "shapeAxisRotate",
         "shapeTranslateX",
         "shapeRootSize",

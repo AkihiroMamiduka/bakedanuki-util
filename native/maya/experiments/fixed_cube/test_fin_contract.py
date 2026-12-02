@@ -86,7 +86,7 @@ def check_shape(node_type, type_id, renderer, editable, dummy_bools):
 
     cmds.setAttr(f"{shape}.s1a", 4)
     cmds.setAttr(f"{shape}.s2a", 1)
-    cmds.setAttr(f"{shape}.sbsp1p", 1.25)
+    cmds.setAttr(f"{shape}.sfo1p", 1.25)
     assert_bounds(shape, (-1.0, -0.5, -0.5, 0.5, 0.5, 1.25))
     if deformable:
         matrix = om.MMatrix((

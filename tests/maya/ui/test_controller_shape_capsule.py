@@ -50,15 +50,15 @@ def _bright_pixels(panel, pixels):
 
 
 def _joint_options(swapped, deformed):
-    axis = "2nd" if swapped else "1st"
+    axis = "2" if swapped else "1"
     options = {
         "shapeAxisSwap": swapped,
-        f"shapeBaseSpace{axis}AxisMinus": 1.2,
-        f"shapeBaseSpace{axis}AxisPlus": 1.2,
+        f"shapeFaceOffset{axis}N": 1.2,
+        f"shapeFaceOffset{axis}P": 1.2,
     }
     if deformed:
-        component = "1st" if swapped else "2nd"
-        options[f"shapeBaseSpace{axis}AxisPlusScale{component}Axis"] = 1.6
+        component = "1" if swapped else "2"
+        options[f"shapeFaceScale{axis}P{component}"] = 1.6
     return options
 
 
@@ -153,15 +153,15 @@ def test_zero_cylinder_capsule_does_not_draw_transparent_joint_circles_twice(
     maya_cmds, new_scene, tmp_path, swapped
 ):
     _require_viewport(maya_cmds)
-    axis = "2nd" if swapped else "1st"
+    axis = "2" if swapped else "1"
     with _drawing_view(
         maya_cmds,
         "Capsule",
         shapeAxisSwap=swapped,
         shapeLineTransparency=0.5,
         **{
-            f"shapeBaseSpace{axis}AxisMinus": 0,
-            f"shapeBaseSpace{axis}AxisPlus": 0,
+            f"shapeFaceOffset{axis}N": 0,
+            f"shapeFaceOffset{axis}P": 0,
         },
     ) as (_, shape, camera, camera_shape, panel):
         _aim_at_origin(maya_cmds, camera, _joint_point((3, 4, 4), swapped))
@@ -171,8 +171,8 @@ def test_zero_cylinder_capsule_does_not_draw_transparent_joint_circles_twice(
         )
         set_preset(maya_cmds, shape, "Sphere")
         maya_cmds.setAttr(f"{shape}.shapeAxisSwap", swapped)
-        maya_cmds.setAttr(f"{shape}.shapeBaseSpace{axis}AxisMinus", 0.5)
-        maya_cmds.setAttr(f"{shape}.shapeBaseSpace{axis}AxisPlus", 0.5)
+        maya_cmds.setAttr(f"{shape}.shapeFaceOffset{axis}N", 0.5)
+        maya_cmds.setAttr(f"{shape}.shapeFaceOffset{axis}P", 0.5)
         sphere = _capture_view(panel, tmp_path / "transparent_sphere.png")
         for angle in (math.pi / 4, 3 * math.pi / 8):
             point = _circle_point(0, angle, swapped)
@@ -200,12 +200,12 @@ def test_capsule_wire_keeps_round_caps_and_independent_cross_sections(
     with _drawing_view(
         maya_cmds,
         "Capsule",
-        shapeBaseSpace1stAxisMinus=length * 0.5,
-        shapeBaseSpace1stAxisPlus=length * 0.5,
-        shapeBaseSpace2ndAxisMinus=radius2,
-        shapeBaseSpace2ndAxisPlus=radius2,
-        shapeBaseSpace3rdAxisMinus=radius3,
-        shapeBaseSpace3rdAxisPlus=radius3,
+        shapeFaceOffset1N=length * 0.5,
+        shapeFaceOffset1P=length * 0.5,
+        shapeFaceOffset2N=radius2,
+        shapeFaceOffset2P=radius2,
+        shapeFaceOffset3N=radius3,
+        shapeFaceOffset3P=radius3,
     ) as (_, shape, camera, camera_shape, panel):
         assert maya_cmds.getAttr(f"{shape}.shape") == 20
         _profile_camera(
@@ -268,8 +268,8 @@ def test_zero_cylinder_capsule_matches_the_sphere_silhouette(
     with _drawing_view(
         maya_cmds,
         "Capsule",
-        shapeBaseSpace1stAxisMinus=0,
-        shapeBaseSpace1stAxisPlus=0,
+        shapeFaceOffset1N=0,
+        shapeFaceOffset1P=0,
         shapeFill=filled,
         shapeFillTransparency=0,
         shapeLineTransparency=1 if filled else 0,
@@ -280,8 +280,8 @@ def test_zero_cylinder_capsule_matches_the_sphere_silhouette(
             panel, _capture_view(panel, tmp_path / "zero_cylinder_capsule.png")
         )
         set_preset(maya_cmds, shape, "Sphere")
-        maya_cmds.setAttr(f"{shape}.shapeBaseSpace1stAxisMinus", 0.5)
-        maya_cmds.setAttr(f"{shape}.shapeBaseSpace1stAxisPlus", 0.5)
+        maya_cmds.setAttr(f"{shape}.shapeFaceOffset1N", 0.5)
+        maya_cmds.setAttr(f"{shape}.shapeFaceOffset1P", 0.5)
         sphere = _bright_pixels(
             panel, _capture_view(panel, tmp_path / "reference_sphere.png")
         )
@@ -306,8 +306,8 @@ def test_capsule_fill_switch_keeps_wireframe_and_template_selection(
     with _drawing_view(
         maya_cmds,
         "Capsule",
-        shapeBaseSpace1stAxisMinus=1.2,
-        shapeBaseSpace1stAxisPlus=1.2,
+        shapeFaceOffset1N=1.2,
+        shapeFaceOffset1P=1.2,
         shapeWide=wide,
         shapeWideWidth=0.12,
         shapeFill=True,
@@ -342,8 +342,8 @@ def test_capsule_arrow_guides_connect_the_actual_tips_at_both_ends(
     with _drawing_view(
         maya_cmds,
         "Capsule",
-        shapeBaseSpace1stAxisMinus=length * 0.5,
-        shapeBaseSpace1stAxisPlus=length * 0.5,
+        shapeFaceOffset1N=length * 0.5,
+        shapeFaceOffset1P=length * 0.5,
         shapeWide=wide,
         shapeWideWidth=0.12,
         shapePart=True,
@@ -397,8 +397,8 @@ def test_capsule_large_inward_offset_keeps_the_guide_through_the_opposite_cap(
     with _drawing_view(
         maya_cmds,
         "Capsule",
-        shapeBaseSpace1stAxisMinus=1.5,
-        shapeBaseSpace1stAxisPlus=1.5,
+        shapeFaceOffset1N=1.5,
+        shapeFaceOffset1P=1.5,
         shapePart=True,
         shapePartShape=0,
         shapePartType=0,
@@ -430,20 +430,20 @@ def test_capsule_keeps_cap_centers_and_uses_each_end_scale_for_axial_radii(
     maya_cmds, new_scene, tmp_path, swapped, sign
 ):
     _require_viewport(maya_cmds)
-    axis = "2nd" if swapped else "1st"
-    lateral = "1st" if swapped else "2nd"
+    axis = "2" if swapped else "1"
+    lateral = "1" if swapped else "2"
     options = {
         "shapeAxisSwap": swapped,
-        f"shapeBaseSpace{axis}AxisMinus": 1,
-        f"shapeBaseSpace{axis}AxisPlus": 1.2,
-        f"shapeBaseSpace{lateral}AxisMinus": 0.4,
-        f"shapeBaseSpace{lateral}AxisPlus": 0.4,
-        "shapeBaseSpace3rdAxisMinus": 0.6,
-        "shapeBaseSpace3rdAxisPlus": 0.6,
-        f"shapeBaseSpace{axis}AxisMinusScale{lateral}Axis": sign * 2,
-        f"shapeBaseSpace{axis}AxisMinusScale3rdAxis": 0.5,
-        f"shapeBaseSpace{axis}AxisPlusScale{lateral}Axis": sign * 0.5,
-        f"shapeBaseSpace{axis}AxisPlusScale3rdAxis": 2,
+        f"shapeFaceOffset{axis}N": 1,
+        f"shapeFaceOffset{axis}P": 1.2,
+        f"shapeFaceOffset{lateral}N": 0.4,
+        f"shapeFaceOffset{lateral}P": 0.4,
+        "shapeFaceOffset3N": 0.6,
+        "shapeFaceOffset3P": 0.6,
+        f"shapeFaceScale{axis}N{lateral}": sign * 2,
+        f"shapeFaceScale{axis}N3": 0.5,
+        f"shapeFaceScale{axis}P{lateral}": sign * 0.5,
+        f"shapeFaceScale{axis}P3": 2,
     }
     with _drawing_view(maya_cmds, "Capsule", **options) as (
         _,

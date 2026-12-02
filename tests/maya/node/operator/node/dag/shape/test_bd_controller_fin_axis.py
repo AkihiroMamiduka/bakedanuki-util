@@ -182,9 +182,7 @@ def test_tapered_fin_keeps_the_physical_normal_offset_on_a_sloping_body(
         shapeFinType=1,
         shapeFinHeight=height,
     )
-    attribute = (
-        "2ndAxisPlusScale1stAxis" if swapped else "1stAxisPlusScale2ndAxis"
-    )
+    attribute = "shapeFaceScale2P1" if swapped else "shapeFaceScale1P2"
     _set_cage(maya_cmds, shape, attribute, 2)
     offset = height / math.sqrt(5)
     expected = (
@@ -214,9 +212,7 @@ def test_all_standard_fins_keep_their_main_axis_footprint_after_cage_deformation
         shapeFill=True,
         shapeFinHeight=1.7,
     )
-    attribute = (
-        "2ndAxisPlusScale1stAxis" if swapped else "1stAxisPlusScale2ndAxis"
-    )
+    attribute = "shapeFaceScale2P1" if swapped else "shapeFaceScale1P2"
     _set_cage(maya_cmds, shape, attribute, 2)
     body = _bounds(maya_om, shape)
     maya_cmds.setAttr(f"{shape}.shapeFin", True)
@@ -247,9 +243,7 @@ def test_wide_three_axis_standard_fin_measures_height_from_the_center_axis(
         shapeFin=True,
         shapeFinHeight=1.7,
     )
-    attribute = (
-        "2ndAxisPlusScale1stAxis" if swapped else "1stAxisPlusScale2ndAxis"
-    )
+    attribute = "shapeFaceScale2P1" if swapped else "shapeFaceScale1P2"
     _set_cage(maya_cmds, shape, attribute, 2)
     assert _bounds(maya_om, shape)[4 - int(swapped)] == pytest.approx(
         1.7, abs=2e-8

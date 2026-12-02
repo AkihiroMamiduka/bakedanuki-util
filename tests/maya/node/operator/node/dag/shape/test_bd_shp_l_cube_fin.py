@@ -184,9 +184,9 @@ def _expected(limits, fin_points, axes=(0, 2), matrix=None):
 def _set_case(shape, case):
     """基準空間と Fin の設定値を直接編集する。"""
     _, kind, height, width, limits, _ = case
-    for axis, endpoints in zip(("1st", "2nd", "3rd"), limits):
-        cmds.setAttr(f"{shape}.shapeBaseSpace{axis}AxisMinus", -endpoints[0])
-        cmds.setAttr(f"{shape}.shapeBaseSpace{axis}AxisPlus", endpoints[1])
+    for axis, endpoints in zip(("1", "2", "3"), limits):
+        cmds.setAttr(f"{shape}.shapeFaceOffset{axis}N", -endpoints[0])
+        cmds.setAttr(f"{shape}.shapeFaceOffset{axis}P", endpoints[1])
     for name, value in (("sfnt", kind), ("sfnh", height), ("sfnws", width)):
         cmds.setAttr(f"{shape}.{name}", value)
 

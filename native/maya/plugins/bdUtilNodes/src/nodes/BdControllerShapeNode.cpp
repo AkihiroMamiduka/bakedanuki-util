@@ -124,30 +124,30 @@ MObject BdControllerShapeNode::shapeAxisScaleX;
 MObject BdControllerShapeNode::shapeAxisScaleY;
 MObject BdControllerShapeNode::shapeAxisScaleZ;
 MObject BdControllerShapeNode::shapeSize;
-MObject BdControllerShapeNode::shapeBaseSpace1stAxisMinus;
-MObject BdControllerShapeNode::shapeBaseSpace1stAxisPlus;
-MObject BdControllerShapeNode::shapeBaseSpace2ndAxisMinus;
-MObject BdControllerShapeNode::shapeBaseSpace2ndAxisPlus;
-MObject BdControllerShapeNode::shapeBaseSpace3rdAxisMinus;
-MObject BdControllerShapeNode::shapeBaseSpace3rdAxisPlus;
-MObject BdControllerShapeNode::shapeBaseSpace1stAxisPlusScale;
-MObject BdControllerShapeNode::shapeBaseSpace1stAxisMinusScale;
-MObject BdControllerShapeNode::shapeBaseSpace2ndAxisPlusScale;
-MObject BdControllerShapeNode::shapeBaseSpace2ndAxisMinusScale;
-MObject BdControllerShapeNode::shapeBaseSpace3rdAxisPlusScale;
-MObject BdControllerShapeNode::shapeBaseSpace3rdAxisMinusScale;
-MObject BdControllerShapeNode::shapeBaseSpace1stAxisPlusScale2ndAxis;
-MObject BdControllerShapeNode::shapeBaseSpace1stAxisPlusScale3rdAxis;
-MObject BdControllerShapeNode::shapeBaseSpace1stAxisMinusScale2ndAxis;
-MObject BdControllerShapeNode::shapeBaseSpace1stAxisMinusScale3rdAxis;
-MObject BdControllerShapeNode::shapeBaseSpace2ndAxisPlusScale1stAxis;
-MObject BdControllerShapeNode::shapeBaseSpace2ndAxisPlusScale3rdAxis;
-MObject BdControllerShapeNode::shapeBaseSpace2ndAxisMinusScale1stAxis;
-MObject BdControllerShapeNode::shapeBaseSpace2ndAxisMinusScale3rdAxis;
-MObject BdControllerShapeNode::shapeBaseSpace3rdAxisPlusScale1stAxis;
-MObject BdControllerShapeNode::shapeBaseSpace3rdAxisPlusScale2ndAxis;
-MObject BdControllerShapeNode::shapeBaseSpace3rdAxisMinusScale1stAxis;
-MObject BdControllerShapeNode::shapeBaseSpace3rdAxisMinusScale2ndAxis;
+MObject BdControllerShapeNode::shapeFaceOffset1N;
+MObject BdControllerShapeNode::shapeFaceOffset1P;
+MObject BdControllerShapeNode::shapeFaceOffset2N;
+MObject BdControllerShapeNode::shapeFaceOffset2P;
+MObject BdControllerShapeNode::shapeFaceOffset3N;
+MObject BdControllerShapeNode::shapeFaceOffset3P;
+MObject BdControllerShapeNode::shapeFaceScale1P;
+MObject BdControllerShapeNode::shapeFaceScale1N;
+MObject BdControllerShapeNode::shapeFaceScale2P;
+MObject BdControllerShapeNode::shapeFaceScale2N;
+MObject BdControllerShapeNode::shapeFaceScale3P;
+MObject BdControllerShapeNode::shapeFaceScale3N;
+MObject BdControllerShapeNode::shapeFaceScale1P2;
+MObject BdControllerShapeNode::shapeFaceScale1P3;
+MObject BdControllerShapeNode::shapeFaceScale1N2;
+MObject BdControllerShapeNode::shapeFaceScale1N3;
+MObject BdControllerShapeNode::shapeFaceScale2P1;
+MObject BdControllerShapeNode::shapeFaceScale2P3;
+MObject BdControllerShapeNode::shapeFaceScale2N1;
+MObject BdControllerShapeNode::shapeFaceScale2N3;
+MObject BdControllerShapeNode::shapeFaceScale3P1;
+MObject BdControllerShapeNode::shapeFaceScale3P2;
+MObject BdControllerShapeNode::shapeFaceScale3N1;
+MObject BdControllerShapeNode::shapeFaceScale3N2;
 MObject BdControllerShapeNode::shapePartOffset;
 MObject BdControllerShapeNode::shapePartLengthScale;
 MObject BdControllerShapeNode::shapePartWidthScale;
@@ -357,33 +357,33 @@ ShapeAttributes shapeAttributes() {
         BdControllerShapeNode::shapePartTemplate,
         BdControllerShapeNode::shapeFinTemplate,
         BdControllerShapeNode::shapePartHeightScale,
-        BdControllerShapeNode::shapeBaseSpace1stAxisMinus,
-        BdControllerShapeNode::shapeBaseSpace1stAxisPlus,
-        BdControllerShapeNode::shapeBaseSpace2ndAxisMinus,
-        BdControllerShapeNode::shapeBaseSpace2ndAxisPlus,
-        BdControllerShapeNode::shapeBaseSpace3rdAxisMinus,
-        BdControllerShapeNode::shapeBaseSpace3rdAxisPlus,
+        BdControllerShapeNode::shapeFaceOffset1N,
+        BdControllerShapeNode::shapeFaceOffset1P,
+        BdControllerShapeNode::shapeFaceOffset2N,
+        BdControllerShapeNode::shapeFaceOffset2P,
+        BdControllerShapeNode::shapeFaceOffset3N,
+        BdControllerShapeNode::shapeFaceOffset3P,
         {
-            BdControllerShapeNode::shapeBaseSpace1stAxisPlusScale2ndAxis,
-            BdControllerShapeNode::shapeBaseSpace1stAxisPlusScale3rdAxis,
-            BdControllerShapeNode::shapeBaseSpace1stAxisMinusScale2ndAxis,
-            BdControllerShapeNode::shapeBaseSpace1stAxisMinusScale3rdAxis,
-            BdControllerShapeNode::shapeBaseSpace2ndAxisPlusScale1stAxis,
-            BdControllerShapeNode::shapeBaseSpace2ndAxisPlusScale3rdAxis,
-            BdControllerShapeNode::shapeBaseSpace2ndAxisMinusScale1stAxis,
-            BdControllerShapeNode::shapeBaseSpace2ndAxisMinusScale3rdAxis,
-            BdControllerShapeNode::shapeBaseSpace3rdAxisPlusScale1stAxis,
-            BdControllerShapeNode::shapeBaseSpace3rdAxisPlusScale2ndAxis,
-            BdControllerShapeNode::shapeBaseSpace3rdAxisMinusScale1stAxis,
-            BdControllerShapeNode::shapeBaseSpace3rdAxisMinusScale2ndAxis,
+            BdControllerShapeNode::shapeFaceScale1P2,
+            BdControllerShapeNode::shapeFaceScale1P3,
+            BdControllerShapeNode::shapeFaceScale1N2,
+            BdControllerShapeNode::shapeFaceScale1N3,
+            BdControllerShapeNode::shapeFaceScale2P1,
+            BdControllerShapeNode::shapeFaceScale2P3,
+            BdControllerShapeNode::shapeFaceScale2N1,
+            BdControllerShapeNode::shapeFaceScale2N3,
+            BdControllerShapeNode::shapeFaceScale3P1,
+            BdControllerShapeNode::shapeFaceScale3P2,
+            BdControllerShapeNode::shapeFaceScale3N1,
+            BdControllerShapeNode::shapeFaceScale3N2,
         },
         {
-            BdControllerShapeNode::shapeBaseSpace1stAxisPlusScale,
-            BdControllerShapeNode::shapeBaseSpace1stAxisMinusScale,
-            BdControllerShapeNode::shapeBaseSpace2ndAxisPlusScale,
-            BdControllerShapeNode::shapeBaseSpace2ndAxisMinusScale,
-            BdControllerShapeNode::shapeBaseSpace3rdAxisPlusScale,
-            BdControllerShapeNode::shapeBaseSpace3rdAxisMinusScale,
+            BdControllerShapeNode::shapeFaceScale1P,
+            BdControllerShapeNode::shapeFaceScale1N,
+            BdControllerShapeNode::shapeFaceScale2P,
+            BdControllerShapeNode::shapeFaceScale2N,
+            BdControllerShapeNode::shapeFaceScale3P,
+            BdControllerShapeNode::shapeFaceScale3N,
         },
     };
 }
@@ -2075,12 +2075,12 @@ bool isShapeAttribute(const MObject& attribute) {
              BdControllerShapeNode::shapeAxisScaleY,
              BdControllerShapeNode::shapeAxisScaleZ,
              BdControllerShapeNode::shapeSize,
-             BdControllerShapeNode::shapeBaseSpace1stAxisMinus,
-             BdControllerShapeNode::shapeBaseSpace1stAxisPlus,
-             BdControllerShapeNode::shapeBaseSpace2ndAxisMinus,
-             BdControllerShapeNode::shapeBaseSpace2ndAxisPlus,
-             BdControllerShapeNode::shapeBaseSpace3rdAxisMinus,
-             BdControllerShapeNode::shapeBaseSpace3rdAxisPlus,
+             BdControllerShapeNode::shapeFaceOffset1N,
+             BdControllerShapeNode::shapeFaceOffset1P,
+             BdControllerShapeNode::shapeFaceOffset2N,
+             BdControllerShapeNode::shapeFaceOffset2P,
+             BdControllerShapeNode::shapeFaceOffset3N,
+             BdControllerShapeNode::shapeFaceOffset3P,
              BdControllerShapeNode::shapePartOffset,
              BdControllerShapeNode::shapeFinHeight,
              BdControllerShapeNode::shapePartLengthScale,
@@ -3705,12 +3705,12 @@ MStatus BdControllerShapeNode::initialize() {
         double defaultValue;
     };
     for (const auto& attribute : {
-             BaseSpaceAttribute{&shapeBaseSpace1stAxisMinus, "shapeBaseSpace1stAxisMinus", "sbsp1m", 0.5},
-             BaseSpaceAttribute{&shapeBaseSpace1stAxisPlus, "shapeBaseSpace1stAxisPlus", "sbsp1p", 0.5},
-             BaseSpaceAttribute{&shapeBaseSpace2ndAxisMinus, "shapeBaseSpace2ndAxisMinus", "sbsp2m", 0.5},
-             BaseSpaceAttribute{&shapeBaseSpace2ndAxisPlus, "shapeBaseSpace2ndAxisPlus", "sbsp2p", 0.5},
-             BaseSpaceAttribute{&shapeBaseSpace3rdAxisMinus, "shapeBaseSpace3rdAxisMinus", "sbsp3m", 0.5},
-             BaseSpaceAttribute{&shapeBaseSpace3rdAxisPlus, "shapeBaseSpace3rdAxisPlus", "sbsp3p", 0.5},
+             BaseSpaceAttribute{&shapeFaceOffset1N, "shapeFaceOffset1N", "sfo1n", 0.5},
+             BaseSpaceAttribute{&shapeFaceOffset1P, "shapeFaceOffset1P", "sfo1p", 0.5},
+             BaseSpaceAttribute{&shapeFaceOffset2N, "shapeFaceOffset2N", "sfo2n", 0.5},
+             BaseSpaceAttribute{&shapeFaceOffset2P, "shapeFaceOffset2P", "sfo2p", 0.5},
+             BaseSpaceAttribute{&shapeFaceOffset3N, "shapeFaceOffset3N", "sfo3n", 0.5},
+             BaseSpaceAttribute{&shapeFaceOffset3P, "shapeFaceOffset3P", "sfo3p", 0.5},
          }) {
         status = bd_util_nodes::createDoubleLinearAttribute(
             unitAttributeFn, *attribute.object, attribute.longName,
@@ -3722,18 +3722,18 @@ MStatus BdControllerShapeNode::initialize() {
     }
 
     for (const auto& attribute : {
-             BaseSpaceAttribute{&shapeBaseSpace1stAxisPlusScale2ndAxis, "shapeBaseSpace1stAxisPlusScale2ndAxis", "sbsp1ps2", 1.0},
-             BaseSpaceAttribute{&shapeBaseSpace1stAxisPlusScale3rdAxis, "shapeBaseSpace1stAxisPlusScale3rdAxis", "sbsp1ps3", 1.0},
-             BaseSpaceAttribute{&shapeBaseSpace1stAxisMinusScale2ndAxis, "shapeBaseSpace1stAxisMinusScale2ndAxis", "sbsp1ms2", 1.0},
-             BaseSpaceAttribute{&shapeBaseSpace1stAxisMinusScale3rdAxis, "shapeBaseSpace1stAxisMinusScale3rdAxis", "sbsp1ms3", 1.0},
-             BaseSpaceAttribute{&shapeBaseSpace2ndAxisPlusScale1stAxis, "shapeBaseSpace2ndAxisPlusScale1stAxis", "sbsp2ps1", 1.0},
-             BaseSpaceAttribute{&shapeBaseSpace2ndAxisPlusScale3rdAxis, "shapeBaseSpace2ndAxisPlusScale3rdAxis", "sbsp2ps3", 1.0},
-             BaseSpaceAttribute{&shapeBaseSpace2ndAxisMinusScale1stAxis, "shapeBaseSpace2ndAxisMinusScale1stAxis", "sbsp2ms1", 1.0},
-             BaseSpaceAttribute{&shapeBaseSpace2ndAxisMinusScale3rdAxis, "shapeBaseSpace2ndAxisMinusScale3rdAxis", "sbsp2ms3", 1.0},
-             BaseSpaceAttribute{&shapeBaseSpace3rdAxisPlusScale1stAxis, "shapeBaseSpace3rdAxisPlusScale1stAxis", "sbsp3ps1", 1.0},
-             BaseSpaceAttribute{&shapeBaseSpace3rdAxisPlusScale2ndAxis, "shapeBaseSpace3rdAxisPlusScale2ndAxis", "sbsp3ps2", 1.0},
-             BaseSpaceAttribute{&shapeBaseSpace3rdAxisMinusScale1stAxis, "shapeBaseSpace3rdAxisMinusScale1stAxis", "sbsp3ms1", 1.0},
-             BaseSpaceAttribute{&shapeBaseSpace3rdAxisMinusScale2ndAxis, "shapeBaseSpace3rdAxisMinusScale2ndAxis", "sbsp3ms2", 1.0},
+             BaseSpaceAttribute{&shapeFaceScale1P2, "shapeFaceScale1P2", "sfs1p2", 1.0},
+             BaseSpaceAttribute{&shapeFaceScale1P3, "shapeFaceScale1P3", "sfs1p3", 1.0},
+             BaseSpaceAttribute{&shapeFaceScale1N2, "shapeFaceScale1N2", "sfs1n2", 1.0},
+             BaseSpaceAttribute{&shapeFaceScale1N3, "shapeFaceScale1N3", "sfs1n3", 1.0},
+             BaseSpaceAttribute{&shapeFaceScale2P1, "shapeFaceScale2P1", "sfs2p1", 1.0},
+             BaseSpaceAttribute{&shapeFaceScale2P3, "shapeFaceScale2P3", "sfs2p3", 1.0},
+             BaseSpaceAttribute{&shapeFaceScale2N1, "shapeFaceScale2N1", "sfs2n1", 1.0},
+             BaseSpaceAttribute{&shapeFaceScale2N3, "shapeFaceScale2N3", "sfs2n3", 1.0},
+             BaseSpaceAttribute{&shapeFaceScale3P1, "shapeFaceScale3P1", "sfs3p1", 1.0},
+             BaseSpaceAttribute{&shapeFaceScale3P2, "shapeFaceScale3P2", "sfs3p2", 1.0},
+             BaseSpaceAttribute{&shapeFaceScale3N1, "shapeFaceScale3N1", "sfs3n1", 1.0},
+             BaseSpaceAttribute{&shapeFaceScale3N2, "shapeFaceScale3N2", "sfs3n2", 1.0},
          }) {
         status = bd_util_nodes::createDoubleAttribute(
             numericAttributeFn, *attribute.object, attribute.longName,
@@ -3752,12 +3752,12 @@ MStatus BdControllerShapeNode::initialize() {
         MObject* second;
     };
     for (const auto& attribute : {
-             BaseSpaceFaceScaleAttribute{&shapeBaseSpace1stAxisPlusScale, "shapeBaseSpace1stAxisPlusScale", "sbsp1ps", &shapeBaseSpace1stAxisPlusScale2ndAxis, &shapeBaseSpace1stAxisPlusScale3rdAxis},
-             BaseSpaceFaceScaleAttribute{&shapeBaseSpace1stAxisMinusScale, "shapeBaseSpace1stAxisMinusScale", "sbsp1ms", &shapeBaseSpace1stAxisMinusScale2ndAxis, &shapeBaseSpace1stAxisMinusScale3rdAxis},
-             BaseSpaceFaceScaleAttribute{&shapeBaseSpace2ndAxisPlusScale, "shapeBaseSpace2ndAxisPlusScale", "sbsp2ps", &shapeBaseSpace2ndAxisPlusScale1stAxis, &shapeBaseSpace2ndAxisPlusScale3rdAxis},
-             BaseSpaceFaceScaleAttribute{&shapeBaseSpace2ndAxisMinusScale, "shapeBaseSpace2ndAxisMinusScale", "sbsp2ms", &shapeBaseSpace2ndAxisMinusScale1stAxis, &shapeBaseSpace2ndAxisMinusScale3rdAxis},
-             BaseSpaceFaceScaleAttribute{&shapeBaseSpace3rdAxisPlusScale, "shapeBaseSpace3rdAxisPlusScale", "sbsp3ps", &shapeBaseSpace3rdAxisPlusScale1stAxis, &shapeBaseSpace3rdAxisPlusScale2ndAxis},
-             BaseSpaceFaceScaleAttribute{&shapeBaseSpace3rdAxisMinusScale, "shapeBaseSpace3rdAxisMinusScale", "sbsp3ms", &shapeBaseSpace3rdAxisMinusScale1stAxis, &shapeBaseSpace3rdAxisMinusScale2ndAxis},
+             BaseSpaceFaceScaleAttribute{&shapeFaceScale1P, "shapeFaceScale1P", "sfs1p", &shapeFaceScale1P2, &shapeFaceScale1P3},
+             BaseSpaceFaceScaleAttribute{&shapeFaceScale1N, "shapeFaceScale1N", "sfs1n", &shapeFaceScale1N2, &shapeFaceScale1N3},
+             BaseSpaceFaceScaleAttribute{&shapeFaceScale2P, "shapeFaceScale2P", "sfs2p", &shapeFaceScale2P1, &shapeFaceScale2P3},
+             BaseSpaceFaceScaleAttribute{&shapeFaceScale2N, "shapeFaceScale2N", "sfs2n", &shapeFaceScale2N1, &shapeFaceScale2N3},
+             BaseSpaceFaceScaleAttribute{&shapeFaceScale3P, "shapeFaceScale3P", "sfs3p", &shapeFaceScale3P1, &shapeFaceScale3P2},
+             BaseSpaceFaceScaleAttribute{&shapeFaceScale3N, "shapeFaceScale3N", "sfs3n", &shapeFaceScale3N1, &shapeFaceScale3N2},
          }) {
         *attribute.parent = numericAttributeFn.create(attribute.longName, attribute.shortName,
             *attribute.first, *attribute.second, MObject::kNullObj, &status);
@@ -4022,19 +4022,19 @@ MStatus BdControllerShapeNode::initialize() {
              shapeAxisSwap,
              shape,
              channelBoxSeparator2,
-             shapeBaseSpace1stAxisPlus,
-             shapeBaseSpace1stAxisMinus,
-             shapeBaseSpace2ndAxisPlus,
-             shapeBaseSpace2ndAxisMinus,
-             shapeBaseSpace3rdAxisPlus,
-             shapeBaseSpace3rdAxisMinus,
+             shapeFaceOffset1P,
+             shapeFaceOffset1N,
+             shapeFaceOffset2P,
+             shapeFaceOffset2N,
+             shapeFaceOffset3P,
+             shapeFaceOffset3N,
              channelBoxSeparator3,
-             shapeBaseSpace1stAxisPlusScale,
-             shapeBaseSpace1stAxisMinusScale,
-             shapeBaseSpace2ndAxisPlusScale,
-             shapeBaseSpace2ndAxisMinusScale,
-             shapeBaseSpace3rdAxisPlusScale,
-             shapeBaseSpace3rdAxisMinusScale,
+             shapeFaceScale1P,
+             shapeFaceScale1N,
+             shapeFaceScale2P,
+             shapeFaceScale2N,
+             shapeFaceScale3P,
+             shapeFaceScale3N,
              channelBoxSeparator4,
              shapeDrawOnTop,
              shapeLineWidth,
@@ -4113,18 +4113,18 @@ MStatus BdControllerShapeNode::initialize() {
         if (!status) return status;
     }
     for (const MObject& attribute : {
-             shapeBaseSpace1stAxisPlusScale2ndAxis,
-             shapeBaseSpace1stAxisPlusScale3rdAxis,
-             shapeBaseSpace1stAxisMinusScale2ndAxis,
-             shapeBaseSpace1stAxisMinusScale3rdAxis,
-             shapeBaseSpace2ndAxisPlusScale1stAxis,
-             shapeBaseSpace2ndAxisPlusScale3rdAxis,
-             shapeBaseSpace2ndAxisMinusScale1stAxis,
-             shapeBaseSpace2ndAxisMinusScale3rdAxis,
-             shapeBaseSpace3rdAxisPlusScale1stAxis,
-             shapeBaseSpace3rdAxisPlusScale2ndAxis,
-             shapeBaseSpace3rdAxisMinusScale1stAxis,
-             shapeBaseSpace3rdAxisMinusScale2ndAxis,
+             shapeFaceScale1P2,
+             shapeFaceScale1P3,
+             shapeFaceScale1N2,
+             shapeFaceScale1N3,
+             shapeFaceScale2P1,
+             shapeFaceScale2P3,
+             shapeFaceScale2N1,
+             shapeFaceScale2N3,
+             shapeFaceScale3P1,
+             shapeFaceScale3P2,
+             shapeFaceScale3N1,
+             shapeFaceScale3N2,
              shapeTranslateX,
              shapeTranslateY,
              shapeTranslateZ,

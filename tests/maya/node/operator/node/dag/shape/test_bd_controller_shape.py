@@ -519,12 +519,12 @@ def test_node_type_defaults_and_single_shape(maya_cmds, maya_om, new_scene):
         ("shapePartLengthScale", "spls", "double", 1.0),
         ("shapePartWidthScale", "spws", "double", 1.0),
         ("shapePartHeightScale", "sphs", "double", 1.0),
-        ("shapeBaseSpace1stAxisMinus", "sbsp1m", "doubleLinear", 0.5),
-        ("shapeBaseSpace1stAxisPlus", "sbsp1p", "doubleLinear", 0.5),
-        ("shapeBaseSpace2ndAxisMinus", "sbsp2m", "doubleLinear", 0.5),
-        ("shapeBaseSpace2ndAxisPlus", "sbsp2p", "doubleLinear", 0.5),
-        ("shapeBaseSpace3rdAxisMinus", "sbsp3m", "doubleLinear", 0.5),
-        ("shapeBaseSpace3rdAxisPlus", "sbsp3p", "doubleLinear", 0.5),
+        ("shapeFaceOffset1N", "sfo1n", "doubleLinear", 0.5),
+        ("shapeFaceOffset1P", "sfo1p", "doubleLinear", 0.5),
+        ("shapeFaceOffset2N", "sfo2n", "doubleLinear", 0.5),
+        ("shapeFaceOffset2P", "sfo2p", "doubleLinear", 0.5),
+        ("shapeFaceOffset3N", "sfo3n", "doubleLinear", 0.5),
+        ("shapeFaceOffset3P", "sfo3p", "doubleLinear", 0.5),
     ):
         assert maya_cmds.getAttr(f"{shape}.{attribute}") == pytest.approx(
             default
@@ -748,18 +748,18 @@ def test_node_type_defaults_and_single_shape(maya_cmds, maya_om, new_scene):
         "shapeAxisScaleY",
         "shapeAxisScaleZ",
         "shapeSize",
-        "shapeBaseSpace1stAxisMinus",
-        "shapeBaseSpace1stAxisPlus",
-        "shapeBaseSpace2ndAxisMinus",
-        "shapeBaseSpace2ndAxisPlus",
-        "shapeBaseSpace3rdAxisMinus",
-        "shapeBaseSpace3rdAxisPlus",
-        "shapeBaseSpace1stAxisPlusScale",
-        "shapeBaseSpace1stAxisMinusScale",
-        "shapeBaseSpace2ndAxisPlusScale",
-        "shapeBaseSpace2ndAxisMinusScale",
-        "shapeBaseSpace3rdAxisPlusScale",
-        "shapeBaseSpace3rdAxisMinusScale",
+        "shapeFaceOffset1N",
+        "shapeFaceOffset1P",
+        "shapeFaceOffset2N",
+        "shapeFaceOffset2P",
+        "shapeFaceOffset3N",
+        "shapeFaceOffset3P",
+        "shapeFaceScale1P",
+        "shapeFaceScale1N",
+        "shapeFaceScale2P",
+        "shapeFaceScale2N",
+        "shapeFaceScale3P",
+        "shapeFaceScale3N",
         "shapePartOffset",
         "shapeArcAngle",
         "shapeFinHeight",
@@ -815,19 +815,19 @@ def test_node_type_defaults_and_single_shape(maya_cmds, maya_om, new_scene):
         "shapeAxisSwap",
         "shape",
         "__",
-        "shapeBaseSpace1stAxisPlus",
-        "shapeBaseSpace1stAxisMinus",
-        "shapeBaseSpace2ndAxisPlus",
-        "shapeBaseSpace2ndAxisMinus",
-        "shapeBaseSpace3rdAxisPlus",
-        "shapeBaseSpace3rdAxisMinus",
+        "shapeFaceOffset1P",
+        "shapeFaceOffset1N",
+        "shapeFaceOffset2P",
+        "shapeFaceOffset2N",
+        "shapeFaceOffset3P",
+        "shapeFaceOffset3N",
         "___",
-        "shapeBaseSpace1stAxisPlusScale",
-        "shapeBaseSpace1stAxisMinusScale",
-        "shapeBaseSpace2ndAxisPlusScale",
-        "shapeBaseSpace2ndAxisMinusScale",
-        "shapeBaseSpace3rdAxisPlusScale",
-        "shapeBaseSpace3rdAxisMinusScale",
+        "shapeFaceScale1P",
+        "shapeFaceScale1N",
+        "shapeFaceScale2P",
+        "shapeFaceScale2N",
+        "shapeFaceScale3P",
+        "shapeFaceScale3N",
         "____",
         "shapeDrawOnTop",
         "shapeLineWidth",
@@ -889,13 +889,13 @@ def test_node_type_defaults_and_single_shape(maya_cmds, maya_om, new_scene):
         "customBoundsBaseSpaceZMinus",
     )
     face_scale_children = {
-        f"shapeBaseSpace{axis}Axis{side}Scale": tuple(
-            f"shapeBaseSpace{axis}Axis{side}Scale{other}Axis"
-            for other in ("1st", "2nd", "3rd")
+        f"shapeFaceScale{axis}{side}": tuple(
+            f"shapeFaceScale{axis}{side}{other}"
+            for other in ("1", "2", "3")
             if other != axis
         )
-        for axis in ("1st", "2nd", "3rd")
-        for side in ("Plus", "Minus")
+        for axis in ("1", "2", "3")
+        for side in ("P", "N")
     }
     expected_channel_order = tuple(
         child
@@ -1678,8 +1678,8 @@ def test_shape_centered_keeps_size_without_position_offsets(
     _load_bd_util_nodes(maya_cmds)
     _, shape = _create_controller(maya_cmds)
     _set_shape(maya_cmds, shape, "Cube")
-    maya_cmds.setAttr(f"{shape}.shapeBaseSpace1stAxisMinus", 0)
-    maya_cmds.setAttr(f"{shape}.shapeBaseSpace1stAxisPlus", 5)
+    maya_cmds.setAttr(f"{shape}.shapeFaceOffset1N", 0)
+    maya_cmds.setAttr(f"{shape}.shapeFaceOffset1P", 5)
     maya_cmds.setAttr(f"{shape}.shapeTranslateX", 10)
     maya_cmds.setAttr(f"{shape}.shapeAxisTranslateY", 7)
     maya_cmds.setAttr(f"{shape}.shapeOffsetLine", True)
@@ -1862,8 +1862,8 @@ def test_animation_matrix_connection_updates_bounds_at_keyframes(
     _, shape = _create_controller(maya_cmds)
     source = maya_cmds.createNode("composeMatrix", name="animatedShapeMatrix")
     _set_shape(maya_cmds, shape, "Cube")
-    maya_cmds.setAttr(f"{shape}.shapeBaseSpace1stAxisMinus", 0)
-    maya_cmds.setAttr(f"{shape}.shapeBaseSpace1stAxisPlus", 2)
+    maya_cmds.setAttr(f"{shape}.shapeFaceOffset1N", 0)
+    maya_cmds.setAttr(f"{shape}.shapeFaceOffset1P", 2)
     maya_cmds.connectAttr(
         f"{source}.outputMatrix", f"{shape}.shapeTransformMatrix"
     )

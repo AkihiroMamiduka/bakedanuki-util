@@ -1,6 +1,5 @@
 #pragma once
 
-#include <array>
 #include <atomic>
 #include <cstdint>
 #include <mutex>
@@ -10,6 +9,10 @@
 
 namespace MHWRender {
 class MPxGeometryOverride;
+}
+
+namespace bdUtilNodes::fixedCube {
+struct BaseSpaceAttributes;
 }
 
 class BdShpLFocusBoundingBoxNode final : public MPxLocatorNode {
@@ -60,9 +63,8 @@ private:
         std::uint64_t revision = 0;
     };
 
-    static constexpr unsigned int AxisCount = 3;
     static MObject showShape;
-    static std::array<std::array<MObject, 2>, AxisCount> distances;
+    static bdUtilNodes::fixedCube::BaseSpaceAttributes baseSpace;
     static bool isPreviewAttribute(const MObject& attribute);
 
     void dirtyPreview(bool topologyChanged);

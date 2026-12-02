@@ -237,23 +237,23 @@ class GeneratedBdCtrlShpLDeformableSimpleCube(Shape):
     shape2ndAxis = Shape2ndAxisEnumField(default_value=2)
     s2a = shape2ndAxis
 
-    shapeBaseSpace1stAxisPlus = DoubleLinearField(default_value=0.5)
-    sbsp1p = shapeBaseSpace1stAxisPlus
+    shapeFaceOffset1P = DoubleLinearField(default_value=0.5)
+    sfo1p = shapeFaceOffset1P
 
-    shapeBaseSpace1stAxisMinus = DoubleLinearField(default_value=0.5)
-    sbsp1m = shapeBaseSpace1stAxisMinus
+    shapeFaceOffset1N = DoubleLinearField(default_value=0.5)
+    sfo1n = shapeFaceOffset1N
 
-    shapeBaseSpace2ndAxisPlus = DoubleLinearField(default_value=0.5)
-    sbsp2p = shapeBaseSpace2ndAxisPlus
+    shapeFaceOffset2P = DoubleLinearField(default_value=0.5)
+    sfo2p = shapeFaceOffset2P
 
-    shapeBaseSpace2ndAxisMinus = DoubleLinearField(default_value=0.5)
-    sbsp2m = shapeBaseSpace2ndAxisMinus
+    shapeFaceOffset2N = DoubleLinearField(default_value=0.5)
+    sfo2n = shapeFaceOffset2N
 
-    shapeBaseSpace3rdAxisPlus = DoubleLinearField(default_value=0.5)
-    sbsp3p = shapeBaseSpace3rdAxisPlus
+    shapeFaceOffset3P = DoubleLinearField(default_value=0.5)
+    sfo3p = shapeFaceOffset3P
 
-    shapeBaseSpace3rdAxisMinus = DoubleLinearField(default_value=0.5)
-    sbsp3m = shapeBaseSpace3rdAxisMinus
+    shapeFaceOffset3N = DoubleLinearField(default_value=0.5)
+    sfo3n = shapeFaceOffset3N
 
     shapeDeformMatrix = DataMatrixField()
     sdm = shapeDeformMatrix

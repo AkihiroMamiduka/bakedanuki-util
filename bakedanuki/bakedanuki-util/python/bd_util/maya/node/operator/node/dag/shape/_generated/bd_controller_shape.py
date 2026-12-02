@@ -8,12 +8,12 @@ from .....attr.define.node_attr.bd_controller_shape import (
     ShapeAxisRotateField,
     ShapeAxisScaleField,
     ShapeAxisTranslateField,
-    ShapeBaseSpace1stAxisMinusScaleField,
-    ShapeBaseSpace1stAxisPlusScaleField,
-    ShapeBaseSpace2ndAxisMinusScaleField,
-    ShapeBaseSpace2ndAxisPlusScaleField,
-    ShapeBaseSpace3rdAxisMinusScaleField,
-    ShapeBaseSpace3rdAxisPlusScaleField,
+    ShapeFaceScale1NField,
+    ShapeFaceScale1PField,
+    ShapeFaceScale2NField,
+    ShapeFaceScale2PField,
+    ShapeFaceScale3NField,
+    ShapeFaceScale3PField,
     ShapeRotateField,
     ShapeScaleField,
     ShapeTranslateField,
@@ -537,101 +537,65 @@ class GeneratedBdControllerShape(Shape):
     shape = ShapeEnumField(default_value=16)
     sh = shape
 
-    shapeBaseSpace1stAxisPlus = DoubleLinearField(default_value=0.5)
-    sbsp1p = shapeBaseSpace1stAxisPlus
+    shapeFaceOffset1P = DoubleLinearField(default_value=0.5)
+    sfo1p = shapeFaceOffset1P
 
-    shapeBaseSpace1stAxisMinus = DoubleLinearField(default_value=0.5)
-    sbsp1m = shapeBaseSpace1stAxisMinus
+    shapeFaceOffset1N = DoubleLinearField(default_value=0.5)
+    sfo1n = shapeFaceOffset1N
 
-    shapeBaseSpace2ndAxisPlus = DoubleLinearField(default_value=0.5)
-    sbsp2p = shapeBaseSpace2ndAxisPlus
+    shapeFaceOffset2P = DoubleLinearField(default_value=0.5)
+    sfo2p = shapeFaceOffset2P
 
-    shapeBaseSpace2ndAxisMinus = DoubleLinearField(default_value=0.5)
-    sbsp2m = shapeBaseSpace2ndAxisMinus
+    shapeFaceOffset2N = DoubleLinearField(default_value=0.5)
+    sfo2n = shapeFaceOffset2N
 
-    shapeBaseSpace3rdAxisPlus = DoubleLinearField(default_value=0.5)
-    sbsp3p = shapeBaseSpace3rdAxisPlus
+    shapeFaceOffset3P = DoubleLinearField(default_value=0.5)
+    sfo3p = shapeFaceOffset3P
 
-    shapeBaseSpace3rdAxisMinus = DoubleLinearField(default_value=0.5)
-    sbsp3m = shapeBaseSpace3rdAxisMinus
+    shapeFaceOffset3N = DoubleLinearField(default_value=0.5)
+    sfo3n = shapeFaceOffset3N
 
-    shapeBaseSpace1stAxisPlusScale = ShapeBaseSpace1stAxisPlusScaleField(
-        default_value=(1.0, 1.0)
-    )
-    sbsp1ps = shapeBaseSpace1stAxisPlusScale
-    shapeBaseSpace1stAxisPlusScale2ndAxis = (
-        shapeBaseSpace1stAxisPlusScale.shapeBaseSpace1stAxisPlusScale2ndAxis
-    )
-    sbsp1ps2 = shapeBaseSpace1stAxisPlusScale2ndAxis
-    shapeBaseSpace1stAxisPlusScale3rdAxis = (
-        shapeBaseSpace1stAxisPlusScale.shapeBaseSpace1stAxisPlusScale3rdAxis
-    )
-    sbsp1ps3 = shapeBaseSpace1stAxisPlusScale3rdAxis
+    shapeFaceScale1P = ShapeFaceScale1PField(default_value=(1.0, 1.0))
+    sfs1p = shapeFaceScale1P
+    shapeFaceScale1P2 = shapeFaceScale1P.shapeFaceScale1P2
+    sfs1p2 = shapeFaceScale1P2
+    shapeFaceScale1P3 = shapeFaceScale1P.shapeFaceScale1P3
+    sfs1p3 = shapeFaceScale1P3
 
-    shapeBaseSpace1stAxisMinusScale = ShapeBaseSpace1stAxisMinusScaleField(
-        default_value=(1.0, 1.0)
-    )
-    sbsp1ms = shapeBaseSpace1stAxisMinusScale
-    shapeBaseSpace1stAxisMinusScale2ndAxis = (
-        shapeBaseSpace1stAxisMinusScale.shapeBaseSpace1stAxisMinusScale2ndAxis
-    )
-    sbsp1ms2 = shapeBaseSpace1stAxisMinusScale2ndAxis
-    shapeBaseSpace1stAxisMinusScale3rdAxis = (
-        shapeBaseSpace1stAxisMinusScale.shapeBaseSpace1stAxisMinusScale3rdAxis
-    )
-    sbsp1ms3 = shapeBaseSpace1stAxisMinusScale3rdAxis
+    shapeFaceScale1N = ShapeFaceScale1NField(default_value=(1.0, 1.0))
+    sfs1n = shapeFaceScale1N
+    shapeFaceScale1N2 = shapeFaceScale1N.shapeFaceScale1N2
+    sfs1n2 = shapeFaceScale1N2
+    shapeFaceScale1N3 = shapeFaceScale1N.shapeFaceScale1N3
+    sfs1n3 = shapeFaceScale1N3
 
-    shapeBaseSpace2ndAxisPlusScale = ShapeBaseSpace2ndAxisPlusScaleField(
-        default_value=(1.0, 1.0)
-    )
-    sbsp2ps = shapeBaseSpace2ndAxisPlusScale
-    shapeBaseSpace2ndAxisPlusScale1stAxis = (
-        shapeBaseSpace2ndAxisPlusScale.shapeBaseSpace2ndAxisPlusScale1stAxis
-    )
-    sbsp2ps1 = shapeBaseSpace2ndAxisPlusScale1stAxis
-    shapeBaseSpace2ndAxisPlusScale3rdAxis = (
-        shapeBaseSpace2ndAxisPlusScale.shapeBaseSpace2ndAxisPlusScale3rdAxis
-    )
-    sbsp2ps3 = shapeBaseSpace2ndAxisPlusScale3rdAxis
+    shapeFaceScale2P = ShapeFaceScale2PField(default_value=(1.0, 1.0))
+    sfs2p = shapeFaceScale2P
+    shapeFaceScale2P1 = shapeFaceScale2P.shapeFaceScale2P1
+    sfs2p1 = shapeFaceScale2P1
+    shapeFaceScale2P3 = shapeFaceScale2P.shapeFaceScale2P3
+    sfs2p3 = shapeFaceScale2P3
 
-    shapeBaseSpace2ndAxisMinusScale = ShapeBaseSpace2ndAxisMinusScaleField(
-        default_value=(1.0, 1.0)
-    )
-    sbsp2ms = shapeBaseSpace2ndAxisMinusScale
-    shapeBaseSpace2ndAxisMinusScale1stAxis = (
-        shapeBaseSpace2ndAxisMinusScale.shapeBaseSpace2ndAxisMinusScale1stAxis
-    )
-    sbsp2ms1 = shapeBaseSpace2ndAxisMinusScale1stAxis
-    shapeBaseSpace2ndAxisMinusScale3rdAxis = (
-        shapeBaseSpace2ndAxisMinusScale.shapeBaseSpace2ndAxisMinusScale3rdAxis
-    )
-    sbsp2ms3 = shapeBaseSpace2ndAxisMinusScale3rdAxis
+    shapeFaceScale2N = ShapeFaceScale2NField(default_value=(1.0, 1.0))
+    sfs2n = shapeFaceScale2N
+    shapeFaceScale2N1 = shapeFaceScale2N.shapeFaceScale2N1
+    sfs2n1 = shapeFaceScale2N1
+    shapeFaceScale2N3 = shapeFaceScale2N.shapeFaceScale2N3
+    sfs2n3 = shapeFaceScale2N3
 
-    shapeBaseSpace3rdAxisPlusScale = ShapeBaseSpace3rdAxisPlusScaleField(
-        default_value=(1.0, 1.0)
-    )
-    sbsp3ps = shapeBaseSpace3rdAxisPlusScale
-    shapeBaseSpace3rdAxisPlusScale1stAxis = (
-        shapeBaseSpace3rdAxisPlusScale.shapeBaseSpace3rdAxisPlusScale1stAxis
-    )
-    sbsp3ps1 = shapeBaseSpace3rdAxisPlusScale1stAxis
-    shapeBaseSpace3rdAxisPlusScale2ndAxis = (
-        shapeBaseSpace3rdAxisPlusScale.shapeBaseSpace3rdAxisPlusScale2ndAxis
-    )
-    sbsp3ps2 = shapeBaseSpace3rdAxisPlusScale2ndAxis
+    shapeFaceScale3P = ShapeFaceScale3PField(default_value=(1.0, 1.0))
+    sfs3p = shapeFaceScale3P
+    shapeFaceScale3P1 = shapeFaceScale3P.shapeFaceScale3P1
+    sfs3p1 = shapeFaceScale3P1
+    shapeFaceScale3P2 = shapeFaceScale3P.shapeFaceScale3P2
+    sfs3p2 = shapeFaceScale3P2
 
-    shapeBaseSpace3rdAxisMinusScale = ShapeBaseSpace3rdAxisMinusScaleField(
-        default_value=(1.0, 1.0)
-    )
-    sbsp3ms = shapeBaseSpace3rdAxisMinusScale
-    shapeBaseSpace3rdAxisMinusScale1stAxis = (
-        shapeBaseSpace3rdAxisMinusScale.shapeBaseSpace3rdAxisMinusScale1stAxis
-    )
-    sbsp3ms1 = shapeBaseSpace3rdAxisMinusScale1stAxis
-    shapeBaseSpace3rdAxisMinusScale2ndAxis = (
-        shapeBaseSpace3rdAxisMinusScale.shapeBaseSpace3rdAxisMinusScale2ndAxis
-    )
-    sbsp3ms2 = shapeBaseSpace3rdAxisMinusScale2ndAxis
+    shapeFaceScale3N = ShapeFaceScale3NField(default_value=(1.0, 1.0))
+    sfs3n = shapeFaceScale3N
+    shapeFaceScale3N1 = shapeFaceScale3N.shapeFaceScale3N1
+    sfs3n1 = shapeFaceScale3N1
+    shapeFaceScale3N2 = shapeFaceScale3N.shapeFaceScale3N2
+    sfs3n2 = shapeFaceScale3N2
 
     shapeDrawOnTop = BoolField(default_value=False)
     sdot = shapeDrawOnTop

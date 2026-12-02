@@ -13,7 +13,7 @@ pytestmark = pytest.mark.maya
 
 
 def _set_cage(cmds, shape, value=2.0):
-    cmds.setAttr(f"{shape}.shapeBaseSpace1stAxisPlusScale2ndAxis", value)
+    cmds.setAttr(f"{shape}.shapeFaceScale1P2", value)
 
 
 @pytest.mark.parametrize("preset", SHAPE_NAMES)
@@ -75,7 +75,7 @@ def test_cage_arc_width_follows_the_new_curve_normal_in_physical_space(
         shapeWideWidth=0.1,
         shapeFill=filled,
     )
-    maya_cmds.setAttr(f"{shape}.shapeBaseSpace1stAxisPlusScale3rdAxis", 2)
+    maya_cmds.setAttr(f"{shape}.shapeFaceScale1P3", 2)
     cosine = (-3 + math.sqrt(17)) / 4
     maximum = 0.5 * math.sqrt(1 - cosine * cosine) * (1.5 + 0.5 * cosine)
     if preset == "Circle":
@@ -151,12 +151,12 @@ def test_cage_wide_small_radial_arc_stops_the_inner_band_at_the_center(
         shapeWideWidth=0.3,
         shapeFill=filled,
     )
-    for axis in ("1st", "2nd", "3rd"):
-        maya_cmds.setAttr(f"{shape}.shapeBaseSpace{axis}AxisMinus", 0.05)
-        maya_cmds.setAttr(f"{shape}.shapeBaseSpace{axis}AxisPlus", 0.05)
+    for axis in ("1", "2", "3"):
+        maya_cmds.setAttr(f"{shape}.shapeFaceOffset{axis}N", 0.05)
+        maya_cmds.setAttr(f"{shape}.shapeFaceOffset{axis}P", 0.05)
     # 全体としては非線形だが、中央XZ面は半径0.075の円になる。
-    maya_cmds.setAttr(f"{shape}.shapeBaseSpace2ndAxisPlusScale1stAxis", 2)
-    maya_cmds.setAttr(f"{shape}.shapeBaseSpace2ndAxisPlusScale3rdAxis", 2)
+    maya_cmds.setAttr(f"{shape}.shapeFaceScale2P1", 2)
+    maya_cmds.setAttr(f"{shape}.shapeFaceScale2P3", 2)
     expected = (
         (0, 0, -0.225, 0.225, 0, 0.225)
         if preset == "ArcRadial"

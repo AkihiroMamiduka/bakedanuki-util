@@ -310,21 +310,25 @@ cmds.select(ctrl)
 | --- | --- | --- | --- |
 | `shape1stAxis` | `s1a` | enum | `+X`（0） |
 | `shape2ndAxis` | `s2a` | enum | `+Y`（2） |
-| `shapeBaseSpace1stAxisPlus` | `sbsp1p` | doubleLinear | 0.5 cm |
-| `shapeBaseSpace1stAxisMinus` | `sbsp1m` | doubleLinear | 0.5 cm |
-| `shapeBaseSpace2ndAxisPlus` | `sbsp2p` | doubleLinear | 0.5 cm |
-| `shapeBaseSpace2ndAxisMinus` | `sbsp2m` | doubleLinear | 0.5 cm |
-| `shapeBaseSpace3rdAxisPlus` | `sbsp3p` | doubleLinear | 0.5 cm |
-| `shapeBaseSpace3rdAxisMinus` | `sbsp3m` | doubleLinear | 0.5 cm |
+| `shapeFaceOffset1P` | `sfo1p` | doubleLinear | 0.5 cm |
+| `shapeFaceOffset1N` | `sfo1n` | doubleLinear | 0.5 cm |
+| `shapeFaceOffset2P` | `sfo2p` | doubleLinear | 0.5 cm |
+| `shapeFaceOffset2N` | `sfo2n` | doubleLinear | 0.5 cm |
+| `shapeFaceOffset3P` | `sfo3p` | doubleLinear | 0.5 cm |
+| `shapeFaceOffset3N` | `sfo3n` | doubleLinear | 0.5 cm |
 
 軸 enum は `+X / -X / +Y / -Y / +Z / -Z` の順に `0..5` です。
 第3軸は第1軸と第2軸の外積で求めます。第1軸と第2軸が同じ軸を指す場合は、
 第1軸が `±Y` なら第2軸を `+Z`、それ以外なら `+Y` として形状を計算します。
-各軸の Plus 側は設定値、Minus 側は設定値の符号を反転した位置です。
+`shapeFaceOffset` に続く数字は基準軸、`P` と `N` は正側面と負側面を表します。
+基準原点からの端座標は、正側が設定値、負側が設定値の符号を反転した値です。
 距離は負値・ゼロ・面の反転を許容し、自動的には補正しません。
 4種の形状調整属性は、Channel Box や NodeOperator で直接編集する静的な設定です。
 親属性・子属性ともに `keyable=False`、`connectable=False` です。
-標準版は Channel Box に軸指定・軸交換、面位置、面スケール、表示設定、Wide、Part、Fin、GuideLine、OffsetLine、全体変換をこの順に表示します。
+
+標準2種の Channel Box では、独自属性を `shape1stAxis` から並べ、設定グループの間に区切り線を置きます。
+付属線の設定は Fin、Part、Wide、GuideLine、OffsetLine の順です。
+`shapeSize` の次に区切り線があり、末尾に `shapeDrawOnTop`、`shapeDrawLineWidth`、`shapeTransparency` が並びます。
 
 表示設定の `shapeDrawOnTop`（`sdot`、bool、既定 `False`）を ON にすると、不透明なモデルの後ろにある
 Cube の線もビューポートの前面に表示します。Wide・Part・Fin・GuideLine・OffsetLine にも適用します。
@@ -345,15 +349,16 @@ Cube の線もビューポートの前面に表示します。Wide・Part・Fin�
 標準版の `shapeAxisSwap`（`sasw`、bool、既定 `False`）は `shape2ndAxis` の直後にあります。
 ON は原型の基準座標を `(1st, 2nd, 3rd) → (2nd, 1st, -3rd)` に対応させます。
 面位置と面スケール、および Axis 系 TRS は指定した軸に適用されるため、たとえば
-`shapeBaseSpace1stAxisPlus` は ON でも第1軸の Plus 面の位置を決めます。
+`shapeFaceOffset1P` は ON でも第1軸の正側面の位置を決めます。
 外周12辺は同じ位置を通り、Part と Fin は交換後の面へ移ります。ねじれた面では、
 交換後の角順で三角分割し、Wide の内枠と Part の接合に使います。
 
-標準版の面スケールは、`shapeBaseSpace1stAxisPlusScale` など各面に1個ずつある `double2` です。
+標準版の面スケールは、`shapeFaceScale1P` など各面に1個ずつある `double2` です。
+子属性は面に続けてスケール方向の軸番号を付けます。`shapeFaceScale1P2` は第1軸の正側面を第2軸方向に拡縮します。
 子の並びは、1st面が 2nd・3rd、2nd面が 1st・3rd、3rd面が 1st・2nd です。
 各成分の既定値は `1` で、0と負値も使えます。隣接面から同じ頂点の同じ成分に作用する倍率は乗算します。
 たとえば正の1st面の2nd倍率を2、正の3rd面の2nd倍率を3にすると、両面が接する頂点の2nd成分は本体中心から6倍の距離になります。
-面位置は拡縮前の基準範囲を定めます。面位置が重なっている軸については、その軸の Plus／Minus 面の倍率を平均します。
+面位置は拡縮前の基準範囲を定めます。面位置が重なっている軸については、その軸の正側面と負側面の倍率を平均します。
 
 | 全体変換の属性 | 型 | 既定値 | 適用先 |
 | --- | --- | --- | --- |
@@ -484,17 +489,19 @@ cmds.select(ctrl)
 | 属性 | 短縮名 | 型 | 既定値 |
 | --- | --- | --- | --- |
 | `showShape` | `ss` | bool | OFF |
-| `shapeBaseSpaceXPlus` / `shapeBaseSpaceXMinus` | `sbsxp` / `sbsxm` | doubleLinear | 0.5 cm |
-| `shapeBaseSpaceYPlus` / `shapeBaseSpaceYMinus` | `sbsyp` / `sbsym` | doubleLinear | 0.5 cm |
-| `shapeBaseSpaceZPlus` / `shapeBaseSpaceZMinus` | `sbszp` / `sbszm` | doubleLinear | 0.5 cm |
+| `shape1stAxis` / `shape2ndAxis` | `s1a` / `s2a` | enum | `+X` / `+Y` |
+| `shapeFaceOffset1P` / `shapeFaceOffset1N` | `sfo1p` / `sfo1n` | doubleLinear | 0.5 cm |
+| `shapeFaceOffset2P` / `shapeFaceOffset2N` | `sfo2p` / `sfo2n` | doubleLinear | 0.5 cm |
+| `shapeFaceOffset3P` / `shapeFaceOffset3N` | `sfo3p` / `sfo3n` | doubleLinear | 0.5 cm |
 
-各軸の端点は `-Minus` と `Plus` です。負値で箱を片側に寄せることもでき、
-端点が逆順の場合は小さい方と大きい方が範囲になります。各軸の端点と `showShape` はチャンネルボックスで直接編集します。
+軸の正負、第3軸を求める外積、同じ軸を指定したときの処理は、上記の Cube と共通です。
+Cube と同じ方法で端座標を求め、ローカル XYZ へ割り当てた端点の最小値・最大値をフォーカス範囲とします。
+負値で箱を片側に寄せることもできます。軸、各面の距離、`showShape` は Channel Box で直接編集します。
 `showShape` を ON にすると調整用の線が表示され、クリック選択は本体で行えます。
 
-平面の範囲をフレームするには、その平面に垂直なローカル軸の Plus と Minus を 0 に設定します。
+平面の範囲をフレームするには、その平面に垂直な基準軸の `shapeFaceOffset` 2属性を 0 に設定します。
 `F` キーは、設定したローカル範囲に親 transform の変換を反映してフレームします。
-寸法と `showShape` は直接編集する設定で、キー設定と接続を禁止します。
+軸、寸法、`showShape` は直接編集する設定で、キー設定と接続を禁止します。
 通常は `showShape` を OFF にしてプレビューの描画データを省きます。
 
 ノード作成時に `overrideEnabled` を OFF でロックし、チャンネルボックスでは
@@ -619,8 +626,10 @@ plug-ins: plug-ins/maya2025
 ```
 
 Node Editor の Custom Mode（`4` キー）では、`bdControllerShape` に `shapeTransformMatrix` を表示します。
-`bdCtrlShpL_DeformableCube` と `bdCtrlShpL_DeformableSimpleCube` に `shapeDeformMatrix` を表示します。
-`bdCtrlShpL_Cube`、`bdCtrlShpL_SimpleCube`、`bdShpL_FocusBoundingBox` はノード名だけを表示します。
+標準 Cube 2種には `shapeDrawOnTop`、`shapeDrawLineWidth`、`shapeTransparency` の接続ポートを表示します。
+`bdCtrlShpL_DeformableCube` はその先頭に `shapeDeformMatrix` を表示し、
+`bdCtrlShpL_DeformableSimpleCube` は `shapeDeformMatrix` を表示します。
+`bdCtrlShpL_SimpleCube` と `bdShpL_FocusBoundingBox` はノード名だけを表示します。
 ユーザーの `prefs` に同名のテンプレートがある場合はそちらを優先し、
 テンプレート保存先と既定表示モードのpreferenceは変更しません。
 

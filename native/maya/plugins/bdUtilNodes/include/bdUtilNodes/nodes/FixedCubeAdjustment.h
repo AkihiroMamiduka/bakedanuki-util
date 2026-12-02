@@ -207,17 +207,17 @@ struct AdjustmentAttributes {
     MStatus create() {
         MStatus status;
         MFnNumericAttribute numeric;
-        const char* axisNames[] = {"1st", "2nd", "3rd"};
+        const char axisNumbers[] = "123";
         for (unsigned int normal = 0; normal < 3; ++normal) for (unsigned int side = 0; side < 2; ++side) {
             const auto index = normal * 2 + side;
-            const auto name = std::string("shapeBaseSpace") + axisNames[normal] + "Axis" + (side == 0 ? "Plus" : "Minus") + "Scale";
-            const auto shortName = std::string("sbsp") + "123"[normal] + (side == 0 ? "ps" : "ms");
+            const auto name = std::string("shapeFaceScale") + axisNumbers[normal] + (side == 0 ? 'P' : 'N');
+            const auto shortName = std::string("sfs") + axisNumbers[normal] + (side == 0 ? 'p' : 'n');
             unsigned int child = 0;
             for (unsigned int axis = 0; axis < 3; ++axis) {
                 if (axis == normal) continue;
                 auto& object = faceChildren[index * 2 + child++];
-                const auto childName = name + axisNames[axis] + "Axis";
-                const auto childShort = shortName + "123"[axis];
+                const auto childName = name + axisNumbers[axis];
+                const auto childShort = shortName + axisNumbers[axis];
                 object = numeric.create(childName.c_str(), childShort.c_str(), MFnNumericData::kDouble, 1.0, &status);
                 if (!status) return status;
                 status = configureStaticShapeAttribute(object);

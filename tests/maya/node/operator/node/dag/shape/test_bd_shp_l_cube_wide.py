@@ -61,8 +61,8 @@ def test_wide_preserves_outer_corners_under_signed_axes_and_affine(node_type):
     cmds.setAttr(f"{shape}.s2a", 4)
     limits = ((-1, 3), (-0.25, 1.25), (-2.5, 0.5))
     for axis, (minus, plus) in enumerate(limits, 1):
-        cmds.setAttr(f"{shape}.sbsp{axis}m", -minus)
-        cmds.setAttr(f"{shape}.sbsp{axis}p", plus)
+        cmds.setAttr(f"{shape}.sfo{axis}n", -minus)
+        cmds.setAttr(f"{shape}.sfo{axis}p", plus)
     cmds.setAttr(f"{shape}.shapeTranslate", 2.0, 0.5, -1.0, type="double3")
     matrix = AFFINE if node_type == NODE_TYPES[1] else om.MMatrix()
     if node_type == NODE_TYPES[1]:
@@ -127,13 +127,13 @@ def test_folded_and_collapsed_wide_faces_have_finite_bounds(node_type):
         ("swd", True),
         ("sww", 0.2),
         ("spt", True),
-        ("sbsp1ps2", 0),
-        ("sbsp3ms1", -1),
+        ("sfs1p2", 0),
+        ("sfs3n1", -1),
     ):
         cmds.setAttr(f"{shape}.{name}", value)
     for side in (1.0, 0.0, -1.0):
-        cmds.setAttr(f"{shape}.sbsp2p", side)
-        cmds.setAttr(f"{shape}.sbsp2m", side)
+        cmds.setAttr(f"{shape}.sfo2p", side)
+        cmds.setAttr(f"{shape}.sfo2n", side)
         box = _bounds(shape)
         assert all(math.isfinite(value) for value in box)
         assert all(low <= high for low, high in zip(box[:3], box[3:]))

@@ -112,8 +112,8 @@ Bounds設定は動的入力を維持し、接続と明示的なキー設定を�
 
 ```python
 shape.shape.set(shape.shape.CUBE)
-shape.shapeBaseSpace1stAxisMinus.set(0.0)
-shape.shapeBaseSpace1stAxisPlus.set(5.0)
+shape.shapeFaceOffset1N.set(0.0)
+shape.shapeFaceOffset1P.set(5.0)
 mod.do_it_dg()
 ```
 
@@ -147,30 +147,30 @@ mod.do_it_dg()
 | `shape2ndAxis` | enum | `+Y` (2) | 基準補助軸の行先。Color系ではPart・Finの配置姿勢に適用。選択肢はshape1stAxisと同じ |
 | `shapeAxisSwap` | `bool` | `false` | 基準形状の主軸・補助軸を交換し、第3軸を反転。Color系ではPart・Finだけに適用。軸属性値やAxis系TRSの意味は交換しない。`sasw` |
 | `shape` | enum | `Cube` (16) | 下表の32種類の基本本体。組合せは共通属性で選ぶ |
-| `shapeBaseSpace1stAxisPlus` | `doubleLinear` | `+0.5 cm` | 基準主軸の元の正端 `+0.5` の行き先。Capsuleの主軸では正側半球の中心 |
-| `shapeBaseSpace1stAxisMinus` | `doubleLinear` | `+0.5 cm` | 負方向への符号付き距離。内部座標は入力の符号を反転。Capsuleでは負側キャップ中心、Planar / Spatial Arrow8種では本体・肩中心 |
-| `shapeBaseSpace2ndAxisPlus` | `doubleLinear` | `+0.5 cm` | 基準補助軸の元の正端 `+0.5` の行き先。CapsuleのAxisSwap ONでは正側半球の中心 |
-| `shapeBaseSpace2ndAxisMinus` | `doubleLinear` | `+0.5 cm` | 補助軸の負方向への符号付き距離。AxisSwap ONではCapsule・中心基準Arrowの主軸として使う |
-| `shapeBaseSpace3rdAxisPlus` | `doubleLinear` | `+0.5 cm` | 基準第3軸の元の正端 `+0.5` の行き先 |
-| `shapeBaseSpace3rdAxisMinus` | `doubleLinear` | `+0.5 cm` | 第3軸の負方向への符号付き距離。内部座標は入力の符号を反転 |
-| `shapeBaseSpace1stAxisPlusScale` | `double2` | `(1, 1)` | 1st正面の(2nd, 3rd)倍率をまとめるnumeric compound。`sbsp1ps` |
-| `shapeBaseSpace1stAxisPlusScale2ndAxis` | `double` | `1` | 1st正面の2nd方向の倍率。`sbsp1ps2` |
-| `shapeBaseSpace1stAxisPlusScale3rdAxis` | `double` | `1` | 1st正面の3rd方向の倍率。`sbsp1ps3` |
-| `shapeBaseSpace1stAxisMinusScale` | `double2` | `(1, 1)` | 1st負面の(2nd, 3rd)倍率をまとめるnumeric compound。`sbsp1ms` |
-| `shapeBaseSpace1stAxisMinusScale2ndAxis` | `double` | `1` | 1st負面の2nd方向の倍率。`sbsp1ms2` |
-| `shapeBaseSpace1stAxisMinusScale3rdAxis` | `double` | `1` | 1st負面の3rd方向の倍率。`sbsp1ms3` |
-| `shapeBaseSpace2ndAxisPlusScale` | `double2` | `(1, 1)` | 2nd正面の(1st, 3rd)倍率をまとめるnumeric compound。`sbsp2ps` |
-| `shapeBaseSpace2ndAxisPlusScale1stAxis` | `double` | `1` | 2nd正面の1st方向の倍率。`sbsp2ps1` |
-| `shapeBaseSpace2ndAxisPlusScale3rdAxis` | `double` | `1` | 2nd正面の3rd方向の倍率。`sbsp2ps3` |
-| `shapeBaseSpace2ndAxisMinusScale` | `double2` | `(1, 1)` | 2nd負面の(1st, 3rd)倍率をまとめるnumeric compound。`sbsp2ms` |
-| `shapeBaseSpace2ndAxisMinusScale1stAxis` | `double` | `1` | 2nd負面の1st方向の倍率。`sbsp2ms1` |
-| `shapeBaseSpace2ndAxisMinusScale3rdAxis` | `double` | `1` | 2nd負面の3rd方向の倍率。`sbsp2ms3` |
-| `shapeBaseSpace3rdAxisPlusScale` | `double2` | `(1, 1)` | 3rd正面の(1st, 2nd)倍率をまとめるnumeric compound。`sbsp3ps` |
-| `shapeBaseSpace3rdAxisPlusScale1stAxis` | `double` | `1` | 3rd正面の1st方向の倍率。`sbsp3ps1` |
-| `shapeBaseSpace3rdAxisPlusScale2ndAxis` | `double` | `1` | 3rd正面の2nd方向の倍率。`sbsp3ps2` |
-| `shapeBaseSpace3rdAxisMinusScale` | `double2` | `(1, 1)` | 3rd負面の(1st, 2nd)倍率をまとめるnumeric compound。`sbsp3ms` |
-| `shapeBaseSpace3rdAxisMinusScale1stAxis` | `double` | `1` | 3rd負面の1st方向の倍率。`sbsp3ms1` |
-| `shapeBaseSpace3rdAxisMinusScale2ndAxis` | `double` | `1` | 3rd負面の2nd方向の倍率。`sbsp3ms2` |
+| `shapeFaceOffset1P` | `doubleLinear` | `+0.5 cm` | 基準主軸の元の正端 `+0.5` の行き先。Capsuleの主軸では正側半球の中心。 `sfo1p` |
+| `shapeFaceOffset1N` | `doubleLinear` | `+0.5 cm` | 負方向への符号付き距離。内部座標は入力の符号を反転。Capsuleでは負側キャップ中心、Planar / Spatial Arrow8種では本体・肩中心。 `sfo1n` |
+| `shapeFaceOffset2P` | `doubleLinear` | `+0.5 cm` | 基準補助軸の元の正端 `+0.5` の行き先。CapsuleのAxisSwap ONでは正側半球の中心。 `sfo2p` |
+| `shapeFaceOffset2N` | `doubleLinear` | `+0.5 cm` | 補助軸の負方向への符号付き距離。AxisSwap ONではCapsule・中心基準Arrowの主軸として使う。 `sfo2n` |
+| `shapeFaceOffset3P` | `doubleLinear` | `+0.5 cm` | 基準第3軸の元の正端 `+0.5` の行き先。 `sfo3p` |
+| `shapeFaceOffset3N` | `doubleLinear` | `+0.5 cm` | 第3軸の負方向への符号付き距離。内部座標は入力の符号を反転。 `sfo3n` |
+| `shapeFaceScale1P` | `double2` | `(1, 1)` | 1st正面の(2nd, 3rd)倍率をまとめるnumeric compound。`sfs1p` |
+| `shapeFaceScale1P2` | `double` | `1` | 1st正面の2nd方向の倍率。`sfs1p2` |
+| `shapeFaceScale1P3` | `double` | `1` | 1st正面の3rd方向の倍率。`sfs1p3` |
+| `shapeFaceScale1N` | `double2` | `(1, 1)` | 1st負面の(2nd, 3rd)倍率をまとめるnumeric compound。`sfs1n` |
+| `shapeFaceScale1N2` | `double` | `1` | 1st負面の2nd方向の倍率。`sfs1n2` |
+| `shapeFaceScale1N3` | `double` | `1` | 1st負面の3rd方向の倍率。`sfs1n3` |
+| `shapeFaceScale2P` | `double2` | `(1, 1)` | 2nd正面の(1st, 3rd)倍率をまとめるnumeric compound。`sfs2p` |
+| `shapeFaceScale2P1` | `double` | `1` | 2nd正面の1st方向の倍率。`sfs2p1` |
+| `shapeFaceScale2P3` | `double` | `1` | 2nd正面の3rd方向の倍率。`sfs2p3` |
+| `shapeFaceScale2N` | `double2` | `(1, 1)` | 2nd負面の(1st, 3rd)倍率をまとめるnumeric compound。`sfs2n` |
+| `shapeFaceScale2N1` | `double` | `1` | 2nd負面の1st方向の倍率。`sfs2n1` |
+| `shapeFaceScale2N3` | `double` | `1` | 2nd負面の3rd方向の倍率。`sfs2n3` |
+| `shapeFaceScale3P` | `double2` | `(1, 1)` | 3rd正面の(1st, 2nd)倍率をまとめるnumeric compound。`sfs3p` |
+| `shapeFaceScale3P1` | `double` | `1` | 3rd正面の1st方向の倍率。`sfs3p1` |
+| `shapeFaceScale3P2` | `double` | `1` | 3rd正面の2nd方向の倍率。`sfs3p2` |
+| `shapeFaceScale3N` | `double2` | `(1, 1)` | 3rd負面の(1st, 2nd)倍率をまとめるnumeric compound。`sfs3n` |
+| `shapeFaceScale3N1` | `double` | `1` | 3rd負面の1st方向の倍率。`sfs3n1` |
+| `shapeFaceScale3N2` | `double` | `1` | 3rd負面の2nd方向の倍率。`sfs3n2` |
 | `shapeDrawOnTop` | `bool` | `false` | 本体・Part・Fin・GuideLine・OffsetLineを他のシーン形状に隠れないように描画 |
 | `shapeLineWidth` | `float` | `1` | 本体・GuideLine・OffsetLineの画面上の線幅。pixel単位、最小値1 |
 | `shapeLineTransparency` | `float` | `0` | 輪郭・GuideLine・OffsetLine・ColorCornerCubeの小四角の透明度。0は不透明、1は完全透明 |
@@ -260,7 +260,7 @@ APIでは32基本形状の定数と個別の属性を設定し、状態の略記
 
 基準形状は各軸おおむね `-0.5..+0.5` を使います。矢印・小形状・FinやWideの帯は
 その範囲から張り出すことがあり、形状全体を長さ1へ正規化しません。
-この本体の基準空間は `shapeBaseSpace...AxisMinus` / `shapeBaseSpace...AxisPlus` で調整できます。
+この本体の基準空間は `shapeFaceOffset1P` から `shapeFaceOffset3N` の6属性で調整できます。
 Lineは主軸方向の長さ1、CrossLineは主軸と第3軸、CrossLineSwappedは補助軸と第3軸、
 CrossLine3Axisは3軸の線を使います。既定軸ではそれぞれX、XZ、YZ、XYZです。
 WideLineの帯、Gear・Triangle・Square系・Diamond・Circle系の通常本体は既定軸でXZ平面に置き、
@@ -291,17 +291,17 @@ WideのCylinderは正の幅ではFillのON/OFFにかかわらず元の4本の母
 
 ### 本体の基準空間
 
-`shapeBaseSpace1stAxisMinus` / `shapeBaseSpace1stAxisPlus` は、
-本体の各方向への符号付き距離です。Minus入力を `M`、Plus入力を `P` とすると、内部の端座標は `m=-M`、`p=P` です。
-`shapeBaseSpace2ndAxisMinus` / `shapeBaseSpace2ndAxisPlus` と
-`shapeBaseSpace3rdAxisMinus` / `shapeBaseSpace3rdAxisPlus` も同じ規則で補助軸・第3軸へ作用します。
-既定値は全軸ともMinus / Plusが `+0.5 cm` です。通常の端座標写像では両方を同じ正値にすると基準中心を保ち、対称に広げられます。
-負値と0も保持し、原点を越す端の調整や反転を許容します。内部の幅は `P+M`、中心は `(P-M)/2` です。
-面内ScaleのMinusは対象の面を識別する名前で、倍率の符号を自動反転しません。
+`shapeFaceOffset` に続く数字は基準軸、`P` と `N` は正側面と負側面を表します。
+`shapeFaceOffset1P` / `shapeFaceOffset1N` は、第1軸の両側面までの基準原点からの符号付き距離です。
+正側の入力を `P`、負側の入力を `N` とすると、内部の端座標は `p=P`、`m=-N` です。
+`shapeFaceOffset2N` / `shapeFaceOffset2P` と
+`shapeFaceOffset3N` / `shapeFaceOffset3P` も同じ規則で補助軸・第3軸へ作用します。
+既定値は全軸の両側とも `+0.5 cm` です。通常の端座標写像では両方を同じ正値にすると基準中心を保ち、対称に広げられます。
+負値と0も保持し、原点を越す端の調整や反転を許容します。内部の幅は `P+N`、中心は `(P-N)/2` です。
 Capsuleの主軸ではこの2座標をキャップ中心に使い、全体の先端は各端面の倍率を含む横2半径の平均R-/R+だけ外側へ進みます。
 そのため既定のCapsuleは主軸方向に `-1..+1 cm` の範囲を持ちます。
 
-各軸の元の座標を `q`、内部の端座標を `m=-入力Minus` / `p=入力Plus` とすると、
+各軸の元の座標を `q`、内部の端座標を `m=-N` / `p=P` とすると、
 面内Scaleが全て1のとき、全Planar / Spatial Arrow8種と `Capsule` の主軸を除く本体上の座標は次の式で求めます。
 矢印の主軸は後述の肩・本体中心と横径由来の母体寸法、Capsuleの主軸は横径由来の半球と中央円筒の規約を使います。
 ここで各座標は内部のcm単位の数値です。
@@ -311,15 +311,15 @@ base(q) = (m + p) / 2 + q * (p - m)
 ```
 
 範囲外の頂点も同じ式で外挿し、クランプや本体ごとのBoundsへの正規化を行いません。
-たとえば元の `-0.5 / 0 / +0.5` は、内部両端を `1 / 2`（公開Minus=-1 / Plus=2）とすると `1 / 1.5 / 2`、
+たとえば元の `-0.5 / 0 / +0.5` は、内部両端を `1 / 2`（入力 `N=-1` / `P=2`）とすると `1 / 1.5 / 2`、
 内部両端を `1 / 3` とすると `1 / 2 / 3` になります。後者では元の `+0.75` も `+3.5` へ移ります。
 Triangleの底辺 `-0.37` やArcの角度による部分的な範囲も、そのまま線形変換します。
 
-基準空間の6面には、それぞれ面内2軸の倍率を指定できます。たとえば
-`shapeBaseSpace1stAxisPlusScale2ndAxis` は正の1st面の2nd方向、
-`shapeBaseSpace1stAxisPlusScale3rdAxis` は同じ面の3rd方向を調整します。
+基準空間の6面には、それぞれ面内2軸の倍率を指定できます。
+子属性は面に続けてスケール方向の軸番号を付けます。
+`shapeFaceScale1P2` は第1軸の正側面を第2軸方向に、`shapeFaceScale1P3` は同じ面を第3軸方向に拡縮します。
 面の法線軸を除く2軸を指定し、計12属性です。全て単位なしの `double`、既定値1で、
-0や負値も保持します。各面の2成分は `shapeBaseSpace1stAxisPlusScale` など6個の
+0や負値も保持します。各面の2成分は `shapeFaceScale1P` など6個の
 numeric compound親にまとめます。親の型は `double2`、既定値は `(1, 1)` です。
 成分の順序は法線軸を除いた軸番号順で、1st面は `(2nd, 3rd)`、2nd面は `(1st, 3rd)`、
 3rd面は `(1st, 2nd)` です。端座標6個と面内Scale親6個は別区画へ表示します。
@@ -337,27 +337,27 @@ Capsuleの主軸面は接合位置を基準にし、半球では対応する端�
 移るため、完成形状の軸平行範囲の上下限を固定する値ではありません。
 
 ```python
-shape.shapeBaseSpace1stAxisPlusScale.set(0.5, 1.5)
+shape.shapeFaceScale1P.set(0.5, 1.5)
 mod.do_it_dg()
 ```
 
-この例は正の1st面の2nd方向を半分、3rd方向を1.5倍にし、反対面側は既定倍率に保ちます。
-CapsuleではPlus半球の主軸半径もこの端の横2半径の平均へ変わり、Minus半球へPlus面の倍率を混ぜません。
+この例は第1軸の正側面の第2軸方向を半分、第3軸方向を1.5倍にします。
+Capsuleの正側半球の主軸半径も、この端の横2半径の平均へ変わります。
 他面の倍率も変更すると、隣接面の影響を乗算した結果になります。
 親は `.set((0.5, 1.5))` の形式でも設定でき、`.get()` は `bdu.Double2` を返します。
-親のshort名は `sbsp1ps` / `sbsp1ms`、`sbsp2ps` / `sbsp2ms`、`sbsp3ps` / `sbsp3ms` です。
-子の名前は維持し、`shape.shapeBaseSpace1stAxisPlusScale2ndAxis` の直接アクセスと、
-`shape.sbsp1ps.sbsp1ps2` の親経由アクセスの両方で型付き補完を使えます。
+親のshort名は `sfs1p` / `sfs1n`、`sfs2p` / `sfs2n`、`sfs3p` / `sfs3n` です。
+`shape.shapeFaceScale1P2` の直接アクセスと、
+`shape.sfs1p.sfs1p2` の親経由アクセスの両方で型付き補完を使えます。
 
-通常本体では内部の `m > p`、つまり公開入力の `Minus + Plus < 0` も許容し、その軸を反転します。
+通常本体では内部の `m > p`、つまり入力の `N + P < 0` も許容し、その軸を反転します。
 Color系は軸色と固定XYZの対応を保つため、入力した両端の中心を保ち、幅の絶対値を描画へ使います。
 保持している属性値は変更せず、通常本体へ戻すと両端の順序どおりの反転が作用します。
 中心基準の矢印とCapsuleの主軸を除き、両端が同じ軸は本体をその座標へ潰しますが、
 Partの局所寸法・OffsetやFinの高さは潰しません。
 
 ```python
-shape.shapeBaseSpace1stAxisMinus.set(-1.0)
-shape.shapeBaseSpace1stAxisPlus.set(2.0)
+shape.shapeFaceOffset1N.set(-1.0)
+shape.shapeFaceOffset1P.set(2.0)
 mod.do_it_dg()
 ```
 
@@ -661,7 +661,7 @@ Triangle・Pyramid・Coneと線・円弧端のArrowは先端がピボットで�
 表面から突出するTriangle・Pyramid・Coneも底面を基準にします。
 SizeやAtEndsの配置倍率を変えても、Offsetの距離自体は変わりません。
 Partの変形後に、shapeSize・軸指定・回転・animation matrixなどの全体変形を適用します。
-`shapeBaseSpace...` はPartの配置点と本体側の接合位置に反映し、Partの局所寸法へ掛けません。
+`shapeFaceOffset` と `shapeFaceScale` はPartの配置点と本体側の接合位置に反映し、Partの局所寸法へ掛けません。
 WidthとHeightは独立した局所軸の倍率で、Heightの負値は高さ側だけを反転します。
 Arrow3Dは主面の幅をWidth、追加面の高さをHeightで調整し、Height 0では追加面を省いてArrow2Dと一致します。
 
@@ -782,7 +782,7 @@ AxisSwap OFFでは2nd軸と3rd軸、ONでは1st軸と3rd軸が横軸です。
 横径と平均半径はMayaのシーン距離として計算し、表示単位をmmへ変えても同じ形状を保ちます。
 面内Scaleの主軸方向の基準枠は円筒の接合面間 `m/p`、中心は `(m+p)/2` です。
 枠の符号は元のPlus-Minusと同じ向きとし、元の幅0では正向きにします。他の2軸の枠は既存の横端座標です。
-Minus半球はMinus面、Plus半球はPlus面の倍率を使い、円筒部分だけで両面の倍率を線形補間します。
+負側半球は負側面、正側半球は正側面の倍率を使い、円筒部分で両面の倍率を線形補間します。
 半球へ反対端の倍率を混ぜず、原型の端を識別するため中心間が0・反転でも有限の変形を保ちます。
 
 通常の輪郭は2本の直交する縦断面と、半球と円筒の両接合部に置く2本の円です。
@@ -1090,7 +1090,7 @@ width = shapeFinWidthScale
 ```
 
 PartのSize・Width・Offset・LengthをFinの寸法へ掛けません。
-`shapeBaseSpace...` では付け根と幅だけを本体へ追従させ、高さを伸縮しません。
+`shapeFaceOffset` と `shapeFaceScale` では付け根と幅を本体へ追従させ、高さには `shapeFinHeight` を使います。
 Standardの上辺は先端側の既存高さを基準に両端の高さを揃え、Cubeなど既に水平な本体の高さ基準を保ちます。
 本体の両根元の高さが異なる場合は、片側の立ち上がりが下向きになる形も許容し、その線を残します。
 面内Scaleの局所法線へStandardを傾けず、全体の軸指定・AxisSwap・共通TRSで方向を変えます。
@@ -1230,7 +1230,7 @@ Color系4基本本体は、シェイプ編集を適用する段階で軸色と�
 | `shapeAxisSwap` | Part・Finの基準配置へ交換を適用してから選択軸へ向ける。本体・軸色・GuideLineは交換しない |
 | `shapeRotate` / `shapeAxisRotate` | 各XYZ成分を0として扱う |
 | `shapeScale` / `shapeAxisScale` | 各XYZ成分の絶対値を適用 |
-| `shapeBaseSpace...Scale...Axis` | 12属性それぞれの絶対値を描画用の面内倍率へ適用 |
+| `shapeFaceScale` の子 | 12属性それぞれの絶対値を描画用の面内倍率へ適用 |
 | `shapeSize` / `shapeRootSize` | 絶対値を適用 |
 
 移動、正のスケール、基準空間と部品の変形は引き続き適用します。0スケールも0のままです。
@@ -1273,8 +1273,8 @@ Channel Boxの表示順は次の14区画です。区切りは `_` から `______
 非keyable・非接続・非保存・ロック済みとし、先頭と各区画の間へ1本ずつ置きます。
 
 1. `shape1stAxis`、`shape2ndAxis`、`shapeAxisSwap`、`shape`
-2. 基準空間の端座標6個。1st Plus/Minus→2nd Plus/Minus→3rd Plus/Minus
-3. 基準空間の面内Scale親6個。1st Plus/Minus→2nd Plus/Minus→3rd Plus/Minus。各親に面内2軸の子を軸番号順でまとめる
+2. `shapeFaceOffset` 6個。1P→1N→2P→2N→3P→3N
+3. `shapeFaceScale` の親6個。1P→1N→2P→2N→3P→3N。各親に面内2軸の子を軸番号順でまとめる
 4. `shapeDrawOnTop`、`shapeLineWidth`、`shapeLineTransparency`、`shapeFill`、`shapeFillTransparency`
 5. `shapeWide`、`shapeWideWidth`
 6. `shapeArcAngle`
@@ -2368,7 +2368,7 @@ Selection Highlightingがオフの選択中も同じ軸色を使います。
 22. shapeLineWidthを大きくすると本体・Part・Fin・OffsetLineが画面上で太くなり、ズームやシーン単位によらず指定pixel幅を保つ。
 23. shapeLineTransparencyの0・中間値・1を通常色・選択色・template色・軸色で確認し、shapeFillTransparencyとは独立して変わる。
 24. shapeDrawOnTopのON/OFFで隠れた線・面を表示し、形状・クリック選択・Boundsを変えない。透明度・選択色との併用も確認する。
-25. Channel Boxの14本の区切りと14区画の順序を確認する。shape直後の区切りから基準空間の端座標6個、次の区切りから面内Scale親6個を置き、各親に面内2軸の子をまとめる。各区画内は1st Plus/Minus→2nd Plus/Minus→3rd Plus/Minusの順とする。次の区切りから表示5属性→Wide→Arc→Template、PartのSize→Primary→Other→Length→Width→Height、末尾のCustom XYZ Plus/Minusも保ち、形状調整の親子への入力接続・キーの拒否、表示・Boundsの動的入力と区切りのロックを確認する。
+25. Channel Boxの14本の区切りと14区画の順序を確認する。shape直後の区切りから `shapeFaceOffset` 6個、次の区切りから `shapeFaceScale` の親6個を置き、各親に面内2軸の子をまとめる。各区画内は1P→1N→2P→2N→3P→3Nの順とする。次の区切りから表示5属性→Wide→Arc→Template、PartのSize→Primary→Other→Length→Width→Height、末尾のCustom XYZ Plus/Minusも保ち、形状調整の親子への入力接続・キーの拒否、表示・Boundsの動的入力と区切りのロックを確認する。
 26. shapeの32項目と順序、PartShapeの11項目、PartTypeの3項目と、既定shapeがCube（16）であることを確認する。Capsuleは20、Arrow系はArrowPlanar（21）からCircleArrowSpatial（31）までの11本体とし、上表の順序へ揃える。Wide/Swapped/SquareTemplate専用のenumを持たず、基本形状と独立した属性で選択する。
 27. 全本体でshapeFillを切り替え、Shadedでは面・輪郭、Wireframeでは輪郭、Wireframe on Shadedでは両方を表示する。ColorCornerCubeの小四角は常に残る。
 28. Triangle・Square・Circle・WideArcRadialの帯・WideArcAxialの側面・Fin・Arrow3Dは両面から見える。閉じた立体の本体・小形状・Color面は外側だけ見え、内側からは見えない。負のスケール・親transform・Animation行列の反転、透視・平行投影でも確認する。

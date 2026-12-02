@@ -7,6 +7,11 @@ from .....attr.define.node_attr.bd_shp_l_focus_bounding_box import (
     LocalScaleField,
     WorldPositionField,
 )
+from .....attr.define.std.at.scalar.enum import (
+    EnumAttrOperator,
+    EnumPlugOperator,
+    EnumField,
+)
 from .....attr.define.std.at.message import MessageField
 from .....attr.define.std.at.scalar.numeric.bool import BoolField
 from .....attr.define.std.at.scalar.numeric.range.float import FloatField
@@ -15,6 +20,94 @@ from .....attr.define.std.at.scalar.numeric.range.short import ShortField
 from .....attr.define.std.at.scalar.unit.range.double_linear import (
     DoubleLinearField,
 )
+
+
+class Shape1stAxisEnumPlugOperator(
+    EnumPlugOperator["Shape1stAxisEnumAttrOperator"]
+):
+    __slots__ = ()
+
+    PLUS_X = 0
+    MINUS_X = 1
+    PLUS_Y = 2
+    MINUS_Y = 3
+    PLUS_Z = 4
+    MINUS_Z = 5
+
+
+class Shape1stAxisEnumAttrOperator(
+    EnumAttrOperator[Shape1stAxisEnumPlugOperator]
+):
+    __slots__ = ()
+
+    PLUS_X = 0
+    MINUS_X = 1
+    PLUS_Y = 2
+    MINUS_Y = 3
+    PLUS_Z = 4
+    MINUS_Z = 5
+
+    NAME_MAP = {
+        PLUS_X: "+X",
+        MINUS_X: "-X",
+        PLUS_Y: "+Y",
+        MINUS_Y: "-Y",
+        PLUS_Z: "+Z",
+        MINUS_Z: "-Z",
+    }
+
+
+class Shape1stAxisEnumField(
+    EnumField[Shape1stAxisEnumAttrOperator, Shape1stAxisEnumPlugOperator]
+):
+    __slots__ = ()
+
+    ATTR_CLS = Shape1stAxisEnumAttrOperator
+    PLUG_CLS = Shape1stAxisEnumPlugOperator
+
+
+class Shape2ndAxisEnumPlugOperator(
+    EnumPlugOperator["Shape2ndAxisEnumAttrOperator"]
+):
+    __slots__ = ()
+
+    PLUS_X = 0
+    MINUS_X = 1
+    PLUS_Y = 2
+    MINUS_Y = 3
+    PLUS_Z = 4
+    MINUS_Z = 5
+
+
+class Shape2ndAxisEnumAttrOperator(
+    EnumAttrOperator[Shape2ndAxisEnumPlugOperator]
+):
+    __slots__ = ()
+
+    PLUS_X = 0
+    MINUS_X = 1
+    PLUS_Y = 2
+    MINUS_Y = 3
+    PLUS_Z = 4
+    MINUS_Z = 5
+
+    NAME_MAP = {
+        PLUS_X: "+X",
+        MINUS_X: "-X",
+        PLUS_Y: "+Y",
+        MINUS_Y: "-Y",
+        PLUS_Z: "+Z",
+        MINUS_Z: "-Z",
+    }
+
+
+class Shape2ndAxisEnumField(
+    EnumField[Shape2ndAxisEnumAttrOperator, Shape2ndAxisEnumPlugOperator]
+):
+    __slots__ = ()
+
+    ATTR_CLS = Shape2ndAxisEnumAttrOperator
+    PLUG_CLS = Shape2ndAxisEnumPlugOperator
 
 
 class GeneratedBdShpLFocusBoundingBox(Shape):
@@ -140,20 +233,26 @@ class GeneratedBdShpLFocusBoundingBox(Shape):
     showShape = BoolField(default_value=False)
     ss = showShape
 
-    shapeBaseSpaceXPlus = DoubleLinearField(default_value=0.5)
-    sbsxp = shapeBaseSpaceXPlus
+    shape1stAxis = Shape1stAxisEnumField(default_value=0)
+    s1a = shape1stAxis
 
-    shapeBaseSpaceXMinus = DoubleLinearField(default_value=0.5)
-    sbsxm = shapeBaseSpaceXMinus
+    shape2ndAxis = Shape2ndAxisEnumField(default_value=2)
+    s2a = shape2ndAxis
 
-    shapeBaseSpaceYPlus = DoubleLinearField(default_value=0.5)
-    sbsyp = shapeBaseSpaceYPlus
+    shapeFaceOffset1P = DoubleLinearField(default_value=0.5)
+    sfo1p = shapeFaceOffset1P
 
-    shapeBaseSpaceYMinus = DoubleLinearField(default_value=0.5)
-    sbsym = shapeBaseSpaceYMinus
+    shapeFaceOffset1N = DoubleLinearField(default_value=0.5)
+    sfo1n = shapeFaceOffset1N
 
-    shapeBaseSpaceZPlus = DoubleLinearField(default_value=0.5)
-    sbszp = shapeBaseSpaceZPlus
+    shapeFaceOffset2P = DoubleLinearField(default_value=0.5)
+    sfo2p = shapeFaceOffset2P
 
-    shapeBaseSpaceZMinus = DoubleLinearField(default_value=0.5)
-    sbszm = shapeBaseSpaceZMinus
+    shapeFaceOffset2N = DoubleLinearField(default_value=0.5)
+    sfo2n = shapeFaceOffset2N
+
+    shapeFaceOffset3P = DoubleLinearField(default_value=0.5)
+    sfo3p = shapeFaceOffset3P
+
+    shapeFaceOffset3N = DoubleLinearField(default_value=0.5)
+    sfo3n = shapeFaceOffset3N

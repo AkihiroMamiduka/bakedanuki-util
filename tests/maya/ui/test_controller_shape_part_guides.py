@@ -533,10 +533,10 @@ def test_oct_arrow_guides_keep_the_stretched_joint_origin(
 ):
     _require_viewport(maya_cmds)
     options = {
-        f"shapeBaseSpace{'2nd' if swapped else '1st'}Axis{end}": (
-            -value if end == "Minus" else value
+        f"shapeFaceOffset{2 if swapped else 1}{end}": (
+            -value if end == "N" else value
         )
-        for end, value in (("Minus", 1.5), ("Plus", 3))
+        for end, value in (("N", 1.5), ("P", 3))
     }
     with _drawing_view(
         maya_cmds,
@@ -590,7 +590,7 @@ def test_deformed_vertex_guide_keeps_its_body_segment(
         "Diamond",
         shapeWide=True,
         shapeWideWidth=0.08,
-        shapeBaseSpace1stAxisPlusScale3rdAxis=1.6,
+        shapeFaceScale1P3=1.6,
         shapeLineTransparency=0.5,
         shapeGuideLine=True,
         shapePartShape=0,

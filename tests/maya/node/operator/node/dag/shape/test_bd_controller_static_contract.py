@@ -55,18 +55,16 @@ STATIC_ATTRIBUTES = (
         for component in ("", "X", "Y", "Z")
     ),
     *(
-        f"shapeBaseSpace{axis}Axis{side}{suffix}"
-        for axis in ("1st", "2nd", "3rd")
-        for side in ("Minus", "Plus")
-        for suffix in (
-            "",
-            "Scale",
-            *(
-                f"Scale{other}Axis"
-                for other in ("1st", "2nd", "3rd")
-                if other != axis
-            ),
-        )
+        f"shapeFaceOffset{axis}{side}"
+        for axis in ("1", "2", "3")
+        for side in ("N", "P")
+    ),
+    *(
+        f"shapeFaceScale{axis}{side}{component}"
+        for axis in ("1", "2", "3")
+        for side in ("N", "P")
+        for component in ("", "1", "2", "3")
+        if component != axis
     ),
 )
 
@@ -100,8 +98,8 @@ def test_shape_settings_reject_incoming_connections_and_keys(
         "shapeFill",
         "shapeTranslate",
         "shapeRotateZ",
-        "shapeBaseSpace1stAxisPlusScale",
-        "shapeBaseSpace1stAxisPlusScale2ndAxis",
+        "shapeFaceScale1P",
+        "shapeFaceScale1P2",
     ),
 )
 def test_modifier_connections_cannot_bypass_static_shape_contract(
@@ -189,7 +187,7 @@ def test_static_shape_edits_keep_modifier_history_and_scene_values(
     shape.shapeTranslate.set(2, -1, 0.5)
     shape.shapeRotate.set(17, 29, 43)
     shape.shapeScale.set(1.5, -2, 0.75)
-    shape.shapeBaseSpace1stAxisPlusScale.set(1.25, 0.8)
+    shape.shapeFaceScale1P.set(1.25, 0.8)
     shape.shapePart.set(True)
     shape.shapeFin.set(True)
     shape.shapeGuideLine.set(True)

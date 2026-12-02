@@ -2,8 +2,8 @@
 
 #include "bdUtilNodes/draw/FixedCubeGeometry.h"
 #include "bdUtilNodes/nodes/FixedCubeAdjustment.h"
+#include "bdUtilNodes/nodes/FixedCubeBaseSpace.h"
 #include "bdUtilNodes/nodes/FixedCubeFin.h"
-#include "bdUtilNodes/nodes/SignedShapeAxes.h"
 #ifndef BD_CUBE_RESEARCH_LEGACY_NAMES
 #include "bdUtilNodes/nodes/FixedCubePart.h"
 #endif
@@ -120,9 +120,7 @@ struct PartAttributes {
 
 struct ShapeAttributes {
     bool simple = false;
-    MObject firstAxis;
-    MObject secondAxis;
-    MObject limits[3][2];
+    BaseSpaceAttributes baseSpace;
     MObject guideLine;
     MObject offsetLine;
     MObject drawOnTop;
@@ -132,7 +130,7 @@ struct ShapeAttributes {
     MObject separators[7];
 #else
     MObject axisSwap;
-    MObject separators[10];
+    MObject separators[9];
     MObject wide;
     MObject wideWidth;
     PartAttributes partAttributes;
@@ -154,28 +152,8 @@ struct ShapeAttributes {
 #ifdef BD_CUBE_RESEARCH_FIXED_BASE
         return MS::kSuccess;
 #else
-        MStatus status;
-        firstAxis = createSignedAxisAttribute("shape1stAxis", "s1a", 0, status);
+        auto status = baseSpace.create();
         if (!status) return status;
-        secondAxis = createSignedAxisAttribute("shape2ndAxis", "s2a", 2, status);
-        if (!status) return status;
-
-        MFnUnitAttribute unit;
-        const char* names[3][2] = {
-            {"shapeBaseSpace1stAxisMinus", "shapeBaseSpace1stAxisPlus"},
-            {"shapeBaseSpace2ndAxisMinus", "shapeBaseSpace2ndAxisPlus"},
-            {"shapeBaseSpace3rdAxisMinus", "shapeBaseSpace3rdAxisPlus"},
-        };
-        const char* shortNames[3][2] = {
-            {"sbsp1m", "sbsp1p"}, {"sbsp2m", "sbsp2p"}, {"sbsp3m", "sbsp3p"},
-        };
-        for (unsigned int axis = 0; axis < 3; ++axis) {
-            for (unsigned int side : {1U, 0U}) {
-                limits[axis][side] = unit.create(names[axis][side], shortNames[axis][side],
-                    MDistance(0.5, MDistance::kCentimeters), &status);
-                if (!status) return status;
-            }
-        }
 
         if (simple) {
             status = addAxisAttributes();
@@ -218,6 +196,7 @@ struct ShapeAttributes {
 #ifndef BD_CUBE_RESEARCH_LEGACY_NAMES
         wide = numeric.create("shapeWide", "swd", MFnNumericData::kBoolean, false, &status);
         if (!status) return status;
+        MFnUnitAttribute unit;
         wideWidth = unit.create("shapeWideWidth", "sww", MDistance(0.05, MDistance::kCentimeters), &status);
         if (!status) return status;
         status = unit.setMin(0.0);
@@ -236,7 +215,7 @@ struct ShapeAttributes {
         status = adjustments.create();
         if (!status) return status;
         MFnEnumAttribute enumAttribute;
-        const char* separatorNames[] = {"_", "__", "___", "____", "_____", "______", "_______", "________", "_________", "__________"};
+        const char* separatorNames[] = {"_", "__", "___", "____", "_____", "______", "_______", "________", "_________"};
         for (unsigned int i = 0; i < sizeof(separators) / sizeof(separators[0]); ++i) {
             separators[i] = enumAttribute.create(separatorNames[i], separatorNames[i], 0, &status);
             if (!status) return status;
@@ -254,8 +233,10 @@ struct ShapeAttributes {
         // 区切りは表示だけに使い、形状の dirty 判定へ含めない。
         unsigned int separator = 0;
         const auto addSeparator = [&] { return MPxNode::addAttribute(separators[separator++]); };
+#ifdef BD_CUBE_RESEARCH_LEGACY_NAMES
         status = addSeparator();
         if (!status) return status;
+#endif
         status = addAxisAttributes();
         if (!status) return status;
 #ifndef BD_CUBE_RESEARCH_LEGACY_NAMES
@@ -274,27 +255,6 @@ struct ShapeAttributes {
         }
         status = addSeparator();
         if (!status) return status;
-#ifndef BD_CUBE_RESEARCH_LEGACY_NAMES
-        // 表示入力は接続とキー設定を許可し、静的形状の更新対象から独立させる。
-        for (const auto& attribute : {drawOnTop, lineWidth, transparency}) {
-            status = MPxNode::addAttribute(attribute);
-            if (!status) return status;
-        }
-        status = addSeparator();
-        if (!status) return status;
-        for (const auto& attribute : {wide, wideWidth}) {
-            status = addStaticAttribute(attribute);
-            if (!status) return status;
-        }
-        status = addSeparator();
-        if (!status) return status;
-        for (const auto& attribute : partAttributes.inputs()) {
-            status = addStaticAttribute(attribute);
-            if (!status) return status;
-        }
-        status = addSeparator();
-        if (!status) return status;
-#endif
 #ifndef BD_CUBE_RESEARCH_FIN
         status = addStaticAttribute(fin);
         if (!status) return status;
@@ -307,6 +267,20 @@ struct ShapeAttributes {
 #endif
         status = addSeparator();
         if (!status) return status;
+#ifndef BD_CUBE_RESEARCH_LEGACY_NAMES
+        for (const auto& attribute : partAttributes.inputs()) {
+            status = addStaticAttribute(attribute);
+            if (!status) return status;
+        }
+        status = addSeparator();
+        if (!status) return status;
+        for (const auto& attribute : {wide, wideWidth}) {
+            status = addStaticAttribute(attribute);
+            if (!status) return status;
+        }
+        status = addSeparator();
+        if (!status) return status;
+#endif
         status = addStaticAttribute(guideLine);
         if (!status) return status;
         status = addSeparator();
@@ -321,26 +295,26 @@ struct ShapeAttributes {
             status = addStaticAttribute(attribute);
             if (!status) return status;
         }
+#ifndef BD_CUBE_RESEARCH_LEGACY_NAMES
+        status = addSeparator();
+        if (!status) return status;
+        // 表示入力は接続とキー設定を許可し、静的形状の更新対象から独立させる。
+        for (const auto& attribute : {drawOnTop, lineWidth, transparency}) {
+            status = MPxNode::addAttribute(attribute);
+            if (!status) return status;
+        }
+#endif
         return MS::kSuccess;
 #endif
     }
 
     bool contains(const MObject& attribute) const {
-        if (simple) {
-            if (attribute == firstAxis || attribute == secondAxis) return true;
-            for (const auto& sides : limits) {
-                if (attribute == sides[0] || attribute == sides[1]) return true;
-            }
-            return false;
-        }
+        if (simple) return baseSpace.contains(attribute);
 #ifdef BD_CUBE_RESEARCH_FIXED_BASE
         (void)attribute;
         return false;
 #else
-        const bool bodyAttribute = attribute == firstAxis || attribute == secondAxis ||
-            attribute == limits[0][1] || attribute == limits[0][0] ||
-            attribute == limits[1][1] || attribute == limits[1][0] ||
-            attribute == limits[2][1] || attribute == limits[2][0] || attribute == guideLine ||
+        const bool bodyAttribute = baseSpace.contains(attribute) || attribute == guideLine ||
             attribute == offsetLine || adjustments.contains(attribute);
 #if !defined(BD_CUBE_RESEARCH_LEGACY_NAMES) && !defined(BD_CUBE_RESEARCH_FIN)
         return bodyAttribute || attribute == axisSwap || attribute == fin || finAttributes.contains(attribute) ||
@@ -481,7 +455,7 @@ private:
 #endif
 
     MStatus addAxisAttributes() const {
-        for (const auto& attribute : {firstAxis, secondAxis}) {
+        for (const auto& attribute : {baseSpace.firstAxis, baseSpace.secondAxis}) {
             const auto status = addStaticAttribute(attribute);
             if (!status) return status;
         }
@@ -490,7 +464,7 @@ private:
 
     MStatus addLimitAttributes() const {
         for (unsigned int axis = 0; axis < 3; ++axis) for (unsigned int side : {1U, 0U}) {
-            const auto status = addStaticAttribute(limits[axis][side]);
+            const auto status = addStaticAttribute(baseSpace.limits[axis][side]);
             if (!status) return status;
         }
         return MS::kSuccess;
@@ -502,19 +476,8 @@ private:
 #ifdef BD_CUBE_PROFILE
         cubeResearch::profiling::Scope scope(cubeResearch::profiling::Method::baseShapeRead);
 #endif
+        if (!baseSpace.read(object, first, second, endpoints)) return false;
         MStatus status;
-        first = MPlug(object, firstAxis).asShort(&status);
-        if (!status) return false;
-        second = MPlug(object, secondAxis).asShort(&status);
-        if (!status) return false;
-
-        for (unsigned int axis = 0; axis < 3; ++axis) {
-            for (unsigned int side = 0; side < 2; ++side) {
-                endpoints[axis][side] = MPlug(object, limits[axis][side])
-                    .asMDistance(&status).asCentimeters() * (side == 0 ? -1 : 1);
-                if (!status) return false;
-            }
-        }
         if (simple) {
             drawGuideLine = false;
             drawFin = false;

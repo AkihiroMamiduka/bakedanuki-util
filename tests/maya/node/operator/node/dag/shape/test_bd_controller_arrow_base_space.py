@@ -203,8 +203,8 @@ def test_fixed_rear_length_is_a_scene_distance_in_centimeters(
     try:
         maya_cmds.currentUnit(linear="mm")
         shape = _controller(maya_cmds, "millimeterRear", preset)
-        maya_cmds.setAttr(f"{shape}.shapeBaseSpace1stAxisMinus", -10)
-        maya_cmds.setAttr(f"{shape}.shapeBaseSpace1stAxisPlus", 11)
+        maya_cmds.setAttr(f"{shape}.shapeFaceOffset1N", -10)
+        maya_cmds.setAttr(f"{shape}.shapeFaceOffset1P", 11)
         expected = _point_bounds(
             _body_points(preset, False, ((1, 1.1), (-0.5, 0.5), (-0.5, 0.5)))
         )

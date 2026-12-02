@@ -138,7 +138,8 @@ Selection Highlighting OFF は表示と選択操作を検証しました。上�
 これらの形状属性はキーと接続を禁止し、今後追加する形状設定にも同じ制約を適用します。
 リグの移動・回転・スケールや再生では、Maya が計算する親 transform の変換を使います。
 フォーカス範囲は Box で指定し、`showShape` でプレビュー表示を切り替えます。
-平面を囲む場合は、平面に垂直なローカル軸の Plus と Minus を 0 に設定します。
+フォーカス用 Box は Cube と共通の `shape1stAxis`、`shape2ndAxis` と6つの `shapeFaceOffset` で基本空間を指定します。
+プレビューとフレーミングは同じ境界を参照します。平面を囲む場合は、平面に垂直な基準軸の `shapeFaceOffset` 2属性を 0 に設定します。
 
 描画は Geometry を基準とします。Maya 2025 の1,000個の比較では、行列未実装と実装済み未接続の Geometry はどちらも単体ドラッグ約2.9 ms／入力、共通親再生約3.2 ms／描画フレーム（Evaluation Cache 充填済み）でした。
 単位行列を接続して共通親を動かすと、同じ再生で33.81〜35.01 msに増えました。
@@ -164,17 +165,17 @@ Selection Highlighting OFF は表示と選択操作を検証しました。上�
 | --- | --- | --- | --- |
 | `shape1stAxis` | `s1a` | enum | `+X`（0） |
 | `shape2ndAxis` | `s2a` | enum | `+Y`（2） |
-| `shapeBaseSpace1stAxisPlus` | `sbsp1p` | doubleLinear | 0.5 cm |
-| `shapeBaseSpace1stAxisMinus` | `sbsp1m` | doubleLinear | 0.5 cm |
-| `shapeBaseSpace2ndAxisPlus` | `sbsp2p` | doubleLinear | 0.5 cm |
-| `shapeBaseSpace2ndAxisMinus` | `sbsp2m` | doubleLinear | 0.5 cm |
-| `shapeBaseSpace3rdAxisPlus` | `sbsp3p` | doubleLinear | 0.5 cm |
-| `shapeBaseSpace3rdAxisMinus` | `sbsp3m` | doubleLinear | 0.5 cm |
+| `shapeFaceOffset1P` | `sfo1p` | doubleLinear | 0.5 cm |
+| `shapeFaceOffset1N` | `sfo1n` | doubleLinear | 0.5 cm |
+| `shapeFaceOffset2P` | `sfo2p` | doubleLinear | 0.5 cm |
+| `shapeFaceOffset2N` | `sfo2n` | doubleLinear | 0.5 cm |
+| `shapeFaceOffset3P` | `sfo3p` | doubleLinear | 0.5 cm |
+| `shapeFaceOffset3N` | `sfo3n` | doubleLinear | 0.5 cm |
 
 軸 enum は `+X / -X / +Y / -Y / +Z / -Z` の順に `0..5` です。
 第3軸は第1軸と第2軸の外積です。同じ軸を指定した場合、第1軸が `±Y` なら
 第2軸を `+Z`、それ以外なら `+Y` として形状を計算します。
-各軸の Plus 側は設定値、Minus 側は設定値の符号を反転した位置です。
+各軸の正側面（`P`）は設定値、負側面（`N`）は設定値の符号を反転した位置です。
 距離は負値・ゼロ・面の反転を許容し、clamp しません。
 8属性は直接編集できますが、キー設定と入力接続は禁止します。
 通常のアニメーションには親 transform を使用します。
@@ -1313,7 +1314,7 @@ Black 4,823ファイル、3versionの型確認・native各949件・Cube研究契
 
 ## 2026-11-18 の静的な軸・基準空間属性の追加検証
 
-`shape1stAxis` / `shape2ndAxis` と6方向の `shapeBaseSpace` 距離を追加し、
+`shape1stAxis` / `shape2ndAxis` と6方向の面位置を指定する距離属性を追加し、
 属性なし版の `5e4f4fa4` を基準として比較しました。8属性は直接編集用で、
 キーと入力接続を拒否します。形状変更時に8頂点と境界を更新し、通常の親操作・再生では
 保持した形状を使用します。辺の接続情報と同色のshaderも再利用します。
@@ -1996,7 +1997,7 @@ Maya 2025 / OpenGL で1,000個を配置し、共通親と単体を Move マニ�
 
 診断は既定形状の4起動に、非対称に寸法を調整した軸・寸法属性版と Fin 属性版の2起動を加えました。暖機後の計72条件で、軸・寸法と Fin の属性読み取り、ローカル形状キャッシュの取得・再生成、境界取得、頂点・インデックスバッファの確定・関連付けはすべて0回でした。Geometry の `updateDG()`、`updateRenderItems()`、`populateGeometry()` も0回でした。Geometry の再生では `requiresUpdateRenderItems()` が実描画ごとに1,000回呼ばれています。
 
-1個の `shapeBaseSpace1stAxisPlus` または `shapeFinHeight` を変更する対照試験は14件実施しました。全件で該当ノードの境界が変わり、軸・寸法の読み取り、形状再生成、描画への反映を各1回検出しました。Fin 属性版は、この再生成の中で Fin 3値も1回読みました。
+第1軸の正側面の位置または `shapeFinHeight` を1属性だけ変更する対照試験は14件実施しました。全件で該当ノードの境界が変わり、軸・寸法の読み取り、形状再生成、描画への反映を各1回検出しました。Fin 属性版は、この再生成の中で Fin 3値も1回読みました。
 
 | SubScene の診断条件 | 実描画 | 表示状態の取得 | `shapeDeformMatrix` の取得 | `setMatrix()` |
 | --- | ---: | ---: | ---: | ---: |

@@ -355,7 +355,7 @@ assert cmds.getAttr(f"{node}.outputX") == 40.0
 `MNodeMessage` は親への直接設定を親だけに通知する場合があります。実装上の経路は
 [面内Scaleの保守](controller-shape.md#基準空間の面内scaleを保守するとき) を参照してください。
 
-`shape.shapeBaseSpace1stAxisPlusScale.set(0.5, 1.5)` は現在の共通PlugOperatorで子ごとの
+`shape.shapeFaceScale1P.set(0.5, 1.5)` は現在の共通PlugOperatorで子ごとの
 modifier操作を積みます。この経路と、Mayaの `setAttr(..., type="double2")` による
 親への直接設定は分けて検証します。
 
