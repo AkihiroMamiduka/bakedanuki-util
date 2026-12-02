@@ -153,8 +153,8 @@ MObject BdControllerShapeNode::shapePartLengthScale;
 MObject BdControllerShapeNode::shapePartWidthScale;
 MObject BdControllerShapeNode::shapePartHeightScale;
 MObject BdControllerShapeNode::shapePartSize;
-MObject BdControllerShapeNode::shapePartPrimarySizeScale;
-MObject BdControllerShapeNode::shapePartOtherSizeScale;
+MObject BdControllerShapeNode::shapePartPrimarySize;
+MObject BdControllerShapeNode::shapePartOtherSize;
 MObject BdControllerShapeNode::shapeOffsetLine;
 MObject BdControllerShapeNode::shapeOffsetLineTemplate;
 MObject BdControllerShapeNode::shapeLineWidth;
@@ -339,8 +339,8 @@ ShapeAttributes shapeAttributes() {
         BdControllerShapeNode::shapePartLengthScale,
         BdControllerShapeNode::shapePartWidthScale,
         BdControllerShapeNode::shapePartSize,
-        BdControllerShapeNode::shapePartPrimarySizeScale,
-        BdControllerShapeNode::shapePartOtherSizeScale,
+        BdControllerShapeNode::shapePartPrimarySize,
+        BdControllerShapeNode::shapePartOtherSize,
         BdControllerShapeNode::shapeOffsetLine,
         BdControllerShapeNode::shapeOffsetLineTemplate,
         BdControllerShapeNode::shapeFill,
@@ -2087,8 +2087,8 @@ bool isShapeAttribute(const MObject& attribute) {
              BdControllerShapeNode::shapePartWidthScale,
              BdControllerShapeNode::shapePartHeightScale,
              BdControllerShapeNode::shapePartSize,
-             BdControllerShapeNode::shapePartPrimarySizeScale,
-             BdControllerShapeNode::shapePartOtherSizeScale,
+             BdControllerShapeNode::shapePartPrimarySize,
+             BdControllerShapeNode::shapePartOtherSize,
              BdControllerShapeNode::shapeOffsetLine,
              BdControllerShapeNode::shapeOffsetLineTemplate,
          }) {
@@ -3820,14 +3820,14 @@ MStatus BdControllerShapeNode::initialize() {
     if (!status) return status;
 
     status = bd_util_nodes::createDoubleAttribute(
-        numericAttributeFn, shapePartPrimarySizeScale, "shapePartPrimarySizeScale", "sppss", 1.0
+        numericAttributeFn, shapePartPrimarySize, "shapePartPrimarySize", "spps", 1.0
     );
     if (!status) return status;
     status = bd_util_nodes::configureInputNumericAttribute(numericAttributeFn);
     if (!status) return status;
 
     status = bd_util_nodes::createDoubleAttribute(
-        numericAttributeFn, shapePartOtherSizeScale, "shapePartOtherSizeScale", "sposs", 0.5
+        numericAttributeFn, shapePartOtherSize, "shapePartOtherSize", "spos", 0.5
     );
     if (!status) return status;
     status = bd_util_nodes::configureInputNumericAttribute(numericAttributeFn);
@@ -4061,8 +4061,8 @@ MStatus BdControllerShapeNode::initialize() {
              shapePartType,
              shapePartOffset,
              shapePartSize,
-             shapePartPrimarySizeScale,
-             shapePartOtherSizeScale,
+             shapePartPrimarySize,
+             shapePartOtherSize,
              shapePartLengthScale,
              shapePartWidthScale,
              shapePartHeightScale,

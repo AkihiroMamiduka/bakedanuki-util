@@ -44,8 +44,8 @@ STATIC_ATTRIBUTES = (
     "shapePartWidthScale",
     "shapePartHeightScale",
     "shapePartSize",
-    "shapePartPrimarySizeScale",
-    "shapePartOtherSizeScale",
+    "shapePartPrimarySize",
+    "shapePartOtherSize",
     "shapeOffsetLine",
     "shapeOffsetLineTemplate",
     *(

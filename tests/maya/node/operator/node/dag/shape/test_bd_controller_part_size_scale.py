@@ -33,8 +33,8 @@ SCALE_PAIRS = (
 
 
 def _set_scales(cmds, shape, primary, other):
-    cmds.setAttr(f"{shape}.shapePartPrimarySizeScale", primary)
-    cmds.setAttr(f"{shape}.shapePartOtherSizeScale", other)
+    cmds.setAttr(f"{shape}.shapePartPrimarySize", primary)
+    cmds.setAttr(f"{shape}.shapePartOtherSize", other)
 
 
 def _swap_bounds(bounds):
@@ -187,12 +187,9 @@ def test_directional_scales_are_ignored_outside_non_arc_at_ends(
                 expected, abs=1e-9
             ), (preset, placement, part, primary, other)
             assert (
-                maya_cmds.getAttr(f"{shape}.shapePartPrimarySizeScale")
-                == primary
+                maya_cmds.getAttr(f"{shape}.shapePartPrimarySize") == primary
             )
-            assert (
-                maya_cmds.getAttr(f"{shape}.shapePartOtherSizeScale") == other
-            )
+            assert maya_cmds.getAttr(f"{shape}.shapePartOtherSize") == other
 
 
 @pytest.mark.parametrize(
@@ -222,8 +219,8 @@ def test_size_scale_api_direct_edits_undo_and_scene_reload(
     bd_nodes = bdu.Nodes(modifier_manager=mod)
     node = bd_nodes.existing(shape)
     default_bounds = _bounds(maya_om, shape)
-    node.shapePartPrimarySizeScale.set(1.4)
-    node.shapePartOtherSizeScale.set(0.2)
+    node.shapePartPrimarySize.set(1.4)
+    node.shapePartOtherSize.set(0.2)
     mod.do_it_dg()
     changed_bounds = _bounds(maya_om, shape)
     assert changed_bounds != pytest.approx(default_bounds)
@@ -234,8 +231,8 @@ def test_size_scale_api_direct_edits_undo_and_scene_reload(
     values = ((1.4, 0.2), (0, 1), (0, 0), (1, 0), (0.8, 1.6))
     expected = []
     for primary, other in values:
-        maya_cmds.setAttr(f"{shape}.shapePartPrimarySizeScale", primary)
-        maya_cmds.setAttr(f"{shape}.shapePartOtherSizeScale", other)
+        maya_cmds.setAttr(f"{shape}.shapePartPrimarySize", primary)
+        maya_cmds.setAttr(f"{shape}.shapePartOtherSize", other)
         expected.append(_bounds(maya_om, shape))
     assert len(set(expected)) == len(values)
     scene = tmp_path / "part_size_scales.ma"
@@ -245,6 +242,6 @@ def test_size_scale_api_direct_edits_undo_and_scene_reload(
     maya_cmds.file(str(scene), open=True, force=True)
     assert _bounds(maya_om, shape) == pytest.approx(expected[-1], abs=1e-9)
     for (primary, other), box in zip(values, expected):
-        maya_cmds.setAttr(f"{shape}.shapePartPrimarySizeScale", primary)
-        maya_cmds.setAttr(f"{shape}.shapePartOtherSizeScale", other)
+        maya_cmds.setAttr(f"{shape}.shapePartPrimarySize", primary)
+        maya_cmds.setAttr(f"{shape}.shapePartOtherSize", other)
         assert _bounds(maya_om, shape) == pytest.approx(box, abs=1e-9)

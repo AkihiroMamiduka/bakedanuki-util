@@ -39,6 +39,8 @@
 
 ### Changed
 
+- 標準 Cube 2種と `bdControllerShape` の Part の配置別サイズ属性を `shapePartPrimarySize`、`shapePartOtherSize` に改名。
+  短縮名は `spps`、`spos`。
 - Cube 4種、`bdShpL_FocusBoundingBox`、`bdControllerShape` の面位置6属性を `shapeFaceOffset1P` から
   `shapeFaceOffset3N` の形式へ改名。面スケールの親と子も `shapeFaceScale1P`、`shapeFaceScale1P2` の形式に揃える。
 - 標準 Cube 2種で、Channel Box の付属線を Fin、Part、Wide、GuideLine、OffsetLine の順に整理。
@@ -83,8 +85,8 @@
 - `bdControllerShape.shapePartHeightScale` を追加し、Length・Width・Heightを独立した局所軸の倍率にした。
   Heightは符号を保ち、Arrow3Dの追加面と立体Part、OctahedronArrow本体へ適用する。
   Arrow3DのHeight 0はArrow2Dと一致し、ArcRadialでは法線、ArcAxialでは半径方向の高さを調整する。
-- `bdControllerShape` の非Arc系の `AtEnds` に、代表用の `shapePartPrimarySizeScale` と
-  その他用の `shapePartOtherSizeScale` を追加した。共通の `shapePartSize` へ掛け合わせ、
+- `bdControllerShape` の非Arc系の `AtEnds` に、代表用の `shapePartPrimarySize` と
+  その他用の `shapePartOtherSize` を追加した。共通の `shapePartSize` へ掛け合わせ、
   全11種類のPartの寸法を個別に調整できる。既定値は1と0.5で、両方1なら等サイズ、Otherが0なら代表だけを残す。
   0の配置は省略し、両方0なら本体・Fin・GuideLine・BoundsをPart OFFと同じにする。
   負値も許容し、配置ピボットとOffsetは維持する。AtEnd・AtApex・Arc系4基本形状では設定を保持して無視する。

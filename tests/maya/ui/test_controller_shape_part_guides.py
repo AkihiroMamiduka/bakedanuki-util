@@ -195,8 +195,8 @@ def test_triangle_arrow_guides_follow_the_vertex_bisectors_to_the_tips(
         shapePartLengthScale=1.6,
         shapePartWidthScale=1.2,
         shapePartOffset=0.45,
-        shapePartPrimarySizeScale=1,
-        shapePartOtherSizeScale=1,
+        shapePartPrimarySize=1,
+        shapePartOtherSize=1,
         shapeGuideLineTemplate=template,
     ) as (_, shape, camera, camera_shape, panel):
         _guide_camera(maya_cmds, "Triangle", swapped, camera, camera_shape)
@@ -279,8 +279,8 @@ def test_triangle_guides_skip_absent_or_non_arrow_heads(
         shapePartShape=6 if mode == "non_arrow" else 0,
         shapePartType=1,
         shapePartOffset=0.45,
-        shapePartPrimarySizeScale=0 if mode == "zero_primary" else 1,
-        shapePartOtherSizeScale=0 if mode == "zero_other" else 1,
+        shapePartPrimarySize=0 if mode == "zero_primary" else 1,
+        shapePartOtherSize=0 if mode == "zero_other" else 1,
     ) as (_, _, camera, camera_shape, panel):
         _guide_camera(maya_cmds, "Triangle", False, camera, camera_shape)
         image = _capture_view(panel, tmp_path / f"triangle_omitted_{mode}.png")
@@ -316,8 +316,8 @@ def test_triangle_inward_offset_keeps_the_bent_arrow_axis_continuous(
         shapePartType=1,
         shapePartOffset=-0.3,
         shapePartLengthScale=length,
-        shapePartPrimarySizeScale=1,
-        shapePartOtherSizeScale=1,
+        shapePartPrimarySize=1,
+        shapePartOtherSize=1,
         shapeDrawOnTop=True,
     ) as (_, shape, camera, camera_shape, panel):
         _guide_camera(maya_cmds, "Triangle", swapped, camera, camera_shape)
@@ -362,8 +362,8 @@ def test_vertex_arrow_guides_connect_body_roots_to_tips(
         shapePartLengthScale=1.6,
         shapePartWidthScale=1.2,
         shapePartOffset=0.45,
-        shapePartPrimarySizeScale=1,
-        shapePartOtherSizeScale=1,
+        shapePartPrimarySize=1,
+        shapePartOtherSize=1,
         shapeGuideLineTemplate=template,
     ) as (_, shape, camera, camera_shape, panel):
         _guide_camera(maya_cmds, preset, swapped, camera, camera_shape)
@@ -456,8 +456,8 @@ def test_vertex_guides_skip_absent_or_non_arrow_heads(
         shapePartShape=6 if mode == "non_arrow" else 0,
         shapePartType=1,
         shapePartOffset=0.45,
-        shapePartPrimarySizeScale=0 if mode == "zero_primary" else 1,
-        shapePartOtherSizeScale=0 if mode == "zero_other" else 1,
+        shapePartPrimarySize=0 if mode == "zero_primary" else 1,
+        shapePartOtherSize=0 if mode == "zero_other" else 1,
     ) as (_, _, camera, camera_shape, panel):
         _guide_camera(maya_cmds, preset, False, camera, camera_shape)
         image = _capture_view(panel, tmp_path / f"omitted_guide_{mode}.png")
@@ -546,8 +546,8 @@ def test_oct_arrow_guides_keep_the_stretched_joint_origin(
         shapePartShape=0,
         shapePartType=1,
         shapePartOffset=0.45,
-        shapePartPrimarySizeScale=1,
-        shapePartOtherSizeScale=1,
+        shapePartPrimarySize=1,
+        shapePartOtherSize=1,
         shapeDrawOnTop=True,
         **options,
     ) as (_, shape, camera, camera_shape, panel):

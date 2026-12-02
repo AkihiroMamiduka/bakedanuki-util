@@ -398,8 +398,8 @@ def test_new_arrow_part_sites_follow_fixed_body_and_front_tip_with_common_size_r
         shapePartShape=6,
         shapePartType=placement,
         shapePartOffset=2,
-        shapePartPrimarySizeScale=1.4,
-        shapePartOtherSizeScale=0.6,
+        shapePartPrimarySize=1.4,
+        shapePartOtherSize=0.6,
     )
     limits = _limits(main, swapped, (1.4, 0.6))
     _set_base_space(maya_cmds, shape, limits)
@@ -464,12 +464,12 @@ def test_new_arrows_generate_every_part_profile_and_restore_the_body(
             )
         for attribute in attributes:
             maya_cmds.setAttr(f"{shape}.{attribute}", False)
-        maya_cmds.setAttr(f"{shape}.shapePartPrimarySizeScale", 0)
-        maya_cmds.setAttr(f"{shape}.shapePartOtherSizeScale", 0)
+        maya_cmds.setAttr(f"{shape}.shapePartPrimarySize", 0)
+        maya_cmds.setAttr(f"{shape}.shapePartOtherSize", 0)
         assert _bounds(maya_om, shape) == pytest.approx(body, abs=1e-9)
         maya_cmds.setAttr(f"{shape}.shapePart", False)
-        maya_cmds.setAttr(f"{shape}.shapePartPrimarySizeScale", 1)
-        maya_cmds.setAttr(f"{shape}.shapePartOtherSizeScale", 0.5)
+        maya_cmds.setAttr(f"{shape}.shapePartPrimarySize", 1)
+        maya_cmds.setAttr(f"{shape}.shapePartOtherSize", 0.5)
         assert _bounds(maya_om, shape) == pytest.approx(body, abs=1e-9)
 
 

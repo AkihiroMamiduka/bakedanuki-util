@@ -238,8 +238,8 @@ def test_new_arrow_family_parts_use_four_one_or_five_independent_sites(
         shapePartShape=6,
         shapePartType=placement,
         shapePartOffset=3,
-        shapePartPrimarySizeScale=1.4,
-        shapePartOtherSizeScale=0.6,
+        shapePartPrimarySize=1.4,
+        shapePartOtherSize=0.6,
     )
     limits = _limits(main, swapped)
     _set_base_space(maya_cmds, shape, limits)

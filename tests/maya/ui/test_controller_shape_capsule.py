@@ -351,8 +351,8 @@ def test_capsule_arrow_guides_connect_the_actual_tips_at_both_ends(
         shapePartSize=1.4,
         shapePartLengthScale=1.6,
         shapePartOffset=0.45,
-        shapePartPrimarySizeScale=1,
-        shapePartOtherSizeScale=1,
+        shapePartPrimarySize=1,
+        shapePartOtherSize=1,
         shapeGuideLineTemplate=template,
         shapeDrawOnTop=True,
     ) as (_, shape, camera, camera_shape, panel):

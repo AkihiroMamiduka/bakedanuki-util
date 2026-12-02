@@ -405,12 +405,13 @@ Part を併用すると、Part に入る内枠の線を接合部で切り詰め�
 | `shapePartType` | `sptp` | enum・`AtEnd` | `AtEnd` (0) と `AtApex` (2) は代表面、`AtEnds` (1) は6面に配置する。代表面は `shapeAxisSwap` が OFF なら +1st、ON なら +2nd |
 | `shapePartOffset` | `spo` | doubleLinear・0 cm | 取り付け方向に沿って移動する |
 | `shapePartSize` | `sps` | double・1 | Part の長さ・幅・高さへ共通の倍率を掛ける |
-| `shapePartPrimarySizeScale` | `sppss` | double・1 | `AtEnds` で代表面の Part へ掛ける倍率 |
-| `shapePartOtherSizeScale` | `sposs` | double・0.5 | `AtEnds` で残り5面の Part へ掛ける倍率 |
+| `shapePartPrimarySize` | `spps` | double・1 | `AtEnds` で代表面の Part に使う追加倍率 |
+| `shapePartOtherSize` | `spos` | double・0.5 | `AtEnds` で残り5面の Part に使う追加倍率 |
 | `shapePartLengthScale` | `spls` | double・1 | Part の長手方向の倍率 |
 | `shapePartWidthScale` | `spws` | double・1 | Part の局所幅の倍率 |
 | `shapePartHeightScale` | `sphs` | double・1 | Part の局所高さの倍率。`Arrow3D` では0で `Arrow2D` と同じ輪郭になる |
 
+`AtEnds` では `shapePartSize` に、代表面の `shapePartPrimarySize` または残り5面の `shapePartOtherSize` を掛けます。
 `shapePartSize=0` や `AtEnds` の配置倍率が0の Part は省きます。
 Part の種類と寸法は [bdControllerShape の小形状](../../native/maya/docs/controller-shape.md#小形状の種類と配置) を参照してください。
 

@@ -668,11 +668,11 @@ class GeneratedBdControllerShape(Shape):
     shapePartSize = DoubleField(default_value=1.0)
     sps = shapePartSize
 
-    shapePartPrimarySizeScale = DoubleField(default_value=1.0)
-    sppss = shapePartPrimarySizeScale
+    shapePartPrimarySize = DoubleField(default_value=1.0)
+    spps = shapePartPrimarySize
 
-    shapePartOtherSizeScale = DoubleField(default_value=0.5)
-    sposs = shapePartOtherSizeScale
+    shapePartOtherSize = DoubleField(default_value=0.5)
+    spos = shapePartOtherSize
 
     shapePartLengthScale = DoubleField(default_value=1.0)
     spls = shapePartLengthScale

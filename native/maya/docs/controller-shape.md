@@ -192,8 +192,8 @@ mod.do_it_dg()
 | `shapePartType` | enum | `AtEnd` (0) | `AtEnd` (0)、`AtEnds` (1)、`AtApex` (2)。`sptp` |
 | `shapePartOffset` | `doubleLinear` | `0 cm` | Partを配置方向へ移動。Arc系・CrossArc系のAtEnd・AtEndsで円周へ曲げる6種類では無視し、値は保持。追加Part専用 |
 | `shapePartSize` | `double` | `1` | Partの長さ・幅・高さの共通倍率。Arc系以外のPart対応本体のAtEndsではPrimary / Otherの配置倍率も掛ける。`sps` |
-| `shapePartPrimarySizeScale` | `double` | `1` | Arc系以外のAtEndsで、AtEndと同じ代表1つへ掛ける追加倍率。0ならそのPartを省略。負値を含め上下限なし。対象外では値を保持して無視。`sppss` |
-| `shapePartOtherSizeScale` | `double` | `0.5` | Arc系以外のAtEndsで、代表以外へ掛ける追加倍率。0なら該当Partを省略。負値を含め上下限なし。対象外では値を保持して無視。`sposs` |
+| `shapePartPrimarySize` | `double` | `1` | Arc系以外のAtEndsで、AtEndと同じ代表1つへ掛ける追加倍率。0ならそのPartを省略。負値を含め上下限なし。対象外では値を保持して無視。`spps` |
+| `shapePartOtherSize` | `double` | `0.5` | Arc系以外のAtEndsで、代表以外へ掛ける追加倍率。0なら該当Partを省略。負値を含め上下限なし。対象外では値を保持して無視。`spos` |
 | `shapePartLengthScale` | `double` | `1` | Partの長手方向の倍率。円周へ曲げるPartでは変形後の曲線上の弧長へ作用 |
 | `shapePartWidthScale` | `double` | `1` | Partの局所幅の倍率。円周変形時はRadialの曲線法線方向、Axialの円軸方向 |
 | `shapePartHeightScale` | `double` | `1` | Partの局所高さの独立した符号付き倍率。平面Partでは保持して無視し、Arrow3Dの追加面と立体Partへ適用する。0ではArrow3Dの追加面を省略しArrow2Dと一致する。`sphs` |
@@ -589,15 +589,15 @@ ColorCube・ColorCornerCubeはCubeと同じ6面の中心を使います。
 AtEndsの各矢印は、それぞれ配置先の端から外向きに進みます。
 主軸方向への先端という規約は代表方向を指し、他端を主軸方向へ揃えません。
 Arc系4基本形状を除く全Part対応本体では、AtEndsの代表となる1つへ
-`shapePartPrimarySizeScale`、残りへ `shapePartOtherSizeScale` を `shapePartSize` と掛け合わせます。
+`shapePartPrimarySize`、残りへ `shapePartOtherSize` を `shapePartSize` と掛け合わせます。
 代表はAtEndで配置するものと同じで、SwappedやColor系の軸指定にも追従します。
 Arrow2D・Arrow3Dだけでなく全11種類のPartに適用し、既定値では代表1倍・残り0.5倍です。
-Axial Arrow3種もAtEndsでは先端の1点へ `shapePartPrimarySizeScale` を掛け、
-代表以外の配置点がないため `shapePartOtherSizeScale` は保持して無視します。
+Axial Arrow3種もAtEndsでは先端の1点へ `shapePartPrimarySize` を掛け、
+代表以外の配置点がないため `shapePartOtherSize` は保持して無視します。
 これらの本体のAtEndとAtEndsは配置点が同じでも、Primary倍率が1以外なら寸法や生成の有無が変わります。
 倍率は各Partの長さ・幅・高さへ掛け、元の配置点とピボット、`shapePartOffset` の距離は変えません。
-`shapePartPrimarySizeScale=0` では代表だけを省き、他端を代表へ繰り上げません。
-`shapePartOtherSizeScale=0` なら代表だけを残します。両方0ではPartを生成せず、
+`shapePartPrimarySize=0` では代表だけを省き、他端を代表へ繰り上げません。
+`shapePartOtherSize=0` なら代表だけを残します。両方0ではPartを生成せず、
 本体・Fin・GuideLine・BoundsもPart OFFと同じ結果にします。
 両倍率は上下限のない符号付きの値です。負値は `shapePartSize` と同じく、各Partのピボットを基準に反転させます。
 AtEnd・AtApexとArc系4基本形状では両倍率を無視し、値を保持します。
@@ -607,8 +607,8 @@ AtEnd・AtApexとArc系4基本形状では両倍率を無視し、値を保持�
 
 ```python
 shape.shapePartType.set(shape.shapePartType.ATENDS)
-shape.shapePartPrimarySizeScale.set(1.0)
-shape.shapePartOtherSizeScale.set(1.0)
+shape.shapePartPrimarySize.set(1.0)
+shape.shapePartOtherSize.set(1.0)
 mod.do_it_dg()
 ```
 
@@ -636,8 +636,8 @@ Wide・AxisSwap・Templateの設定でPartの対応範囲は変わりません�
 小形状の中心または先端を固定して拡縮し、Offsetは伸縮後に配置方向へ加算します。
 
 ```text
-site_scale = shapePartPrimarySizeScale  # Arc系以外のAtEndsの代表。
-# 代表以外はshapePartOtherSizeScale、AtEnd・AtApex・Arc系は1。0のPartは生成しない。
+site_scale = shapePartPrimarySize  # Arc系以外のAtEndsの代表。
+# 代表以外はshapePartOtherSize、AtEnd・AtApex・Arc系は1。0のPartは生成しない。
 length = site_scale * shapePartSize * shapePartLengthScale
 width = site_scale * shapePartSize * shapePartWidthScale
 height = site_scale * shapePartSize * shapePartHeightScale
@@ -810,7 +810,7 @@ Arc系の円周変形、接線方向の配置、立体Partの角度補正は使�
 
 Partの配置はSquare系と共通です。AtEndは通常版の+1st、Swapped版の+2ndへ外向きに1つ、
 AtEndsは平面内の4方向へ配置します。AtApexはAtEndとして扱います。
-全11種類のPartで代表方向に `shapePartPrimarySizeScale`、他の3方向に `shapePartOtherSizeScale` を掛け、
+全11種類のPartで代表方向に `shapePartPrimarySize`、他の3方向に `shapePartOtherSize` を掛け、
 既定値では代表を標準サイズ、他の3方向を0.5倍にします。
 全11種類のPartを直線方向の寸法で配置し、`shapePartOffset` は配置方向へ通常どおり加算します。
 Partの平面は本体面と揃え、Arrow3Dの追加面は通常版で+2nd、Swapped版で+1stへ立ち上げます。
@@ -1279,7 +1279,7 @@ Channel Boxの表示順は次の14区画です。区切りは `_` から `______
 5. `shapeWide`、`shapeWideWidth`
 6. `shapeArcAngle`
 7. `shapeTemplateLine`、`shapeTemplateLineRate`、`shapeTemplateLineInvert`、`shapeTemplateFill`、`shapePartTemplate`、`shapeFinTemplate`、`shapeGuideLineTemplate`、`shapeOffsetLineTemplate`
-8. `shapePart`、`shapePartShape`、`shapePartType`、`shapePartOffset`、`shapePartSize`、`shapePartPrimarySizeScale`、`shapePartOtherSizeScale`、`shapePartLengthScale`、`shapePartWidthScale`、`shapePartHeightScale`
+8. `shapePart`、`shapePartShape`、`shapePartType`、`shapePartOffset`、`shapePartSize`、`shapePartPrimarySize`、`shapePartOtherSize`、`shapePartLengthScale`、`shapePartWidthScale`、`shapePartHeightScale`
 9. `shapeFin`、`shapeFinType`、`shapeFinHeight`、`shapeFinWidthScale`
 10. `shapeGuideLine`
 11. `shapeOffsetLine`

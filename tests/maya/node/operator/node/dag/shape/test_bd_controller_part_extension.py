@@ -132,8 +132,8 @@ def test_new_part_sites_match_body_vertices_and_cap_centers(
         shapePartShape=6,
         shapePartType=placement,
         shapePartOffset=2.0,
-        shapePartPrimarySizeScale=1.0,
-        shapePartOtherSizeScale=1.0,
+        shapePartPrimarySize=1.0,
+        shapePartOtherSize=1.0,
     )
     sites = _sites(preset)
     if placement != 1:
@@ -184,8 +184,8 @@ def test_triangle_parts_bisect_the_adjusted_vertex_angles(
         shapePartShape=6,
         shapePartType=placement,
         shapePartOffset=2.0,
-        shapePartPrimarySizeScale=1.0,
-        shapePartOtherSizeScale=1.0,
+        shapePartPrimarySize=1.0,
+        shapePartOtherSize=1.0,
         **values,
     )
     sites = _triangle_sites(points)
@@ -217,8 +217,8 @@ def test_new_bodies_generate_every_part_and_preserve_template_bounds(
         shapePartShape=part,
         shapePartType=1,
         shapePartOffset=3.0,
-        shapePartPrimarySizeScale=1.0,
-        shapePartOtherSizeScale=1.0,
+        shapePartPrimarySize=1.0,
+        shapePartOtherSize=1.0,
     )
     for filled in (False, True):
         maya_cmds.setAttr(f"{shape}.shapeFill", filled)
@@ -271,18 +271,16 @@ def test_single_tip_at_ends_applies_only_the_primary_multiplier(
     maya_cmds.setAttr(f"{reference}.shapePart", False)
     body = _bounds(maya_om, reference)
     for primary in (0.0, 0.4, 2.0, -1.0):
-        maya_cmds.setAttr(f"{actual}.shapePartPrimarySizeScale", primary)
+        maya_cmds.setAttr(f"{actual}.shapePartPrimarySize", primary)
         maya_cmds.setAttr(f"{reference}.shapePart", primary != 0)
         maya_cmds.setAttr(f"{reference}.shapePartSize", size * primary)
         expected = _bounds(maya_om, reference) if primary != 0 else body
         for other in (0.0, 3.0, -2.0):
-            maya_cmds.setAttr(f"{actual}.shapePartOtherSizeScale", other)
+            maya_cmds.setAttr(f"{actual}.shapePartOtherSize", other)
             assert _bounds(maya_om, actual) == pytest.approx(
                 expected, abs=1e-9
             )
-            assert (
-                maya_cmds.getAttr(f"{actual}.shapePartOtherSizeScale") == other
-            )
+            assert maya_cmds.getAttr(f"{actual}.shapePartOtherSize") == other
 
 
 @pytest.mark.parametrize("preset", NEW_PART_BODIES)
@@ -306,8 +304,8 @@ def test_zero_part_multipliers_preserve_new_wide_body_geometry(
         "zeroPartWideBody",
         preset,
         shapePart=True,
-        shapePartPrimarySizeScale=0.0,
-        shapePartOtherSizeScale=0.0,
+        shapePartPrimarySize=0.0,
+        shapePartOtherSize=0.0,
         **options,
     )
     reference = _controller(
@@ -372,10 +370,8 @@ def test_arrow_part_vertices_follow_the_fixed_rear_section(
         shapePartType=1,
         shapePartWidthScale=20.0,
         shapePartHeightScale=20.0 if preset == "DiamondArrowSpatial" else 1.0,
-        shapePartPrimarySizeScale=(
-            0.0 if preset == "DiamondArrowSpatial" else 1.0
-        ),
-        shapePartOtherSizeScale=1.0,
+        shapePartPrimarySize=(0.0 if preset == "DiamondArrowSpatial" else 1.0),
+        shapePartOtherSize=1.0,
     )
     axis = "2" if swapped else "1"
     maya_cmds.setAttr(f"{shape}.shapeFaceOffset{axis}N", 2.0)

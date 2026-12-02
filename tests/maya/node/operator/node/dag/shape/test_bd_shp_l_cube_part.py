@@ -39,8 +39,8 @@ PART_SPECS = (
     ("shapePartType", "sptp", "enum", 0),
     ("shapePartOffset", "spo", "doubleLinear", 0.0),
     ("shapePartSize", "sps", "double", 1.0),
-    ("shapePartPrimarySizeScale", "sppss", "double", 1.0),
-    ("shapePartOtherSizeScale", "sposs", "double", 0.5),
+    ("shapePartPrimarySize", "spps", "double", 1.0),
+    ("shapePartOtherSize", "spos", "double", 0.5),
     ("shapePartLengthScale", "spls", "double", 1.0),
     ("shapePartWidthScale", "spws", "double", 1.0),
     ("shapePartHeightScale", "sphs", "double", 1.0),
@@ -134,24 +134,24 @@ def test_part_modes_and_zero_multipliers(node_type):
     _set_settings(shape, spt=True, spsh=6, sps=2, spo=0.5)
     at_end = _bounds(shape)
     assert at_end == pytest.approx((-0.5, -0.5, -0.5, 1.1, 0.5, 0.5))
-    _set_settings(shape, sptp=2, sppss=0.0, sposs=0.5)
+    _set_settings(shape, sptp=2, spps=0.0, spos=0.5)
     assert _bounds(shape) == at_end
-    _set_settings(shape, sptp=1, sppss=1.0)
+    _set_settings(shape, sptp=1, spps=1.0)
     assert _bounds(shape) == pytest.approx(
         (-1.05, -1.05, -1.05, 1.1, 1.05, 1.05)
     )
-    _set_settings(shape, sppss=0.0)
+    _set_settings(shape, spps=0.0)
     assert _bounds(shape) == pytest.approx(
         (-1.05, -1.05, -1.05, 0.5, 1.05, 1.05)
     )
-    _set_settings(shape, sposs=0.0)
+    _set_settings(shape, spos=0.0)
     assert _bounds(shape) == body
     _set_settings(shape, sptp=0, sps=0)
     assert _bounds(shape) == body
-    _set_settings(shape, sasw=True, sps=2, sptp=1, sppss=1)
+    _set_settings(shape, sasw=True, sps=2, sptp=1, spps=1)
     swapped_primary = _bounds(shape)
     assert swapped_primary == pytest.approx((-0.5, -0.5, -0.5, 0.5, 1.1, 0.5))
-    _set_settings(shape, sptp=2, sppss=0)
+    _set_settings(shape, sptp=2, spps=0)
     assert _bounds(shape) == swapped_primary
 
 

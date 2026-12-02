@@ -437,8 +437,8 @@ def test_capsule_parts_use_only_the_two_tips_and_keep_at_ends_size_rules(
         shapePartOffset=2,
         shapePartWidthScale=20,
         shapePartHeightScale=30,
-        shapePartPrimarySizeScale=primary,
-        shapePartOtherSizeScale=other,
+        shapePartPrimarySize=primary,
+        shapePartOtherSize=other,
     )
     limits = _limits(main, swapped)
     _set_base_space(maya_cmds, shape, limits)
@@ -483,8 +483,8 @@ def test_capsule_part_tips_follow_the_mean_transverse_radius(
         shapePartShape=6,
         shapePartType=1,
         shapePartOffset=2,
-        shapePartPrimarySizeScale=1.7,
-        shapePartOtherSizeScale=0.6,
+        shapePartPrimarySize=1.7,
+        shapePartOtherSize=0.6,
     )
     limits = list(_limits((-1, 2), swapped))
     limits[1 - int(swapped)] = (-spans[0] / 2, spans[0] / 2)

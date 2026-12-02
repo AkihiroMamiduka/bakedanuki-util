@@ -195,8 +195,8 @@ public:
     static MObject shapePartWidthScale;
     static MObject shapePartHeightScale;
     static MObject shapePartSize;
-    static MObject shapePartPrimarySizeScale;
-    static MObject shapePartOtherSizeScale;
+    static MObject shapePartPrimarySize;
+    static MObject shapePartOtherSize;
     static MObject shapeOffsetLine;
     static MObject shapeOffsetLineTemplate;
     static MObject shapeLineWidth;

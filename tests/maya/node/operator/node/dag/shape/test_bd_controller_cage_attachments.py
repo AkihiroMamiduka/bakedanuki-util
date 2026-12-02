@@ -104,8 +104,8 @@ def test_cage_keeps_primary_and_other_part_sizes_and_hides_zero_sites(
         shapePartShape=6,
         shapePartType=1,
         shapePartOffset=2,
-        shapePartPrimarySizeScale=primary,
-        shapePartOtherSizeScale=other,
+        shapePartPrimarySize=primary,
+        shapePartOtherSize=other,
     )
     _set_cage(maya_cmds, shape, "shapeFaceScale2P1", 2)
     half_width = 0.05 * max(primary, other)

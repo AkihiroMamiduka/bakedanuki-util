@@ -82,8 +82,8 @@ struct PartAttributes {
         };
         const DoubleInput values[] = {
             {size, "shapePartSize", "sps", 1.0},
-            {primarySizeScale, "shapePartPrimarySizeScale", "sppss", 1.0},
-            {otherSizeScale, "shapePartOtherSizeScale", "sposs", 0.5},
+            {primarySizeScale, "shapePartPrimarySize", "spps", 1.0},
+            {otherSizeScale, "shapePartOtherSize", "spos", 0.5},
             {lengthScale, "shapePartLengthScale", "spls", 1.0},
             {widthScale, "shapePartWidthScale", "spws", 1.0},
             {heightScale, "shapePartHeightScale", "sphs", 1.0},

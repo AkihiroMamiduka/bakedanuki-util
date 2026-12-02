@@ -529,8 +529,8 @@ def test_diamond_arrow_axial_keeps_body_guides_and_fin_without_part_tip_extensio
         shapePartSize=2,
         shapePartWidthScale=1.5,
         shapePartOffset=0.45,
-        shapePartPrimarySizeScale=1,
-        shapePartOtherSizeScale=1,
+        shapePartPrimarySize=1,
+        shapePartOtherSize=1,
         **_main_options(2, swapped, deformed=deformed),
     ) as (_, shape, camera, camera_shape, panel):
         _aim_at_origin(maya_cmds, camera, _point((3, 4, 4), swapped))
@@ -593,8 +593,8 @@ def test_arrow_parts_keep_the_four_sides_and_rear_fixed_while_the_front_follows(
         shapePartType=1,
         shapePartSize=2,
         shapePartOffset=0.45,
-        shapePartPrimarySizeScale=1,
-        shapePartOtherSizeScale=1,
+        shapePartPrimarySize=1,
+        shapePartOtherSize=1,
         **_main_options(0.5, swapped),
     ) as (_, shape, camera, camera_shape, panel):
         axis = "2" if swapped else "1"
@@ -668,8 +668,8 @@ def test_arrow_guides_use_the_body_center_with_wide_cage_template_and_fin(
         shapePartSize=2,
         shapePartWidthScale=1.5,
         shapePartOffset=0.45,
-        shapePartPrimarySizeScale=1,
-        shapePartOtherSizeScale=1,
+        shapePartPrimarySize=1,
+        shapePartOtherSize=1,
         shapePartType=1,
         shapeDrawOnTop=True,
         **_main_options(2, swapped, deformed=deformed),

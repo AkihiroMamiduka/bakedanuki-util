@@ -2226,8 +2226,8 @@ def test_non_arc_at_ends_size_scales_match_independent_at_end_images(
         primary = _capture_view(panel, tmp_path / "primary_at_end.png")
         maya_cmds.setAttr(f"{shape}.shapePart", True)
         maya_cmds.setAttr(f"{shape}.shapePartSize", 3.0)
-        maya_cmds.setAttr(f"{shape}.shapePartPrimarySizeScale", primary_scale)
-        maya_cmds.setAttr(f"{shape}.shapePartOtherSizeScale", other_scale)
+        maya_cmds.setAttr(f"{shape}.shapePartPrimarySize", primary_scale)
+        maya_cmds.setAttr(f"{shape}.shapePartOtherSize", other_scale)
         maya_cmds.setAttr(f"{shape}.shapePartType", 1)
         both = _capture_view(panel, tmp_path / "scaled_at_ends.png")
         maya_cmds.setAttr(f"{shape}.shapePartType", 0)
@@ -2290,8 +2290,8 @@ def test_zero_part_size_scales_restore_the_body_fin_and_guide_image(
         maya_cmds.setAttr(f"{camera_shape}.orthographicWidth", 2.5)
         reference = _capture_view(panel, tmp_path / "part_off.png")
         maya_cmds.setAttr(f"{shape}.shapePart", True)
-        maya_cmds.setAttr(f"{shape}.shapePartPrimarySizeScale", 0)
-        maya_cmds.setAttr(f"{shape}.shapePartOtherSizeScale", 0)
+        maya_cmds.setAttr(f"{shape}.shapePartPrimarySize", 0)
+        maya_cmds.setAttr(f"{shape}.shapePartOtherSize", 0)
         assert (
             _capture_view(panel, tmp_path / "zero_part_scales.png")
             == reference
@@ -2334,8 +2334,8 @@ def test_arc_part_size_scale_attributes_leave_the_image_unchanged(
         _aim_at_origin(maya_cmds, camera, (3, 2, 4))
         reference = _capture_view(panel, tmp_path / "default_scales.png")
         for primary, other in ((0, 0), (2, 0.1), (-1, -0.5)):
-            maya_cmds.setAttr(f"{shape}.shapePartPrimarySizeScale", primary)
-            maya_cmds.setAttr(f"{shape}.shapePartOtherSizeScale", other)
+            maya_cmds.setAttr(f"{shape}.shapePartPrimarySize", primary)
+            maya_cmds.setAttr(f"{shape}.shapePartOtherSize", other)
             assert (
                 _capture_view(
                     panel, tmp_path / f"scales_{primary}_{other}.png"
@@ -4266,8 +4266,8 @@ def test_template_wide_cross_caps_follow_part_junctions_without_templating_the_h
         shapePartSize=size,
         shapePartWidthScale=width,
         shapePartHeightScale=height,
-        shapePartPrimarySizeScale=primary,
-        shapePartOtherSizeScale=other,
+        shapePartPrimarySize=primary,
+        shapePartOtherSize=other,
         shape1stAxis=0,
         shape2ndAxis=2,
     ) as (_, shape, camera, camera_shape, panel):
