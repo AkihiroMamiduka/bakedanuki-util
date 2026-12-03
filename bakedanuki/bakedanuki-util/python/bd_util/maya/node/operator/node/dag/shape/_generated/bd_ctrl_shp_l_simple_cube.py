@@ -22,9 +22,7 @@ from .....attr.define.std.at.scalar.unit.range.double_linear import (
 )
 
 
-class Shape1stAxisEnumPlugOperator(
-    EnumPlugOperator["Shape1stAxisEnumAttrOperator"]
-):
+class Axis1EnumPlugOperator(EnumPlugOperator["Axis1EnumAttrOperator"]):
     __slots__ = ()
 
     PLUS_X = 0
@@ -35,53 +33,7 @@ class Shape1stAxisEnumPlugOperator(
     MINUS_Z = 5
 
 
-class Shape1stAxisEnumAttrOperator(
-    EnumAttrOperator[Shape1stAxisEnumPlugOperator]
-):
-    __slots__ = ()
-
-    PLUS_X = 0
-    MINUS_X = 1
-    PLUS_Y = 2
-    MINUS_Y = 3
-    PLUS_Z = 4
-    MINUS_Z = 5
-
-    NAME_MAP = {
-        PLUS_X: "+X",
-        MINUS_X: "-X",
-        PLUS_Y: "+Y",
-        MINUS_Y: "-Y",
-        PLUS_Z: "+Z",
-        MINUS_Z: "-Z",
-    }
-
-
-class Shape1stAxisEnumField(
-    EnumField[Shape1stAxisEnumAttrOperator, Shape1stAxisEnumPlugOperator]
-):
-    __slots__ = ()
-
-    ATTR_CLS = Shape1stAxisEnumAttrOperator
-    PLUG_CLS = Shape1stAxisEnumPlugOperator
-
-
-class Shape2ndAxisEnumPlugOperator(
-    EnumPlugOperator["Shape2ndAxisEnumAttrOperator"]
-):
-    __slots__ = ()
-
-    PLUS_X = 0
-    MINUS_X = 1
-    PLUS_Y = 2
-    MINUS_Y = 3
-    PLUS_Z = 4
-    MINUS_Z = 5
-
-
-class Shape2ndAxisEnumAttrOperator(
-    EnumAttrOperator[Shape2ndAxisEnumPlugOperator]
-):
+class Axis1EnumAttrOperator(EnumAttrOperator[Axis1EnumPlugOperator]):
     __slots__ = ()
 
     PLUS_X = 0
@@ -101,13 +53,49 @@ class Shape2ndAxisEnumAttrOperator(
     }
 
 
-class Shape2ndAxisEnumField(
-    EnumField[Shape2ndAxisEnumAttrOperator, Shape2ndAxisEnumPlugOperator]
-):
+class Axis1EnumField(EnumField[Axis1EnumAttrOperator, Axis1EnumPlugOperator]):
     __slots__ = ()
 
-    ATTR_CLS = Shape2ndAxisEnumAttrOperator
-    PLUG_CLS = Shape2ndAxisEnumPlugOperator
+    ATTR_CLS = Axis1EnumAttrOperator
+    PLUG_CLS = Axis1EnumPlugOperator
+
+
+class Axis2EnumPlugOperator(EnumPlugOperator["Axis2EnumAttrOperator"]):
+    __slots__ = ()
+
+    PLUS_X = 0
+    MINUS_X = 1
+    PLUS_Y = 2
+    MINUS_Y = 3
+    PLUS_Z = 4
+    MINUS_Z = 5
+
+
+class Axis2EnumAttrOperator(EnumAttrOperator[Axis2EnumPlugOperator]):
+    __slots__ = ()
+
+    PLUS_X = 0
+    MINUS_X = 1
+    PLUS_Y = 2
+    MINUS_Y = 3
+    PLUS_Z = 4
+    MINUS_Z = 5
+
+    NAME_MAP = {
+        PLUS_X: "+X",
+        MINUS_X: "-X",
+        PLUS_Y: "+Y",
+        MINUS_Y: "-Y",
+        PLUS_Z: "+Z",
+        MINUS_Z: "-Z",
+    }
+
+
+class Axis2EnumField(EnumField[Axis2EnumAttrOperator, Axis2EnumPlugOperator]):
+    __slots__ = ()
+
+    ATTR_CLS = Axis2EnumAttrOperator
+    PLUG_CLS = Axis2EnumPlugOperator
 
 
 class GeneratedBdCtrlShpLSimpleCube(Shape):
@@ -230,26 +218,26 @@ class GeneratedBdCtrlShpLSimpleCube(Shape):
     localScaleZ = localScale.localScaleZ
     lsz = localScaleZ
 
-    shape1stAxis = Shape1stAxisEnumField(default_value=0)
-    s1a = shape1stAxis
+    axis1 = Axis1EnumField(default_value=0)
+    a1 = axis1
 
-    shape2ndAxis = Shape2ndAxisEnumField(default_value=2)
-    s2a = shape2ndAxis
+    axis2 = Axis2EnumField(default_value=2)
+    a2 = axis2
 
-    shapeFaceOffset1P = DoubleLinearField(default_value=0.5)
-    sfo1p = shapeFaceOffset1P
+    faceOffset1P = DoubleLinearField(default_value=0.5)
+    fo1p = faceOffset1P
 
-    shapeFaceOffset1N = DoubleLinearField(default_value=0.5)
-    sfo1n = shapeFaceOffset1N
+    faceOffset1N = DoubleLinearField(default_value=0.5)
+    fo1n = faceOffset1N
 
-    shapeFaceOffset2P = DoubleLinearField(default_value=0.5)
-    sfo2p = shapeFaceOffset2P
+    faceOffset2P = DoubleLinearField(default_value=0.5)
+    fo2p = faceOffset2P
 
-    shapeFaceOffset2N = DoubleLinearField(default_value=0.5)
-    sfo2n = shapeFaceOffset2N
+    faceOffset2N = DoubleLinearField(default_value=0.5)
+    fo2n = faceOffset2N
 
-    shapeFaceOffset3P = DoubleLinearField(default_value=0.5)
-    sfo3p = shapeFaceOffset3P
+    faceOffset3P = DoubleLinearField(default_value=0.5)
+    fo3p = faceOffset3P
 
-    shapeFaceOffset3N = DoubleLinearField(default_value=0.5)
-    sfo3n = shapeFaceOffset3N
+    faceOffset3N = DoubleLinearField(default_value=0.5)
+    fo3n = faceOffset3N

@@ -54,12 +54,12 @@ def test_triangle_face_scale_keeps_edges_straight_with_fill_and_template(
     with _drawing_view(
         maya_cmds,
         "Triangle",
-        shapeAxisSwap=swapped,
-        shapeFill=filled,
-        shapeFillTransparency=0,
-        shapeTemplateLine=template,
-        shapeTemplateLineRate=0.5,
-        **{f"shapeFaceScale{axis}P3": 2},
+        axisSwap=swapped,
+        fill=filled,
+        fillTransparency=0,
+        templateLine=template,
+        templateLineRate=0.5,
+        **{f"faceScale{axis}P3": 2},
     ) as (_, _, camera, camera_shape, panel):
         _camera(maya_cmds, camera, camera_shape, swapped, planar=True)
         image = _capture_view(panel, tmp_path / "straight_triangle.png")
@@ -83,13 +83,13 @@ def test_triangle_wide_band_follows_the_straight_deformed_edge(
     with _drawing_view(
         maya_cmds,
         "Triangle",
-        shapeAxisSwap=swapped,
-        shapeWide=True,
-        shapeWideWidth=0.08,
-        shapeFill=True,
-        shapeFillTransparency=0,
-        shapeLineTransparency=1,
-        **{f"shapeFaceScale{axis}P3": 2},
+        axisSwap=swapped,
+        wide=True,
+        wideWidth=0.08,
+        fill=True,
+        fillTransparency=0,
+        lineTransparency=1,
+        **{f"faceScale{axis}P3": 2},
     ) as (_, _, camera, camera_shape, panel):
         _camera(maya_cmds, camera, camera_shape, swapped, planar=True)
         image = _capture_view(panel, tmp_path / "straight_triangle_wide.png")
@@ -121,17 +121,17 @@ def test_axial_guides_start_at_the_minus_base_center(
     with _drawing_view(
         maya_cmds,
         preset,
-        shapeAxisSwap=swapped,
-        shapeDrawOnTop=True,
+        axisSwap=swapped,
+        drawOnTop=True,
         **{
-            f"shapeFaceOffset{axis}N": 0.5,
-            f"shapeFaceOffset{axis}P": 1.5,
+            f"faceOffset{axis}N": 0.5,
+            f"faceOffset{axis}P": 1.5,
         },
     ) as (_, shape, camera, camera_shape, panel):
         _aim_at_origin(maya_cmds, camera, _point((4, 3, 5), swapped))
         maya_cmds.setAttr(f"{camera_shape}.orthographicWidth", 3.4)
         plain = _capture_view(panel, tmp_path / "axial_plain.png")
-        maya_cmds.setAttr(f"{shape}.shapeGuideLine", True)
+        maya_cmds.setAttr(f"{shape}.guideLine", True)
         guided = _capture_view(panel, tmp_path / "axial_minus_guides.png")
         sample = _point((-0.5, 0.23, 0), swapped)
         assert _brightness_near_world(panel, plain, sample) < 180
@@ -153,12 +153,12 @@ def test_arrow_planar_fin_rises_from_the_minus_notch(
     with _drawing_view(
         maya_cmds,
         "ArrowPlanar",
-        shapeAxisSwap=swapped,
-        shapeFin=True,
-        shapeFinHeight=0.6,
+        axisSwap=swapped,
+        fin=True,
+        finHeight=0.6,
         **{
-            f"shapeFaceOffset{axis}N": 0.5,
-            f"shapeFaceOffset{axis}P": 1.5,
+            f"faceOffset{axis}N": 0.5,
+            f"faceOffset{axis}P": 1.5,
         },
     ) as (_, _, camera, camera_shape, panel):
         _camera(maya_cmds, camera, camera_shape, swapped)
@@ -196,22 +196,22 @@ def test_standard_arrow_fin_top_remains_parallel_to_the_main_axis(
     axis = "2" if swapped else "1"
     lateral = "1" if swapped else "2"
     options = {
-        f"shapeFaceOffset{axis}N": 0.5,
-        f"shapeFaceOffset{axis}P": 1.5,
+        f"faceOffset{axis}N": 0.5,
+        f"faceOffset{axis}P": 1.5,
     }
     if deformed:
-        options[f"shapeFaceScale{axis}N{lateral}"] = 1.6
+        options[f"faceScale{axis}N{lateral}"] = 1.6
     with _drawing_view(
         maya_cmds,
         preset,
-        shapeAxisSwap=swapped,
-        shapeFinHeight=0.25,
-        shapeDrawOnTop=True,
+        axisSwap=swapped,
+        finHeight=0.25,
+        drawOnTop=True,
         **options,
     ) as (_, shape, camera, camera_shape, panel):
         _camera(maya_cmds, camera, camera_shape, swapped)
         plain = _capture_view(panel, tmp_path / "standard_fin_off.png")
-        maya_cmds.setAttr(f"{shape}.shapeFin", True)
+        maya_cmds.setAttr(f"{shape}.fin", True)
         shown = _capture_view(panel, tmp_path / "standard_fin_on.png")
         for along in (-0.1, 0.2):
             sample = _point((along, 0.25, 0), swapped)
@@ -228,18 +228,18 @@ def test_arrow_spatial_keeps_the_downward_standard_fin_edge(
     with _drawing_view(
         maya_cmds,
         "ArrowSpatial",
-        shapeAxisSwap=swapped,
-        shapeFinHeight=0.1,
+        axisSwap=swapped,
+        finHeight=0.1,
         **{
-            f"shapeFaceOffset{axis}N": 0.5,
-            f"shapeFaceOffset{axis}P": 1.5,
+            f"faceOffset{axis}N": 0.5,
+            f"faceOffset{axis}P": 1.5,
         },
     ) as (_, shape, camera, camera_shape, panel):
         _camera(maya_cmds, camera, camera_shape, swapped)
         sample = _point((-0.75, 0.18, 0), swapped)
         plain = _capture_view(panel, tmp_path / "downward_fin_off.png")
         assert _brightness_near_world(panel, plain, sample) < 180
-        maya_cmds.setAttr(f"{shape}.shapeFin", True)
+        maya_cmds.setAttr(f"{shape}.fin", True)
         shown = _capture_view(panel, tmp_path / "downward_fin_on.png")
         assert _brightness_near_world(panel, shown, sample) > 600
 
@@ -251,7 +251,7 @@ def test_capsule_minus_face_scale_leaves_the_plus_cap_unchanged(
     _require_viewport(maya_cmds)
     axis = "2" if swapped else "1"
     lateral = "1" if swapped else "2"
-    with _drawing_view(maya_cmds, "Capsule", shapeAxisSwap=swapped) as (
+    with _drawing_view(maya_cmds, "Capsule", axisSwap=swapped) as (
         _,
         shape,
         camera,
@@ -262,7 +262,7 @@ def test_capsule_minus_face_scale_leaves_the_plus_cap_unchanged(
         maya_cmds.setAttr(f"{camera_shape}.orthographicWidth", 3.5)
         before = _capture_view(panel, tmp_path / "capsule_equal_caps.png")
         for component in (lateral, "3"):
-            maya_cmds.setAttr(f"{shape}.shapeFaceScale{axis}N{component}", 2)
+            maya_cmds.setAttr(f"{shape}.faceScale{axis}N{component}", 2)
         after = _capture_view(panel, tmp_path / "capsule_larger_minus_cap.png")
         for angle in (math.pi / 8, math.pi / 4, 3 * math.pi / 8):
             plus = _point(
@@ -287,15 +287,15 @@ def test_wide_three_axis_standard_fin_keeps_its_center_height_and_parallel_top(
     with _drawing_view(
         maya_cmds,
         preset,
-        shapeWide=True,
-        shapeWideWidth=0.2,
-        shapeAxisSwap=swapped,
-        shapeFinHeight=1.2,
-        **{f"shapeFaceScale{axis}P{lateral}": 2},
+        wide=True,
+        wideWidth=0.2,
+        axisSwap=swapped,
+        finHeight=1.2,
+        **{f"faceScale{axis}P{lateral}": 2},
     ) as (_, shape, camera, camera_shape, panel):
         _camera(maya_cmds, camera, camera_shape, swapped)
         before = _capture_view(panel, tmp_path / "wide_cross_without_fin.png")
-        maya_cmds.setAttr(f"{shape}.shapeFin", True)
+        maya_cmds.setAttr(f"{shape}.fin", True)
         after = _capture_view(panel, tmp_path / "wide_cross_parallel_fin.png")
         for along in (-0.3, 0.3):
             sample = _point((along, 1.2, 0), swapped)
@@ -314,7 +314,7 @@ def test_fin_height_and_width_control_the_visible_geometry_independently(
 ):
     _require_viewport(maya_cmds)
     with _drawing_view(
-        maya_cmds, "Cube", shapeFinHeight=0.4, shapeFinWidthScale=0.7
+        maya_cmds, "Cube", finHeight=0.4, finWidthScale=0.7
     ) as (_, shape, camera, camera_shape, panel):
         assert not maya_cmds.attributeQuery(
             "shapeFinSize", node=shape, exists=True
@@ -324,20 +324,20 @@ def test_fin_height_and_width_control_the_visible_geometry_independently(
         maya_cmds.setAttr(f"{camera}.rotate", 0, 0, 0)
         maya_cmds.setAttr(f"{camera_shape}.orthographicWidth", 2.5)
         body = _capture_view(panel, tmp_path / "fin_controls_body.png")
-        maya_cmds.setAttr(f"{shape}.shapeFin", True)
+        maya_cmds.setAttr(f"{shape}.fin", True)
         initial = _capture_view(panel, tmp_path / "fin_controls_initial.png")
         for point in ((0.1, 0.9, 0), (-0.35, 0.7, 0)):
             assert _brightness_near_world(panel, initial, point) > 600
-        maya_cmds.setAttr(f"{shape}.shapeFinHeight", 0.8)
+        maya_cmds.setAttr(f"{shape}.finHeight", 0.8)
         taller = _capture_view(panel, tmp_path / "fin_controls_taller.png")
         for point in ((0.1, 1.3, 0), (-0.35, 0.7, 0)):
             assert _brightness_near_world(panel, taller, point) > 600
         assert _brightness_near_world(panel, taller, (0.1, 0.9, 0)) < 120
-        maya_cmds.setAttr(f"{shape}.shapeFinWidthScale", 1.4)
+        maya_cmds.setAttr(f"{shape}.finWidthScale", 1.4)
         wider = _capture_view(panel, tmp_path / "fin_controls_wider.png")
         for point in ((0.55, 1.3, 0), (0.7, 0.9, 0)):
             assert _brightness_near_world(panel, wider, point) > 600
-        maya_cmds.setAttr(f"{shape}.shapeFinHeight", 0)
+        maya_cmds.setAttr(f"{shape}.finHeight", 0)
         assert _capture_view(panel, tmp_path / "fin_controls_zero.png") == body
 
 
@@ -361,7 +361,7 @@ def test_default_shape_bounds_frame_the_visible_position_and_offset_line(
             camera, query=True, translation=True, worldSpace=True
         )[0] == pytest.approx(3, abs=1e-6)
         _capture_view(panel, tmp_path / "default_shape_focus.png")
-        maya_cmds.setAttr(f"{shape}.shapeOffsetLine", True)
+        maya_cmds.setAttr(f"{shape}.offsetLine", True)
         maya_cmds.viewFit(camera_shape, animate=False, noChildren=True)
         assert maya_cmds.xform(
             camera, query=True, translation=True, worldSpace=True

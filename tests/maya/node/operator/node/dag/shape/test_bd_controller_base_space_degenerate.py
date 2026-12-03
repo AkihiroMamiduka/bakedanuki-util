@@ -23,10 +23,10 @@ def test_tiny_and_zero_spans_preserve_part_dimensions_and_offset(
         maya_cmds,
         "tinySpace",
         "Line",
-        shapePart=True,
-        shapePartShape=6,
-        shapePartOffset=1.0,
-        shapeFill=filled,
+        part=True,
+        partShape=6,
+        partOffset=1.0,
+        fill=filled,
     )
     limits = [(-0.5, 0.5)] * 3
     limits[axis] = (-span / 2, span / 2)
@@ -55,14 +55,14 @@ def test_collapsed_base_keeps_every_part_at_the_mapped_pivot(
         maya_cmds,
         "collapsedSpace",
         "Line",
-        shapePart=True,
-        shapePartShape=part,
-        shapePartOffset=1.0,
-        shapePartSize=1.7,
-        shapePartLengthScale=1.3,
-        shapePartWidthScale=1.5,
-        shapePartHeightScale=0.8,
-        shapeFill=filled,
+        part=True,
+        partShape=part,
+        partOffset=1.0,
+        partSize=1.7,
+        partLengthScale=1.3,
+        partWidthScale=1.5,
+        partHeightScale=0.8,
+        fill=filled,
     )
     original = _bounds(maya_om, shape)
     _set_base_space(maya_cmds, shape, ((2, 2), (3, 3), (4, 4)))
@@ -88,10 +88,10 @@ def test_fin_height_survives_a_collapsed_height_axis(
         maya_cmds,
         "collapsedFin",
         preset,
-        shapeFin=True,
-        shapeFinHeight=0.7,
-        shapeFinType=fin_type,
-        shapeFill=filled,
+        fin=True,
+        finHeight=0.7,
+        finType=fin_type,
+        fill=filled,
     )
     limits = [(1, 3), (-2, 4), (4, 7)]
     height_axis = 0 if preset == "LineSwapped" else 1
@@ -109,8 +109,8 @@ def test_reversed_base_coordinates_keep_color_effective_width_positive(
     _load_bd_util_nodes(maya_cmds)
     shape = _controller(maya_cmds, "reversedSpace", preset)
     _set_base_space(maya_cmds, shape, ((3, 1), (4, -2), (7, 4)))
-    maya_cmds.setAttr(f"{shape}.shapeFin", True)
-    maya_cmds.setAttr(f"{shape}.shapeFinHeight", 0.7)
+    maya_cmds.setAttr(f"{shape}.fin", True)
+    maya_cmds.setAttr(f"{shape}.finHeight", 0.7)
     box = _bounds(maya_om, shape)
     expected = (
         (1, -2, 4, 3, 4.7, 7)
@@ -118,8 +118,8 @@ def test_reversed_base_coordinates_keep_color_effective_width_positive(
         else (1, -2.7, 4, 3, 4, 7)
     )
     assert box == pytest.approx(expected, abs=1e-9)
-    assert maya_cmds.getAttr(f"{shape}.shapeFaceOffset1N") == -3
-    assert maya_cmds.getAttr(f"{shape}.shapeFaceOffset1P") == 1
+    assert maya_cmds.getAttr(f"{shape}.faceOffset1N") == -3
+    assert maya_cmds.getAttr(f"{shape}.faceOffset1P") == 1
 
 
 @pytest.mark.parametrize(
@@ -134,11 +134,11 @@ def test_fully_collapsed_arc_parts_keep_finite_nonzero_local_dimensions(
         maya_cmds,
         "collapsedArc",
         preset,
-        shapePart=True,
-        shapePartType=1,
-        shapePartShape=part,
-        shapePartOffset=1.0,
-        shapeFill=True,
+        part=True,
+        partType=1,
+        partShape=part,
+        partOffset=1.0,
+        fill=True,
     )
     _set_base_space(maya_cmds, shape, ((0, 0), (0, 0), (0, 0)))
     box = _bounds(maya_om, shape)

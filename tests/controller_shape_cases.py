@@ -115,11 +115,11 @@ def preset_options(preset):
     base = {"Arc": "ArcRadial", "CrossArc": "CrossArcRadial"}.get(base, base)
     return {
         "shape": SHAPE_NAMES.index(base),
-        "shapeAxisSwap": swapped,
-        "shapeWide": wide,
-        "shapeTemplateLine": template,
-        "shapeTemplateLineRate": 0.7,
-        "shapeTemplateFill": template,
+        "axisSwap": swapped,
+        "wide": wide,
+        "templateLine": template,
+        "templateLineRate": 0.7,
+        "templateFill": template,
     }
 
 

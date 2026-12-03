@@ -17,18 +17,18 @@ struct BaseSpaceAttributes {
 
     MStatus create() {
         MStatus status;
-        firstAxis = createSignedAxisAttribute("shape1stAxis", "s1a", 0, status);
+        firstAxis = createSignedAxisAttribute("axis1", "a1", 0, status);
         if (!status) return status;
-        secondAxis = createSignedAxisAttribute("shape2ndAxis", "s2a", 2, status);
+        secondAxis = createSignedAxisAttribute("axis2", "a2", 2, status);
         if (!status) return status;
 
         const char* names[3][2] = {
-            {"shapeFaceOffset1N", "shapeFaceOffset1P"},
-            {"shapeFaceOffset2N", "shapeFaceOffset2P"},
-            {"shapeFaceOffset3N", "shapeFaceOffset3P"},
+            {"faceOffset1N", "faceOffset1P"},
+            {"faceOffset2N", "faceOffset2P"},
+            {"faceOffset3N", "faceOffset3P"},
         };
         const char* shortNames[3][2] = {
-            {"sfo1n", "sfo1p"}, {"sfo2n", "sfo2p"}, {"sfo3n", "sfo3p"},
+            {"fo1n", "fo1p"}, {"fo2n", "fo2p"}, {"fo3n", "fo3p"},
         };
         MFnUnitAttribute unit;
         for (unsigned int axis = 0; axis < 3; ++axis) {

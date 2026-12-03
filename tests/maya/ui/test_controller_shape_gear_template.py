@@ -190,7 +190,7 @@ def test_gear_template_literal_rates_and_invert_keep_the_inner_circle_rule(
         all_points = normal + template
         for rate in (0, 0.7, 0.9, 1):
             for invert in (False, True):
-                maya_cmds.setAttr(f"{shape}.shapeTemplateLineInvert", invert)
+                maya_cmds.setAttr(f"{shape}.templateLineInvert", invert)
                 if rate == 0:
                     kept, templated = all_points, []
                 elif rate == 1:
@@ -216,9 +216,13 @@ def test_wide_gear_template_uses_the_original_pitch_on_remaining_boundaries(
     maya_cmds, new_scene, tmp_path, width
 ):
     _require_viewport(maya_cmds)
-    with _drawing_view(
-        maya_cmds, "Gear", shapeWide=True, shapeWideWidth=width
-    ) as (_, shape, camera, camera_shape, panel):
+    with _drawing_view(maya_cmds, "Gear", wide=True, wideWidth=width) as (
+        _,
+        shape,
+        camera,
+        camera_shape,
+        panel,
+    ):
         _face_gear(maya_cmds, camera)
         if width == 0.05:
             maya_cmds.setAttr(f"{camera_shape}.orthographicWidth", 1.2)
@@ -264,9 +268,9 @@ def test_gear_template_pitch_follows_axis_swap_and_selected_axes(
     with _drawing_view(
         maya_cmds,
         "Gear",
-        shapeAxisSwap=swapped,
-        shape1stAxis=first_axis,
-        shape2ndAxis=second_axis,
+        axisSwap=swapped,
+        axis1=first_axis,
+        axis2=second_axis,
     ) as (_, shape, camera, _, panel):
         point = _face_gear(maya_cmds, camera, first_axis, second_axis, swapped)
         normal = [point(_rotate_gear(_TIP, tooth)) for tooth in range(8)]
@@ -293,11 +297,11 @@ def test_gear_template_lines_and_fill_keep_their_independent_selection(
     with _drawing_view(
         maya_cmds,
         "Gear",
-        shapeFill=filled,
-        shapeFillTransparency=0,
-        shapeTemplateFill=template_fill,
-        shapeTemplateLine=True,
-        shapeTemplateLineRate=0.7,
+        fill=filled,
+        fillTransparency=0,
+        templateFill=template_fill,
+        templateLine=True,
+        templateLineRate=0.7,
     ) as (_, _, camera, _, panel):
         _face_gear(maya_cmds, camera)
         pixels = _capture_view(panel, tmp_path / "gear_fill_and_lines.png")
@@ -325,12 +329,12 @@ def test_gear_template_fill_and_normal_lines_remain_occluded_by_front_geometry(
     with _drawing_view(
         maya_cmds,
         "Gear",
-        shapeFill=True,
-        shapeFillTransparency=0,
-        shapeTemplateFill=True,
-        shapeTemplateLine=True,
-        shapeTemplateLineRate=0.7,
-        shapeDrawOnTop=False,
+        fill=True,
+        fillTransparency=0,
+        templateFill=True,
+        templateLine=True,
+        templateLineRate=0.7,
+        drawOnTop=False,
     ) as (_, shape, camera, _, panel):
         _face_gear(maya_cmds, camera)
         visible = _capture_view(panel, tmp_path / "gear_before_occlusion.png")

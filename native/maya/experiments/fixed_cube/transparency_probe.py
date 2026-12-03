@@ -105,7 +105,7 @@ def make_probe(wire_probe, base):
                         ("top_front", 6, True),
                     ):
                         c.setAttr(parent + ".translateZ", z)
-                        c.setAttr(self.shapes[0] + ".shapeDrawOnTop", on)
+                        c.setAttr(self.shapes[0] + ".drawOnTop", on)
                         color, bg = self._edge(self._image())
                         colors[label] = color.tolist()
                     assert np.allclose(colors["hidden"], bg, atol=2), colors
@@ -127,7 +127,7 @@ def make_probe(wire_probe, base):
                     ]
                     assert np.all(np.diff(contrast) < -5), (label, row)
             c.setAttr(parent + ".translateZ", 0)
-            c.setAttr(self.shapes[0] + ".shapeDrawOnTop", False)
+            c.setAttr(self.shapes[0] + ".drawOnTop", False)
             c.setAttr(self.plate + ".visibility", False)
 
         def _accessory_alpha(self):
@@ -136,16 +136,16 @@ def make_probe(wire_probe, base):
             rows = self.report["accessories"] = {}
             c.setAttr(self.width, 4)
             c.setAttr(shape + ".shapeTranslateX", 0.8)
-            c.setAttr(shape + ".shapeWideWidth", 0.12)
+            c.setAttr(shape + ".wideWidth", 0.12)
             c.setAttr(shape + ".shapeRotateX", 17)
             c.setAttr(shape + ".shapeRotateZ", 9)
             try:
                 for name in (
-                    "shapeGuideLine",
-                    "shapeFin",
-                    "shapePart",
-                    "shapeWide",
-                    "shapeOffsetLine",
+                    "guideLine",
+                    "fin",
+                    "part",
+                    "wide",
+                    "offsetLine",
                 ):
                     c.setAttr(self.plug, 0)
                     body = self._image().astype(int)
@@ -199,7 +199,7 @@ def make_probe(wire_probe, base):
                         (0.5, 0),
                     ):
                         c.setAttr(self.plug, left)
-                        c.setAttr(shape + ".shapeTransparency", right)
+                        c.setAttr(shape + ".transparency", right)
                         rgb = self._image()
                         key = f"{color}_{left}_{right}"
                         row = rows[key] = [
@@ -335,12 +335,12 @@ def make_probe(wire_probe, base):
                 shape = self.shapes[0]
                 legacy = self.node_type == "bdControllerShape"
                 self.plug = shape + (
-                    ".shapeLineTransparency"
+                    ".lineTransparency"
                     if legacy
-                    else ".shapeTransparency"
+                    else ".transparency"
                 )
                 self.width = shape + (
-                    ".shapeLineWidth" if legacy else ".shapeDrawLineWidth"
+                    ".lineWidth" if legacy else ".drawLineWidth"
                 )
                 assert c.getAttr(self.plug) == 0
                 c.setAttr(shape + ".shapeRotateY", 30)

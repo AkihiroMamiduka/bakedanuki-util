@@ -73,12 +73,12 @@ def _main_options(plus, swapped=False, reverse=False, deformed=False):
     axis = "2" if swapped else "1"
     sign = -1 if reverse else 1
     options = {
-        "shapeAxisSwap": swapped,
-        f"shapeFaceOffset{axis}N": 0,
-        f"shapeFaceOffset{axis}P": plus * sign,
+        "axisSwap": swapped,
+        f"faceOffset{axis}N": 0,
+        f"faceOffset{axis}P": plus * sign,
     }
     if deformed:
-        options[f"shapeFaceScale{axis}P3"] = 1.6
+        options[f"faceScale{axis}P3"] = 1.6
     return options
 
 
@@ -143,15 +143,15 @@ def test_public_default_minus_places_arrow_center_on_the_negative_half_axis(
     maya_cmds, new_scene, tmp_path, preset
 ):
     _require_viewport(maya_cmds)
-    with _drawing_view(maya_cmds, preset, shapeFaceOffset1N=0.5) as (
+    with _drawing_view(maya_cmds, preset, faceOffset1N=0.5) as (
         _,
         shape,
         camera,
         camera_shape,
         panel,
     ):
-        assert maya_cmds.getAttr(f"{shape}.shapeFaceOffset1N") == 0.5
-        assert maya_cmds.getAttr(f"{shape}.shapeFaceOffset1P") == 0.5
+        assert maya_cmds.getAttr(f"{shape}.faceOffset1N") == 0.5
+        assert maya_cmds.getAttr(f"{shape}.faceOffset1P") == 0.5
         maya_cmds.setAttr(f"{camera}.translate", -0.25, 4, 0)
         maya_cmds.setAttr(f"{camera}.rotate", -90, 0, 0)
         maya_cmds.setAttr(f"{camera_shape}.orthographicWidth", 2.3)
@@ -185,17 +185,17 @@ def test_arrow_axial_radii_follow_width_without_using_face_scales(
     radius_plus = radius * 1.5 if arrow else radius
     rear, front = center - radius_minus, center + radius_plus
     options = {
-        "shapeAxisSwap": swapped,
-        f"shapeFaceOffset{axis}N": -center,
-        f"shapeFaceOffset{axis}P": center + 0.1,
-        f"shapeFaceOffset{lateral}N": 0.4,
-        f"shapeFaceOffset{lateral}P": 0.4,
-        "shapeFaceOffset3N": 0.6,
-        "shapeFaceOffset3P": 0.6,
-        f"shapeFaceScale{axis}N{lateral}": sign * 2,
-        f"shapeFaceScale{axis}N3": 0.5,
-        f"shapeFaceScale{axis}P{lateral}": sign * 0.5,
-        f"shapeFaceScale{axis}P3": 2,
+        "axisSwap": swapped,
+        f"faceOffset{axis}N": -center,
+        f"faceOffset{axis}P": center + 0.1,
+        f"faceOffset{lateral}N": 0.4,
+        f"faceOffset{lateral}P": 0.4,
+        "faceOffset3N": 0.6,
+        "faceOffset3P": 0.6,
+        f"faceScale{axis}N{lateral}": sign * 2,
+        f"faceScale{axis}N3": 0.5,
+        f"faceScale{axis}P{lateral}": sign * 0.5,
+        f"faceScale{axis}P3": 2,
     }
     with _drawing_view(maya_cmds, preset, **options) as (
         _,
@@ -243,19 +243,19 @@ def test_sphere_arrow_keeps_the_center_circle_without_a_tangent_circle_or_band(
     with _drawing_view(
         maya_cmds,
         "CircleArrowSpatial",
-        shapeWide=wide,
-        shapeWideWidth=0.12,
-        shapeFill=wide,
-        shapeFillTransparency=0,
-        shapeLineTransparency=1 if wide else 0,
+        wide=wide,
+        wideWidth=0.12,
+        fill=wide,
+        fillTransparency=0,
+        lineTransparency=1 if wide else 0,
         **_main_options(2, swapped),
     ) as (_, shape, camera, camera_shape, panel):
         _profile_camera(maya_cmds, camera, camera_shape, swapped)
         center_circle = _point((0, 0, 0.25), swapped)
         tangent_circle = _point((0.125, 0, 0.25), swapped)
         for template in (False, True):
-            maya_cmds.setAttr(f"{shape}.shapeTemplateLine", template)
-            maya_cmds.setAttr(f"{shape}.shapeTemplateLineRate", 1)
+            maya_cmds.setAttr(f"{shape}.templateLine", template)
+            maya_cmds.setAttr(f"{shape}.templateLineRate", 1)
             image = _capture_view(
                 panel,
                 tmp_path / f"sphere_arrow_without_join_circle_{template}.png",
@@ -295,10 +295,10 @@ def test_default_and_short_arrow_bodies_keep_the_complete_mother_shape(
     with _drawing_view(
         maya_cmds,
         preset,
-        shapeFaceOffset1P=plus,
-        shapeFill=filled,
-        shapeFillTransparency=0,
-        shapeLineTransparency=1 if filled else 0,
+        faceOffset1P=plus,
+        fill=filled,
+        fillTransparency=0,
+        lineTransparency=1 if filled else 0,
     ) as (_, shape, camera, camera_shape, panel):
         assert maya_cmds.getAttr(f"{shape}.shape") == ARROW_ENUMS[preset]
         if preset in PLANAR_ARROWS:
@@ -309,8 +309,8 @@ def test_default_and_short_arrow_bodies_keep_the_complete_mother_shape(
         maya_cmds.setAttr(f"{camera_shape}.orthographicWidth", 1.6)
         arrow = _capture_view(panel, tmp_path / "unextended_arrow.png")
         set_preset(maya_cmds, shape, mother)
-        maya_cmds.setAttr(f"{shape}.shapeFaceOffset1N", 0.5)
-        maya_cmds.setAttr(f"{shape}.shapeFaceOffset1P", 0.5)
+        maya_cmds.setAttr(f"{shape}.faceOffset1N", 0.5)
+        maya_cmds.setAttr(f"{shape}.faceOffset1P", 0.5)
         reference = _capture_view(panel, tmp_path / "mother_shape.png")
         # Sphereの緯度軸による微小なメッシュ差を許容して、線または外殻全体を比べる。
         _assert_same_outline(panel, arrow, reference)
@@ -397,9 +397,9 @@ def test_long_solid_arrows_have_only_an_outward_outer_shell(
     with _drawing_view(
         maya_cmds,
         preset,
-        shapeFill=True,
-        shapeFillTransparency=0,
-        shapeLineTransparency=1,
+        fill=True,
+        fillTransparency=0,
+        lineTransparency=1,
         **_main_options(2, swapped),
     ) as (_, _, camera, camera_shape, panel):
         maya_cmds.setAttr(f"{camera_shape}.orthographic", False)
@@ -464,9 +464,9 @@ def test_new_planar_and_crossed_arrow_faces_are_visible_from_both_sides(
     with _drawing_view(
         maya_cmds,
         preset,
-        shapeFill=True,
-        shapeFillTransparency=0,
-        shapeLineTransparency=1,
+        fill=True,
+        fillTransparency=0,
+        lineTransparency=1,
         **_main_options(2, swapped),
     ) as (_, shape, camera, camera_shape, panel):
         planes = (((0, 1, 0), (0.9, 0, 0.1)),)
@@ -493,7 +493,7 @@ def test_new_planar_and_crossed_arrow_faces_are_visible_from_both_sides(
                 filled = _capture_view(
                     panel, tmp_path / f"arrow_plane_fill_{index}_{sign}.png"
                 )
-                maya_cmds.setAttr(f"{shape}.shapeFill", False)
+                maya_cmds.setAttr(f"{shape}.fill", False)
                 empty = _capture_view(
                     panel, tmp_path / f"arrow_plane_empty_{index}_{sign}.png"
                 )
@@ -505,7 +505,7 @@ def test_new_planar_and_crossed_arrow_faces_are_visible_from_both_sides(
                     sign,
                 )
                 assert _brightness_near_world(panel, empty, point) < 120
-                maya_cmds.setAttr(f"{shape}.shapeFill", True)
+                maya_cmds.setAttr(f"{shape}.fill", True)
 
 
 @pytest.mark.parametrize(
@@ -519,18 +519,18 @@ def test_diamond_arrow_axial_keeps_body_guides_and_fin_without_part_tip_extensio
     with _drawing_view(
         maya_cmds,
         "DiamondArrowAxial",
-        shapeWide=wide,
-        shapeWideWidth=0.08,
-        shapeTemplateLine=template,
-        shapeTemplateLineRate=1,
-        shapeGuideLineTemplate=template,
-        shapePart=True,
-        shapePartShape=0,
-        shapePartSize=2,
-        shapePartWidthScale=1.5,
-        shapePartOffset=0.45,
-        shapePartPrimarySize=1,
-        shapePartOtherSize=1,
+        wide=wide,
+        wideWidth=0.08,
+        templateLine=template,
+        templateLineRate=1,
+        guideLineTemplate=template,
+        part=True,
+        partShape=0,
+        partSize=2,
+        partWidthScale=1.5,
+        partOffset=0.45,
+        partPrimarySize=1,
+        partOtherSize=1,
         **_main_options(2, swapped, deformed=deformed),
     ) as (_, shape, camera, camera_shape, panel):
         _aim_at_origin(maya_cmds, camera, _point((3, 4, 4), swapped))
@@ -539,7 +539,7 @@ def test_diamond_arrow_axial_keeps_body_guides_and_fin_without_part_tip_extensio
         before = _capture_view(
             panel, tmp_path / "diamond_axial_without_guides.png"
         )
-        maya_cmds.setAttr(f"{shape}.shapeGuideLine", True)
+        maya_cmds.setAttr(f"{shape}.guideLine", True)
         after = _capture_view(
             panel, tmp_path / "diamond_axial_with_guides.png"
         )
@@ -564,13 +564,13 @@ def test_diamond_arrow_axial_keeps_body_guides_and_fin_without_part_tip_extensio
         )
         assert _pick_world(maya_cmds, panel, visible[0]) == (not template)
         maya_cmds.select(clear=True)
-        maya_cmds.setAttr(f"{shape}.shapeFin", True)
-        maya_cmds.setAttr(f"{shape}.shapeFinHeight", 0.3)
+        maya_cmds.setAttr(f"{shape}.fin", True)
+        maya_cmds.setAttr(f"{shape}.finHeight", 0.3)
         with_fin = _capture_view(
             panel, tmp_path / "diamond_axial_with_fin.png"
         )
         assert with_fin != after
-        maya_cmds.setAttr(f"{shape}.shapeFin", False)
+        maya_cmds.setAttr(f"{shape}.fin", False)
         assert (
             _capture_view(panel, tmp_path / "diamond_axial_fin_removed.png")
             == after
@@ -586,20 +586,20 @@ def test_arrow_parts_keep_the_four_sides_and_rear_fixed_while_the_front_follows(
     with _drawing_view(
         maya_cmds,
         preset,
-        shapeFill=True,
-        shapeFillTransparency=0,
-        shapeLineTransparency=1,
-        shapePartShape=6,
-        shapePartType=1,
-        shapePartSize=2,
-        shapePartOffset=0.45,
-        shapePartPrimarySize=1,
-        shapePartOtherSize=1,
+        fill=True,
+        fillTransparency=0,
+        lineTransparency=1,
+        partShape=6,
+        partType=1,
+        partSize=2,
+        partOffset=0.45,
+        partPrimarySize=1,
+        partOtherSize=1,
         **_main_options(0.5, swapped),
     ) as (_, shape, camera, camera_shape, panel):
         axis = "2" if swapped else "1"
         for plus in (0.5, 2):
-            maya_cmds.setAttr(f"{shape}.shapeFaceOffset{axis}P", plus)
+            maya_cmds.setAttr(f"{shape}.faceOffset{axis}P", plus)
             arrow = preset in ("ArrowPlanar", "ArrowSpatial")
             axial = preset == "DiamondArrowAxial"
             front = plus if axial else max(plus, 0.75 if arrow else 0.5)
@@ -629,11 +629,11 @@ def test_arrow_parts_keep_the_four_sides_and_rear_fixed_while_the_front_follows(
                     center,
                     _point(along, swapped),
                 )
-                maya_cmds.setAttr(f"{shape}.shapePart", False)
+                maya_cmds.setAttr(f"{shape}.part", False)
                 before = _capture_view(
                     panel, tmp_path / f"part_absent_{plus}_{index}.png"
                 )
-                maya_cmds.setAttr(f"{shape}.shapePart", True)
+                maya_cmds.setAttr(f"{shape}.part", True)
                 after = _capture_view(
                     panel, tmp_path / f"part_present_{plus}_{index}.png"
                 )
@@ -658,26 +658,26 @@ def test_arrow_guides_use_the_body_center_with_wide_cage_template_and_fin(
     with _drawing_view(
         maya_cmds,
         preset,
-        shapeWide=wide,
-        shapeWideWidth=0.08,
-        shapeTemplateLine=template,
-        shapeTemplateLineRate=1,
-        shapeGuideLineTemplate=template,
-        shapePart=True,
-        shapePartShape=0,
-        shapePartSize=2,
-        shapePartWidthScale=1.5,
-        shapePartOffset=0.45,
-        shapePartPrimarySize=1,
-        shapePartOtherSize=1,
-        shapePartType=1,
-        shapeDrawOnTop=True,
+        wide=wide,
+        wideWidth=0.08,
+        templateLine=template,
+        templateLineRate=1,
+        guideLineTemplate=template,
+        part=True,
+        partShape=0,
+        partSize=2,
+        partWidthScale=1.5,
+        partOffset=0.45,
+        partPrimarySize=1,
+        partOtherSize=1,
+        partType=1,
+        drawOnTop=True,
         **_main_options(2, swapped, deformed=deformed),
     ) as (_, shape, camera, camera_shape, panel):
         _aim_at_origin(maya_cmds, camera, _point((3, 4, 4), swapped))
         maya_cmds.setAttr(f"{camera_shape}.orthographicWidth", 5.8)
         before = _capture_view(panel, tmp_path / "arrow_without_guides.png")
-        maya_cmds.setAttr(f"{shape}.shapeGuideLine", True)
+        maya_cmds.setAttr(f"{shape}.guideLine", True)
         after = _capture_view(panel, tmp_path / "arrow_with_guides.png")
         for sign in (-1, 1):
             candidates = tuple(
@@ -733,11 +733,11 @@ def test_arrow_guides_use_the_body_center_with_wide_cage_template_and_fin(
         sample = _point((2.2, 0, 0), swapped)
         assert _pick_world(maya_cmds, panel, sample) == (not template)
         maya_cmds.select(clear=True)
-        maya_cmds.setAttr(f"{shape}.shapeFin", True)
-        maya_cmds.setAttr(f"{shape}.shapeFinHeight", 0.3)
+        maya_cmds.setAttr(f"{shape}.fin", True)
+        maya_cmds.setAttr(f"{shape}.finHeight", 0.3)
         with_fin = _capture_view(panel, tmp_path / "arrow_with_fin.png")
         assert with_fin != after
-        maya_cmds.setAttr(f"{shape}.shapeFin", False)
+        maya_cmds.setAttr(f"{shape}.fin", False)
         assert (
             _capture_view(panel, tmp_path / "arrow_fin_removed.png") == after
         )
@@ -751,24 +751,24 @@ def test_anisotropic_arrow_spatial_wide_planes_join_the_front_cube_without_a_gap
     lateral = "1" if swapped else "2"
     options = {
         **_main_options(2, swapped),
-        f"shapeFaceOffset{lateral}N": 1,
-        f"shapeFaceOffset{lateral}P": 1,
-        "shapeFaceOffset3N": 0.5,
-        "shapeFaceOffset3P": 0.5,
+        f"faceOffset{lateral}N": 1,
+        f"faceOffset{lateral}P": 1,
+        "faceOffset3N": 0.5,
+        "faceOffset3P": 0.5,
     }
     with _drawing_view(
         maya_cmds,
         "ArrowSpatial",
-        shapeWide=True,
-        shapeWideWidth=0.2,
-        shapeFill=True,
-        shapeFillTransparency=0,
-        shapeLineTransparency=1,
-        shapePart=False,
-        shapePartShape=6,
-        shapePartType=0,
-        shapePartSize=1,
-        shapePartOffset=0,
+        wide=True,
+        wideWidth=0.2,
+        fill=True,
+        fillTransparency=0,
+        lineTransparency=1,
+        part=False,
+        partShape=6,
+        partType=0,
+        partSize=1,
+        partOffset=0,
         **options,
     ) as (_, shape, camera, camera_shape, panel):
         maya_cmds.setAttr(
@@ -779,7 +779,7 @@ def test_anisotropic_arrow_spatial_wide_planes_join_the_front_cube_without_a_gap
         before = _capture_view(
             panel, tmp_path / "anisotropic_front_without_cube.png"
         )
-        maya_cmds.setAttr(f"{shape}.shapePart", True)
+        maya_cmds.setAttr(f"{shape}.part", True)
         after = _capture_view(
             panel, tmp_path / "anisotropic_front_with_cube.png"
         )
@@ -816,7 +816,7 @@ def test_anisotropic_arrow_spatial_wide_planes_join_the_front_cube_without_a_gap
         wider_with_part = _capture_view(
             panel, tmp_path / "anisotropic_xz_with_cube.png"
         )
-        maya_cmds.setAttr(f"{shape}.shapePart", False)
+        maya_cmds.setAttr(f"{shape}.part", False)
         wider_body = _capture_view(
             panel, tmp_path / "anisotropic_xz_without_cube.png"
         )

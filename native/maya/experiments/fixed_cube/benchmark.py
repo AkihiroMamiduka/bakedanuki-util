@@ -230,11 +230,11 @@ class CubeBenchmark:
                 ].split(":")
                 c.setAttr(shape + ".shape", names.index("Cube"))
                 for attr, value in (
-                    ("shapeRootSize", 1),
-                    ("shapeFill", False),
-                    ("shapeDrawOnTop", False),
-                    ("shapeLineWidth", 1),
-                    ("shapeLineTransparency", 0),
+                    ("rootSize", 1),
+                    ("fill", False),
+                    ("drawOnTop", False),
+                    ("lineWidth", 1),
+                    ("lineTransparency", 0),
                 ):
                     c.setAttr(shape + "." + attr, value)
         c.setAttr(shape + ".overrideEnabled", True)

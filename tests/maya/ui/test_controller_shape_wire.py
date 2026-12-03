@@ -35,10 +35,10 @@ def test_wire_child_and_parent_motion_restore(
         maya_cmds,
         preset,
         fixed_viewport=True,
-        shapeFill=False,
-        shapeDrawOnTop=False,
-        shapeLineWidth=1.0,
-        shapeLineTransparency=0.0,
+        fill=False,
+        drawOnTop=False,
+        lineWidth=1.0,
+        lineTransparency=0.0,
     ) as (transform, _, camera, _, panel):
         parent = maya_cmds.group(transform, name="wireShapeParent")
         _aim_at_origin(maya_cmds, camera, (3, 2, 4))
@@ -96,10 +96,10 @@ def test_wire_selection_color_restores(maya_cmds, new_scene, tmp_path, preset):
         maya_cmds,
         preset,
         fixed_viewport=True,
-        shapeFill=False,
-        shapeDrawOnTop=False,
-        shapeLineWidth=1.0,
-        shapeLineTransparency=0.0,
+        fill=False,
+        drawOnTop=False,
+        lineWidth=1.0,
+        lineTransparency=0.0,
     ) as (transform, shape, camera, _, panel):
         _aim_at_origin(maya_cmds, camera, (3, 2, 4))
         maya_cmds.select(clear=True)
@@ -174,10 +174,10 @@ def test_wire_connected_animation_matrix_updates_during_playback(
             maya_cmds,
             preset,
             fixed_viewport=True,
-            shapeFill=False,
-            shapeDrawOnTop=False,
-            shapeLineWidth=1.0,
-            shapeLineTransparency=0.0,
+            fill=False,
+            drawOnTop=False,
+            lineWidth=1.0,
+            lineTransparency=0.0,
         ) as (_, shape, camera, _, panel):
             _aim_at_origin(maya_cmds, camera, (3, 2, 4))
             maya_cmds.select(clear=True)
@@ -188,7 +188,7 @@ def test_wire_connected_animation_matrix_updates_during_playback(
             driver = maya_cmds.createNode("composeMatrix")
             maya_cmds.connectAttr(
                 f"{driver}.outputMatrix",
-                f"{shape}.shapeTransformMatrix",
+                f"{shape}.transformMatrix",
             )
             for frame, value in (
                 (1, -0.15),
@@ -332,10 +332,10 @@ def test_wire_plugin_filter_is_independent_between_visible_views(
         maya_cmds,
         preset,
         fixed_viewport=True,
-        shapeFill=False,
-        shapeDrawOnTop=False,
-        shapeLineWidth=1.0,
-        shapeLineTransparency=0.0,
+        fill=False,
+        drawOnTop=False,
+        lineWidth=1.0,
+        lineTransparency=0.0,
     ) as (_, _, camera, _, panel):
         maya_cmds.modelEditor(panel, edit=True, selectionHiliteDisplay=True)
         second_window = maya_cmds.window(widthHeight=(480, 480))
@@ -498,10 +498,10 @@ def test_wire_shape_switch_restores(maya_cmds, new_scene, tmp_path):
             maya_cmds,
             preset,
             fixed_viewport=True,
-            shapeFill=False,
-            shapeDrawOnTop=False,
-            shapeLineWidth=1.0,
-            shapeLineTransparency=0.0,
+            fill=False,
+            drawOnTop=False,
+            lineWidth=1.0,
+            lineTransparency=0.0,
         ) as (transform, _, camera, _, panel):
             _aim_at_origin(maya_cmds, camera, (3, 2, 4))
             maya_cmds.select(clear=True)
@@ -528,10 +528,10 @@ def test_wire_shape_switch_restores(maya_cmds, new_scene, tmp_path):
         maya_cmds,
         "Line",
         fixed_viewport=True,
-        shapeFill=False,
-        shapeDrawOnTop=False,
-        shapeLineWidth=1.0,
-        shapeLineTransparency=0.0,
+        fill=False,
+        drawOnTop=False,
+        lineWidth=1.0,
+        lineTransparency=0.0,
     ) as (_, shape, camera, _, panel):
         _aim_at_origin(maya_cmds, camera, (3, 2, 4))
         maya_cmds.select(clear=True)
@@ -564,11 +564,11 @@ def test_wire_shape_switch_restores(maya_cmds, new_scene, tmp_path):
 @pytest.mark.parametrize(
     "attribute,value",
     (
-        ("shapeFill", True),
-        ("shapeLineWidth", 4.0),
-        ("shapeLineTransparency", 0.5),
-        ("shapeDrawOnTop", True),
-        ("shapeTemplateLine", True),
+        ("fill", True),
+        ("lineWidth", 4.0),
+        ("lineTransparency", 0.5),
+        ("drawOnTop", True),
+        ("templateLine", True),
     ),
 )
 def test_wire_fallback_roundtrip_restores(
@@ -581,14 +581,14 @@ def test_wire_fallback_roundtrip_restores(
         maya_cmds,
         "Cube",
         fixed_viewport=True,
-        shapeFill=False,
-        shapeDrawOnTop=False,
-        shapeLineWidth=1.0,
-        shapeLineTransparency=0.0,
+        fill=False,
+        drawOnTop=False,
+        lineWidth=1.0,
+        lineTransparency=0.0,
     ) as (_, shape, camera, _, panel):
         maya_cmds.modelEditor(panel, edit=True, selectionHiliteDisplay=True)
-        if attribute == "shapeTemplateLine":
-            maya_cmds.setAttr(f"{shape}.shapeTemplateLineRate", 1.0)
+        if attribute == "templateLine":
+            maya_cmds.setAttr(f"{shape}.templateLineRate", 1.0)
         target = f"{shape}.{attribute}"
         original = maya_cmds.getAttr(target)
 
@@ -606,7 +606,7 @@ def test_wire_fallback_roundtrip_restores(
             lambda: maya_cmds.setAttr(f"{camera}.translateX", 0),
         )
         _assert_visible(initial)
-        if attribute == "shapeDrawOnTop":
+        if attribute == "drawOnTop":
 
             def add_occluder():
                 plane = maya_cmds.polyPlane(

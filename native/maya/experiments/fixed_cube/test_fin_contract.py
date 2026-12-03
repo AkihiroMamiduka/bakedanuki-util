@@ -15,9 +15,9 @@ NODE_TYPES = (
     ("bdShpL_DeformableCubeWithFin", 0x00142725, "subscene"),
 )
 FIN_ATTRIBUTES = (
-    ("shapeFinType", "sfnt", "enum", 0),
-    ("shapeFinHeight", "sfnh", "doubleLinear", 0.5),
-    ("shapeFinWidthScale", "sfnws", "double", 1.0),
+    ("finType", "fnt", "enum", 0),
+    ("finHeight", "fnh", "doubleLinear", 0.5),
+    ("finWidthScale", "fnws", "double", 1.0),
 )
 
 
@@ -29,9 +29,9 @@ def assert_bounds(shape, expected):
 
 
 def check_attributes(shape, editable, deformable):
-    for reserved in ("shapeFin", "shapeFinTemplate"):
+    for reserved in ("fin", "finTemplate"):
         assert not cmds.attributeQuery(reserved, node=shape, exists=True)
-    assert cmds.attributeQuery("shapeDeformMatrix", node=shape, exists=True) == deformable
+    assert cmds.attributeQuery("deformMatrix", node=shape, exists=True) == deformable
     for name, short_name, attr_type, default in FIN_ATTRIBUTES:
         assert cmds.attributeQuery(name, node=shape, exists=True) == editable
         if not editable:
@@ -45,7 +45,7 @@ def check_attributes(shape, editable, deformable):
         assert not cmds.attributeQuery(name, node=shape, connectable=True)
         assert cmds.attributeQuery(name, node=shape, storable=True)
     if editable:
-        assert cmds.attributeQuery("shapeFinType", node=shape, listEnum=True) == ["Standard:Tapered"]
+        assert cmds.attributeQuery("finType", node=shape, listEnum=True) == ["Standard:Tapered"]
 
 
 def check_dummy_bools(shape, count):
@@ -73,20 +73,20 @@ def check_shape(node_type, type_id, renderer, editable, dummy_bools):
     assert_bounds(shape, default_bounds)
 
     if editable:
-        cmds.setAttr(f"{shape}.sfnt", 1)
-        cmds.setAttr(f"{shape}.sfnh", 1.25)
-        cmds.setAttr(f"{shape}.sfnws", -2.0)
+        cmds.setAttr(f"{shape}.fnt", 1)
+        cmds.setAttr(f"{shape}.fnh", 1.25)
+        cmds.setAttr(f"{shape}.fnws", -2.0)
         assert_bounds(shape, (-1.0, -0.5, -0.5, 1.0, 1.75, 0.5))
-        cmds.setAttr(f"{shape}.sfnh", 0.0)
+        cmds.setAttr(f"{shape}.fnh", 0.0)
         assert_bounds(shape, (-0.5, -0.5, -0.5, 0.5, 0.5, 0.5))
-        cmds.setAttr(f"{shape}.sfnt", 0)
-        cmds.setAttr(f"{shape}.sfnh", 0.5)
-        cmds.setAttr(f"{shape}.sfnws", 1.0)
+        cmds.setAttr(f"{shape}.fnt", 0)
+        cmds.setAttr(f"{shape}.fnh", 0.5)
+        cmds.setAttr(f"{shape}.fnws", 1.0)
         assert_bounds(shape, default_bounds)
 
-    cmds.setAttr(f"{shape}.s1a", 4)
-    cmds.setAttr(f"{shape}.s2a", 1)
-    cmds.setAttr(f"{shape}.sfo1p", 1.25)
+    cmds.setAttr(f"{shape}.a1", 4)
+    cmds.setAttr(f"{shape}.a2", 1)
+    cmds.setAttr(f"{shape}.fo1p", 1.25)
     assert_bounds(shape, (-1.0, -0.5, -0.5, 0.5, 0.5, 1.25))
     if deformable:
         matrix = om.MMatrix((
@@ -95,7 +95,7 @@ def check_shape(node_type, type_id, renderer, editable, dummy_bools):
             (0.25, -0.5, 0.75, 0.0),
             (4.0, -5.0, 6.0, 1.0),
         ))
-        cmds.setAttr(f"{shape}.shapeDeformMatrix", *list(matrix), type="matrix")
+        cmds.setAttr(f"{shape}.deformMatrix", *list(matrix), type="matrix")
         body = list(product((-0.5, 0.5), (-0.5, 0.5), (-0.5, 1.25)))
         fin = list(product((-1.0, -0.5), (0.0,), (-0.5, 1.25)))
         transformed = [om.MPoint(*point) * matrix for point in body + fin]

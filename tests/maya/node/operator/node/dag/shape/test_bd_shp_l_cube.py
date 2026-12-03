@@ -25,34 +25,34 @@ AXIS_VECTORS = (
     (0, 0, -1),
 )
 ATTRIBUTE_SPECS = (
-    ("shape1stAxis", "s1a", "enum", 0),
-    ("shape2ndAxis", "s2a", "enum", 2),
+    ("axis1", "a1", "enum", 0),
+    ("axis2", "a2", "enum", 2),
     *(
         (
-            f"shapeFaceOffset{axis}{side}",
-            f"sfo{axis}{side.lower()}",
+            f"faceOffset{axis}{side}",
+            f"fo{axis}{side.lower()}",
             "doubleLinear",
             0.5,
         )
         for axis in AXES
         for side in ("N", "P")
     ),
-    ("shapeGuideLine", "sgl", "bool", False),
-    ("shapeOffsetLine", "sol", "bool", False),
-    ("shapeFin", "sfn", "bool", False),
-    ("shapeFinType", "sfnt", "enum", 0),
-    ("shapeFinHeight", "sfnh", "doubleLinear", 0.5),
-    ("shapeFinWidthScale", "sfnws", "double", 1.0),
+    ("guideLine", "gl", "bool", False),
+    ("offsetLine", "ol", "bool", False),
+    ("fin", "fn", "bool", False),
+    ("finType", "fnt", "enum", 0),
+    ("finHeight", "fnh", "doubleLinear", 0.5),
+    ("finWidthScale", "fnws", "double", 1.0),
 )
 ASYMMETRIC_LIMITS = ((1.0, 3.0), (-2.0, 4.0), (5.0, 7.0))
 DEFAULT_LIMITS = ((-0.5, 0.5),) * 3
-ANIMATION_MATRIX_ATTR = "shapeTransformMatrix"
+ANIMATION_MATRIX_ATTR = "transformMatrix"
 RESEARCH_PLUGIN = bool(
     os.environ.get("BD_FIXED_CUBE_PLUGIN_PATH")
     and Path(os.environ["BD_FIXED_CUBE_PLUGIN_PATH"]).stem != "bdUtilNodes"
 )
 if not RESEARCH_PLUGIN:
-    ATTRIBUTE_SPECS += (("shapeAxisSwap", "sasw", "bool", False),)
+    ATTRIBUTE_SPECS += (("axisSwap", "asw", "bool", False),)
 CUBE_TYPE = "bdShpL_Cube" if RESEARCH_PLUGIN else "bdCtrlShpL_Cube"
 RESEARCH_SHAPE_MATRIX = bool(
     os.environ.get("BD_FIXED_CUBE_PLUGIN_PATH")
@@ -151,8 +151,8 @@ def _bounds(shape):
 def _set_base_space(shape, limits):
     """各軸の端座標を符号付き方向距離へ変換して直接設定する。"""
     for axis, (minus, plus) in zip(AXES, limits):
-        cmds.setAttr(f"{shape}.shapeFaceOffset{axis}N", -minus)
-        cmds.setAttr(f"{shape}.shapeFaceOffset{axis}P", plus)
+        cmds.setAttr(f"{shape}.faceOffset{axis}N", -minus)
+        cmds.setAttr(f"{shape}.faceOffset{axis}P", plus)
 
 
 def _expected_points(first, second, limits):
@@ -188,11 +188,11 @@ def test_identity_and_attributes():
         attributes.update(name for name, *_ in PART_SPECS)
         attributes.update(
             (
-                "shapeDrawOnTop",
-                "shapeDrawLineWidth",
-                "shapeTransparency",
-                "shapeWide",
-                "shapeWideWidth",
+                "drawOnTop",
+                "drawLineWidth",
+                "transparency",
+                "wide",
+                "wideWidth",
                 "________",
                 "_________",
             )
@@ -200,7 +200,7 @@ def test_identity_and_attributes():
     if RESEARCH_SHAPE_MATRIX:
         attributes.add(ANIMATION_MATRIX_ATTR)
     else:
-        for name in (ANIMATION_MATRIX_ATTR, "stm"):
+        for name in (ANIMATION_MATRIX_ATTR, "tm"):
             assert not cmds.attributeQuery(name, node=shape, exists=True)
     assert (
         set(cmds.listAttr(shape)).difference(cmds.listAttr(standard_locator))
@@ -218,7 +218,7 @@ def test_identity_and_attributes():
         assert cmds.getAttr(plug, channelBox=True)
         assert not cmds.attributeQuery(name, node=shape, connectable=True)
         assert cmds.attributeQuery(name, node=shape, storable=True)
-        if name == "shapeFinType":
+        if name == "finType":
             assert cmds.attributeQuery(name, node=shape, listEnum=True) == [
                 "Standard:Tapered"
             ]
@@ -234,9 +234,9 @@ def test_identity_and_attributes():
             ]
     for name in (
         "shape",
-        "shapeFill",
-        "shapeGuideLineTemplate",
-        "shapeFinTemplate",
+        "fill",
+        "guideLineTemplate",
+        "finTemplate",
     ):
         assert not cmds.attributeQuery(name, node=shape, exists=True)
 
@@ -255,7 +255,7 @@ def test_animation_matrix_attribute():
     )
     assert (
         cmds.attributeQuery(ANIMATION_MATRIX_ATTR, node=shape, shortName=True)
-        == "stm"
+        == "tm"
     )
     assert not cmds.getAttr(plug, keyable=True)
     assert not cmds.getAttr(plug, channelBox=True)
@@ -264,7 +264,7 @@ def test_animation_matrix_attribute():
             ANIMATION_MATRIX_ATTR, node=shape, **{flag: True}
         )
     fn = om.MFnDependencyNode(_dag_path(shape).node())
-    data = om.MFnMatrixData(fn.findPlug("stm", False).asMObject())
+    data = om.MFnMatrixData(fn.findPlug("tm", False).asMObject())
     assert list(data.matrix()) == pytest.approx(list(om.MMatrix()))
 
 
@@ -279,8 +279,8 @@ def test_animation_matrix_attribute():
 def test_all_orthogonal_axis_pairs(first, second):
     """24通りの軸指定で非対称寸法の方向と第3軸の符号を検証する。"""
     _, shape = _create_cube()
-    cmds.setAttr(shape + ".shape1stAxis", first)
-    cmds.setAttr(shape + ".shape2ndAxis", second)
+    cmds.setAttr(shape + ".axis1", first)
+    cmds.setAttr(shape + ".axis2", second)
     _set_base_space(shape, ASYMMETRIC_LIMITS)
     assert _bounds(shape) == pytest.approx(
         _expected_bounds(first, second, ASYMMETRIC_LIMITS)
@@ -298,14 +298,14 @@ def test_all_orthogonal_axis_pairs(first, second):
 def test_collinear_axes_use_controller_fallback(first, second):
     """第1軸がY系なら+Z、それ以外なら+Yを第2軸に採用する。"""
     _, shape = _create_cube()
-    cmds.setAttr(shape + ".shape1stAxis", first)
-    cmds.setAttr(shape + ".shape2ndAxis", second)
+    cmds.setAttr(shape + ".axis1", first)
+    cmds.setAttr(shape + ".axis2", second)
     _set_base_space(shape, ASYMMETRIC_LIMITS)
     fallback_second = (2, 2, 4, 4, 2, 2)[first]
     assert _bounds(shape) == pytest.approx(
         _expected_bounds(first, fallback_second, ASYMMETRIC_LIMITS)
     )
-    assert cmds.getAttr(shape + ".shape2ndAxis") == second
+    assert cmds.getAttr(shape + ".axis2") == second
 
 
 @pytest.mark.parametrize(
@@ -325,8 +325,8 @@ def test_signed_base_space_endpoints(limits):
     _set_base_space(shape, limits)
     assert _bounds(shape) == pytest.approx(_expected_bounds(0, 2, limits))
     for axis, (minus, plus) in zip(AXES, limits):
-        assert cmds.getAttr(f"{shape}.shapeFaceOffset{axis}N") == -minus
-        assert cmds.getAttr(f"{shape}.shapeFaceOffset{axis}P") == plus
+        assert cmds.getAttr(f"{shape}.faceOffset{axis}N") == -minus
+        assert cmds.getAttr(f"{shape}.faceOffset{axis}P") == plus
 
 
 @pytest.mark.parametrize("first,second", [(0, 2), (4, 1)])
@@ -345,14 +345,14 @@ def test_signed_base_space_endpoints(limits):
 def test_guide_line_toggle_preserves_adjusted_bounds(first, second, limits):
     """ガイドの切替は非対称・反転・縮退した基準形状の境界を変えない。"""
     _, shape = _create_cube()
-    cmds.setAttr(f"{shape}.shape1stAxis", first)
-    cmds.setAttr(f"{shape}.shape2ndAxis", second)
+    cmds.setAttr(f"{shape}.axis1", first)
+    cmds.setAttr(f"{shape}.axis2", second)
     _set_base_space(shape, limits)
     expected = _expected_bounds(first, second, limits)
     assert _bounds(shape) == pytest.approx(expected)
     for enabled in (True, False, True, False):
-        cmds.setAttr(f"{shape}.sgl", enabled)
-        assert cmds.getAttr(f"{shape}.shapeGuideLine") is enabled
+        cmds.setAttr(f"{shape}.gl", enabled)
+        assert cmds.getAttr(f"{shape}.guideLine") is enabled
         assert _bounds(shape) == pytest.approx(expected)
 
 
@@ -367,11 +367,11 @@ def test_base_space_uses_distance_units(unit, centimeters):
             assert cmds.getAttr(f"{shape}.{name}") == pytest.approx(
                 0.5 / centimeters
             )
-    cmds.setAttr(shape + ".shapeFaceOffset1P", 2.0)
+    cmds.setAttr(shape + ".faceOffset1P", 2.0)
     expected = (-0.5, -0.5, -0.5, 2.0 * centimeters, 0.5, 0.5)
     assert _bounds(shape) == pytest.approx(expected)
     cmds.currentUnit(linear="cm")
-    assert cmds.getAttr(shape + ".shapeFaceOffset1P") == pytest.approx(
+    assert cmds.getAttr(shape + ".faceOffset1P") == pytest.approx(
         2.0 * centimeters
     )
     assert _bounds(shape) == pytest.approx(expected)
@@ -384,13 +384,13 @@ def test_direct_animation_matrix_updates_local_bounds_and_undo():
     cmds.setAttr(f"{parent}.translate", 3.0, -4.0, 5.0)
     cmds.setAttr(f"{parent}.rotate", 17.0, -29.0, 23.0)
     original_parent_matrix = list(_dag_path(shape).inclusiveMatrix())
-    cmds.setAttr(f"{shape}.shape1stAxis", 4)
-    cmds.setAttr(f"{shape}.shape2ndAxis", 1)
+    cmds.setAttr(f"{shape}.axis1", 4)
+    cmds.setAttr(f"{shape}.axis2", 1)
     _set_base_space(shape, ASYMMETRIC_LIMITS)
     original = _bounds(shape)
 
     matrix = om.MMatrix(AFFINE_MATRIX)
-    cmds.setAttr(f"{shape}.stm", *list(matrix), type="matrix")
+    cmds.setAttr(f"{shape}.tm", *list(matrix), type="matrix")
     transformed = _expected_bounds(4, 1, ASYMMETRIC_LIMITS, matrix)
     assert _bounds(shape) == pytest.approx(transformed)
     assert list(_dag_path(shape).inclusiveMatrix()) == original_parent_matrix
@@ -400,7 +400,7 @@ def test_direct_animation_matrix_updates_local_bounds_and_undo():
     cmds.redo()
     assert _bounds(shape) == pytest.approx(transformed)
 
-    cmds.setAttr(f"{shape}.shape2ndAxis", 3)
+    cmds.setAttr(f"{shape}.axis2", 3)
     assert _bounds(shape) == pytest.approx(
         _expected_bounds(4, 3, ASYMMETRIC_LIMITS, matrix)
     )
@@ -412,8 +412,8 @@ def test_animation_matrix_moves_both_offset_line_endpoints():
     _, shape = _create_cube()
     transform = om.MTransformationMatrix()
     transform.setTranslation(om.MVector(3, 1, 0), om.MSpace.kTransform)
-    cmds.setAttr(f"{shape}.stm", *list(transform.asMatrix()), type="matrix")
-    cmds.setAttr(f"{shape}.sol", True)
+    cmds.setAttr(f"{shape}.tm", *list(transform.asMatrix()), type="matrix")
+    cmds.setAttr(f"{shape}.ol", True)
     assert _bounds(shape) == pytest.approx((2.5, 0.5, -0.5, 3.5, 1.5, 0.5))
 
     cmds.setAttr(f"{shape}.stx", 2)
@@ -450,7 +450,7 @@ def test_connected_animation_matrix_tracks_time_and_disconnect():
             bounds_at_frames.append(actual)
         assert bounds_at_frames[0] != pytest.approx(bounds_at_frames[1])
 
-        cmds.setAttr(f"{shape}.shape1stAxis", 5)
+        cmds.setAttr(f"{shape}.axis1", 5)
         _set_base_space(shape, ASYMMETRIC_LIMITS)
         expected = _expected_bounds(5, 2, ASYMMETRIC_LIMITS, current)
         assert _bounds(shape) == pytest.approx(expected)
@@ -479,8 +479,8 @@ def test_bounds_refresh_while_hidden_without_drawing():
     assert _bounds(shape) == pytest.approx(
         _expected_bounds(0, 2, ASYMMETRIC_LIMITS)
     )
-    cmds.setAttr(shape + ".shape1stAxis", 5)
-    cmds.setAttr(shape + ".shape2ndAxis", 0)
+    cmds.setAttr(shape + ".axis1", 5)
+    cmds.setAttr(shape + ".axis2", 0)
     assert _bounds(shape) == pytest.approx(
         _expected_bounds(5, 0, ASYMMETRIC_LIMITS)
     )
@@ -505,13 +505,13 @@ def test_shape_settings_reject_incoming_connections_and_keys(attribute):
 @pytest.mark.parametrize(
     "attribute",
     [
-        "shape1stAxis",
-        "shapeFaceOffset3N",
-        "shapeGuideLine",
-        "shapeFin",
-        "shapeFinType",
-        "shapeFinHeight",
-        "shapeFinWidthScale",
+        "axis1",
+        "faceOffset3N",
+        "guideLine",
+        "fin",
+        "finType",
+        "finHeight",
+        "finWidthScale",
     ],
 )
 def test_modifier_cannot_bypass_incoming_connection_restriction(attribute):
@@ -543,7 +543,7 @@ def test_shape_settings_can_drive_other_nodes():
         cmds.connectAttr(f"{shape}.{name}", f"{target}.{name}")
         value = (
             1
-            if name == "shapeFinType"
+            if name == "finType"
             else {
                 "enum": 5,
                 "bool": True,
@@ -593,8 +593,8 @@ def test_parent_matrix_and_local_bounds(parent_type, adjusted):
         cmds.setAttr(parent + ".scalePivot", -0.3, 0.2, 0.5)
     first, second = (4, 1) if adjusted else (0, 2)
     limits = ASYMMETRIC_LIMITS if adjusted else DEFAULT_LIMITS
-    cmds.setAttr(shape + ".shape1stAxis", first)
-    cmds.setAttr(shape + ".shape2ndAxis", second)
+    cmds.setAttr(shape + ".axis1", first)
+    cmds.setAttr(shape + ".axis2", second)
     _set_base_space(shape, limits)
     path = _dag_path(shape)
     assert _bounds(shape) == pytest.approx(
@@ -619,38 +619,38 @@ def test_parent_matrix_and_local_bounds(parent_type, adjusted):
 def test_duplicate_delete_undo(uses_matrix):
     """調整値の複製・複製先の独立編集と、削除後の Undo / Redo を検証する。"""
     parent, shape = _create_cube()
-    cmds.setAttr(shape + ".shape1stAxis", 5)
-    cmds.setAttr(shape + ".shape2ndAxis", 0)
+    cmds.setAttr(shape + ".axis1", 5)
+    cmds.setAttr(shape + ".axis2", 0)
     _set_base_space(shape, ASYMMETRIC_LIMITS)
-    cmds.setAttr(shape + ".shapeGuideLine", True)
+    cmds.setAttr(shape + ".guideLine", True)
     if uses_matrix:
         cmds.setAttr(
-            f"{shape}.stm", *list(om.MMatrix(AFFINE_MATRIX)), type="matrix"
+            f"{shape}.tm", *list(om.MMatrix(AFFINE_MATRIX)), type="matrix"
         )
     original = _bounds(shape)
     duplicate = cmds.duplicate(parent)[0]
     duplicate_shape = cmds.listRelatives(duplicate, shapes=True)[0]
     assert cmds.nodeType(duplicate_shape) == CUBE_TYPE
     if uses_matrix:
-        assert cmds.getAttr(f"{duplicate_shape}.stm") == cmds.getAttr(
-            f"{shape}.stm"
+        assert cmds.getAttr(f"{duplicate_shape}.tm") == cmds.getAttr(
+            f"{shape}.tm"
         )
     assert _bounds(duplicate_shape) == pytest.approx(original)
     for name, *_ in ATTRIBUTE_SPECS:
         assert cmds.getAttr(f"{duplicate_shape}.{name}") == cmds.getAttr(
             f"{shape}.{name}"
         )
-    cmds.setAttr(duplicate_shape + ".sgl", False)
-    assert cmds.getAttr(shape + ".shapeGuideLine") is True
+    cmds.setAttr(duplicate_shape + ".gl", False)
+    assert cmds.getAttr(shape + ".guideLine") is True
     assert _bounds(duplicate_shape) == pytest.approx(original)
-    cmds.setAttr(duplicate_shape + ".shapeFaceOffset1P", 8)
+    cmds.setAttr(duplicate_shape + ".faceOffset1P", 8)
     assert _bounds(duplicate_shape) != pytest.approx(original)
     assert _bounds(shape) == pytest.approx(original)
     cmds.delete(parent)
     assert not cmds.objExists(shape)
     cmds.undo()
     assert cmds.objExists(shape)
-    assert cmds.getAttr(shape + ".shapeGuideLine") is True
+    assert cmds.getAttr(shape + ".guideLine") is True
     assert _bounds(shape) == pytest.approx(original)
     cmds.redo()
     assert not cmds.objExists(shape)
@@ -662,10 +662,10 @@ def test_direct_edit_undo_redo_updates_cached_bounds():
     original = _bounds(shape)
     cmds.undoInfo(openChunk=True)
     try:
-        cmds.setAttr(shape + ".shape1stAxis", 4)
-        cmds.setAttr(shape + ".shape2ndAxis", 1)
+        cmds.setAttr(shape + ".axis1", 4)
+        cmds.setAttr(shape + ".axis2", 1)
         _set_base_space(shape, ASYMMETRIC_LIMITS)
-        cmds.setAttr(shape + ".shapeGuideLine", True)
+        cmds.setAttr(shape + ".guideLine", True)
     finally:
         cmds.undoInfo(closeChunk=True)
     adjusted = _expected_bounds(4, 1, ASYMMETRIC_LIMITS)
@@ -676,7 +676,7 @@ def test_direct_edit_undo_redo_updates_cached_bounds():
         assert cmds.getAttr(f"{shape}.{name}") == pytest.approx(default)
     cmds.redo()
     assert _bounds(shape) == pytest.approx(adjusted)
-    assert cmds.getAttr(shape + ".shapeGuideLine") is True
+    assert cmds.getAttr(shape + ".guideLine") is True
 
 
 @pytest.mark.parametrize(
@@ -693,13 +693,13 @@ def test_save_reload(tmp_path, extension, file_type, uses_matrix):
     """再読込後も形状属性、境界、親変換を保持する。"""
     parent, shape = _create_cube()
     cmds.setAttr(parent + ".shearXY", 0.4)
-    cmds.setAttr(shape + ".shape1stAxis", 5)
-    cmds.setAttr(shape + ".shape2ndAxis", 1)
+    cmds.setAttr(shape + ".axis1", 5)
+    cmds.setAttr(shape + ".axis2", 1)
     _set_base_space(shape, ASYMMETRIC_LIMITS)
-    cmds.setAttr(shape + ".shapeGuideLine", True)
+    cmds.setAttr(shape + ".guideLine", True)
     matrix = om.MMatrix(AFFINE_MATRIX) if uses_matrix else None
     if matrix is not None:
-        cmds.setAttr(f"{shape}.stm", *list(matrix), type="matrix")
+        cmds.setAttr(f"{shape}.tm", *list(matrix), type="matrix")
     expected = _expected_bounds(5, 1, ASYMMETRIC_LIMITS, matrix)
     assert _bounds(shape) == pytest.approx(expected)
     values = {
@@ -714,7 +714,7 @@ def test_save_reload(tmp_path, extension, file_type, uses_matrix):
     assert cmds.getAttr(parent + ".shearXY") == pytest.approx(0.4)
     assert _bounds(shape) == pytest.approx(expected)
     if matrix is not None:
-        assert cmds.getAttr(f"{shape}.stm") == pytest.approx(list(matrix))
+        assert cmds.getAttr(f"{shape}.tm") == pytest.approx(list(matrix))
     for name, value in values.items():
         assert cmds.getAttr(f"{shape}.{name}") == pytest.approx(value)
 
@@ -736,28 +736,28 @@ def test_node_operator_edits_use_modifier_history(monkeypatch):
     shape = bd_nodes.existing.bdCtrlShpL_Cube(name)
     assert isinstance(shape, bdu.node_types.BdCtrlShpLCube)
     assert not hasattr(type(shape), ANIMATION_MATRIX_ATTR)
-    assert not hasattr(type(shape), "stm")
-    shape.shape1stAxis.set(4)
-    shape.s2a.set(1)
-    shape.shapeFaceOffset1N.set(-1)
-    shape.sfo1p.set(3)
-    shape.shapeFaceOffset2N.set(2)
-    shape.sfo2p.set(4)
-    shape.shapeFaceOffset3N.set(-5)
-    shape.sfo3p.set(7)
-    shape.shapeGuideLine.set(True)
+    assert not hasattr(type(shape), "tm")
+    shape.axis1.set(4)
+    shape.a2.set(1)
+    shape.faceOffset1N.set(-1)
+    shape.fo1p.set(3)
+    shape.faceOffset2N.set(2)
+    shape.fo2p.set(4)
+    shape.faceOffset3N.set(-5)
+    shape.fo3p.set(7)
+    shape.guideLine.set(True)
     assert _bounds(name) == pytest.approx(original)
-    assert shape.sgl.get() is False
+    assert shape.gl.get() is False
     mod.do_it_dg()
     adjusted = _expected_bounds(4, 1, ASYMMETRIC_LIMITS)
     assert _bounds(name) == pytest.approx(adjusted)
-    assert shape.s1a.get() == 4
-    assert shape.shape2ndAxis.get() == 1
-    assert shape.shapeFaceOffset1P.get() == pytest.approx(3)
-    assert shape.sgl.get() is True
+    assert shape.a1.get() == 4
+    assert shape.axis2.get() == 1
+    assert shape.faceOffset1P.get() == pytest.approx(3)
+    assert shape.gl.get() is True
     mod.undo_it()
     assert _bounds(name) == pytest.approx(original)
-    assert shape.shapeGuideLine.get() is False
+    assert shape.guideLine.get() is False
     mod.redo_it()
     assert _bounds(name) == pytest.approx(adjusted)
-    assert shape.shapeGuideLine.get() is True
+    assert shape.guideLine.get() is True

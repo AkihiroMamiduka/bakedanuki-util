@@ -132,29 +132,29 @@ def main():
             )
             self._camera(0, 0)
             defaults = dict(
-                sasw=False,
-                swd=True,
-                sww=0.2,
-                spt=False,
-                spsh=6,
-                spo=0,
-                spls=2,
-                spws=3,
-                sphs=12,
-                sfn=False,
-                sfnt=0,
-                sgl=False,
-                sol=False,
-                sfo1p=0.5,
-                sfo1n=0.5,
-                sfo2p=0.5,
-                sfo2n=0.5,
-                sfo3p=0.5,
-                sfo3n=0.5,
-                sfs1p2=1,
-                sfs1p3=1,
-                sfs2p1=1,
-                sfs3p1=1,
+                asw=False,
+                wd=True,
+                ww=0.2,
+                pt=False,
+                psh=6,
+                po=0,
+                pls=2,
+                pws=3,
+                phs=12,
+                fn=False,
+                fnt=0,
+                gl=False,
+                ol=False,
+                fo1p=0.5,
+                fo1n=0.5,
+                fo2p=0.5,
+                fo2n=0.5,
+                fo3p=0.5,
+                fo3n=0.5,
+                fs1p2=1,
+                fs1p3=1,
+                fs2p1=1,
+                fs3p1=1,
                 stx=0,
             )
             inner = (0.4, 0, 0.5)
@@ -162,45 +162,45 @@ def main():
             front = (0, 0)
             oblique = (55, 21)
             thin = dict(
-                sww=0.5,
-                sfo1p=0.7,
-                sfo1n=0.7,
-                sfo2p=0.2,
-                sfo2n=0.2,
-                sfo3p=0.6,
-                sfo3n=0.6,
+                ww=0.5,
+                fo1p=0.7,
+                fo1n=0.7,
+                fo2p=0.2,
+                fo2n=0.2,
+                fo3p=0.6,
+                fo3n=0.6,
             )
-            warp = dict(sfs1p2=1.6, sfs2p1=0.7)
+            warp = dict(fs1p2=1.6, fs2p1=0.7)
             combined = dict(
-                spt=True, sfn=True, sgl=True, sol=True, stx=0.35, **warp
+                pt=True, fn=True, gl=True, ol=True, stx=0.35, **warp
             )
             twisted = dict(
-                sfo1p=0.7,
-                sfo2p=0.8,
-                sfo3p=0.55,
-                sfs1p3=0.55,
-                sfs3p1=1.25,
+                fo1p=0.7,
+                fo2p=0.8,
+                fo3p=0.55,
+                fs1p3=0.55,
+                fs3p1=1.25,
                 **warp,
             )
             swapped_fin_tip = (0.85, -0.5, 0)
             cases = (
                 (
                     "off",
-                    dict(swd=False),
+                    dict(wd=False),
                     front,
                     ((outer, True), (inner, False)),
                     True,
                 ),
                 (
                     "zero",
-                    dict(sww=0),
+                    dict(ww=0),
                     front,
                     ((outer, True), (inner, False)),
                     True,
                 ),
                 (
                     "default_width",
-                    dict(sww=0.05),
+                    dict(ww=0.05),
                     front,
                     ((outer, True), ((0.475, 0, 0.5), True)),
                     True,
@@ -219,7 +219,7 @@ def main():
                 ),
                 (
                     "covered",
-                    dict(sww=2),
+                    dict(ww=2),
                     front,
                     ((outer, True), (inner, False)),
                     True,
@@ -230,7 +230,7 @@ def main():
                 ("before_part", {}, oblique, (((0.5, 0.4, 0), True),), True),
                 (
                     "clipped_part",
-                    dict(spt=True),
+                    dict(pt=True),
                     oblique,
                     (
                         ((0.5, 0.4, 0), False),
@@ -244,14 +244,14 @@ def main():
                 ("before_swap", twisted, oblique, (), True),
                 (
                     "swap_twisted_wide",
-                    dict(twisted, sasw=True),
+                    dict(twisted, asw=True),
                     oblique,
                     (),
                     True,
                 ),
                 (
                     "swap_clipped_part",
-                    dict(sasw=True, spt=True),
+                    dict(asw=True, pt=True),
                     (146, 50),
                     (
                         ((0.4, 0.5, 0), False),
@@ -263,12 +263,12 @@ def main():
                 (
                     "swap_arrow3d",
                     dict(
-                        sasw=True,
-                        swd=False,
-                        spt=True,
-                        spsh=1,
-                        spo=0.16,
-                        sphs=1.5,
+                        asw=True,
+                        wd=False,
+                        pt=True,
+                        psh=1,
+                        po=0.16,
+                        phs=1.5,
                     ),
                     oblique,
                     (),
@@ -276,7 +276,7 @@ def main():
                 ),
                 (
                     "swap_tapered_fin",
-                    dict(sasw=True, swd=False, sfn=True, sfnt=1),
+                    dict(asw=True, wd=False, fn=True, fnt=1),
                     oblique,
                     ((swapped_fin_tip, True), ((-0.5, 0.85, 0), False)),
                     True,
@@ -285,12 +285,12 @@ def main():
                     "swap_twisted_combined",
                     dict(
                         twisted,
-                        sasw=True,
-                        spt=True,
-                        sfn=True,
-                        sfnt=1,
-                        sgl=True,
-                        sol=True,
+                        asw=True,
+                        pt=True,
+                        fn=True,
+                        fnt=1,
+                        gl=True,
+                        ol=True,
                     ),
                     oblique,
                     (),
@@ -300,7 +300,7 @@ def main():
                 ("matrix", combined, oblique, (), False),
                 (
                     "swap_matrix",
-                    dict(combined, **twisted, sasw=True),
+                    dict(combined, **twisted, asw=True),
                     oblique,
                     (),
                     False,
@@ -342,7 +342,7 @@ def main():
                         self.transforms[1], matrix=matrix, worldSpace=True
                     )
                     self.cmds.setAttr(
-                        f"{self.shapes[2]}.sdm", *matrix, type="matrix"
+                        f"{self.shapes[2]}.dm", *matrix, type="matrix"
                     )
                 masks = {
                     i: self._render(label, i)

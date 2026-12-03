@@ -97,12 +97,12 @@ def test_corner_marker_survives_wireframe_parts(
     with _drawing_view(
         maya_cmds,
         "ColorCornerCube",
-        shapeWide=wide,
-        shapeWideWidth=0.12,
-        shapeFill=appearance == "wireframe",
-        shapePart=False,
-        shapePartShape=6,
-        shapePartOffset=4,
+        wide=wide,
+        wideWidth=0.12,
+        fill=appearance == "wireframe",
+        part=False,
+        partShape=6,
+        partOffset=4,
     ) as (_, shape, camera, camera_shape, panel):
         _aim_at_origin(maya_cmds, camera, (3, 2, 4))
         maya_cmds.setAttr(f"{camera_shape}.orthographicWidth", 2.4)
@@ -117,7 +117,7 @@ def test_corner_marker_survives_wireframe_parts(
                 color[other] < 50 for other in range(3) if other != axis
             ), (axis, color)
         for enabled in (True, False):
-            maya_cmds.setAttr(f"{shape}.shapePart", enabled)
+            maya_cmds.setAttr(f"{shape}.part", enabled)
             actual = _capture_view(
                 panel, tmp_path / f"marker_part_{enabled}.png"
             )
@@ -140,29 +140,29 @@ def test_triangle_keeps_all_three_guides_with_parts(
     with _drawing_view(
         maya_cmds,
         "Triangle",
-        shapeAxisSwap=swapped,
-        shapeWide=wide,
-        shapeWideWidth=0.08,
-        shapeFill=filled,
-        shapeFillTransparency=0.85,
-        shapeDrawOnTop=True,
-        shapePart=False,
-        shapePartShape=6,
-        shapePartType=1,
-        shapePartOffset=2,
-        shapeGuideLine=True,
-        shapeGuideLineTemplate=template,
+        axisSwap=swapped,
+        wide=wide,
+        wideWidth=0.08,
+        fill=filled,
+        fillTransparency=0.85,
+        drawOnTop=True,
+        part=False,
+        partShape=6,
+        partType=1,
+        partOffset=2,
+        guideLine=True,
+        guideLineTemplate=template,
     ) as (_, shape, camera, camera_shape, panel):
         _guide_camera(maya_cmds, "Triangle", swapped, camera, camera_shape)
         baseline = _capture_view(
             panel, tmp_path / "triangle_guides_without_parts.png"
         )
-        maya_cmds.setAttr(f"{shape}.shapePart", True)
-        maya_cmds.setAttr(f"{shape}.shapeGuideLine", False)
+        maya_cmds.setAttr(f"{shape}.part", True)
+        maya_cmds.setAttr(f"{shape}.guideLine", False)
         before = _capture_view(
             panel, tmp_path / "triangle_parts_without_guides.png"
         )
-        maya_cmds.setAttr(f"{shape}.shapeGuideLine", True)
+        maya_cmds.setAttr(f"{shape}.guideLine", True)
         after = _capture_view(
             panel, tmp_path / "triangle_guides_with_parts.png"
         )
@@ -183,30 +183,30 @@ def test_triangle_arrow_guides_follow_the_vertex_bisectors_to_the_tips(
     with _drawing_view(
         maya_cmds,
         "Triangle",
-        shapeAxisSwap=swapped,
-        shapeWide=wide,
-        shapeWideWidth=0.08,
-        shapeFill=filled,
-        shapeFillTransparency=0.85,
-        shapeDrawOnTop=True,
-        shapePart=True,
-        shapePartShape=part_shape,
-        shapePartSize=1.4,
-        shapePartLengthScale=1.6,
-        shapePartWidthScale=1.2,
-        shapePartOffset=0.45,
-        shapePartPrimarySize=1,
-        shapePartOtherSize=1,
-        shapeGuideLineTemplate=template,
+        axisSwap=swapped,
+        wide=wide,
+        wideWidth=0.08,
+        fill=filled,
+        fillTransparency=0.85,
+        drawOnTop=True,
+        part=True,
+        partShape=part_shape,
+        partSize=1.4,
+        partLengthScale=1.6,
+        partWidthScale=1.2,
+        partOffset=0.45,
+        partPrimarySize=1,
+        partOtherSize=1,
+        guideLineTemplate=template,
     ) as (_, shape, camera, camera_shape, panel):
         _guide_camera(maya_cmds, "Triangle", swapped, camera, camera_shape)
         for placement in (0, 1, 2):
-            maya_cmds.setAttr(f"{shape}.shapePartType", placement)
-            maya_cmds.setAttr(f"{shape}.shapeGuideLine", False)
+            maya_cmds.setAttr(f"{shape}.partType", placement)
+            maya_cmds.setAttr(f"{shape}.guideLine", False)
             before = _capture_view(
                 panel, tmp_path / f"triangle_arrow_off_{placement}.png"
             )
-            maya_cmds.setAttr(f"{shape}.shapeGuideLine", True)
+            maya_cmds.setAttr(f"{shape}.guideLine", True)
             after = _capture_view(
                 panel, tmp_path / f"triangle_arrow_on_{placement}.png"
             )
@@ -253,14 +253,14 @@ def test_triangle_arrow_guides_follow_the_vertex_bisectors_to_the_tips(
                 (0.5, 0, 0), (1, 0, 0), 0.25, swapped
             )
             if filled:
-                maya_cmds.setAttr(f"{shape}.shapeFill", False)
+                maya_cmds.setAttr(f"{shape}.fill", False)
                 _capture_view(
                     panel, tmp_path / f"triangle_arrow_pick_{placement}.png"
                 )
             assert _pick_world(maya_cmds, panel, sample) == (not template)
             maya_cmds.select(clear=True)
             if filled:
-                maya_cmds.setAttr(f"{shape}.shapeFill", True)
+                maya_cmds.setAttr(f"{shape}.fill", True)
 
 
 @pytest.mark.parametrize(
@@ -273,14 +273,14 @@ def test_triangle_guides_skip_absent_or_non_arrow_heads(
     with _drawing_view(
         maya_cmds,
         "Triangle",
-        shapeDrawOnTop=True,
-        shapeGuideLine=True,
-        shapePart=mode != "part_off",
-        shapePartShape=6 if mode == "non_arrow" else 0,
-        shapePartType=1,
-        shapePartOffset=0.45,
-        shapePartPrimarySize=0 if mode == "zero_primary" else 1,
-        shapePartOtherSize=0 if mode == "zero_other" else 1,
+        drawOnTop=True,
+        guideLine=True,
+        part=mode != "part_off",
+        partShape=6 if mode == "non_arrow" else 0,
+        partType=1,
+        partOffset=0.45,
+        partPrimarySize=0 if mode == "zero_primary" else 1,
+        partOtherSize=0 if mode == "zero_other" else 1,
     ) as (_, _, camera, camera_shape, panel):
         _guide_camera(maya_cmds, "Triangle", False, camera, camera_shape)
         image = _capture_view(panel, tmp_path / f"triangle_omitted_{mode}.png")
@@ -310,19 +310,19 @@ def test_triangle_inward_offset_keeps_the_bent_arrow_axis_continuous(
     with _drawing_view(
         maya_cmds,
         "Triangle",
-        shapeAxisSwap=swapped,
-        shapePart=True,
-        shapePartShape=0,
-        shapePartType=1,
-        shapePartOffset=-0.3,
-        shapePartLengthScale=length,
-        shapePartPrimarySize=1,
-        shapePartOtherSize=1,
-        shapeDrawOnTop=True,
+        axisSwap=swapped,
+        part=True,
+        partShape=0,
+        partType=1,
+        partOffset=-0.3,
+        partLengthScale=length,
+        partPrimarySize=1,
+        partOtherSize=1,
+        drawOnTop=True,
     ) as (_, shape, camera, camera_shape, panel):
         _guide_camera(maya_cmds, "Triangle", swapped, camera, camera_shape)
         before = _capture_view(panel, tmp_path / "triangle_inward_off.png")
-        maya_cmds.setAttr(f"{shape}.shapeGuideLine", True)
+        maya_cmds.setAttr(f"{shape}.guideLine", True)
         after = _capture_view(panel, tmp_path / "triangle_inward_on.png")
         for vertex, along, _ in _triangle_sites():
             # 肩から先端までを内向きにも通し、下2頂点を放射線へ置き換えない。
@@ -350,31 +350,31 @@ def test_vertex_arrow_guides_connect_body_roots_to_tips(
     with _drawing_view(
         maya_cmds,
         preset,
-        shapeAxisSwap=swapped,
-        shapeWide=wide,
-        shapeWideWidth=0.08,
-        shapeFill=filled,
-        shapeFillTransparency=0.85,
-        shapeDrawOnTop=True,
-        shapePart=True,
-        shapePartShape=part_shape,
-        shapePartSize=1.4,
-        shapePartLengthScale=1.6,
-        shapePartWidthScale=1.2,
-        shapePartOffset=0.45,
-        shapePartPrimarySize=1,
-        shapePartOtherSize=1,
-        shapeGuideLineTemplate=template,
+        axisSwap=swapped,
+        wide=wide,
+        wideWidth=0.08,
+        fill=filled,
+        fillTransparency=0.85,
+        drawOnTop=True,
+        part=True,
+        partShape=part_shape,
+        partSize=1.4,
+        partLengthScale=1.6,
+        partWidthScale=1.2,
+        partOffset=0.45,
+        partPrimarySize=1,
+        partOtherSize=1,
+        guideLineTemplate=template,
     ) as (_, shape, camera, camera_shape, panel):
         _guide_camera(maya_cmds, preset, swapped, camera, camera_shape)
         directions = _directions(preset)
         for placement in (0, 1):
-            maya_cmds.setAttr(f"{shape}.shapePartType", placement)
-            maya_cmds.setAttr(f"{shape}.shapeGuideLine", False)
+            maya_cmds.setAttr(f"{shape}.partType", placement)
+            maya_cmds.setAttr(f"{shape}.guideLine", False)
             before = _capture_view(
                 panel, tmp_path / f"vertex_guide_off_{placement}.png"
             )
-            maya_cmds.setAttr(f"{shape}.shapeGuideLine", True)
+            maya_cmds.setAttr(f"{shape}.guideLine", True)
             after = _capture_view(
                 panel, tmp_path / f"vertex_guide_on_{placement}.png"
             )
@@ -425,7 +425,7 @@ def test_vertex_arrow_guides_connect_body_roots_to_tips(
             sample = _point(directions[0], 0.725, swapped)
             if filled:
                 # Partの主面を除き、延長ガイドだけの選択可否を確認する。
-                maya_cmds.setAttr(f"{shape}.shapeFill", False)
+                maya_cmds.setAttr(f"{shape}.fill", False)
                 _capture_view(
                     panel, tmp_path / f"vertex_wire_pick_{placement}.png"
                 )
@@ -436,7 +436,7 @@ def test_vertex_arrow_guides_connect_body_roots_to_tips(
             )
             maya_cmds.select(clear=True)
             if filled:
-                maya_cmds.setAttr(f"{shape}.shapeFill", True)
+                maya_cmds.setAttr(f"{shape}.fill", True)
 
 
 @pytest.mark.parametrize("preset", GUIDE_BODIES)
@@ -450,14 +450,14 @@ def test_vertex_guides_skip_absent_or_non_arrow_heads(
     with _drawing_view(
         maya_cmds,
         preset,
-        shapeDrawOnTop=True,
-        shapeGuideLine=True,
-        shapePart=mode != "part_off",
-        shapePartShape=6 if mode == "non_arrow" else 0,
-        shapePartType=1,
-        shapePartOffset=0.45,
-        shapePartPrimarySize=0 if mode == "zero_primary" else 1,
-        shapePartOtherSize=0 if mode == "zero_other" else 1,
+        drawOnTop=True,
+        guideLine=True,
+        part=mode != "part_off",
+        partShape=6 if mode == "non_arrow" else 0,
+        partType=1,
+        partOffset=0.45,
+        partPrimarySize=0 if mode == "zero_primary" else 1,
+        partOtherSize=0 if mode == "zero_other" else 1,
     ) as (_, _, camera, camera_shape, panel):
         _guide_camera(maya_cmds, preset, False, camera, camera_shape)
         image = _capture_view(panel, tmp_path / f"omitted_guide_{mode}.png")
@@ -489,22 +489,22 @@ def test_diamond_arrow_guides_restore_the_body_to_root_interval(
     with _drawing_view(
         maya_cmds,
         "Diamond",
-        shapeAxisSwap=swapped,
-        shapeFill=filled,
-        shapeFillTransparency=0.85,
-        shapeDrawOnTop=True,
-        shapePart=True,
-        shapePartShape=0,
-        shapePartType=1,
-        shapePartSize=2,
-        shapePartOffset=0.12,
+        axisSwap=swapped,
+        fill=filled,
+        fillTransparency=0.85,
+        drawOnTop=True,
+        part=True,
+        partShape=0,
+        partType=1,
+        partSize=2,
+        partOffset=0.12,
     ) as (_, shape, camera, camera_shape, panel):
         _guide_camera(maya_cmds, "Diamond", swapped, camera, camera_shape)
         maya_cmds.setAttr(f"{camera_shape}.orthographicWidth", 2.4)
         before = _capture_view(
             panel, tmp_path / "large_diamond_arrow_guide_off.png"
         )
-        maya_cmds.setAttr(f"{shape}.shapeGuideLine", True)
+        maya_cmds.setAttr(f"{shape}.guideLine", True)
         after = _capture_view(
             panel, tmp_path / "large_diamond_arrow_guide_on.png"
         )
@@ -533,7 +533,7 @@ def test_oct_arrow_guides_keep_the_stretched_joint_origin(
 ):
     _require_viewport(maya_cmds)
     options = {
-        f"shapeFaceOffset{2 if swapped else 1}{end}": (
+        f"faceOffset{2 if swapped else 1}{end}": (
             -value if end == "N" else value
         )
         for end, value in (("N", 1.5), ("P", 3))
@@ -541,14 +541,14 @@ def test_oct_arrow_guides_keep_the_stretched_joint_origin(
     with _drawing_view(
         maya_cmds,
         "DiamondArrowSpatial",
-        shapeAxisSwap=swapped,
-        shapePart=True,
-        shapePartShape=0,
-        shapePartType=1,
-        shapePartOffset=0.45,
-        shapePartPrimarySize=1,
-        shapePartOtherSize=1,
-        shapeDrawOnTop=True,
+        axisSwap=swapped,
+        part=True,
+        partShape=0,
+        partType=1,
+        partOffset=0.45,
+        partPrimarySize=1,
+        partOtherSize=1,
+        drawOnTop=True,
         **options,
     ) as (_, shape, camera, camera_shape, panel):
         _aim_at_origin(maya_cmds, camera, _point((4, 3, 5), 1, swapped))
@@ -559,7 +559,7 @@ def test_oct_arrow_guides_keep_the_stretched_joint_origin(
         before = _capture_view(
             panel, tmp_path / "stretched_joint_guide_off.png"
         )
-        maya_cmds.setAttr(f"{shape}.shapeGuideLine", True)
+        maya_cmds.setAttr(f"{shape}.guideLine", True)
         after = _capture_view(panel, tmp_path / "stretched_joint_guide_on.png")
         # 断面の稜線やPartの側線と投影が重ならない、本体内と本体外の途中点。
         for point in (
@@ -588,17 +588,17 @@ def test_deformed_vertex_guide_keeps_its_body_segment(
     with _drawing_view(
         maya_cmds,
         "Diamond",
-        shapeWide=True,
-        shapeWideWidth=0.08,
-        shapeFaceScale1P3=1.6,
-        shapeLineTransparency=0.5,
-        shapeGuideLine=True,
-        shapePartShape=0,
-        shapePartOffset=0.45,
+        wide=True,
+        wideWidth=0.08,
+        faceScale1P3=1.6,
+        lineTransparency=0.5,
+        guideLine=True,
+        partShape=0,
+        partOffset=0.45,
     ) as (_, shape, camera, camera_shape, panel):
         _guide_camera(maya_cmds, "Diamond", False, camera, camera_shape)
         baseline = _capture_view(panel, tmp_path / "deformed_body_guide.png")
-        maya_cmds.setAttr(f"{shape}.shapePart", True)
+        maya_cmds.setAttr(f"{shape}.part", True)
         after = _capture_view(panel, tmp_path / "deformed_part_guide.png")
         for point in ((0.2, 0, 0), (0.35, 0, 0)):
             expected = _rgb_near_world(panel, baseline, point)
@@ -606,7 +606,7 @@ def test_deformed_vertex_guide_keeps_its_body_segment(
             assert _rgb_near_world(panel, after, point) == pytest.approx(
                 expected, abs=8
             ), ("非affine変形で元のガイドが欠けるか、二重描画される", point)
-        maya_cmds.setAttr(f"{shape}.shapeGuideLine", False)
+        maya_cmds.setAttr(f"{shape}.guideLine", False)
         before = _capture_view(
             panel, tmp_path / "deformed_part_without_guide.png"
         )
@@ -622,18 +622,18 @@ def test_inward_offset_keeps_the_guide_through_the_arrow_axis(
     with _drawing_view(
         maya_cmds,
         "Diamond",
-        shapeAxisSwap=swapped,
-        shapePart=True,
-        shapePartShape=0,
-        shapePartOffset=-0.3,
-        shapePartLengthScale=length,
-        shapeDrawOnTop=True,
+        axisSwap=swapped,
+        part=True,
+        partShape=0,
+        partOffset=-0.3,
+        partLengthScale=length,
+        drawOnTop=True,
     ) as (_, shape, camera, camera_shape, panel):
         _guide_camera(maya_cmds, "Diamond", swapped, camera, camera_shape)
         before = _capture_view(
             panel, tmp_path / "inward_arrow_without_guide.png"
         )
-        maya_cmds.setAttr(f"{shape}.shapeGuideLine", True)
+        maya_cmds.setAttr(f"{shape}.guideLine", True)
         after = _capture_view(panel, tmp_path / "inward_arrow_with_guide.png")
         sample = _point((1, 0, 0), 0.25 if length > 0 else 0.125, swapped)
         _assert_added_guide(panel, before, after, sample)

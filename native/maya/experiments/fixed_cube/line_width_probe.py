@@ -124,15 +124,15 @@ def main(probe_factory=None):
             c = self.cmds
             shape = self.shapes[0]
             attrs = (
-                "shapeGuideLine",
-                "shapeFin",
-                "shapePart",
-                "shapeWide",
-                "shapeOffsetLine",
+                "guideLine",
+                "fin",
+                "part",
+                "wide",
+                "offsetLine",
             )
             # 原点線を長く取り、奥行き方向にも延びる線を斜めから観察する。
             c.setAttr(shape + ".shapeTranslateX", 0.8)
-            c.setAttr(shape + ".shapeWideWidth", 0.12)
+            c.setAttr(shape + ".wideWidth", 0.12)
             c.setAttr(self.transforms[0] + ".rotate", 17, 25, 9)
             rows = self.report["accessories"] = {}
             for attr in attrs:
@@ -205,7 +205,7 @@ def main(probe_factory=None):
                 ), row
             c.setAttr(self.plate + ".visibility", True)
             for on in (False, True):
-                c.setAttr(shape + ".shapeDrawOnTop", on)
+                c.setAttr(shape + ".drawOnTop", on)
                 c.select(clear=True)
                 image = self._image()
                 if on:
@@ -224,7 +224,7 @@ def main(probe_factory=None):
                 assert rows["mesh_only"] == "mesh", rows
             finally:
                 c.selectType(allObjects=True)
-                c.setAttr(shape + ".shapeDrawOnTop", False)
+                c.setAttr(shape + ".drawOnTop", False)
                 c.setAttr(self.plate + ".visibility", False)
                 c.select(clear=True)
 
@@ -234,7 +234,7 @@ def main(probe_factory=None):
             other = c.duplicate(parent, returnRootsOnly=True)[0]
             other_plug = (
                 c.listRelatives(other, shapes=True, fullPath=True)[0]
-                + ".shapeDrawLineWidth"
+                + ".drawLineWidth"
             )
             rows = self.report["same_color_instances"] = []
             camera_plug = (
@@ -333,7 +333,7 @@ def main(probe_factory=None):
             if self.node_type == "bdCtrlShpL_DeformableCube":
                 matrix = c.createNode("composeMatrix")
                 c.connectAttr(
-                    matrix + ".outputMatrix", shape + ".shapeDeformMatrix"
+                    matrix + ".outputMatrix", shape + ".deformMatrix"
                 )
                 moving = matrix + ".inputTranslateX"
             rows = self.report["playback"] = {}
@@ -445,7 +445,7 @@ def main(probe_factory=None):
                 shape = self.shapes[0]
                 reference = self.node_type == "bdControllerShape"
                 self.plug = shape + (
-                    ".shapeLineWidth" if reference else ".shapeDrawLineWidth"
+                    ".lineWidth" if reference else ".drawLineWidth"
                 )
                 c.setAttr(shape + ".overrideEnabled", True)
                 c.setAttr(shape + ".overrideRGBColors", True)

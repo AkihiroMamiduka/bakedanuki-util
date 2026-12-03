@@ -13,12 +13,13 @@ offsetParentMatrix を Maya 標準の計算へ委譲します。
 ## 次のコントローラー形状を開発するときに
 
 2026-11-25 時点で、線の Cube 2型の速度改善を一区切りとしました。次の形状・機能を評価するときは、その時点の配布版 `bdUtilNodes` を基準にします。後続の節には、採用前の試作や取り下げた属性の計測も時系列で残しています。
+計測記録中の属性名は当時の DLL のものです。現行の長名と短縮名は[コントローラー用 Cube の属性表](../../../../bakedanuki/bakedanuki-util/README.md#固定-cube)を参照してください。
 
 | リグで実現したい動作 | 実装を参照する型 | 拡張時に引き継ぐ点 |
 | --- | --- | --- |
 | 軸と6面を指定して箱を作り、親階層に追従する | `bdCtrlShpL_SimpleCube`（Geometry） | 軸や面位置の編集時にローカル形状と境界を更新する。 |
 | 作成時に本体の軸や輪郭を調整し、親階層に追従する | `bdCtrlShpL_Cube`（Geometry） | 設定を変えた個体のローカル形状を更新し、親の操作ではその形状を再利用する。 |
-| シェイプ自体を行列で変形する | `bdCtrlShpL_DeformableCube`、`bdCtrlShpL_DeformableSimpleCube`（SubScene） | 固定版と同じ静的属性で形状を作る。行列だけの変更では頂点を再利用し、`shapeDeformMatrix * 親のワールド行列` で描画する。 |
+| シェイプ自体を行列で変形する | `bdCtrlShpL_DeformableCube`、`bdCtrlShpL_DeformableSimpleCube`（SubScene） | 固定版と同じ静的属性で形状を作る。行列だけの変更では頂点を再利用し、`deformMatrix * 親のワールド行列` で描画する。 |
 | 本体と独立した範囲にフォーカスする | `bdShpL_FocusBoundingBox`（Geometry） | 同じ transform の先頭に Box、その次に本体を置く。`showShape` で Box のプレビューを切り替える。 |
 
 4種の Cube は頂点・辺・境界の定義を共有し、固定版は同じ Geometry 描画、Deformable 版は同じ SubScene 描画を使います。[基準頂点・辺・境界](../../plugins/bdUtilNodes/include/bdUtilNodes/draw/FixedCubeGeometry.h)・[静的属性と形状構築](../../plugins/bdUtilNodes/include/bdUtilNodes/nodes/FixedCubeShape.h)
@@ -138,8 +139,8 @@ Selection Highlighting OFF は表示と選択操作を検証しました。上�
 これらの形状属性はキーと接続を禁止し、今後追加する形状設定にも同じ制約を適用します。
 リグの移動・回転・スケールや再生では、Maya が計算する親 transform の変換を使います。
 フォーカス範囲は Box で指定し、`showShape` でプレビュー表示を切り替えます。
-フォーカス用 Box は Cube と共通の `shape1stAxis`、`shape2ndAxis` と6つの `shapeFaceOffset` で基本空間を指定します。
-プレビューとフレーミングは同じ境界を参照します。平面を囲む場合は、平面に垂直な基準軸の `shapeFaceOffset` 2属性を 0 に設定します。
+フォーカス用 Box は Cube と共通の `axis1`、`axis2` と6つの `faceOffset` で基本空間を指定します。
+プレビューとフレーミングは同じ境界を参照します。平面を囲む場合は、平面に垂直な基準軸の `faceOffset` 2属性を 0 に設定します。
 
 描画は Geometry を基準とします。Maya 2025 の1,000個の比較では、行列未実装と実装済み未接続の Geometry はどちらも単体ドラッグ約2.9 ms／入力、共通親再生約3.2 ms／描画フレーム（Evaluation Cache 充填済み）でした。
 単位行列を接続して共通親を動かすと、同じ再生で33.81〜35.01 msに増えました。
@@ -152,7 +153,7 @@ Selection Highlighting OFF は表示と選択操作を検証しました。上�
 以前の診断で計った頂点変換と境界の再生成は1,000個合計で約0.12〜0.29 ms／描画フレームでした。
 回転用や拡縮用の属性へ分ける場合も、速度の検討は Viewport 2.0 の描画更新とバッファの再利用を優先します。
 
-`bdShpL_Cube` やフォーカス用シェイプに `shapeTransformMatrix` を追加した計測は、仕様変更前の研究記録です。固定 Cube に行列入力を持たせた試作を再検証するときは、研究 DLL のビルドに `-ShapeMatrix` を指定します。配布版の Deformable 2型の行列属性は `shapeDeformMatrix` です。
+`bdShpL_Cube` やフォーカス用シェイプに `shapeTransformMatrix` を追加した計測は、仕様変更前の研究記録です。固定 Cube に行列入力を持たせた試作を再検証するときは、研究 DLL のビルドに `-ShapeMatrix` を指定します。配布版の Deformable 2型の行列属性は `deformMatrix` です。
 
 静的版は Maya 2025 の GUI で、Cube に立体または平面の Box を組み合わせ、フォーカス、プレビュー切替、Cube の辺の選択を確認しました。
 共通親を移動・回転させて再生し、キャッシュ OFF・充填中・復元時に採取した描画を3姿勢の参照画像と照合しました。
@@ -163,14 +164,14 @@ Selection Highlighting OFF は表示と選択操作を検証しました。上�
 
 | 属性 | 短縮名 | 型 | 既定値 |
 | --- | --- | --- | --- |
-| `shape1stAxis` | `s1a` | enum | `+X`（0） |
-| `shape2ndAxis` | `s2a` | enum | `+Y`（2） |
-| `shapeFaceOffset1P` | `sfo1p` | doubleLinear | 0.5 cm |
-| `shapeFaceOffset1N` | `sfo1n` | doubleLinear | 0.5 cm |
-| `shapeFaceOffset2P` | `sfo2p` | doubleLinear | 0.5 cm |
-| `shapeFaceOffset2N` | `sfo2n` | doubleLinear | 0.5 cm |
-| `shapeFaceOffset3P` | `sfo3p` | doubleLinear | 0.5 cm |
-| `shapeFaceOffset3N` | `sfo3n` | doubleLinear | 0.5 cm |
+| `axis1` | `a1` | enum | `+X`（0） |
+| `axis2` | `a2` | enum | `+Y`（2） |
+| `faceOffset1P` | `fo1p` | doubleLinear | 0.5 cm |
+| `faceOffset1N` | `fo1n` | doubleLinear | 0.5 cm |
+| `faceOffset2P` | `fo2p` | doubleLinear | 0.5 cm |
+| `faceOffset2N` | `fo2n` | doubleLinear | 0.5 cm |
+| `faceOffset3P` | `fo3p` | doubleLinear | 0.5 cm |
+| `faceOffset3N` | `fo3n` | doubleLinear | 0.5 cm |
 
 軸 enum は `+X / -X / +Y / -Y / +Z / -Z` の順に `0..5` です。
 第3軸は第1軸と第2軸の外積です。同じ軸を指定した場合、第1軸が `±Y` なら
@@ -187,12 +188,12 @@ NodeOperator では各属性の長い名前・短縮名と enum 定数を補完�
 
 ### 標準 Cube の透明度
 
-標準2種の `shapeTransparency`（`stp`）は `shapeDrawLineWidth` の直後にある、キー・接続に対応する
+標準2種の `transparency`（`tp`）は `drawLineWidth` の直後にある、キー・接続に対応する
 表示属性です。本体と全付属線の透明度を `0`（不透明）から `1`（完全透明）まで指定します。
 `1` では選択ハイライトを含む線を描画・クリック選択から外します。Outliner での選択と形状の境界は保ちます。
 
 不透明時は従来の描画項目とシェーダーを使います。半透明時は幅1でも幅指定付きの
-`k3dThickLineShader` を使い、元の RGB と `alpha = 1 - shapeTransparency` を渡します。
+`k3dThickLineShader` を使い、元の RGB と `alpha = 1 - transparency` を渡します。
 固定版では、Selection Highlighting の異なるパネルが開いている場合も、半透明の選択線を
 パネルごとに1回だけ合成します。設定変更で頂点やインデックスを作り直す必要はありません。
 
@@ -268,14 +269,14 @@ Maya 2025 / OpenGL、1,000個、Channel Box は閉じ、Selection Highlighting �
 
 ### 標準 Cube の描画線幅
 
-`bdCtrlShpL_Cube` と `bdCtrlShpL_DeformableCube` の `shapeDrawLineWidth`（`sdlw`）は
+`bdCtrlShpL_Cube` と `bdCtrlShpL_DeformableCube` の `drawLineWidth`（`dlw`）は
 本体、Wide、Part、Fin、GuideLine、OffsetLine の描画線幅を画面上のピクセル数で指定します。
-`1.0` を既定値・最小値とする float で、小数を受け付けます。`shapeWideWidth` は Cube 上での
-Wide の幅を距離で指定し、`shapeDrawLineWidth` はそれを描く個々の線の太さを指定します。
+`1.0` を既定値・最小値とする float で、小数を受け付けます。`wideWidth` は Cube 上での
+Wide の幅を距離で指定し、`drawLineWidth` はそれを描く個々の線の太さを指定します。
 
 既定値では従来の `k3dSolidShader` を使い、太線には VP2 の `k3dThickLineShader` を使います。
 線幅だけを変更しても形状の頂点、インデックス、境界は再計算しません。
-`shapeDrawOnTop` と同様に未接続の設定値を再利用し、接続した表示属性は Cached Playback の復元対象に含めます。
+`drawOnTop` と同様に未接続の設定値を再利用し、接続した表示属性は Cached Playback の復元対象に含めます。
 
 Maya 2025・2026・2027 の OpenGL と Maya 2025 の DirectX 11 で、水平・垂直の線を横切る画素を数えました。
 設定値 `1 / 2.5 / 4 / 6` の断面は、移植元の `bdControllerShape` と標準 Cube 2種とも
@@ -315,7 +316,7 @@ Maya 2025 / OpenGL、1,000個、Channel Box を閉じ、Selection Highlighting �
 
 ### 標準 Cube の最前面表示
 
-標準の固定・変形 Cube が持つ `shapeDrawOnTop`（`sdot`）は、キー・接続に対応する表示入力です。
+標準の固定・変形 Cube が持つ `drawOnTop`（`dot`）は、キー・接続に対応する表示入力です。
 既定の OFF は奥行きどおりに描画し、ON は不透明なメッシュの奥にある本体・付属線をその上に描きます。
 未接続では編集・複製・接続変更を手掛かりに設定値を再利用し、接続値は Cached Playback の復元対象に含めます。
 
@@ -353,14 +354,14 @@ Maya 2025 / OpenGL、標準 Cube 1,000個、Channel Box を閉じ、Selection Hi
 
 ### 基準姿勢の軸交換
 
-標準の固定・変形 Cube 2種に、`shapeAxisSwap`（`sasw`、bool、既定 `False`）を設けました。
+標準の固定・変形 Cube 2種に、`axisSwap`（`asw`、bool、既定 `False`）を設けました。
 ON では原型の `(x, y, z)` を `(y, x, -z)` に対応させます。面位置・面内スケールと Axis 系 TRS には
 指定した軸を使い、外周12辺には同じ8頂点を使います。Part の代表位置は +1st から +2nd に移り、
 Fin は +1st 面に沿わせます。Wide と Part の接合には、交換後の角順で三角分割した面を使います。
 
 属性を読むのは静的形状の再構築時で、親操作や変形行列だけの変更では頂点とインデックスを再利用します。
 OffsetLine の基準中心は面位置の中点に静的変換を適用して求め、変形版では本体と線の両端に
-同じ `shapeDeformMatrix` を適用します。
+同じ `deformMatrix` を適用します。
 [属性と配置の仕様](../../../../bakedanuki/bakedanuki-util/README.md#固定-cube)
 
 Maya 2025・2026・2027 の OpenGL で、[Wide と軸交換の表示検証](wide_probe.py) の各21ケースについて、
@@ -398,12 +399,12 @@ Selection Highlighting を ON にしました。移植前の `d9f04bca` と `sha
 
 ### 中央ガイド線（2026-11-26）
 
-標準版の2種は `shapeGuideLine`（短縮名 `sgl`、bool、既定 `False`）を持ちます。
+標準版の2種は `guideLine`（短縮名 `gl`、bool、既定 `False`）を持ちます。
 軸・寸法と同じ静的設定で、Channel Box から直接編集でき、キー設定と入力接続は禁止します。
 `True` にすると、本体の中心を通って対向する6面の中央を結ぶ3本の通常線を追加します。
-本体と同じ色・選択可否で描画し、`shapeGuideLineTemplate` は持ちません。
+本体と同じ色・選択可否で描画し、`guideLineTemplate` は持ちません。
 非対称な寸法、面の反転、平面・線・点への縮退でも本体の範囲を広げず、
-DeformableCube では本体と同じ `shapeDeformMatrix` と親の行列に追従します。
+DeformableCube では本体と同じ `deformMatrix` と親の行列に追従します。
 
 OFF は8頂点・12辺、ON は14頂点・15辺で、いずれも描画アイテムは1個です。
 設定を変えた個体の形状と辺の接続を更新し、親操作や変形行列だけの変更では再利用します。
@@ -489,9 +490,9 @@ Maya 2025 / 2026 / 2027 の配布 DLL を更新し、
 
 ### 配布版の Fin
 
-両 Cube は `shapeFin` を既定の `False` から `True` にすると、通常線の Fin を1枚表示します。
+両 Cube は `fin` を既定の `False` から `True` にすると、通常線の Fin を1枚表示します。
 4属性の名前・短縮名・型と既定値は[パッケージの属性表](../../../../bakedanuki/bakedanuki-util/README.md#固定-cube)を参照してください。
-`shapeGuideLine` と Fin はそれぞれ独立して設定でき、ガイドの端点は本体の対向面の中央です。
+`guideLine` と Fin はそれぞれ独立して設定でき、ガイドの端点は本体の対向面の中央です。
 
 Fin の付け根は第2軸の論理 Plus 面、第3軸方向の位置は両面の中点です。面が反転すると外向きも反転し、
 第2軸の厚みが0のときは、選んだ第2軸の正方向へ高さを取ります。
@@ -558,7 +559,7 @@ Channel Box を閉じた条件では、GuideLine と Fin が OFF の単純 Cube 
 ### 面スケールと静的な全体変換
 
 固定 Cube と変形対応 Cube は、面ごとの `double2` スケール6組と、内側・外側の移動、回転、拡縮、
-`shapeSize`、`shapeRootSize` を共有します。属性名、基準軸、変換順は `bdControllerShape` の通常形状に揃えています。
+`size`、`rootSize` を共有します。属性名、基準軸、変換順は `bdControllerShape` の通常形状に揃えています。
 面スケールで変形した本体も、8頂点と元の12辺で描画します。[属性と変換順](../../../../bakedanuki/bakedanuki-util/README.md#固定-cube)
 
 GuideLine の面中央は、変形した面の4頂点の平均です。Fin は面スケールを反映した第2軸 Plus 面に付け、
@@ -588,12 +589,12 @@ Channel Box を閉じ、GuideLine と Fin は OFF、追加属性はすべて既�
 
 ### 原点を示す OffsetLine
 
-標準版の2種は、`shapeOffsetLine`（`sol`、bool、既定 `False`）で親のローカル原点と、静的変換後の面位置の中心を結びます。
+標準版の2種は、`offsetLine`（`ol`、bool、既定 `False`）で親のローカル原点と、静的変換後の面位置の中心を結びます。
 面スケールはこの基準中心を保ちます。Fin と GuideLine の頂点は、終点の計算に使いません。
 静的な形状を組み立てた時点で基準中心が原点と一致すると線を省きます。
 
 両 Cube とも本体の描画項目に2頂点と1辺を追加し、線は本体と同じ色・選択可否に従います。
-DeformableCube は本体と線の両端に `shapeDeformMatrix` を適用します。両端を変形後の境界にも含めます。
+DeformableCube は本体と線の両端に `deformMatrix` を適用します。両端を変形後の境界にも含めます。
 静的な基準中心が原点にあれば、変形行列で平行移動しても線は現れません。
 
 #### 本体への描画統合による速度差
@@ -770,12 +771,12 @@ Maya 2025 で、固定版の処理回数を記録する診断 DLL を使い、Wi
 
 ### 本体に取り付ける Part
 
-標準版の2種では、`shapePart` を有効にすると `bdControllerShape` の Cube と同じ11種類の Part を取り付けられます。
+標準版の2種では、`part` を有効にすると `bdControllerShape` の Cube と同じ11種類の Part を取り付けられます。
 面位置と面スケールから接合位置と向きを求め、接合部の本体・GuideLine・Fin と Part の線を整理します。
 作成した線は本体と同じ描画項目にまとめ、実際の端点を境界へ含めます。
 OffsetLine の終点には、静的変換後の面位置の中心を引き続き使います。
 
-Part の設定を編集したときに静的形状を組み立て、`shapePart` が `False` のときは Part の寸法の読み取りと形状生成を省きます。
+Part の設定を編集したときに静的形状を組み立て、`part` が `False` のときは Part の寸法の読み取りと形状生成を省きます。
 本体・GuideLine・Fin の辺が接合部で切れずに残る場合は、元の頂点番号を引き続き使います。
 切断した位置と Part 自身の線に必要な点を追加し、描画には頂点列と線分のインデックスを渡します。
 既定の `Arrow2D / AtEnd` では、本体の8頂点と矢印の3頂点を28インデックスで参照し、14線分を描きます。
@@ -1962,7 +1963,7 @@ SubScene の行列未接続は両組で100個版の時間が延び、キャッ�
 
 同じローカル形状で、Geometry と SubScene の軸・寸法8属性を調べました。Cube は既定値を固定した版と、同じ値を属性から読む版を比較します。Fin 付き Cube は両版とも軸・寸法8属性を持ち、Fin の設定を寸法固定と静的3属性で比較します。
 
-この記録はガイド追加前の DLL によるものです。現行ソースで `-StaticAttributesStudy` を再ビルドすると、`BaseAttributes` は `shapeGuideLine` も含むため、当時の8属性と固定値の比較と同じ属性構成にはなりません。
+この記録はガイド追加前の DLL によるものです。現行ソースで `-StaticAttributesStudy` を再ビルドすると、`BaseAttributes` は `guideLine` も含むため、当時の8属性と固定値の比較と同じ属性構成にはなりません。
 
 ```powershell
 .\native\maya\experiments\fixed_cube\build.ps1 -MayaVersion 2025 -StaticAttributesStudy

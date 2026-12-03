@@ -13,7 +13,7 @@ pytestmark = pytest.mark.maya
 
 
 def _set_cage(cmds, shape, value=2.0):
-    cmds.setAttr(f"{shape}.shapeFaceScale1P2", value)
+    cmds.setAttr(f"{shape}.faceScale1P2", value)
 
 
 @pytest.mark.parametrize("preset", SHAPE_NAMES)
@@ -26,9 +26,9 @@ def test_cage_wide_supports_every_body_with_nonuniform_face_scales(
         maya_cmds,
         "cageWideBody",
         preset,
-        shapeWide=True,
-        shapeWideWidth=0.1,
-        shapeFill=filled,
+        wide=True,
+        wideWidth=0.1,
+        fill=filled,
     )
     _set_cage(maya_cmds, shape)
     box = _bounds(maya_om, shape)
@@ -48,9 +48,9 @@ def test_cage_line_width_is_built_after_mapping_the_center_axes(
         maya_cmds,
         "cageLineWidth",
         preset,
-        shapeWide=True,
-        shapeWideWidth=0.1,
-        shapeFill=filled,
+        wide=True,
+        wideWidth=0.1,
+        fill=filled,
     )
     _set_cage(maya_cmds, shape)
     expected = (
@@ -71,11 +71,11 @@ def test_cage_arc_width_follows_the_new_curve_normal_in_physical_space(
         maya_cmds,
         "cageCurveWidth",
         preset,
-        shapeWide=True,
-        shapeWideWidth=0.1,
-        shapeFill=filled,
+        wide=True,
+        wideWidth=0.1,
+        fill=filled,
     )
-    maya_cmds.setAttr(f"{shape}.shapeFaceScale1P3", 2)
+    maya_cmds.setAttr(f"{shape}.faceScale1P3", 2)
     cosine = (-3 + math.sqrt(17)) / 4
     maximum = 0.5 * math.sqrt(1 - cosine * cosine) * (1.5 + 0.5 * cosine)
     if preset == "Circle":
@@ -114,9 +114,9 @@ def test_cage_wide_and_corner_fields_remain_finite_when_faces_fold_or_collapse(
         maya_cmds,
         "foldedCageWide",
         preset,
-        shapeWide=True,
-        shapeWideWidth=0.3,
-        shapeFill=True,
+        wide=True,
+        wideWidth=0.3,
+        fill=True,
     )
     _set_cage(maya_cmds, shape, value)
     assert all(math.isfinite(value) for value in _bounds(maya_om, shape))
@@ -127,11 +127,11 @@ def test_common_size_still_scales_cage_generated_wide_geometry(
 ):
     _load_bd_util_nodes(maya_cmds)
     shape = _controller(
-        maya_cmds, "cageCommonSize", "Cube", shapeWide=True, shapeWideWidth=0.1
+        maya_cmds, "cageCommonSize", "Cube", wide=True, wideWidth=0.1
     )
     _set_cage(maya_cmds, shape)
     original = _bounds(maya_om, shape)
-    maya_cmds.setAttr(f"{shape}.shapeSize", 2)
+    maya_cmds.setAttr(f"{shape}.size", 2)
     assert _bounds(maya_om, shape) == pytest.approx(
         tuple(value * 2 for value in original), abs=1e-8
     )
@@ -147,16 +147,16 @@ def test_cage_wide_small_radial_arc_stops_the_inner_band_at_the_center(
         maya_cmds,
         "smallCageArcWidth",
         preset,
-        shapeWide=True,
-        shapeWideWidth=0.3,
-        shapeFill=filled,
+        wide=True,
+        wideWidth=0.3,
+        fill=filled,
     )
     for axis in ("1", "2", "3"):
-        maya_cmds.setAttr(f"{shape}.shapeFaceOffset{axis}N", 0.05)
-        maya_cmds.setAttr(f"{shape}.shapeFaceOffset{axis}P", 0.05)
+        maya_cmds.setAttr(f"{shape}.faceOffset{axis}N", 0.05)
+        maya_cmds.setAttr(f"{shape}.faceOffset{axis}P", 0.05)
     # 全体としては非線形だが、中央XZ面は半径0.075の円になる。
-    maya_cmds.setAttr(f"{shape}.shapeFaceScale2P1", 2)
-    maya_cmds.setAttr(f"{shape}.shapeFaceScale2P3", 2)
+    maya_cmds.setAttr(f"{shape}.faceScale2P1", 2)
+    maya_cmds.setAttr(f"{shape}.faceScale2P3", 2)
     expected = (
         (0, 0, -0.225, 0.225, 0, 0.225)
         if preset == "ArcRadial"

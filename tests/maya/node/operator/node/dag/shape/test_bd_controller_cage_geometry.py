@@ -25,7 +25,7 @@ FACE_CASES = (
 def _set_faces(cmds, shape, scales):
     for (normal, side, component), value in scales.items():
         cmds.setAttr(
-            f"{shape}.shapeFaceScale{normal + 1}{side}{component + 1}",
+            f"{shape}.faceScale{normal + 1}{side}{component + 1}",
             value,
         )
 
@@ -65,10 +65,10 @@ def test_cage_cube_shared_corners_and_common_rotation_follow_the_same_map(
         maya_cmds,
         "sharedCageCorners",
         "Cube",
-        shapeFill=filled,
-        shapeAxisSwap=swapped,
-        shape1stAxis=0,
-        shape2ndAxis=2,
+        fill=filled,
+        axisSwap=swapped,
+        axis1=0,
+        axis2=2,
     )
     _set_base_space(maya_cmds, shape, LIMITS)
     _set_faces(maya_cmds, shape, scales)
@@ -96,15 +96,15 @@ def test_cage_main_shapes_remain_finite_and_common_size_applies_after_deformatio
         maya_cmds,
         "cageMainShape",
         preset,
-        shapeFill=filled,
-        shape1stAxis=0,
-        shape2ndAxis=2,
+        fill=filled,
+        axis1=0,
+        axis2=2,
     )
     _set_base_space(maya_cmds, shape, LIMITS)
     _set_faces(maya_cmds, shape, FACE_CASES[2])
     original = _bounds(maya_om, shape)
     assert all(math.isfinite(value) for value in original)
-    maya_cmds.setAttr(f"{shape}.shapeSize", 2)
+    maya_cmds.setAttr(f"{shape}.size", 2)
     assert _bounds(maya_om, shape) == pytest.approx(
         tuple(2 * value for value in original), abs=1e-7
     )
@@ -137,18 +137,18 @@ def test_constant_opposing_face_scales_match_the_existing_base_space_path(
 ):
     _load_bd_util_nodes(maya_cmds)
     options = dict(
-        shapeFill=filled,
-        shapeWide=wide,
-        shapeWideWidth=0.12,
-        shapePart=True,
-        shapePartShape=6,
-        shapePartType=1,
-        shapePartOffset=0.1,
-        shapeFin=True,
-        shapeFinHeight=0.7,
-        shapeGuideLine=True,
-        shapeTemplateLine=True,
-        shapeTemplateFill=True,
+        fill=filled,
+        wide=wide,
+        wideWidth=0.12,
+        part=True,
+        partShape=6,
+        partType=1,
+        partOffset=0.1,
+        fin=True,
+        finHeight=0.7,
+        guideLine=True,
+        templateLine=True,
+        templateFill=True,
     )
     actual = _controller(maya_cmds, "constantFaceScales", preset, **options)
     reference = _controller(

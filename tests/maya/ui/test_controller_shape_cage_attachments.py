@@ -40,16 +40,16 @@ def test_cage_solid_parts_use_the_sloping_face_frame_without_scaling(
     with _drawing_view(
         maya_cmds,
         "Cube",
-        shapeFill=True,
-        shapeLineTransparency=1,
-        shapeFillTransparency=0,
-        shapeAxisSwap=swapped,
-        shapePart=True,
-        shapePartShape=part,
-        shapePartSize=2,
-        shapePartOffset=0.6,
+        fill=True,
+        lineTransparency=1,
+        fillTransparency=0,
+        axisSwap=swapped,
+        part=True,
+        partShape=part,
+        partSize=2,
+        partOffset=0.6,
     ) as (_, shape, camera, camera_shape, panel):
-        attribute = "shapeFaceScale1P2" if swapped else "shapeFaceScale2P1"
+        attribute = "faceScale1P2" if swapped else "faceScale2P1"
         maya_cmds.setAttr(f"{shape}.{attribute}", 2)
         maya_cmds.setAttr(f"{camera_shape}.orthographicWidth", 3.2)
         along = (
@@ -63,7 +63,7 @@ def test_cage_solid_parts_use_the_sloping_face_frame_without_scaling(
         _look_at(maya_cmds, camera, (0, 0, 0), (0, 0, 1))
         shown = _capture_view(panel, tmp_path / "part.png")
         assert _brightness_near_world(panel, shown, sample) > 550
-        maya_cmds.setAttr(f"{shape}.shapePart", False)
+        maya_cmds.setAttr(f"{shape}.part", False)
         hidden = _capture_view(panel, tmp_path / "body.png")
         assert _brightness_near_world(panel, hidden, sample) < 180
 
@@ -77,15 +77,15 @@ def test_cage_arrow_part_root_stays_connected_to_the_sloping_face(
     with _drawing_view(
         maya_cmds,
         "Cube",
-        shapeFill=True,
-        shapeLineTransparency=1,
-        shapeFillTransparency=0,
-        shapePart=True,
-        shapePartShape=part,
-        shapePartSize=2,
-        shapePartOffset=0.15,
+        fill=True,
+        lineTransparency=1,
+        fillTransparency=0,
+        part=True,
+        partShape=part,
+        partSize=2,
+        partOffset=0.15,
     ) as (_, shape, camera, camera_shape, panel):
-        maya_cmds.setAttr(f"{shape}.shapeFaceScale2P1", 2)
+        maya_cmds.setAttr(f"{shape}.faceScale2P1", 2)
         maya_cmds.setAttr(f"{camera_shape}.orthographicWidth", 1.6)
         root = (0.75, 0, 0)
         along = (2 / math.sqrt(5), -1 / math.sqrt(5), 0)
@@ -94,7 +94,7 @@ def test_cage_arrow_part_root_stays_connected_to_the_sloping_face(
         _look_at(maya_cmds, camera, root, up)
         connected = _capture_view(panel, tmp_path / "connected.png")
         assert _brightness_near_world(panel, connected, sample) > 550
-        maya_cmds.setAttr(f"{shape}.shapePart", False)
+        maya_cmds.setAttr(f"{shape}.part", False)
         plain = _capture_view(panel, tmp_path / "plain.png")
         assert _brightness_near_world(panel, plain, sample) < 180
 
@@ -107,15 +107,15 @@ def test_cage_wire_part_remains_normal_when_the_body_line_is_templated(
     with _drawing_view(
         maya_cmds,
         "Cube",
-        shapeFill=False,
-        shapeTemplateLine=True,
-        shapeLineWidth=2,
-        shapePart=True,
-        shapePartShape=0,
-        shapePartSize=3,
-        shapePartOffset=0.15,
+        fill=False,
+        templateLine=True,
+        lineWidth=2,
+        part=True,
+        partShape=0,
+        partSize=3,
+        partOffset=0.15,
     ) as (_, shape, camera, camera_shape, panel):
-        maya_cmds.setAttr(f"{shape}.shapeFaceScale2P1", 2)
+        maya_cmds.setAttr(f"{shape}.faceScale2P1", 2)
         maya_cmds.setAttr(f"{camera_shape}.orthographicWidth", 1.6)
         root = (0.75, 0, 0)
         along = (2 / math.sqrt(5), -1 / math.sqrt(5), 0)
@@ -124,7 +124,7 @@ def test_cage_wire_part_remains_normal_when_the_body_line_is_templated(
         sample = (root[0] + along[0] * 0.075, along[1] * 0.075, 0.072 * 3)
         shown = _capture_view(panel, tmp_path / "normal_part.png")
         assert _brightness_near_world(panel, shown, sample) > 550
-        maya_cmds.setAttr(f"{shape}.shapePart", False)
+        maya_cmds.setAttr(f"{shape}.part", False)
         hidden = _capture_view(panel, tmp_path / "no_part.png")
         assert _brightness_near_world(panel, hidden, sample) < 180
 
@@ -137,13 +137,13 @@ def test_cage_standard_fin_keeps_its_top_parallel_to_the_main_axis(
     with _drawing_view(
         maya_cmds,
         "Cube",
-        shapeFill=True,
-        shapeLineTransparency=1,
-        shapeFillTransparency=0,
-        shapeFin=True,
-        shapeFinHeight=0.4,
+        fill=True,
+        lineTransparency=1,
+        fillTransparency=0,
+        fin=True,
+        finHeight=0.4,
     ) as (_, shape, camera, camera_shape, panel):
-        maya_cmds.setAttr(f"{shape}.shapeFaceScale1P2", 2)
+        maya_cmds.setAttr(f"{shape}.faceScale1P2", 2)
         maya_cmds.setAttr(f"{camera_shape}.orthographicWidth", 3.2)
         _look_at(maya_cmds, camera, (0, 0.4, 0), (0, 0, 1))
         shown = _capture_view(panel, tmp_path / "fin.png")
@@ -151,7 +151,7 @@ def test_cage_standard_fin_keeps_its_top_parallel_to_the_main_axis(
         outside = (0.25, 1.5, 0)
         assert _brightness_near_world(panel, shown, inside) > 550
         assert _brightness_near_world(panel, shown, outside) < 180
-        maya_cmds.setAttr(f"{shape}.shapeFin", False)
+        maya_cmds.setAttr(f"{shape}.fin", False)
         hidden = _capture_view(panel, tmp_path / "no_fin.png")
         assert _brightness_near_world(panel, hidden, inside) < 180
 
@@ -161,20 +161,20 @@ def test_cage_guide_reaches_the_new_face_center(
 ):
     if maya_cmds.about(batch=True):
         pytest.skip("実際のViewport 2.0があるMaya GUIで実行する")
-    with _drawing_view(maya_cmds, "Cube", shapeFill=False) as (
+    with _drawing_view(maya_cmds, "Cube", fill=False) as (
         _,
         shape,
         camera,
         camera_shape,
         panel,
     ):
-        maya_cmds.setAttr(f"{shape}.shapeFaceScale2P1", 2)
+        maya_cmds.setAttr(f"{shape}.faceScale2P1", 2)
         maya_cmds.setAttr(f"{camera_shape}.orthographicWidth", 2.4)
         _look_at(maya_cmds, camera, (0, 0, 0), (0, 0, 1))
         sample = (0.65, 0, 0)
         before = _capture_view(panel, tmp_path / "no_guide.png")
         assert _brightness_near_world(panel, before, sample) < 180
-        maya_cmds.setAttr(f"{shape}.shapeGuideLine", True)
+        maya_cmds.setAttr(f"{shape}.guideLine", True)
         after = _capture_view(panel, tmp_path / "guide.png")
         assert _brightness_near_world(panel, after, sample) > 550
 
@@ -187,15 +187,15 @@ def test_cage_wrapped_cross_arc_wire_hides_the_flat_join_internal_lines(
     with _drawing_view(
         maya_cmds,
         "WideCrossArcAxial",
-        shape1stAxis=0,
-        shape2ndAxis=2,
-        shapeFill=False,
-        shapeArcAngle=360,
-        shapeWideWidth=0.2,
-        shapePartShape=3,
-        shapePartType=1,
+        axis1=0,
+        axis2=2,
+        fill=False,
+        arcAngle=360,
+        wideWidth=0.2,
+        partShape=3,
+        partType=1,
     ) as (_, shape, camera, camera_shape, panel):
-        maya_cmds.setAttr(f"{shape}.shapeFaceScale2P1", 2)
+        maya_cmds.setAttr(f"{shape}.faceScale2P1", 2)
         _look_at(maya_cmds, camera, (0.7, 0, 0), (1, 0, 0))
         maya_cmds.setAttr(f"{camera}.translate", 0.9, 0, 0)
         maya_cmds.setAttr(f"{camera_shape}.orthographicWidth", 0.5)
@@ -203,7 +203,7 @@ def test_cage_wrapped_cross_arc_wire_hides_the_flat_join_internal_lines(
         sample = (0.7, 0.1, 0)
         plain = _capture_view(panel, tmp_path / "plain_cross_join.png")
         assert _brightness_near_world(panel, plain, sample) < 180
-        maya_cmds.setAttr(f"{shape}.shapePart", True)
+        maya_cmds.setAttr(f"{shape}.part", True)
         wrapped = _capture_view(panel, tmp_path / "wrapped_cross_join.png")
         assert _brightness_near_world(panel, wrapped, sample) < 180
 
@@ -216,10 +216,10 @@ def test_cage_double2_parent_direct_change_updates_both_drawn_components(
     with _drawing_view(
         maya_cmds,
         "Cube",
-        shapeFill=False,
-        shapeLineWidth=2,
-        shape1stAxis=0,
-        shape2ndAxis=2,
+        fill=False,
+        lineWidth=2,
+        axis1=0,
+        axis2=2,
     ) as (_, shape, camera, camera_shape, panel):
         _look_at(maya_cmds, camera, (0, 0, 0), (1, 0, 0))
         maya_cmds.setAttr(f"{camera_shape}.orthographicWidth", 3.8)
@@ -229,7 +229,7 @@ def test_cage_double2_parent_direct_change_updates_both_drawn_components(
         )
         for sample in samples:
             assert _brightness_near_world(panel, baseline, sample) < 180
-        parent = f"{shape}.shapeFaceScale1P"
+        parent = f"{shape}.faceScale1P"
         maya_cmds.setAttr(parent, 2, 3, type="double2")
         expanded = _capture_view(
             panel, tmp_path / "double2_parent_changed.png"
@@ -252,10 +252,10 @@ def test_cage_double2_parent_direct_edit_updates_draw_and_undo(
     with _drawing_view(
         maya_cmds,
         "Cube",
-        shapeFill=False,
-        shapeLineWidth=2,
-        shape1stAxis=0,
-        shape2ndAxis=2,
+        fill=False,
+        lineWidth=2,
+        axis1=0,
+        axis2=2,
     ) as (_, shape, camera, camera_shape, panel):
         _look_at(maya_cmds, camera, (0, 0, 0), (1, 0, 0))
         maya_cmds.setAttr(f"{camera_shape}.orthographicWidth", 3.8)
@@ -275,7 +275,7 @@ def test_cage_double2_parent_direct_edit_updates_draw_and_undo(
         with pytest.raises(RuntimeError):
             maya_cmds.connectAttr(
                 f"{driver}.faceScale",
-                f"{shape}.shapeFaceScale1P",
+                f"{shape}.faceScale1P",
             )
         samples = ((0.5, 1, 0), (0.5, 0, 1.5))
         baseline = _capture_view(panel, tmp_path / "double2_before_edit.png")
@@ -283,7 +283,7 @@ def test_cage_double2_parent_direct_edit_updates_draw_and_undo(
             assert _brightness_near_world(panel, baseline, sample) < 180
         mod = bdu.ModifierManager()
         node = bdu.Nodes(modifier_manager=mod).existing(shape)
-        node.shapeFaceScale1P.set(2, 3)
+        node.faceScale1P.set(2, 3)
         mod.do_it_dg()
         changed = _capture_view(panel, tmp_path / "double2_after_edit.png")
         for sample in samples:

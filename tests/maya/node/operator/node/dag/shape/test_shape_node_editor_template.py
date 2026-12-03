@@ -12,12 +12,12 @@ pytestmark = pytest.mark.maya
 _REPOSITORY_ROOT = Path(__file__).resolve().parents[7]
 _PACKAGE_ROOT = _REPOSITORY_ROOT / "bakedanuki" / "bakedanuki-util"
 _TEMPLATE_DIRECTORY = _PACKAGE_ROOT / "templates" / "node_editor"
-_TRANSFORM_MATRIX = ("shapeTransformMatrix", "stm", "matrix")
-_DEFORM_MATRIX = ("shapeDeformMatrix", "sdm", "matrix")
+_TRANSFORM_MATRIX = ("transformMatrix", "tm", "matrix")
+_DEFORM_MATRIX = ("deformMatrix", "dm", "matrix")
 _DRAW_PORTS = (
-    ("shapeDrawOnTop", "sdot", "bool"),
-    ("shapeDrawLineWidth", "sdlw", "float"),
-    ("shapeTransparency", "stp", "float"),
+    ("drawOnTop", "dot", "bool"),
+    ("drawLineWidth", "dlw", "float"),
+    ("transparency", "tp", "float"),
 )
 _FOCUS_BOX_TYPE = "bdShpL_FocusBoundingBox"
 _SHAPE_PORTS = {

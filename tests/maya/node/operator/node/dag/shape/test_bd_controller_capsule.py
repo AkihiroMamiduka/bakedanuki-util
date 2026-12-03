@@ -147,8 +147,8 @@ def test_capsule_endpoints_are_cap_centers_and_transverse_limits_are_preserved(
         maya_cmds,
         "capsuleEndpoints",
         "Capsule",
-        shapeAxisSwap=swapped,
-        shapeFill=filled,
+        axisSwap=swapped,
+        fill=filled,
     )
     limits = _limits(main, swapped, shifted=True)
     _set_base_space(maya_cmds, shape, limits)
@@ -170,8 +170,8 @@ def test_capsule_rotated_support_keeps_mean_cap_radius_and_only_stretches_the_cy
         maya_cmds,
         "capsuleSupport",
         "Capsule",
-        shapeAxisSwap=swapped,
-        shapeFill=True,
+        axisSwap=swapped,
+        fill=True,
     )
     limits = list(_limits(main, swapped))
     limits[1 - int(swapped)] = (-0.7, 0.7)
@@ -193,15 +193,15 @@ def test_capsule_face_scales_apply_after_caps_and_cylinder_are_constructed(
         maya_cmds,
         "capsulePostCage",
         "Capsule",
-        shapeAxisSwap=swapped,
-        shapeFill=True,
+        axisSwap=swapped,
+        fill=True,
     )
     limits = _limits(main, swapped)
     _set_base_space(maya_cmds, shape, limits)
     normal, component = ("1", "2") if swapped else ("2", "1")
     for side in ("N", "P"):
         maya_cmds.setAttr(
-            f"{shape}.shapeFaceScale{normal}{side}{component}",
+            f"{shape}.faceScale{normal}{side}{component}",
             1.6,
         )
     angles = (17, -29, 37)
@@ -220,13 +220,13 @@ def test_capsule_transverse_spans_define_cap_radius_and_zero_core_ellipsoid(
 ):
     _load_bd_util_nodes(maya_cmds)
     shape = _controller(
-        maya_cmds, "capsuleMeanRadius", "Capsule", shapeAxisSwap=swapped
+        maya_cmds, "capsuleMeanRadius", "Capsule", axisSwap=swapped
     )
     limits = list(_limits(main, swapped))
     limits[1 - int(swapped)], limits[2] = transverse
     _set_base_space(maya_cmds, shape, limits)
     for filled in (False, True):
-        maya_cmds.setAttr(f"{shape}.shapeFill", filled)
+        maya_cmds.setAttr(f"{shape}.fill", filled)
         assert _bounds(maya_om, shape) == pytest.approx(
             _capsule_bounds(limits, swapped), abs=1e-9
         )
@@ -242,7 +242,7 @@ def test_capsule_tiny_core_keeps_endpoint_weights_and_converges_to_the_matching_
     maya_cmds, maya_om, new_scene, length, swapped
 ):
     _load_bd_util_nodes(maya_cmds)
-    options = dict(shapeAxisSwap=swapped, shapeFill=True)
+    options = dict(axisSwap=swapped, fill=True)
     actual = _controller(maya_cmds, "tinyCapsuleCage", "Capsule", **options)
     zero_core = _controller(maya_cmds, "zeroCapsuleCage", "Capsule", **options)
     _set_base_space(
@@ -250,10 +250,10 @@ def test_capsule_tiny_core_keeps_endpoint_weights_and_converges_to_the_matching_
     )
     _set_base_space(maya_cmds, zero_core, _limits((0, 0), swapped))
     normal, component = ("2", "1") if swapped else ("1", "2")
-    maya_cmds.setAttr(f"{actual}.shapeFaceScale{normal}P{component}", 2)
+    maya_cmds.setAttr(f"{actual}.faceScale{normal}P{component}", 2)
     reference_side = "N" if length < 0 else "P"
     maya_cmds.setAttr(
-        f"{zero_core}.shapeFaceScale{normal}{reference_side}{component}",
+        f"{zero_core}.faceScale{normal}{reference_side}{component}",
         2,
     )
     box = _bounds(maya_om, actual)
@@ -285,8 +285,8 @@ def test_capsule_main_face_scales_define_only_their_own_axial_cap_radius(
         maya_cmds,
         "separateCapsuleCaps",
         "Capsule",
-        shapeAxisSwap=swapped,
-        shapeFill=True,
+        axisSwap=swapped,
+        fill=True,
     )
     limits = list(_limits(main, swapped))
     limits[1 - axis] = (-0.7, 0.7)
@@ -295,7 +295,7 @@ def test_capsule_main_face_scales_define_only_their_own_axial_cap_radius(
     for side, scales in (("N", minus_scales), ("P", plus_scales)):
         for component, scale in zip((1 - axis, 2), scales):
             maya_cmds.setAttr(
-                f"{shape}.shapeFaceScale{axis + 1}{side}{component + 1}",
+                f"{shape}.faceScale{axis + 1}{side}{component + 1}",
                 scale,
             )
     rear_radius = (0.7 * abs(minus_scales[0]) + 0.3 * abs(minus_scales[1])) / 2
@@ -330,8 +330,8 @@ def test_capsule_caps_keep_constant_endpoint_scales_in_rotated_bounds(
         maya_cmds,
         "capsuleEndpointWeights",
         "Capsule",
-        shapeAxisSwap=swapped,
-        shapeFill=True,
+        axisSwap=swapped,
+        fill=True,
     )
     axis = int(swapped)
     limits = list(_limits(main, swapped))
@@ -340,7 +340,7 @@ def test_capsule_caps_keep_constant_endpoint_scales_in_rotated_bounds(
     for side, scales in (("N", minus_scales), ("P", plus_scales)):
         for component, scale in zip((1 - axis, 2), scales):
             maya_cmds.setAttr(
-                f"{shape}.shapeFaceScale{axis + 1}{side}{component + 1}",
+                f"{shape}.faceScale{axis + 1}{side}{component + 1}",
                 scale,
             )
     angles = (17, -29, 37)
@@ -361,26 +361,26 @@ def test_capsule_coincident_junctions_preserve_template_and_wide_bounds(
         maya_cmds,
         "coincidentCapsuleJunctions",
         "Capsule",
-        shapeAxisSwap=swapped,
-        shapeWide=wide,
-        shapeWideWidth=0.08,
+        axisSwap=swapped,
+        wide=wide,
+        wideWidth=0.08,
     )
     limits = list(_limits((0.2, 0.2), swapped))
     limits[1 - int(swapped)] = (-0.7, 0.7)
     limits[2] = (-0.35, 0.35)
     _set_base_space(maya_cmds, shape, limits)
     for filled in (False, True):
-        maya_cmds.setAttr(f"{shape}.shapeFill", filled)
-        maya_cmds.setAttr(f"{shape}.shapeTemplateLine", False)
-        maya_cmds.setAttr(f"{shape}.shapeTemplateFill", False)
+        maya_cmds.setAttr(f"{shape}.fill", filled)
+        maya_cmds.setAttr(f"{shape}.templateLine", False)
+        maya_cmds.setAttr(f"{shape}.templateFill", False)
         baseline = _bounds(maya_om, shape)
         assert all(math.isfinite(value) for value in baseline)
-        maya_cmds.setAttr(f"{shape}.shapeTemplateLine", True)
-        maya_cmds.setAttr(f"{shape}.shapeTemplateFill", True)
+        maya_cmds.setAttr(f"{shape}.templateLine", True)
+        maya_cmds.setAttr(f"{shape}.templateFill", True)
         for rate in (0, 0.35, 1):
-            maya_cmds.setAttr(f"{shape}.shapeTemplateLineRate", rate)
+            maya_cmds.setAttr(f"{shape}.templateLineRate", rate)
             for invert in (False, True):
-                maya_cmds.setAttr(f"{shape}.shapeTemplateLineInvert", invert)
+                maya_cmds.setAttr(f"{shape}.templateLineInvert", invert)
                 assert _bounds(maya_om, shape) == pytest.approx(
                     baseline, abs=1e-9
                 )
@@ -395,15 +395,15 @@ def test_capsule_zero_transverse_radius_keeps_its_axis_with_wide_enabled(
         maya_cmds,
         "collapsedWideCapsule",
         "Capsule",
-        shapeAxisSwap=swapped,
-        shapeWide=True,
-        shapeWideWidth=0.2,
+        axisSwap=swapped,
+        wide=True,
+        wideWidth=0.2,
     )
     limits = [(0, 0)] * 3
     limits[int(swapped)] = (-1, 2)
     _set_base_space(maya_cmds, shape, limits)
     for filled in (False, True):
-        maya_cmds.setAttr(f"{shape}.shapeFill", filled)
+        maya_cmds.setAttr(f"{shape}.fill", filled)
         assert _bounds(maya_om, shape) == pytest.approx(
             _capsule_bounds(limits, swapped), abs=1e-9
         )
@@ -430,15 +430,15 @@ def test_capsule_parts_use_only_the_two_tips_and_keep_at_ends_size_rules(
         maya_cmds,
         "capsuleTipParts",
         "Capsule",
-        shapeAxisSwap=swapped,
-        shapePart=True,
-        shapePartShape=6,
-        shapePartType=placement,
-        shapePartOffset=2,
-        shapePartWidthScale=20,
-        shapePartHeightScale=30,
-        shapePartPrimarySize=primary,
-        shapePartOtherSize=other,
+        axisSwap=swapped,
+        part=True,
+        partShape=6,
+        partType=placement,
+        partOffset=2,
+        partWidthScale=20,
+        partHeightScale=30,
+        partPrimarySize=primary,
+        partOtherSize=other,
     )
     limits = _limits(main, swapped)
     _set_base_space(maya_cmds, shape, limits)
@@ -478,13 +478,13 @@ def test_capsule_part_tips_follow_the_mean_transverse_radius(
         maya_cmds,
         "capsuleMeanRadiusParts",
         "Capsule",
-        shapeAxisSwap=swapped,
-        shapePart=True,
-        shapePartShape=6,
-        shapePartType=1,
-        shapePartOffset=2,
-        shapePartPrimarySize=1.7,
-        shapePartOtherSize=0.6,
+        axisSwap=swapped,
+        part=True,
+        partShape=6,
+        partType=1,
+        partOffset=2,
+        partPrimarySize=1.7,
+        partOtherSize=0.6,
     )
     limits = list(_limits((-1, 2), swapped))
     limits[1 - int(swapped)] = (-spans[0] / 2, spans[0] / 2)
@@ -513,46 +513,46 @@ def test_capsule_generates_all_part_profiles_and_restores_the_wide_body(
         maya_cmds,
         "capsulePartKinds",
         "Capsule",
-        shapeAxisSwap=swapped,
-        shapeWide=wide,
-        shapeWideWidth=0.08,
-        shapePartShape=part,
-        shapePartType=1,
-        shapePartOffset=2.5,
-        shapePartSize=1.3,
-        shapePartLengthScale=1.7,
-        shapePartWidthScale=1.8,
-        shapePartHeightScale=0.7,
+        axisSwap=swapped,
+        wide=wide,
+        wideWidth=0.08,
+        partShape=part,
+        partType=1,
+        partOffset=2.5,
+        partSize=1.3,
+        partLengthScale=1.7,
+        partWidthScale=1.8,
+        partHeightScale=0.7,
     )
     _set_base_space(maya_cmds, shape, _limits((-1, 2), swapped))
     for filled in (False, True):
-        maya_cmds.setAttr(f"{shape}.shapeFill", filled)
-        maya_cmds.setAttr(f"{shape}.shapePart", False)
+        maya_cmds.setAttr(f"{shape}.fill", filled)
+        maya_cmds.setAttr(f"{shape}.part", False)
         body = _bounds(maya_om, shape)
-        maya_cmds.setAttr(f"{shape}.shapePart", True)
+        maya_cmds.setAttr(f"{shape}.part", True)
         decorated = _bounds(maya_om, shape)
         assert decorated != pytest.approx(body)
         assert all(math.isfinite(value) for value in decorated)
         for attribute in (
-            "shapeGuideLine",
-            "shapeGuideLineTemplate",
-            "shapePartTemplate",
-            "shapeTemplateLine",
-            "shapeTemplateFill",
+            "guideLine",
+            "guideLineTemplate",
+            "partTemplate",
+            "templateLine",
+            "templateFill",
         ):
             maya_cmds.setAttr(f"{shape}.{attribute}", True)
             assert _bounds(maya_om, shape) == pytest.approx(
                 decorated, abs=1e-9
             )
         for attribute in (
-            "shapeGuideLine",
-            "shapeGuideLineTemplate",
-            "shapePartTemplate",
-            "shapeTemplateLine",
-            "shapeTemplateFill",
+            "guideLine",
+            "guideLineTemplate",
+            "partTemplate",
+            "templateLine",
+            "templateFill",
         ):
             maya_cmds.setAttr(f"{shape}.{attribute}", False)
-        maya_cmds.setAttr(f"{shape}.shapePart", False)
+        maya_cmds.setAttr(f"{shape}.part", False)
         assert _bounds(maya_om, shape) == pytest.approx(body, abs=1e-9)
 
 
@@ -567,16 +567,16 @@ def test_capsule_fin_is_independent_and_zero_height_restores_the_body(
         maya_cmds,
         "capsuleFin",
         "Capsule",
-        shapeAxisSwap=swapped,
-        shapeWide=wide,
-        shapeFill=True,
-        shapeFinType=fin_type,
-        shapeFinHeight=1.3,
-        shapeFinWidthScale=1.4,
+        axisSwap=swapped,
+        wide=wide,
+        fill=True,
+        finType=fin_type,
+        finHeight=1.3,
+        finWidthScale=1.4,
     )
     _set_base_space(maya_cmds, shape, _limits((-1, 2), swapped))
     body = _bounds(maya_om, shape)
-    maya_cmds.setAttr(f"{shape}.shapeFin", True)
+    maya_cmds.setAttr(f"{shape}.fin", True)
     decorated = _bounds(maya_om, shape)
     assert decorated != pytest.approx(body)
     assert all(math.isfinite(value) for value in decorated)
@@ -584,13 +584,13 @@ def test_capsule_fin_is_independent_and_zero_height_restores_the_body(
         assert decorated[axis] <= body[axis] + 1e-9
         assert decorated[axis + 3] >= body[axis + 3] - 1e-9
     for attribute in (
-        "shapeGuideLine",
-        "shapeGuideLineTemplate",
-        "shapeFinTemplate",
+        "guideLine",
+        "guideLineTemplate",
+        "finTemplate",
     ):
         maya_cmds.setAttr(f"{shape}.{attribute}", True)
         assert _bounds(maya_om, shape) == pytest.approx(decorated, abs=1e-9)
-    maya_cmds.setAttr(f"{shape}.shapeFinHeight", 0)
+    maya_cmds.setAttr(f"{shape}.finHeight", 0)
     assert _bounds(maya_om, shape) == pytest.approx(body, abs=1e-9)
 
 
@@ -602,10 +602,10 @@ def test_capsule_mean_cap_radius_respects_scene_distance_units(
     try:
         maya_cmds.currentUnit(linear="mm")
         shape = _controller(
-            maya_cmds, "millimeterCapsule", "Capsule", shapeFill=True
+            maya_cmds, "millimeterCapsule", "Capsule", fill=True
         )
-        maya_cmds.setAttr(f"{shape}.shapeFaceOffset1N", -10)
-        maya_cmds.setAttr(f"{shape}.shapeFaceOffset1P", 50)
+        maya_cmds.setAttr(f"{shape}.faceOffset1N", -10)
+        maya_cmds.setAttr(f"{shape}.faceOffset1P", 50)
         maya_cmds.setAttr(f"{shape}.shapeRotateZ", 45)
         expected = _smooth_support_bounds(
             maya_om, ((1, 5), (-0.5, 0.5), (-0.5, 0.5)), False, (0, 0, 45)
@@ -624,7 +624,7 @@ def test_capsule_public_enum_direct_edits_history_and_reload_update_the_body(
     node = bdu.Nodes(modifier_manager=mod).existing(name)
     assert node.shape.CAPSULE == 20
     node.shape.set(node.shape.CAPSULE)
-    node.shapeFaceOffset1P.set(4)
+    node.faceOffset1P.set(4)
     mod.do_it_dg()
     assert _bounds(maya_om, name) == pytest.approx(
         (-1, -0.5, -0.5, 4.5, 0.5, 0.5), abs=1e-9
@@ -637,7 +637,7 @@ def test_capsule_public_enum_direct_edits_history_and_reload_update_the_body(
     values = ((1, 4), (5, 0.3), (10, -1))
     expected = []
     for frame, end in values:
-        maya_cmds.setAttr(f"{name}.shapeFaceOffset1P", end)
+        maya_cmds.setAttr(f"{name}.faceOffset1P", end)
         box = (
             min(-0.5, end) - 0.5,
             -0.5,
@@ -653,8 +653,8 @@ def test_capsule_public_enum_direct_edits_history_and_reload_update_the_body(
     maya_cmds.file(save=True, type="mayaAscii", force=True)
     maya_cmds.file(new=True, force=True)
     maya_cmds.file(str(scene), open=True, force=True)
-    assert maya_cmds.getAttr(f"{name}.shapeFaceOffset1P") == values[-1][1]
+    assert maya_cmds.getAttr(f"{name}.faceOffset1P") == values[-1][1]
     assert _bounds(maya_om, name) == pytest.approx(expected[-1], abs=1e-9)
     for (_, end), box in zip(values, expected):
-        maya_cmds.setAttr(f"{name}.shapeFaceOffset1P", end)
+        maya_cmds.setAttr(f"{name}.faceOffset1P", end)
         assert _bounds(maya_om, name) == pytest.approx(box, abs=1e-9)

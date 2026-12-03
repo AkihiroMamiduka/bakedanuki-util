@@ -83,7 +83,7 @@ MStatus BdShpLDeformableCubeNode::initializeMatrixAttribute(MObject& matrixAttri
     const auto identity = matrixData.create(MMatrix::identity, &status);
     if (!status) return status;
     MFnTypedAttribute attribute;
-    matrixAttribute = attribute.create("shapeDeformMatrix", "sdm", MFnData::kMatrix, identity, &status);
+    matrixAttribute = attribute.create("deformMatrix", "dm", MFnData::kMatrix, identity, &status);
     if (!status) return status;
     status = attribute.setKeyable(false);
     if (!status) return status;
@@ -255,19 +255,19 @@ void BdShpLDeformableCubeNode::configCache(const MEvaluationNode& evalNode, MCac
     // 描画更新が参照する接続済みの入力を、キャッシュからフレームごとに復元する。
     if (matrixConnected_.load(std::memory_order_acquire)) {
         const auto status = schema.add(matrixAttribute_);
-        if (!status) status.perror("Could not cache shapeDeformMatrix");
+        if (!status) status.perror("Could not cache deformMatrix");
     }
     if (!attributes_.drawOnTop.isNull() && MPlug(thisMObject(), attributes_.drawOnTop).isDestination()) {
         const auto status = schema.add(attributes_.drawOnTop);
-        if (!status) status.perror("Could not cache shapeDrawOnTop");
+        if (!status) status.perror("Could not cache drawOnTop");
     }
     if (!attributes_.lineWidth.isNull() && MPlug(thisMObject(), attributes_.lineWidth).isDestination()) {
         const auto status = schema.add(attributes_.lineWidth);
-        if (!status) status.perror("Could not cache shapeDrawLineWidth");
+        if (!status) status.perror("Could not cache drawLineWidth");
     }
     if (!attributes_.transparency.isNull() && MPlug(thisMObject(), attributes_.transparency).isDestination()) {
         const auto status = schema.add(attributes_.transparency);
-        if (!status) status.perror("Could not cache shapeTransparency");
+        if (!status) status.perror("Could not cache transparency");
     }
 }
 

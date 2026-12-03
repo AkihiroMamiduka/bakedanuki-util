@@ -33,8 +33,8 @@ SCALE_PAIRS = (
 
 
 def _set_scales(cmds, shape, primary, other):
-    cmds.setAttr(f"{shape}.shapePartPrimarySize", primary)
-    cmds.setAttr(f"{shape}.shapePartOtherSize", other)
+    cmds.setAttr(f"{shape}.partPrimarySize", primary)
+    cmds.setAttr(f"{shape}.partOtherSize", other)
 
 
 def _swap_bounds(bounds):
@@ -61,20 +61,20 @@ def test_directional_scales_match_independently_sized_at_end_parts(
     _load_bd_util_nodes(maya_cmds)
     size = 1.7
     options = dict(
-        shapeFill=filled,
-        shapePart=True,
-        shapePartShape=part,
-        shapePartSize=size,
-        shapePartLengthScale=1.3,
-        shapePartWidthScale=1.8,
-        shapePartHeightScale=1.8,
-        shapePartOffset=0.13,
+        fill=filled,
+        part=True,
+        partShape=part,
+        partSize=size,
+        partLengthScale=1.3,
+        partWidthScale=1.8,
+        partHeightScale=1.8,
+        partOffset=0.13,
     )
     actual = _controller(maya_cmds, "allEnds", preset, **options)
     reference = _controller(maya_cmds, "oneEnd", preset, **options)
-    maya_cmds.setAttr(f"{actual}.shapePartType", 1)
+    maya_cmds.setAttr(f"{actual}.partType", 1)
     swapped = preset.endswith("Swapped")
-    maya_cmds.setAttr(f"{reference}.shapePart", False)
+    maya_cmds.setAttr(f"{reference}.part", False)
     body = _bounds(maya_om, reference)
     if swapped:
         body = _swap_bounds(body)
@@ -82,13 +82,13 @@ def test_directional_scales_match_independently_sized_at_end_parts(
         _set_scales(maya_cmds, actual, primary, other)
         boxes = [body]
         if primary != 0:
-            maya_cmds.setAttr(f"{reference}.shapePart", True)
-            maya_cmds.setAttr(f"{reference}.shapePartSize", size * primary)
+            maya_cmds.setAttr(f"{reference}.part", True)
+            maya_cmds.setAttr(f"{reference}.partSize", size * primary)
             box = _bounds(maya_om, reference)
             boxes.append(_swap_bounds(box) if swapped else box)
         if other != 0:
-            maya_cmds.setAttr(f"{reference}.shapePart", True)
-            maya_cmds.setAttr(f"{reference}.shapePartSize", size * other)
+            maya_cmds.setAttr(f"{reference}.part", True)
+            maya_cmds.setAttr(f"{reference}.partSize", size * other)
             box = _bounds(maya_om, reference)
             if swapped:
                 box = _swap_bounds(box)
@@ -120,32 +120,32 @@ def test_zero_directional_scales_restore_the_body_fin_and_guide_bounds(
         maya_cmds,
         "zeroParts",
         preset,
-        shapeFill=filled,
-        shapePartType=1,
-        shapePartSize=2.3,
-        shapePartLengthScale=0.8,
-        shapePartWidthScale=1.4,
-        shapePartOffset=0.22,
-        shapeFin=True,
-        shapeFinType=1,
-        shapeFinHeight=0.7,
-        shapeFinWidthScale=1.3,
-        shapeGuideLine=True,
+        fill=filled,
+        partType=1,
+        partSize=2.3,
+        partLengthScale=0.8,
+        partWidthScale=1.4,
+        partOffset=0.22,
+        fin=True,
+        finType=1,
+        finHeight=0.7,
+        finWidthScale=1.3,
+        guideLine=True,
     )
-    maya_cmds.setAttr(f"{shape}.shape1stAxis", 5)
-    maya_cmds.setAttr(f"{shape}.shape2ndAxis", 0)
+    maya_cmds.setAttr(f"{shape}.axis1", 5)
+    maya_cmds.setAttr(f"{shape}.axis2", 0)
     for part in range(11):
-        maya_cmds.setAttr(f"{shape}.shapePartShape", part)
+        maya_cmds.setAttr(f"{shape}.partShape", part)
         for template in (False, True):
-            maya_cmds.setAttr(f"{shape}.shapeGuideLineTemplate", template)
-            maya_cmds.setAttr(f"{shape}.shapePart", False)
+            maya_cmds.setAttr(f"{shape}.guideLineTemplate", template)
+            maya_cmds.setAttr(f"{shape}.part", False)
             expected = _bounds(maya_om, shape)
-            maya_cmds.setAttr(f"{shape}.shapePart", True)
+            maya_cmds.setAttr(f"{shape}.part", True)
             _set_scales(maya_cmds, shape, 0, 0)
             assert _bounds(maya_om, shape) == pytest.approx(
                 expected, abs=1e-9
             ), (preset, part, filled, template)
-            assert maya_cmds.getAttr(f"{shape}.shapePart")
+            assert maya_cmds.getAttr(f"{shape}.part")
     _set_scales(maya_cmds, shape, 1.4, 0.8)
     assert _bounds(maya_om, shape) != pytest.approx(expected)
 
@@ -168,17 +168,17 @@ def test_directional_scales_are_ignored_outside_non_arc_at_ends(
         maya_cmds,
         "ignoredScales",
         preset,
-        shapeFill=filled,
-        shapePart=True,
-        shapePartType=placement,
-        shapePartSize=2.1,
-        shapePartOffset=0.13,
-        shapeFin=True,
-        shapeFinType=1,
-        shapeFinHeight=0.8,
+        fill=filled,
+        part=True,
+        partType=placement,
+        partSize=2.1,
+        partOffset=0.13,
+        fin=True,
+        finType=1,
+        finHeight=0.8,
     )
     for part in (1, 6):
-        maya_cmds.setAttr(f"{shape}.shapePartShape", part)
+        maya_cmds.setAttr(f"{shape}.partShape", part)
         _set_scales(maya_cmds, shape, 1, 0.5)
         expected = _bounds(maya_om, shape)
         for primary, other in ((0, 0), (2.1, 0.17), (-1, 0.9)):
@@ -186,10 +186,8 @@ def test_directional_scales_are_ignored_outside_non_arc_at_ends(
             assert _bounds(maya_om, shape) == pytest.approx(
                 expected, abs=1e-9
             ), (preset, placement, part, primary, other)
-            assert (
-                maya_cmds.getAttr(f"{shape}.shapePartPrimarySize") == primary
-            )
-            assert maya_cmds.getAttr(f"{shape}.shapePartOtherSize") == other
+            assert maya_cmds.getAttr(f"{shape}.partPrimarySize") == primary
+            assert maya_cmds.getAttr(f"{shape}.partOtherSize") == other
 
 
 @pytest.mark.parametrize(
@@ -203,24 +201,24 @@ def test_size_scale_api_direct_edits_undo_and_scene_reload(
         maya_cmds,
         "animatedScales",
         preset,
-        shapeFill=True,
-        shapePart=True,
-        shapePartType=1,
-        shapePartShape=6,
-        shapePartSize=2,
-        shapePartOffset=0.11,
-        shapeFin=True,
-        shapeFinType=1,
-        shapeFinHeight=0.7,
+        fill=True,
+        part=True,
+        partType=1,
+        partShape=6,
+        partSize=2,
+        partOffset=0.11,
+        fin=True,
+        finType=1,
+        finHeight=0.7,
     )
-    maya_cmds.setAttr(f"{shape}.shape1stAxis", 5)
-    maya_cmds.setAttr(f"{shape}.shape2ndAxis", 0)
+    maya_cmds.setAttr(f"{shape}.axis1", 5)
+    maya_cmds.setAttr(f"{shape}.axis2", 0)
     mod = bdu.ModifierManager()
     bd_nodes = bdu.Nodes(modifier_manager=mod)
     node = bd_nodes.existing(shape)
     default_bounds = _bounds(maya_om, shape)
-    node.shapePartPrimarySize.set(1.4)
-    node.shapePartOtherSize.set(0.2)
+    node.partPrimarySize.set(1.4)
+    node.partOtherSize.set(0.2)
     mod.do_it_dg()
     changed_bounds = _bounds(maya_om, shape)
     assert changed_bounds != pytest.approx(default_bounds)
@@ -231,8 +229,8 @@ def test_size_scale_api_direct_edits_undo_and_scene_reload(
     values = ((1.4, 0.2), (0, 1), (0, 0), (1, 0), (0.8, 1.6))
     expected = []
     for primary, other in values:
-        maya_cmds.setAttr(f"{shape}.shapePartPrimarySize", primary)
-        maya_cmds.setAttr(f"{shape}.shapePartOtherSize", other)
+        maya_cmds.setAttr(f"{shape}.partPrimarySize", primary)
+        maya_cmds.setAttr(f"{shape}.partOtherSize", other)
         expected.append(_bounds(maya_om, shape))
     assert len(set(expected)) == len(values)
     scene = tmp_path / "part_size_scales.ma"
@@ -242,6 +240,6 @@ def test_size_scale_api_direct_edits_undo_and_scene_reload(
     maya_cmds.file(str(scene), open=True, force=True)
     assert _bounds(maya_om, shape) == pytest.approx(expected[-1], abs=1e-9)
     for (primary, other), box in zip(values, expected):
-        maya_cmds.setAttr(f"{shape}.shapePartPrimarySize", primary)
-        maya_cmds.setAttr(f"{shape}.shapePartOtherSize", other)
+        maya_cmds.setAttr(f"{shape}.partPrimarySize", primary)
+        maya_cmds.setAttr(f"{shape}.partOtherSize", other)
         assert _bounds(maya_om, shape) == pytest.approx(box, abs=1e-9)

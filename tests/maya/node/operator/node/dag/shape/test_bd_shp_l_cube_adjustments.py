@@ -24,10 +24,10 @@ FACE_PARENTS = tuple(
     (
         normal,
         side,
-        f"shapeFaceScale{axis}{side}",
-        f"sfs{axis}{side.lower()}",
+        f"faceScale{axis}{side}",
+        f"fs{axis}{side.lower()}",
         tuple(
-            (component, f"shapeFaceScale{axis}{side}{other}")
+            (component, f"faceScale{axis}{side}{other}")
             for component, other in enumerate(AXES)
             if component != normal
         ),
@@ -44,11 +44,11 @@ TRIPLES = (
     ("shapeTranslate", "st", "doubleLinear", 0.0),
     ("shapeRotate", "sr", "doubleAngle", 0.0),
     ("shapeScale", "ssc", "double", 1.0),
-    ("shapeAxisTranslate", "sat", "doubleLinear", 0.0),
-    ("shapeAxisRotate", "sar", "doubleAngle", 0.0),
-    ("shapeAxisScale", "sasc", "double", 1.0),
+    ("axisTranslate", "at", "doubleLinear", 0.0),
+    ("axisRotate", "ar", "doubleAngle", 0.0),
+    ("axisScale", "asc", "double", 1.0),
 )
-SCALARS = (("shapeRootSize", "srs", 1.0), ("shapeSize", "ss", 1.0))
+SCALARS = (("rootSize", "rs", 1.0), ("size", "s", 1.0))
 ADJUSTMENT_ATTRIBUTES = {
     *(parent for _, _, parent, _, _ in FACE_PARENTS),
     *(child for _, _, _, child, _ in FACE_CHILDREN),
@@ -57,14 +57,14 @@ ADJUSTMENT_ATTRIBUTES = {
     *("_" * index for index in range(1, 8)),
 }
 STATIC_SETTINGS = {
-    "shapeSize": -1.25,
-    "shapeAxisScale": (0.7, -1.3, 1.1),
-    "shapeAxisRotate": (17.0, -29.0, 41.0),
-    "shapeAxisTranslate": (0.3, -0.7, 1.1),
+    "size": -1.25,
+    "axisScale": (0.7, -1.3, 1.1),
+    "axisRotate": (17.0, -29.0, 41.0),
+    "axisTranslate": (0.3, -0.7, 1.1),
     "shapeScale": (-0.8, 1.4, 0.6),
     "shapeRotate": (-31.0, 23.0, 11.0),
     "shapeTranslate": (2.0, -3.0, 0.4),
-    "shapeRootSize": 1.7,
+    "rootSize": 1.7,
 }
 MIXED_FACES = {
     (0, "P", 1): 2.0,
@@ -101,8 +101,8 @@ def adjustment_scene(fin_scene):
 def _set_limits(shape, limits):
     """端座標を公開されている符号付き距離へ変換して設定する。"""
     for axis, (minus, plus) in zip(AXES, limits):
-        cmds.setAttr(f"{shape}.shapeFaceOffset{axis}N", -minus)
-        cmds.setAttr(f"{shape}.shapeFaceOffset{axis}P", plus)
+        cmds.setAttr(f"{shape}.faceOffset{axis}N", -minus)
+        cmds.setAttr(f"{shape}.faceOffset{axis}P", plus)
 
 
 def _set_faces(shape, faces):
@@ -172,18 +172,16 @@ def _static_points(points, settings, axes=(0, 2)):
     result = []
     for point in points:
         scaled = tuple(
-            value * settings.get("shapeSize", 1) * scale
+            value * settings.get("size", 1) * scale
             for value, scale in zip(
-                point, settings.get("shapeAxisScale", (1, 1, 1))
+                point, settings.get("axisScale", (1, 1, 1))
             )
         )
-        rotated = _rotate_xyz(
-            scaled, settings.get("shapeAxisRotate", (0, 0, 0))
-        )
+        rotated = _rotate_xyz(scaled, settings.get("axisRotate", (0, 0, 0)))
         inner = tuple(
             value + offset
             for value, offset in zip(
-                rotated, settings.get("shapeAxisTranslate", (0, 0, 0))
+                rotated, settings.get("axisTranslate", (0, 0, 0))
             )
         )
         oriented = first * inner[0] + second * inner[1] + third * inner[2]
@@ -196,7 +194,7 @@ def _static_points(points, settings, axes=(0, 2)):
         rotated = _rotate_xyz(scaled, settings.get("shapeRotate", (0, 0, 0)))
         result.append(
             tuple(
-                (value + offset) * settings.get("shapeRootSize", 1)
+                (value + offset) * settings.get("rootSize", 1)
                 for value, offset in zip(
                     rotated, settings.get("shapeTranslate", (0, 0, 0))
                 )
@@ -220,7 +218,7 @@ def test_adjustment_schema_contract(node_type):
     """軸交換・面倍率・TRS の型、既定値、静的属性制約を確認する。"""
     _, shape = _create(node_type)
     specs = [
-        ("shapeAxisSwap", "sasw", "bool", False),
+        ("axisSwap", "asw", "bool", False),
         *(
             (name, short, "double", default)
             for name, short, default in SCALARS
@@ -267,7 +265,7 @@ def test_adjustment_schema_contract(node_type):
             assert cmds.attributeQuery(child, node=shape, listParent=True) == [
                 name
             ]
-    for name in ADJUSTMENT_ATTRIBUTES | {"shapeAxisSwap"}:
+    for name in ADJUSTMENT_ATTRIBUTES | {"axisSwap"}:
         if name.startswith("_"):
             continue
         plug = f"{shape}.{name}"
@@ -283,39 +281,39 @@ def test_adjustment_schema_contract(node_type):
 def test_channel_groups_and_locked_separators(node_type):
     """軸から始まる10区画と、間に置く9本の区切りの制約を確認する。"""
     _, shape = _create(node_type)
-    ordered = ["shape1stAxis", "shape2ndAxis", "shapeAxisSwap", "_"]
+    ordered = ["axis1", "axis2", "axisSwap", "_"]
     ordered += [
-        f"shapeFaceOffset{axis}{side}" for axis in AXES for side in ("P", "N")
+        f"faceOffset{axis}{side}" for axis in AXES for side in ("P", "N")
     ]
     ordered += ["__"]
     for _, _, parent, _, children in FACE_PARENTS:
         ordered += [parent, *(child for _, child in children)]
     ordered += [
         "___",
-        "shapeFin",
-        "shapeFinType",
-        "shapeFinHeight",
-        "shapeFinWidthScale",
+        "fin",
+        "finType",
+        "finHeight",
+        "finWidthScale",
         "____",
         *(name for name, *_ in PART_SPECS),
         "_____",
-        "shapeWide",
-        "shapeWideWidth",
+        "wide",
+        "wideWidth",
         "______",
-        "shapeGuideLine",
+        "guideLine",
         "_______",
-        "shapeOffsetLine",
+        "offsetLine",
         "________",
-        "shapeRootSize",
+        "rootSize",
     ]
     for name, *_ in TRIPLES:
         ordered += [name, *(name + axis for axis in "XYZ")]
     ordered += [
-        "shapeSize",
+        "size",
         "_________",
-        "shapeDrawOnTop",
-        "shapeDrawLineWidth",
-        "shapeTransparency",
+        "drawOnTop",
+        "drawLineWidth",
+        "transparency",
     ]
     assert [
         name
@@ -345,9 +343,9 @@ def test_channel_groups_and_locked_separators(node_type):
 @pytest.mark.parametrize(
     "name, short, kind, default, edited",
     [
-        ("shapeDrawOnTop", "sdot", "bool", False, True),
-        ("shapeDrawLineWidth", "sdlw", "float", 1.0, 2.5),
-        ("shapeTransparency", "stp", "float", 0.0, 0.375),
+        ("drawOnTop", "dot", "bool", False, True),
+        ("drawLineWidth", "dlw", "float", 1.0, 2.5),
+        ("transparency", "tp", "float", 0.0, 0.375),
     ],
 )
 def test_animatable_display_setting(
@@ -363,18 +361,16 @@ def test_animatable_display_setting(
     assert not cmds.getAttr(plug, keyable=True)
     for flag in ("readable", "writable", "connectable", "storable"):
         assert cmds.attributeQuery(short, node=shape, **{flag: True})
-    if name == "shapeDrawLineWidth":
+    if name == "drawLineWidth":
         assert cmds.attributeQuery(short, node=shape, minimum=True) == [1.0]
         assert not cmds.attributeQuery(short, node=shape, maxExists=True)
-        assert not cmds.attributeQuery(
-            "shapeLineWidth", node=shape, exists=True
-        )
-    if name == "shapeTransparency":
+        assert not cmds.attributeQuery("lineWidth", node=shape, exists=True)
+    if name == "transparency":
         assert cmds.attributeQuery(short, node=shape, range=True) == [0.0, 1.0]
         assert not cmds.attributeQuery(
-            "shapeLineTransparency", node=shape, exists=True
+            "lineTransparency", node=shape, exists=True
         )
-    cmds.setAttr(shape + ".shapeFin", True)
+    cmds.setAttr(shape + ".fin", True)
     original_bounds = _bounds(shape)
     cmds.setAttr(f"{shape}.{short}", edited)
     assert cmds.getAttr(plug) == edited
@@ -476,18 +472,18 @@ def test_cage_static_trs_deform_order_and_exact_bounds(node_type, limits):
     _set_limits(shape, limits)
     _set_faces(shape, MIXED_FACES)
     _set_static(shape, STATIC_SETTINGS)
-    cmds.setAttr(shape + ".s1a", 4)
-    cmds.setAttr(shape + ".s2a", 1)
+    cmds.setAttr(shape + ".a1", 4)
+    cmds.setAttr(shape + ".a2", 1)
     matrix = DEFORM if node_type == NODE_TYPES[1] else None
     if matrix is not None:
-        cmds.setAttr(shape + ".sdm", *list(matrix), type="matrix")
+        cmds.setAttr(shape + ".dm", *list(matrix), type="matrix")
     points = _static_points(
         _cage_corners(limits, MIXED_FACES), STATIC_SETTINGS, (4, 1)
     )
     expected = _point_bounds(points, matrix)
     for swap, guide in ((False, False), (True, True), (True, False)):
-        cmds.setAttr(shape + ".sasw", swap)
-        cmds.setAttr(shape + ".sgl", guide)
+        cmds.setAttr(shape + ".asw", swap)
+        cmds.setAttr(shape + ".gl", guide)
         assert _bounds(shape) == pytest.approx(expected, abs=1e-6)
     assert list(_fn(shape).dagPath().inclusiveMatrix()) == pytest.approx(
         parent_matrix
@@ -503,30 +499,30 @@ def test_axis_swap_moves_attachments_before_static_and_deform_transforms(
     limits = ((-1.5, 1.25), (-2, 0.75), (0.25, 1.25))
     axes = (1, 4)
     settings = {
-        "shapeAxisTranslate": (1.1, -0.55, 0.21),
-        "shapeAxisScale": (1.2, 1.5, 0.82),
+        "axisTranslate": (1.1, -0.55, 0.21),
+        "axisScale": (1.2, 1.5, 0.82),
         "shapeTranslate": (0.2, 0.3, 0.4),
-        "shapeRootSize": 1.1,
+        "rootSize": 1.1,
     }
     _set_limits(shape, limits)
     _set_static(shape, settings)
     _set_static(
         shape,
         dict(
-            s1a=axes[0],
-            s2a=axes[1],
-            spt=True,
-            spsh=6,
-            spo=0.5,
-            sfn=True,
-            sfnh=0.6,
-            sgl=True,
-            sol=True,
+            a1=axes[0],
+            a2=axes[1],
+            pt=True,
+            psh=6,
+            po=0.5,
+            fn=True,
+            fnh=0.6,
+            gl=True,
+            ol=True,
         ),
     )
     matrix = DEFORM if node_type == NODE_TYPES[1] else None
     if matrix is not None:
-        cmds.setAttr(shape + ".sdm", *matrix, type="matrix")
+        cmds.setAttr(shape + ".dm", *matrix, type="matrix")
 
     for swap, part_limits, fin_points in (
         (
@@ -551,9 +547,9 @@ def test_axis_swap_moves_attachments_before_static_and_deform_transforms(
         ),
     ):
         if not swap:
-            assert cmds.getAttr(shape + ".shapeAxisSwap") is False
+            assert cmds.getAttr(shape + ".axisSwap") is False
         else:
-            cmds.setAttr(shape + ".sasw", True)
+            cmds.setAttr(shape + ".asw", True)
         points = [*product(*limits), *product(*part_limits), *fin_points]
         expected = _point_bounds(
             [(0, 0, 0), *_static_points(points, settings, axes)], matrix
@@ -571,7 +567,7 @@ def test_axis_swap_moves_attachments_before_static_and_deform_transforms(
     cmds.file(rename=scene)
     cmds.file(save=True, type="mayaAscii")
     cmds.file(scene, open=True, force=True)
-    assert cmds.getAttr(shape + ".shapeAxisSwap") is True
+    assert cmds.getAttr(shape + ".axisSwap") is True
     assert _bounds(shape) == pytest.approx(expected, abs=1e-8)
 
 
@@ -580,11 +576,11 @@ def test_collapsed_normal_averages_opposing_face_scales(node_type):
     """潰れたX軸ではX両面の倍率を平均し、Y幅を1.5倍にする。"""
     _, shape = _create(node_type)
     _set_limits(shape, ((2, 2), (-1, 3), (-0.5, 0.5)))
-    cmds.setAttr(shape + ".sfs1p2", 2)
+    cmds.setAttr(shape + ".fs1p2", 2)
     assert _bounds(shape) == pytest.approx((2, -2, -0.5, 2, 4, 0.5))
-    cmds.setAttr(shape + ".sfs1n2", -2)
+    cmds.setAttr(shape + ".fs1n2", -2)
     assert _bounds(shape) == pytest.approx((2, 1, -0.5, 2, 1, 0.5))
-    cmds.setAttr(shape + ".sfs1p2", -2)
+    cmds.setAttr(shape + ".fs1p2", -2)
     assert _bounds(shape) == pytest.approx((2, -3, -0.5, 2, 5, 0.5))
 
 
@@ -624,17 +620,17 @@ def test_default_face_fin_receives_static_trs_before_deform(node_type, case):
     _, kind, height, width, limits, fin_points = case
     _set_limits(shape, limits)
     _set_static(shape, STATIC_SETTINGS)
-    cmds.setAttr(shape + ".sfnt", kind)
-    cmds.setAttr(shape + ".sfnh", height)
-    cmds.setAttr(shape + ".sfnws", width)
-    cmds.setAttr(shape + ".s1a", 3)
-    cmds.setAttr(shape + ".s2a", 5)
+    cmds.setAttr(shape + ".fnt", kind)
+    cmds.setAttr(shape + ".fnh", height)
+    cmds.setAttr(shape + ".fnws", width)
+    cmds.setAttr(shape + ".a1", 3)
+    cmds.setAttr(shape + ".a2", 5)
     matrix = DEFORM if node_type == NODE_TYPES[1] else None
     if matrix is not None:
-        cmds.setAttr(shape + ".sdm", *list(matrix), type="matrix")
+        cmds.setAttr(shape + ".dm", *list(matrix), type="matrix")
     for fin, guide in product((False, True), repeat=2):
-        cmds.setAttr(shape + ".sfn", fin)
-        cmds.setAttr(shape + ".sgl", guide)
+        cmds.setAttr(shape + ".fn", fin)
+        cmds.setAttr(shape + ".gl", guide)
         points = [*product(*limits), *(fin_points if fin else ())]
         assert _bounds(shape) == pytest.approx(
             _point_bounds(
@@ -722,21 +718,21 @@ def test_face_warp_fin_attachment_points(
             for (normal, side, component), scale in faces.items()
         }
         fin_points = [(y, x, -z) for x, y, z in fin_points]
-    cmds.setAttr(shape + ".sasw", swap)
+    cmds.setAttr(shape + ".asw", swap)
     _set_limits(shape, limits)
     _set_faces(shape, faces)
     _set_static(shape, STATIC_SETTINGS)
-    cmds.setAttr(shape + ".sfnt", kind)
-    cmds.setAttr(shape + ".sfnh", height)
-    cmds.setAttr(shape + ".sfnws", width)
-    cmds.setAttr(shape + ".sfn", True)
+    cmds.setAttr(shape + ".fnt", kind)
+    cmds.setAttr(shape + ".fnh", height)
+    cmds.setAttr(shape + ".fnws", width)
+    cmds.setAttr(shape + ".fn", True)
     matrix = DEFORM if node_type == NODE_TYPES[1] else None
     if matrix is not None:
-        cmds.setAttr(shape + ".sdm", *list(matrix), type="matrix")
+        cmds.setAttr(shape + ".dm", *list(matrix), type="matrix")
     points = [*_cage_corners(limits, faces), *fin_points]
     expected = _point_bounds(_static_points(points, STATIC_SETTINGS), matrix)
     for guide in (False, True):
-        cmds.setAttr(shape + ".sgl", guide)
+        cmds.setAttr(shape + ".gl", guide)
         assert _bounds(shape) == pytest.approx(expected, abs=1e-6)
 
 
@@ -746,17 +742,17 @@ def test_adjustment_units_are_distances_angles_and_unitless_scales(node_type):
     _, shape = _create(node_type)
     cmds.currentUnit(linear="mm", angle="rad")
     cmds.setAttr(shape + ".st", 10, -20, 30, type="double3")
-    cmds.setAttr(shape + ".sat", -5, 15, 20, type="double3")
+    cmds.setAttr(shape + ".at", -5, 15, 20, type="double3")
     cmds.setAttr(shape + ".sr", 0.2, -0.4, 0.6, type="double3")
-    cmds.setAttr(shape + ".sar", -0.3, 0.5, 0.7, type="double3")
-    cmds.setAttr(shape + ".sfs1p", -2, 3, type="double2")
-    cmds.setAttr(shape + ".ss", -1.5)
+    cmds.setAttr(shape + ".ar", -0.3, 0.5, 0.7, type="double3")
+    cmds.setAttr(shape + ".fs1p", -2, 3, type="double2")
+    cmds.setAttr(shape + ".s", -1.5)
     settings = {
         "shapeTranslate": (1, -2, 3),
-        "shapeAxisTranslate": (-0.5, 1.5, 2),
+        "axisTranslate": (-0.5, 1.5, 2),
         "shapeRotate": tuple(map(math.degrees, (0.2, -0.4, 0.6))),
-        "shapeAxisRotate": tuple(map(math.degrees, (-0.3, 0.5, 0.7))),
-        "shapeSize": -1.5,
+        "axisRotate": tuple(map(math.degrees, (-0.3, 0.5, 0.7))),
+        "size": -1.5,
     }
     points = _cage_corners(DEFAULT_LIMITS, {(0, "P", 1): -2, (0, "P", 2): 3})
     expected = _point_bounds(_static_points(points, settings))
@@ -767,7 +763,7 @@ def test_adjustment_units_are_distances_angles_and_unitless_scales(node_type):
         assert (
             actual[0] if isinstance(value, tuple) else actual
         ) == pytest.approx(value)
-    assert cmds.getAttr(shape + ".sfs1p")[0] == (-2, 3)
+    assert cmds.getAttr(shape + ".fs1p")[0] == (-2, 3)
     assert _bounds(shape) == pytest.approx(expected, abs=1e-7)
 
 
@@ -776,7 +772,7 @@ def test_adjustments_reject_incoming_connections_and_keys(node_type):
     """親 compound と子属性の入力接続・直接キー・modifier接続を拒否する。"""
     _, shape = _create(node_type)
     _, source = _create(node_type)
-    for name in sorted(ADJUSTMENT_ATTRIBUTES | {"shapeAxisSwap"}):
+    for name in sorted(ADJUSTMENT_ATTRIBUTES | {"axisSwap"}):
         if name.startswith("_"):
             continue
         plug = f"{shape}.{name}"
@@ -786,12 +782,12 @@ def test_adjustments_reject_incoming_connections_and_keys(node_type):
         assert cmds.setKeyframe(shape, attribute=name, time=1) == 0
         assert not cmds.listConnections(plug, source=True, destination=False)
     for name in (
-        "shapeAxisSwap",
-        "shapeFaceScale1P",
-        "shapeFaceScale1P2",
-        "shapeAxisRotate",
+        "axisSwap",
+        "faceScale1P",
+        "faceScale1P2",
+        "axisRotate",
         "shapeTranslateX",
-        "shapeRootSize",
+        "rootSize",
     ):
         modifier = om.MDGModifier()
         with pytest.raises(RuntimeError):
@@ -818,7 +814,7 @@ def test_hidden_adjustments_undo_duplicate_and_scene_reload(
     try:
         _set_faces(shape, MIXED_FACES)
         _set_static(shape, STATIC_SETTINGS)
-        cmds.setAttr(shape + ".sgl", True)
+        cmds.setAttr(shape + ".gl", True)
     finally:
         cmds.undoInfo(closeChunk=True)
     expected = _point_bounds(
@@ -837,7 +833,7 @@ def test_hidden_adjustments_undo_duplicate_and_scene_reload(
         assert cmds.getAttr(f"{copied}.{name}") == cmds.getAttr(
             f"{shape}.{name}"
         )
-    cmds.setAttr(copied + ".srs", 0)
+    cmds.setAttr(copied + ".rs", 0)
     assert _bounds(copied) == pytest.approx((0,) * 6)
     assert _bounds(shape) == pytest.approx(expected, abs=1e-6)
     filename = tmp_path / ("cube_adjustments." + extension)
@@ -849,7 +845,7 @@ def test_hidden_adjustments_undo_duplicate_and_scene_reload(
     assert _bounds(copied) == pytest.approx((0,) * 6)
     for index in range(1, 8):
         assert cmds.getAttr(f"{shape}.{'_' * index}", lock=True)
-    cmds.setAttr(shape + ".srs", 0)
+    cmds.setAttr(shape + ".rs", 0)
     assert _bounds(shape) == pytest.approx((0,) * 6)
 
 
@@ -863,13 +859,13 @@ def test_deform_connection_updates_after_static_adjustments():
     cmds.setAttr(driver + ".inputShear", 0.2, -0.3, 0.4)
     cmds.setKeyframe(driver, attribute="inputRotateZ", time=1, value=0)
     cmds.setKeyframe(driver, attribute="inputRotateZ", time=10, value=37)
-    cmds.connectAttr(driver + ".outputMatrix", shape + ".sdm")
+    cmds.connectAttr(driver + ".outputMatrix", shape + ".dm")
     for frame in (1, 10, 1):
         cmds.currentTime(frame)
         matrix = om.MMatrix(cmds.getAttr(driver + ".outputMatrix"))
         for size in (1.25, -0.7):
-            cmds.setAttr(shape + ".ss", size)
-            settings = dict(STATIC_SETTINGS, shapeSize=size)
+            cmds.setAttr(shape + ".s", size)
+            settings = dict(STATIC_SETTINGS, size=size)
             expected = _point_bounds(
                 _static_points(
                     _cage_corners(DEFAULT_LIMITS, MIXED_FACES), settings

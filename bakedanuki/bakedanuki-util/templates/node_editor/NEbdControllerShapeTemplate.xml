@@ -2,11 +2,11 @@
 <templates>
     <using package="maya"/>
     <template name="NEbdControllerShape">
-        <attribute name="shapeTransformMatrix" type="maya.matrix">
-            <label>Shape Transform Matrix</label>
+        <attribute name="transformMatrix" type="maya.matrix">
+            <label>Transform Matrix</label>
         </attribute>
     </template>
     <view name="NEDefault" template="NEbdControllerShape">
-        <property name="shapeTransformMatrix"/>
+        <property name="transformMatrix"/>
     </view>
 </templates>

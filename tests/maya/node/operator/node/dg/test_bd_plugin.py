@@ -152,46 +152,46 @@ def test_deformable_cube_public_type_and_matrix_input(
     )
     assert set(maya_cmds.listAttr(shape.full_path)) - set(
         maya_cmds.listAttr(fixed.full_path)
-    ) == {"shapeDeformMatrix"}
+    ) == {"deformMatrix"}
     assert _local_bounds(maya_om, shape.full_path) == _CUBE_BOUNDS
     assert (
         maya_cmds.attributeQuery(
-            "shapeDeformMatrix", node=shape.full_path, shortName=True
+            "deformMatrix", node=shape.full_path, shortName=True
         )
-        == "sdm"
+        == "dm"
     )
-    plug = f"{shape.full_path}.sdm"
+    plug = f"{shape.full_path}.dm"
     assert maya_cmds.getAttr(plug, type=True) == "matrix"
     assert maya_cmds.getAttr(plug) == list(maya_om.MMatrix())
     assert not maya_cmds.getAttr(plug, keyable=True)
     assert not maya_cmds.getAttr(plug, channelBox=True)
     for flag in ("storable", "connectable", "writable"):
         assert maya_cmds.attributeQuery(
-            "shapeDeformMatrix", node=shape.full_path, **{flag: True}
+            "deformMatrix", node=shape.full_path, **{flag: True}
         )
     assert not maya_cmds.attributeQuery(
-        "shapeFaceOffset1P", node=shape.full_path, connectable=True
+        "faceOffset1P", node=shape.full_path, connectable=True
     )
-    assert shape.shapeGuideLine.get() is False
-    assert shape.sgl.get() is False
+    assert shape.guideLine.get() is False
+    assert shape.gl.get() is False
     assert (
         maya_cmds.attributeQuery(
-            "shapeGuideLine", node=shape.full_path, shortName=True
+            "guideLine", node=shape.full_path, shortName=True
         )
-        == "sgl"
+        == "gl"
     )
-    guide_plug = f"{shape.full_path}.shapeGuideLine"
+    guide_plug = f"{shape.full_path}.guideLine"
     assert maya_cmds.getAttr(guide_plug, type=True) == "bool"
     assert not maya_cmds.getAttr(guide_plug, keyable=True)
     assert maya_cmds.getAttr(guide_plug, channelBox=True)
     assert not maya_cmds.attributeQuery(
-        "shapeGuideLine", node=shape.full_path, connectable=True
+        "guideLine", node=shape.full_path, connectable=True
     )
     assert maya_cmds.attributeQuery(
-        "shapeGuideLine", node=shape.full_path, storable=True
+        "guideLine", node=shape.full_path, storable=True
     )
     assert not maya_cmds.attributeQuery(
-        "shapeGuideLineTemplate", node=shape.full_path, exists=True
+        "guideLineTemplate", node=shape.full_path, exists=True
     )
 
     matrix = maya_om.MTransformationMatrix()
@@ -201,11 +201,11 @@ def test_deformable_cube_public_type_and_matrix_input(
     edit_mod = bdu.ModifierManager()
     edit_nodes = bdu.Nodes(modifier_manager=edit_mod)
     edit_shape = edit_nodes.existing.bdCtrlShpL_DeformableCube(shape.full_path)
-    edit_shape.shapeDeformMatrix.set(matrix.asMatrix())
-    edit_shape.sgl.set(True)
-    assert shape.shapeGuideLine.get() is False
+    edit_shape.deformMatrix.set(matrix.asMatrix())
+    edit_shape.gl.set(True)
+    assert shape.guideLine.get() is False
     edit_mod.do_it_dg()
-    assert shape.shapeGuideLine.get() is True
+    assert shape.guideLine.get() is True
     assert _local_bounds(maya_om, shape.full_path) == (
         1.5,
         -0.5,
@@ -216,9 +216,9 @@ def test_deformable_cube_public_type_and_matrix_input(
     )
     edit_mod.undo_it()
     assert _local_bounds(maya_om, shape.full_path) == _CUBE_BOUNDS
-    assert shape.shapeGuideLine.get() is False
+    assert shape.guideLine.get() is False
     edit_mod.redo_it()
-    assert shape.shapeGuideLine.get() is True
+    assert shape.guideLine.get() is True
     assert _local_bounds(maya_om, shape.full_path)[0] == pytest.approx(1.5)
 
 
@@ -231,7 +231,7 @@ def test_deformable_cube_guide_rejects_inputs_and_keys(
     source = maya_cmds.createNode("network")
     maya_cmds.addAttr(source, longName="enabled", attributeType="bool")
     source_plug = f"{source}.enabled"
-    guide_plug = f"{shape}.shapeGuideLine"
+    guide_plug = f"{shape}.guideLine"
     with pytest.raises(RuntimeError):
         maya_cmds.connectAttr(source_plug, guide_plug)
     selected = maya_om.MSelectionList()
@@ -242,12 +242,10 @@ def test_deformable_cube_guide_rejects_inputs_and_keys(
         modifier.connect(selected.getPlug(0), selected.getPlug(1))
         modifier.doIt()
     assert not maya_cmds.connectionInfo(guide_plug, isDestination=True)
-    assert (
-        maya_cmds.setKeyframe(shape, attribute="shapeGuideLine", time=1) == 0
-    )
+    assert maya_cmds.setKeyframe(shape, attribute="guideLine", time=1) == 0
     assert maya_cmds.keyframe(guide_plug, query=True, keyframeCount=True) == 0
     maya_cmds.connectAttr(guide_plug, source_plug)
-    maya_cmds.setAttr(f"{shape}.sgl", True)
+    maya_cmds.setAttr(f"{shape}.gl", True)
     assert maya_cmds.getAttr(source_plug) is True
 
 
@@ -270,15 +268,15 @@ def test_deformable_cube_guide_toggle_preserves_bounds(
     """非対称・反転・縮退とアフィン変形でもガイドは境界を広げない。"""
     _load_bd_util_nodes(maya_cmds)
     shape = maya_cmds.createNode(_DEFORMABLE_CUBE_TYPE)
-    maya_cmds.setAttr(f"{shape}.shape1stAxis", 4)
-    maya_cmds.setAttr(f"{shape}.shape2ndAxis", 1)
+    maya_cmds.setAttr(f"{shape}.axis1", 4)
+    maya_cmds.setAttr(f"{shape}.axis2", 1)
     for axis, (minus, plus) in zip(("1", "2", "3"), limits):
         maya_cmds.setAttr(
-            f"{shape}.shapeFaceOffset{axis}N",
+            f"{shape}.faceOffset{axis}N",
             maya_om.MDistance.internalToUI(-minus),
         )
         maya_cmds.setAttr(
-            f"{shape}.shapeFaceOffset{axis}P",
+            f"{shape}.faceOffset{axis}P",
             maya_om.MDistance.internalToUI(plus),
         )
     matrix = maya_om.MMatrix()
@@ -291,7 +289,7 @@ def test_deformable_cube_guide_toggle_preserves_bounds(
                 (4.0, -5.0, 6.0, 1.0),
             )
         )
-        maya_cmds.setAttr(f"{shape}.sdm", *list(matrix), type="matrix")
+        maya_cmds.setAttr(f"{shape}.dm", *list(matrix), type="matrix")
     points = [
         maya_om.MPoint(-second, -third, first) * matrix
         for first, second, third in product(*limits)
@@ -303,8 +301,8 @@ def test_deformable_cube_guide_toggle_preserves_bounds(
     )
     assert _local_bounds(maya_om, shape) == pytest.approx(expected)
     for enabled in (True, False, True, False):
-        maya_cmds.setAttr(f"{shape}.sgl", enabled)
-        assert maya_cmds.getAttr(f"{shape}.shapeGuideLine") is enabled
+        maya_cmds.setAttr(f"{shape}.gl", enabled)
+        assert maya_cmds.getAttr(f"{shape}.guideLine") is enabled
         assert _local_bounds(maya_om, shape) == pytest.approx(expected)
 
 
@@ -319,10 +317,10 @@ def test_deformable_cube_affine_bounds_duplicate_and_save(
     )
     maya_cmds.setAttr(f"{parent}.jointOrient", 23, 17, 11)
     parent_matrix = maya_cmds.getAttr(f"{parent}.worldMatrix[0]")
-    maya_cmds.setAttr(f"{shape}.shape1stAxis", 4)
-    maya_cmds.setAttr(f"{shape}.shape2ndAxis", 1)
+    maya_cmds.setAttr(f"{shape}.axis1", 4)
+    maya_cmds.setAttr(f"{shape}.axis2", 1)
     maya_cmds.setAttr(
-        f"{shape}.shapeFaceOffset1P",
+        f"{shape}.faceOffset1P",
         maya_om.MDistance.internalToUI(1.25),
     )
     matrix = maya_om.MMatrix(
@@ -333,8 +331,8 @@ def test_deformable_cube_affine_bounds_duplicate_and_save(
             (4.0, -5.0, 6.0, 1.0),
         )
     )
-    maya_cmds.setAttr(f"{shape}.sdm", *list(matrix), type="matrix")
-    maya_cmds.setAttr(f"{shape}.shapeGuideLine", True)
+    maya_cmds.setAttr(f"{shape}.dm", *list(matrix), type="matrix")
+    maya_cmds.setAttr(f"{shape}.guideLine", True)
     points = [
         maya_om.MPoint(*point) * matrix
         for point in product((-0.5, 0.5), (-0.5, 0.5), (-0.5, 1.25))
@@ -352,9 +350,9 @@ def test_deformable_cube_affine_bounds_duplicate_and_save(
         duplicate, shapes=True, fullPath=True
     )
     assert _local_bounds(maya_om, duplicate_shape) == pytest.approx(expected)
-    assert maya_cmds.getAttr(f"{duplicate_shape}.shapeGuideLine") is True
-    maya_cmds.setAttr(f"{duplicate_shape}.sgl", False)
-    assert maya_cmds.getAttr(f"|{parent}|{shape}.shapeGuideLine") is True
+    assert maya_cmds.getAttr(f"{duplicate_shape}.guideLine") is True
+    maya_cmds.setAttr(f"{duplicate_shape}.gl", False)
+    assert maya_cmds.getAttr(f"|{parent}|{shape}.guideLine") is True
     assert _local_bounds(maya_om, duplicate_shape) == pytest.approx(expected)
 
     path = tmp_path / "deformable_cube.ma"
@@ -365,8 +363,8 @@ def test_deformable_cube_affine_bounds_duplicate_and_save(
         expected
     )
     assert _local_bounds(maya_om, duplicate_shape) == pytest.approx(expected)
-    assert maya_cmds.getAttr(f"|{parent}|{shape}.shapeGuideLine") is True
-    assert maya_cmds.getAttr(f"{duplicate_shape}.shapeGuideLine") is False
+    assert maya_cmds.getAttr(f"|{parent}|{shape}.guideLine") is True
+    assert maya_cmds.getAttr(f"{duplicate_shape}.guideLine") is False
 
 
 def test_deformable_cube_connected_matrix_follows_time_and_disconnects(
@@ -378,12 +376,12 @@ def test_deformable_cube_connected_matrix_follows_time_and_disconnects(
     driver = maya_cmds.createNode("transform")
     maya_cmds.setKeyframe(driver, attribute="scaleX", time=1, value=1)
     maya_cmds.setKeyframe(driver, attribute="scaleX", time=12, value=5)
-    source, destination = f"{driver}.matrix", f"{shape}.shapeDeformMatrix"
+    source, destination = f"{driver}.matrix", f"{shape}.deformMatrix"
     maya_cmds.connectAttr(source, destination)
     for frame, half_width in ((1, 0.5), (12, 2.5), (1, 0.5), (12, 2.5)):
         maya_cmds.currentTime(frame)
         for enabled in (False, True, False):
-            maya_cmds.setAttr(f"{shape}.shapeGuideLine", enabled)
+            maya_cmds.setAttr(f"{shape}.guideLine", enabled)
             assert _local_bounds(maya_om, shape) == pytest.approx(
                 (-half_width, -0.5, -0.5, half_width, 0.5, 0.5)
             )
@@ -415,7 +413,7 @@ def test_focus_shape_public_type_and_static_attributes(
     assert existing.m_obj == shape.m_obj
     assert existing.visibility.get() is True
     assert existing.showShape.get() is False
-    for name in ("shapeTransformMatrix", "stm"):
+    for name in ("transformMatrix", "tm"):
         assert not maya_cmds.attributeQuery(
             name, node=shape.full_path, exists=True
         )
@@ -423,14 +421,14 @@ def test_focus_shape_public_type_and_static_attributes(
 
     attrs: list[tuple[str, str, str, bool | int | float]] = [
         ("showShape", "ss", "bool", False),
-        ("shape1stAxis", "s1a", "enum", 0),
-        ("shape2ndAxis", "s2a", "enum", 2),
+        ("axis1", "a1", "enum", 0),
+        ("axis2", "a2", "enum", 2),
     ]
     half_unit = maya_om.MDistance.internalToUI(0.5)
     attrs.extend(
         (
-            f"shapeFaceOffset{axis}{side}",
-            f"sfo{axis}{side.lower()}",
+            f"faceOffset{axis}{side}",
+            f"fo{axis}{side.lower()}",
             "doubleLinear",
             half_unit,
         )
@@ -490,8 +488,8 @@ def test_focus_shape_static_bounds_survive_scene_round_trip(
     focus = maya_cmds.createNode(_FOCUS_BOX_TYPE, parent=ctrl)
     (focus,) = maya_cmds.ls(focus, long=True)
     expected = (-0.5, -0.5, -2.25, 0.5, 0.5, 0.5)
-    maya_cmds.setAttr(f"{focus}.s1a", 5)
-    maya_cmds.setAttr(f"{focus}.sfo1p", maya_om.MDistance.internalToUI(2.25))
+    maya_cmds.setAttr(f"{focus}.a1", 5)
+    maya_cmds.setAttr(f"{focus}.fo1p", maya_om.MDistance.internalToUI(2.25))
     maya_cmds.setAttr(f"{focus}.showShape", True)
     assert _local_bounds(maya_om, focus) == pytest.approx(expected)
 
@@ -501,7 +499,7 @@ def test_focus_shape_static_bounds_survive_scene_round_trip(
     maya_cmds.file(new=True, force=True)
     maya_cmds.file(str(scene_path), open=True, force=True)
     assert maya_cmds.getAttr(f"{focus}.showShape")
-    assert maya_cmds.getAttr(f"{focus}.shape1stAxis") == 5
+    assert maya_cmds.getAttr(f"{focus}.axis1") == 5
     assert _local_bounds(maya_om, focus) == pytest.approx(expected)
 
 
@@ -512,8 +510,8 @@ def test_focus_shape_frames_follow_keyed_parent_at_current_time(
     ctrl = maya_cmds.createNode("transform")
     focus = maya_cmds.createNode(_FOCUS_BOX_TYPE, parent=ctrl)
     to_ui = maya_om.MDistance.internalToUI
-    maya_cmds.setAttr(f"{focus}.shapeFaceOffset1N", to_ui(-1.25))
-    maya_cmds.setAttr(f"{focus}.shapeFaceOffset1P", to_ui(2.25))
+    maya_cmds.setAttr(f"{focus}.faceOffset1N", to_ui(-1.25))
+    maya_cmds.setAttr(f"{focus}.faceOffset1P", to_ui(2.25))
     original = _local_bounds(maya_om, focus)
     maya_cmds.createNode("bdCtrlShpL_Cube", parent=ctrl)
     frames_and_offsets = ((1, 3.0), (10, 13.0))
@@ -557,7 +555,7 @@ def test_focus_shape_hidden_edits_update_framing_through_undo_redo(
 
     assert_bounds_and_framing(_CUBE_BOUNDS, 0.0)
     maya_cmds.setAttr(
-        f"{focus}.shapeFaceOffset1P",
+        f"{focus}.faceOffset1P",
         maya_om.MDistance.internalToUI(3.5),
     )
     adjusted = (-0.5, -0.5, -0.5, 3.5, 0.5, 0.5)
@@ -567,7 +565,7 @@ def test_focus_shape_hidden_edits_update_framing_through_undo_redo(
     maya_cmds.redo()
     assert_bounds_and_framing(adjusted, 1.5)
 
-    maya_cmds.setAttr(f"{focus}.shape1stAxis", 1)
+    maya_cmds.setAttr(f"{focus}.axis1", 1)
     flipped = (-3.5, -0.5, -0.5, 0.5, 0.5, 0.5)
     assert_bounds_and_framing(flipped, -1.5)
     maya_cmds.undo()
@@ -605,31 +603,31 @@ def test_focus_shape_bounds_stay_independent_of_preview_and_sibling(
 
     assert _local_bounds(maya_om, focus) == pytest.approx(_CUBE_BOUNDS)
     to_ui = maya_om.MDistance.internalToUI
-    maya_cmds.setAttr(f"{focus}.shape1stAxis", first)
-    maya_cmds.setAttr(f"{focus}.shape2ndAxis", second)
+    maya_cmds.setAttr(f"{focus}.axis1", first)
+    maya_cmds.setAttr(f"{focus}.axis2", second)
     distances = {
-        "shapeFaceOffset1P": 7.0,
-        "shapeFaceOffset1N": -9.0,
-        "shapeFaceOffset2P": 0.0,
-        "shapeFaceOffset2N": 0.0,
-        "shapeFaceOffset3P": 2.75,
-        "shapeFaceOffset3N": 1.25,
+        "faceOffset1P": 7.0,
+        "faceOffset1N": -9.0,
+        "faceOffset2P": 0.0,
+        "faceOffset2N": 0.0,
+        "faceOffset3P": 2.75,
+        "faceOffset3N": 1.25,
     }
     for attr, value in distances.items():
         maya_cmds.setAttr(f"{focus}.{attr}", to_ui(value))
     assert _local_bounds(maya_om, focus) == pytest.approx(flat)
 
-    distances["shapeFaceOffset2N"] = -2.0
-    distances["shapeFaceOffset2P"] = 5.0
-    for attr in ("shapeFaceOffset2N", "shapeFaceOffset2P"):
+    distances["faceOffset2N"] = -2.0
+    distances["faceOffset2P"] = 5.0
+    for attr in ("faceOffset2N", "faceOffset2P"):
         maya_cmds.setAttr(f"{focus}.{attr}", to_ui(distances[attr]))
     assert _local_bounds(maya_om, focus) == pytest.approx(expected)
     maya_cmds.setAttr(f"{focus}.showShape", True)
     assert _local_bounds(maya_om, focus) == pytest.approx(expected)
     assert _local_bounds(maya_om, body) == pytest.approx(_CUBE_BOUNDS)
 
-    maya_cmds.setAttr(f"{body}.shape1stAxis", first)
-    maya_cmds.setAttr(f"{body}.shape2ndAxis", second)
+    maya_cmds.setAttr(f"{body}.axis1", first)
+    maya_cmds.setAttr(f"{body}.axis2", second)
     for attr, value in distances.items():
         maya_cmds.setAttr(f"{body}.{attr}", to_ui(value))
     assert _local_bounds(maya_om, body) == pytest.approx(expected)
@@ -650,7 +648,7 @@ def test_focus_shape_rejects_incoming_connections_and_keys(
     source = maya_cmds.createNode("network")
     for attribute, kind in (
         ("showShape", "bool"),
-        ("shapeFaceOffset1N", "doubleLinear"),
+        ("faceOffset1N", "doubleLinear"),
     ):
         maya_cmds.addAttr(source, longName=attribute, attributeType=kind)
         destination = f"{focus}.{attribute}"
@@ -700,8 +698,8 @@ def test_focus_shape_frames_first_visible_sibling(
     body = maya_cmds.createNode("bdCtrlShpL_Cube", parent=ctrl)
     to_ui = maya_om.MDistance.internalToUI
     maya_cmds.setAttr(f"{ctrl}.translateX", to_ui(3.0))
-    maya_cmds.setAttr(f"{focus}.shapeFaceOffset1N", to_ui(-9.5))
-    maya_cmds.setAttr(f"{focus}.shapeFaceOffset1P", to_ui(10.5))
+    maya_cmds.setAttr(f"{focus}.faceOffset1N", to_ui(-9.5))
+    maya_cmds.setAttr(f"{focus}.faceOffset1P", to_ui(10.5))
     maya_cmds.select(ctrl)
 
     assert _framed_x(maya_cmds, maya_om) == pytest.approx(13.0)

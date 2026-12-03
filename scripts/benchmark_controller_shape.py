@@ -239,13 +239,13 @@ def _scene(cmds, preset: str, count: int, label: str | None = None):
             0,
         )
         cmds.setAttr(shape + ".shape", enum.index(base))
-        cmds.setAttr(shape + ".shapeRootSize", 0.8)
+        cmds.setAttr(shape + ".rootSize", 0.8)
         if preset == "Circle":
-            cmds.setAttr(shape + ".shapeAxisRotateX", 90)
+            cmds.setAttr(shape + ".axisRotateX", 90)
         if preset == "WideSphereFill":
-            cmds.setAttr(shape + ".shapeWide", True)
-            cmds.setAttr(shape + ".shapeWideWidth", 0.14)
-            cmds.setAttr(shape + ".shapeFill", True)
+            cmds.setAttr(shape + ".wide", True)
+            cmds.setAttr(shape + ".wideWidth", 0.14)
+            cmds.setAttr(shape + ".fill", True)
         cmds.setAttr(shape + ".overrideEnabled", True)
         cmds.setAttr(shape + ".overrideRGBColors", True)
         cmds.setAttr(shape + ".overrideColorRGB", 0.8, 0.8, 0.8)
@@ -535,7 +535,7 @@ def _measure(
         for shape in shapes:
             cmds.connectAttr(
                 compose + ".outputMatrix",
-                shape + ".shapeTransformMatrix",
+                shape + ".transformMatrix",
             )
     if mode == "playback_all":
         for attribute, first, last in (
@@ -614,7 +614,7 @@ def _measure(
         identity = (1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)
         for shape in shapes:
             cmds.setAttr(
-                shape + ".shapeTransformMatrix",
+                shape + ".transformMatrix",
                 *identity,
                 type="matrix",
             )

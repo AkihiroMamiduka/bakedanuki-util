@@ -15,10 +15,10 @@ import bd_util as bdu
 pytestmark = pytest.mark.maya
 NODE_TYPES = ("bdCtrlShpL_Cube", "bdCtrlShpL_DeformableCube")
 SPECS = (
-    ("shapeFin", "sfn", "bool", False),
-    ("shapeFinType", "sfnt", "enum", 0),
-    ("shapeFinHeight", "sfnh", "doubleLinear", 0.5),
-    ("shapeFinWidthScale", "sfnws", "double", 1.0),
+    ("fin", "fn", "bool", False),
+    ("finType", "fnt", "enum", 0),
+    ("finHeight", "fnh", "doubleLinear", 0.5),
+    ("finWidthScale", "fnws", "double", 1.0),
 )
 DEFAULT = ((-0.5, 0.5),) * 3
 AFFINE = om.MMatrix(
@@ -185,9 +185,9 @@ def _set_case(shape, case):
     """基準空間と Fin の設定値を直接編集する。"""
     _, kind, height, width, limits, _ = case
     for axis, endpoints in zip(("1", "2", "3"), limits):
-        cmds.setAttr(f"{shape}.shapeFaceOffset{axis}N", -endpoints[0])
-        cmds.setAttr(f"{shape}.shapeFaceOffset{axis}P", endpoints[1])
-    for name, value in (("sfnt", kind), ("sfnh", height), ("sfnws", width)):
+        cmds.setAttr(f"{shape}.faceOffset{axis}N", -endpoints[0])
+        cmds.setAttr(f"{shape}.faceOffset{axis}P", endpoints[1])
+    for name, value in (("fnt", kind), ("fnh", height), ("fnws", width)):
         cmds.setAttr(f"{shape}.{name}", value)
 
 
@@ -232,10 +232,10 @@ def test_fin_static_attribute_contract(node_type):
         }[kind]
         cmds.setAttr(f"{shape}.{short}", value)
         assert cmds.getAttr(f"{target}.{name}") == pytest.approx(value)
-    assert cmds.attributeQuery("shapeFinType", node=shape, listEnum=True) == [
+    assert cmds.attributeQuery("finType", node=shape, listEnum=True) == [
         "Standard:Tapered"
     ]
-    assert not cmds.attributeQuery("shapeFinTemplate", node=shape, exists=True)
+    assert not cmds.attributeQuery("finTemplate", node=shape, exists=True)
 
 
 @pytest.mark.parametrize("case", CASES, ids=[case[0] for case in CASES])
@@ -249,10 +249,10 @@ def test_fin_vertices_bounds_and_guide_combinations(case, node_type, deformed):
     _set_case(shape, case)
     axes = (4, 1) if deformed else (0, 2)
     matrix = AFFINE if deformed else None
-    cmds.setAttr(shape + ".s1a", axes[0])
-    cmds.setAttr(shape + ".s2a", axes[1])
+    cmds.setAttr(shape + ".a1", axes[0])
+    cmds.setAttr(shape + ".a2", axes[1])
     if matrix is not None:
-        cmds.setAttr(shape + ".sdm", *list(matrix), type="matrix")
+        cmds.setAttr(shape + ".dm", *list(matrix), type="matrix")
     for fin, guide in (
         (False, False),
         (False, True),
@@ -261,14 +261,14 @@ def test_fin_vertices_bounds_and_guide_combinations(case, node_type, deformed):
         (False, False),
         (True, True),
     ):
-        cmds.setAttr(shape + ".sfn", fin)
-        cmds.setAttr(shape + ".sgl", guide)
+        cmds.setAttr(shape + ".fn", fin)
+        cmds.setAttr(shape + ".gl", guide)
         assert _bounds(shape) == pytest.approx(
             _expected(case[4], case[5] if fin else (), axes, matrix), abs=1e-7
         )
-    assert cmds.getAttr(shape + ".sfnt") == case[1]
-    assert cmds.getAttr(shape + ".sfnh") == pytest.approx(case[2])
-    assert cmds.getAttr(shape + ".sfnws") == pytest.approx(case[3])
+    assert cmds.getAttr(shape + ".fnt") == case[1]
+    assert cmds.getAttr(shape + ".fnh") == pytest.approx(case[2])
+    assert cmds.getAttr(shape + ".fnws") == pytest.approx(case[3])
 
 
 @pytest.mark.parametrize("node_type", NODE_TYPES)
@@ -280,9 +280,9 @@ def test_fin_signed_axes(node_type, axes):
     _, shape = _create(node_type)
     case = CASES[9]
     _set_case(shape, case)
-    cmds.setAttr(shape + ".s1a", axes[0])
-    cmds.setAttr(shape + ".s2a", axes[1])
-    cmds.setAttr(shape + ".sfn", True)
+    cmds.setAttr(shape + ".a1", axes[0])
+    cmds.setAttr(shape + ".a2", axes[1])
+    cmds.setAttr(shape + ".fn", True)
     assert _bounds(shape) == pytest.approx(_expected(case[4], case[5], axes))
 
 
@@ -291,10 +291,10 @@ def test_fin_height_uses_scene_distance_units(node_type):
     """高さだけが距離単位へ追従し、幅倍率は単位から独立する。"""
     _, shape = _create(node_type)
     cmds.currentUnit(linear="mm")
-    assert cmds.getAttr(shape + ".sfnh") == pytest.approx(5)
-    cmds.setAttr(shape + ".sfn", True)
-    cmds.setAttr(shape + ".sfnh", 10)
-    assert cmds.getAttr(shape + ".sfnws") == 1
+    assert cmds.getAttr(shape + ".fnh") == pytest.approx(5)
+    cmds.setAttr(shape + ".fn", True)
+    cmds.setAttr(shape + ".fnh", 10)
+    assert cmds.getAttr(shape + ".fnws") == 1
     assert _bounds(shape) == pytest.approx((-0.5, -0.5, -0.5, 0.5, 1.5, 0.5))
 
 
@@ -312,15 +312,15 @@ def test_fin_hidden_edit_undo_duplicate_save(
     cmds.undoInfo(openChunk=True)
     try:
         _set_case(shape, CASES[4])
-        cmds.setAttr(shape + ".sfn", True)
-        cmds.setAttr(shape + ".sgl", True)
+        cmds.setAttr(shape + ".fn", True)
+        cmds.setAttr(shape + ".gl", True)
     finally:
         cmds.undoInfo(closeChunk=True)
     expected = _expected(DEFAULT, CASES[4][5])
     assert _bounds(shape) == pytest.approx(expected)
     cmds.undo()
     assert _bounds(shape) == pytest.approx(original)
-    assert cmds.getAttr(shape + ".sfn") is False
+    assert cmds.getAttr(shape + ".fn") is False
     cmds.redo()
     assert _bounds(shape) == pytest.approx(expected)
     copy_parent = cmds.duplicate(parent, returnRootsOnly=True)[0]
@@ -330,7 +330,7 @@ def test_fin_hidden_edit_undo_duplicate_save(
         assert cmds.getAttr(f"{copied}.{name}") == cmds.getAttr(
             f"{shape}.{name}"
         )
-    cmds.setAttr(copied + ".sfn", False)
+    cmds.setAttr(copied + ".fn", False)
     assert _bounds(copied) == pytest.approx(original)
     assert _bounds(shape) == pytest.approx(expected)
     filename = tmp_path / ("cube_fin." + extension)
@@ -339,12 +339,12 @@ def test_fin_hidden_edit_undo_duplicate_save(
     cmds.file(new=True, force=True)
     cmds.file(str(filename), open=True, force=True)
     assert _bounds(shape) == pytest.approx(expected)
-    assert cmds.getAttr(shape + ".sfn") is True
-    assert cmds.getAttr(shape + ".sfnt") == 1
-    assert cmds.getAttr(shape + ".sfnws") == -2
-    assert cmds.getAttr(shape + ".sgl") is True
+    assert cmds.getAttr(shape + ".fn") is True
+    assert cmds.getAttr(shape + ".fnt") == 1
+    assert cmds.getAttr(shape + ".fnws") == -2
+    assert cmds.getAttr(shape + ".gl") is True
     assert _bounds(copied) == pytest.approx(original)
-    assert cmds.getAttr(copied + ".sfn") is False
+    assert cmds.getAttr(copied + ".fn") is False
 
 
 @pytest.mark.parametrize("node_type", NODE_TYPES)
@@ -359,20 +359,20 @@ def test_fin_node_operator_modifiers(node_type):
     else:
         shape = bd_nodes.existing.bdCtrlShpL_DeformableCube(name)
         assert isinstance(shape, bdu.node_types.BdCtrlShpLDeformableCube)
-    shape.sfn.set(True)
-    shape.sfnt.set(shape.sfnt.TAPERED)
-    shape.sfnh.set(0.75)
-    shape.sfnws.set(-2)
-    assert shape.shapeFin.get() is False
+    shape.fn.set(True)
+    shape.fnt.set(shape.fnt.TAPERED)
+    shape.fnh.set(0.75)
+    shape.fnws.set(-2)
+    assert shape.fin.get() is False
     mod.do_it_dg()
-    assert shape.shapeFin.get() is True
-    assert shape.shapeFinType.get() == shape.sfnt.TAPERED
-    assert shape.shapeFinHeight.get() == pytest.approx(0.75)
-    assert shape.shapeFinWidthScale.get() == -2
+    assert shape.fin.get() is True
+    assert shape.finType.get() == shape.fnt.TAPERED
+    assert shape.finHeight.get() == pytest.approx(0.75)
+    assert shape.finWidthScale.get() == -2
     expected = (-1, -0.5, -0.5, 1, 1.25, 0.5)
     assert _bounds(shape.full_path) == pytest.approx(expected)
     mod.undo_it()
-    assert shape.shapeFin.get() is False
+    assert shape.fin.get() is False
     assert _bounds(shape.full_path) == pytest.approx((-0.5,) * 3 + (0.5,) * 3)
     mod.redo_it()
     assert _bounds(shape.full_path) == pytest.approx(expected)
@@ -385,18 +385,18 @@ def test_fin_disabled_parameter_edits_take_effect_on_enable(node_type):
     original = _bounds(shape)
     for kind, height, width in ((0, 2, 3), (1, -2, -3), (1, 0.75, 0)):
         for name, value in (
-            ("sfnt", kind),
-            ("sfnh", height),
-            ("sfnws", width),
+            ("fnt", kind),
+            ("fnh", height),
+            ("fnws", width),
         ):
             cmds.setAttr(shape + "." + name, value)
             assert _bounds(shape) == pytest.approx(original)
-    cmds.setAttr(shape + ".sfn", True)
+    cmds.setAttr(shape + ".fn", True)
     assert _bounds(shape) == pytest.approx((-0.5, -0.5, -0.5, 0.5, 1.25, 0.5))
-    cmds.setAttr(shape + ".sfn", False)
-    cmds.setAttr(shape + ".sfnh", 0)
-    cmds.setAttr(shape + ".sfnws", 100)
-    cmds.setAttr(shape + ".sfn", True)
+    cmds.setAttr(shape + ".fn", False)
+    cmds.setAttr(shape + ".fnh", 0)
+    cmds.setAttr(shape + ".fnws", 100)
+    cmds.setAttr(shape + ".fn", True)
     assert _bounds(shape) == pytest.approx(original)
 
 
@@ -405,18 +405,18 @@ def test_fin_deform_matrix_connection_tracks_time():
     _, shape = _create(NODE_TYPES[1])
     case = CASES[3]
     _set_case(shape, case)
-    cmds.setAttr(shape + ".sfn", True)
+    cmds.setAttr(shape + ".fn", True)
     driver = cmds.createNode("composeMatrix")
     cmds.setAttr(driver + ".inputScale", -2, 3, 0.5)
     cmds.setAttr(driver + ".inputShear", 0.25, -0.4, 0.15)
     cmds.setKeyframe(driver, attribute="inputRotateZ", time=1, value=0)
     cmds.setKeyframe(driver, attribute="inputRotateZ", time=10, value=35)
-    cmds.connectAttr(driver + ".outputMatrix", shape + ".sdm")
+    cmds.connectAttr(driver + ".outputMatrix", shape + ".dm")
     for frame in (1, 10, 1, 10):
         cmds.currentTime(frame)
         matrix = om.MMatrix(cmds.getAttr(driver + ".outputMatrix"))
         for guide in (False, True):
-            cmds.setAttr(shape + ".sgl", guide)
+            cmds.setAttr(shape + ".gl", guide)
             assert _bounds(shape) == pytest.approx(
                 _expected(DEFAULT, case[5], matrix=matrix), abs=1e-7
             )

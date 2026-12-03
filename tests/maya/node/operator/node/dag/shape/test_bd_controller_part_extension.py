@@ -126,14 +126,14 @@ def test_new_part_sites_match_body_vertices_and_cap_centers(
         maya_cmds,
         "newPartSites",
         preset,
-        shapeFill=True,
-        shapeAxisSwap=swapped,
-        shapePart=True,
-        shapePartShape=6,
-        shapePartType=placement,
-        shapePartOffset=2.0,
-        shapePartPrimarySize=1.0,
-        shapePartOtherSize=1.0,
+        fill=True,
+        axisSwap=swapped,
+        part=True,
+        partShape=6,
+        partType=placement,
+        partOffset=2.0,
+        partPrimarySize=1.0,
+        partOtherSize=1.0,
     )
     sites = _sites(preset)
     if placement != 1:
@@ -152,17 +152,17 @@ def test_new_part_sites_match_body_vertices_and_cap_centers(
     (
         (
             {
-                "shapeFaceOffset1N": 1.0,
-                "shapeFaceOffset1P": 2.0,
-                "shapeFaceOffset3N": 0.25,
-                "shapeFaceOffset3P": 0.75,
+                "faceOffset1N": 1.0,
+                "faceOffset1P": 2.0,
+                "faceOffset3N": 0.25,
+                "faceOffset3P": 0.75,
             },
             ((2.0, 0, 0.25), (-0.61, 0, 0.75), (-0.61, 0, -0.25)),
         ),
         (
             {
-                "shapeFaceScale1P3": 1.8,
-                "shapeFaceScale3P1": 1.5,
+                "faceScale1P3": 1.8,
+                "faceScale3P1": 1.5,
             },
             ((0.625, 0, 0), (-0.555, 0, 0.552), (-0.37, 0, -0.552)),
         ),
@@ -179,13 +179,13 @@ def test_triangle_parts_bisect_the_adjusted_vertex_angles(
         maya_cmds,
         "adjustedTriangleParts",
         "Triangle",
-        shapeFill=True,
-        shapePart=True,
-        shapePartShape=6,
-        shapePartType=placement,
-        shapePartOffset=2.0,
-        shapePartPrimarySize=1.0,
-        shapePartOtherSize=1.0,
+        fill=True,
+        part=True,
+        partShape=6,
+        partType=placement,
+        partOffset=2.0,
+        partPrimarySize=1.0,
+        partOtherSize=1.0,
         **values,
     )
     sites = _triangle_sites(points)
@@ -213,35 +213,35 @@ def test_new_bodies_generate_every_part_and_preserve_template_bounds(
         maya_cmds,
         "newPartKinds",
         preset,
-        shapeWide=wide,
-        shapePartShape=part,
-        shapePartType=1,
-        shapePartOffset=3.0,
-        shapePartPrimarySize=1.0,
-        shapePartOtherSize=1.0,
+        wide=wide,
+        partShape=part,
+        partType=1,
+        partOffset=3.0,
+        partPrimarySize=1.0,
+        partOtherSize=1.0,
     )
     for filled in (False, True):
-        maya_cmds.setAttr(f"{shape}.shapeFill", filled)
-        maya_cmds.setAttr(f"{shape}.shapePart", False)
+        maya_cmds.setAttr(f"{shape}.fill", filled)
+        maya_cmds.setAttr(f"{shape}.part", False)
         body = _bounds(maya_om, shape)
-        maya_cmds.setAttr(f"{shape}.shapePart", True)
+        maya_cmds.setAttr(f"{shape}.part", True)
         decorated = _bounds(maya_om, shape)
         assert all(math.isfinite(value) for value in decorated)
         assert decorated != pytest.approx(body)
         for attribute in (
-            "shapePartTemplate",
-            "shapeTemplateLine",
-            "shapeTemplateFill",
+            "partTemplate",
+            "templateLine",
+            "templateFill",
         ):
             maya_cmds.setAttr(f"{shape}.{attribute}", True)
         assert _bounds(maya_om, shape) == pytest.approx(decorated, abs=1e-9)
         for attribute in (
-            "shapePartTemplate",
-            "shapeTemplateLine",
-            "shapeTemplateFill",
+            "partTemplate",
+            "templateLine",
+            "templateFill",
         ):
             maya_cmds.setAttr(f"{shape}.{attribute}", False)
-        maya_cmds.setAttr(f"{shape}.shapePart", False)
+        maya_cmds.setAttr(f"{shape}.part", False)
         assert _bounds(maya_om, shape) == pytest.approx(body, abs=1e-9)
 
 
@@ -255,32 +255,32 @@ def test_single_tip_at_ends_applies_only_the_primary_multiplier(
     _load_bd_util_nodes(maya_cmds)
     size = 1.7
     options = dict(
-        shapeAxisSwap=swapped,
-        shapeFill=True,
-        shapePart=True,
-        shapePartShape=part,
-        shapePartOffset=0.7,
-        shapePartLengthScale=1.3,
-        shapePartWidthScale=1.8,
-        shapePartHeightScale=0.8,
+        axisSwap=swapped,
+        fill=True,
+        part=True,
+        partShape=part,
+        partOffset=0.7,
+        partLengthScale=1.3,
+        partWidthScale=1.8,
+        partHeightScale=0.8,
     )
     actual = _controller(maya_cmds, "singleTipEnds", preset, **options)
     reference = _controller(maya_cmds, "singleTipEnd", preset, **options)
-    maya_cmds.setAttr(f"{actual}.shapePartType", 1)
-    maya_cmds.setAttr(f"{actual}.shapePartSize", size)
-    maya_cmds.setAttr(f"{reference}.shapePart", False)
+    maya_cmds.setAttr(f"{actual}.partType", 1)
+    maya_cmds.setAttr(f"{actual}.partSize", size)
+    maya_cmds.setAttr(f"{reference}.part", False)
     body = _bounds(maya_om, reference)
     for primary in (0.0, 0.4, 2.0, -1.0):
-        maya_cmds.setAttr(f"{actual}.shapePartPrimarySize", primary)
-        maya_cmds.setAttr(f"{reference}.shapePart", primary != 0)
-        maya_cmds.setAttr(f"{reference}.shapePartSize", size * primary)
+        maya_cmds.setAttr(f"{actual}.partPrimarySize", primary)
+        maya_cmds.setAttr(f"{reference}.part", primary != 0)
+        maya_cmds.setAttr(f"{reference}.partSize", size * primary)
         expected = _bounds(maya_om, reference) if primary != 0 else body
         for other in (0.0, 3.0, -2.0):
-            maya_cmds.setAttr(f"{actual}.shapePartOtherSize", other)
+            maya_cmds.setAttr(f"{actual}.partOtherSize", other)
             assert _bounds(maya_om, actual) == pytest.approx(
                 expected, abs=1e-9
             )
-            assert maya_cmds.getAttr(f"{actual}.shapePartOtherSize") == other
+            assert maya_cmds.getAttr(f"{actual}.partOtherSize") == other
 
 
 @pytest.mark.parametrize("preset", NEW_PART_BODIES)
@@ -291,30 +291,30 @@ def test_zero_part_multipliers_preserve_new_wide_body_geometry(
     """両倍率0のAtEndsは、Partを無効にした独立したWide本体と一致する。"""
     _load_bd_util_nodes(maya_cmds)
     options = dict(
-        shapeWide=True,
-        shapeWideWidth=0.08,
-        shapeAxisSwap=swapped,
-        shapePartShape=1,
-        shapePartType=1,
-        shapePartOffset=0.15,
-        shapePartSize=2.5,
+        wide=True,
+        wideWidth=0.08,
+        axisSwap=swapped,
+        partShape=1,
+        partType=1,
+        partOffset=0.15,
+        partSize=2.5,
     )
     actual = _controller(
         maya_cmds,
         "zeroPartWideBody",
         preset,
-        shapePart=True,
-        shapePartPrimarySize=0.0,
-        shapePartOtherSize=0.0,
+        part=True,
+        partPrimarySize=0.0,
+        partOtherSize=0.0,
         **options,
     )
     reference = _controller(
-        maya_cmds, "plainWideBody", preset, shapePart=False, **options
+        maya_cmds, "plainWideBody", preset, part=False, **options
     )
     for filled in (False, True):
         for angles in ((0, 0, 0), (17, -29, 37)):
             for shape in (actual, reference):
-                maya_cmds.setAttr(f"{shape}.shapeFill", filled)
+                maya_cmds.setAttr(f"{shape}.fill", filled)
                 maya_cmds.setAttr(f"{shape}.shapeRotate", *angles)
             assert _bounds(maya_om, actual) == pytest.approx(
                 _bounds(maya_om, reference), abs=1e-9
@@ -333,14 +333,14 @@ def test_wide_straight_edges_keep_their_bounds_with_a_displaced_part(
         maya_cmds,
         "straightWideBody",
         preset,
-        shapeWide=True,
-        shapeWideWidth=0.08,
-        shapeAxisSwap=swapped,
-        shapeFill=filled,
-        shapePart=True,
-        shapePartShape=6,
-        shapePartType=0,
-        shapePartOffset=2.0,
+        wide=True,
+        wideWidth=0.08,
+        axisSwap=swapped,
+        fill=filled,
+        part=True,
+        partShape=6,
+        partType=0,
+        partOffset=2.0,
     )
     if preset == "Diamond":
         reach = 0.5 + math.sqrt(2) * 0.04
@@ -363,19 +363,19 @@ def test_arrow_part_vertices_follow_the_fixed_rear_section(
         maya_cmds,
         "fixedRearParts",
         preset,
-        shapeAxisSwap=swapped,
-        shapeFill=True,
-        shapePart=True,
-        shapePartShape=6,
-        shapePartType=1,
-        shapePartWidthScale=20.0,
-        shapePartHeightScale=20.0 if preset == "DiamondArrowSpatial" else 1.0,
-        shapePartPrimarySize=(0.0 if preset == "DiamondArrowSpatial" else 1.0),
-        shapePartOtherSize=1.0,
+        axisSwap=swapped,
+        fill=True,
+        part=True,
+        partShape=6,
+        partType=1,
+        partWidthScale=20.0,
+        partHeightScale=20.0 if preset == "DiamondArrowSpatial" else 1.0,
+        partPrimarySize=(0.0 if preset == "DiamondArrowSpatial" else 1.0),
+        partOtherSize=1.0,
     )
     axis = "2" if swapped else "1"
-    maya_cmds.setAttr(f"{shape}.shapeFaceOffset{axis}N", 2.0)
-    maya_cmds.setAttr(f"{shape}.shapeFaceOffset{axis}P", 6.0)
+    maya_cmds.setAttr(f"{shape}.faceOffset{axis}N", 2.0)
+    maya_cmds.setAttr(f"{shape}.faceOffset{axis}P", 6.0)
     expected = (
         (-3.0, -1.0, -1.0, 6.0, 1.0, 1.0)
         if preset == "DiamondArrowSpatial"
@@ -398,14 +398,14 @@ def test_new_part_direct_edits_undo_and_scene_reload(
         maya_cmds,
         "animatedNewParts",
         preset,
-        shapePartShape=6,
-        shapePartType=1,
+        partShape=6,
+        partType=1,
     )
     body = _bounds(maya_om, name)
     mod = bdu.ModifierManager()
     shape = bdu.Nodes(modifier_manager=mod).existing(name)
-    shape.shapePart.set(True)
-    shape.shapePartOffset.set(3)
+    shape.part.set(True)
+    shape.partOffset.set(3)
     mod.do_it_dg()
     decorated = _bounds(maya_om, name)
     assert decorated != pytest.approx(body)
@@ -413,17 +413,17 @@ def test_new_part_direct_edits_undo_and_scene_reload(
     assert _bounds(maya_om, name) == pytest.approx(body, abs=1e-9)
     mod.redo_it()
     assert _bounds(maya_om, name) == pytest.approx(decorated, abs=1e-9)
-    maya_cmds.setAttr(f"{name}.shapePartOffset", 4)
+    maya_cmds.setAttr(f"{name}.partOffset", 4)
     changed = _bounds(maya_om, name)
     assert changed != pytest.approx(decorated)
-    maya_cmds.setAttr(f"{name}.shapePartOffset", 3)
+    maya_cmds.setAttr(f"{name}.partOffset", 3)
     assert _bounds(maya_om, name) == pytest.approx(decorated, abs=1e-9)
     scene = tmp_path / "new_part_shapes.ma"
     maya_cmds.file(rename=str(scene))
     maya_cmds.file(save=True, type="mayaAscii", force=True)
     maya_cmds.file(new=True, force=True)
     maya_cmds.file(str(scene), open=True, force=True)
-    assert maya_cmds.getAttr(f"{name}.shapePartOffset") == 3
+    assert maya_cmds.getAttr(f"{name}.partOffset") == 3
     assert _bounds(maya_om, name) == pytest.approx(decorated, abs=1e-9)
-    maya_cmds.setAttr(f"{name}.shapePartOffset", 4)
+    maya_cmds.setAttr(f"{name}.partOffset", 4)
     assert _bounds(maya_om, name) == pytest.approx(changed, abs=1e-9)

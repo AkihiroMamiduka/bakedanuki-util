@@ -57,45 +57,40 @@ def test_offset_line_static_attribute_contract(node_type):
     """既定値・短縮名・直接編集・入力拒否・出力参照の契約を確認する。"""
     _, shape = _create(node_type)
     _, source = _create(node_type)
-    plug = shape + ".shapeOffsetLine"
+    plug = shape + ".offsetLine"
     assert (
-        cmds.attributeQuery("shapeOffsetLine", node=shape, shortName=True)
-        == "sol"
+        cmds.attributeQuery("offsetLine", node=shape, shortName=True) == "ol"
     )
     assert cmds.getAttr(plug, type=True) == "bool"
     assert cmds.getAttr(plug) is False
-    assert cmds.getAttr(shape + ".sol") is False
-    assert cmds.attributeQuery(
-        "shapeOffsetLine", node=shape, listDefault=True
-    ) == [False]
+    assert cmds.getAttr(shape + ".ol") is False
+    assert cmds.attributeQuery("offsetLine", node=shape, listDefault=True) == [
+        False
+    ]
     assert not cmds.getAttr(plug, keyable=True)
     assert cmds.getAttr(plug, channelBox=True)
     assert not cmds.getAttr(plug, lock=True)
-    assert not cmds.attributeQuery(
-        "shapeOffsetLine", node=shape, connectable=True
-    )
+    assert not cmds.attributeQuery("offsetLine", node=shape, connectable=True)
     for flag in ("readable", "writable", "storable"):
-        assert cmds.attributeQuery(
-            "shapeOffsetLine", node=shape, **{flag: True}
-        )
+        assert cmds.attributeQuery("offsetLine", node=shape, **{flag: True})
     assert not cmds.attributeQuery(
-        "shapeOffsetLineTemplate", node=shape, exists=True
+        "offsetLineTemplate", node=shape, exists=True
     )
     with pytest.raises(RuntimeError):
-        cmds.connectAttr(source + ".sol", plug)
+        cmds.connectAttr(source + ".ol", plug)
     modifier = om.MDGModifier()
     with pytest.raises(RuntimeError):
         modifier.connect(
-            _fn(source).findPlug("sol", False),
-            _fn(shape).findPlug("sol", False),
+            _fn(source).findPlug("ol", False),
+            _fn(shape).findPlug("ol", False),
         )
         modifier.doIt()
-    assert cmds.setKeyframe(shape, attribute="shapeOffsetLine", time=1) == 0
+    assert cmds.setKeyframe(shape, attribute="offsetLine", time=1) == 0
     assert not cmds.listConnections(plug, source=True, destination=False)
     target = cmds.createNode("network")
     cmds.addAttr(target, longName="enabled", attributeType="bool")
     cmds.connectAttr(plug, target + ".enabled")
-    cmds.setAttr(shape + ".sol", True)
+    cmds.setAttr(shape + ".ol", True)
     assert cmds.getAttr(target + ".enabled") is True
 
 
@@ -118,16 +113,16 @@ def test_offset_bounds_use_static_center_and_deform_both_line_endpoints(
     _set_limits(shape, limits)
     _set_faces(shape, MIXED_FACES)
     _set_static(shape, STATIC_SETTINGS)
-    cmds.setAttr(shape + ".s1a", 4)
-    cmds.setAttr(shape + ".s2a", 1)
+    cmds.setAttr(shape + ".a1", 4)
+    cmds.setAttr(shape + ".a2", 1)
     cmds.setAttr(parent + ".translate", 10, -20, 30)
     cmds.setAttr(parent + ".rotate", 11, 22, 33)
     parent_matrix = list(_fn(shape).dagPath().inclusiveMatrix())
     matrix = DEFORM if node_type == NODE_TYPES[1] else None
     if matrix is not None:
-        cmds.setAttr(shape + ".sdm", *list(matrix), type="matrix")
+        cmds.setAttr(shape + ".dm", *list(matrix), type="matrix")
     for enabled in (False, True, False, True):
-        cmds.setAttr(shape + ".sol", enabled)
+        cmds.setAttr(shape + ".ol", enabled)
         assert _bounds(shape) == pytest.approx(
             _expected(
                 limits,
@@ -152,13 +147,13 @@ def test_offset_fin_and_guide_toggle_union(node_type):
     _set_limits(shape, limits)
     settings = {"shapeTranslate": (7, 2, -5), "shapeRotate": (17, 29, -31)}
     _set_static(shape, settings)
-    cmds.setAttr(shape + ".sfnt", kind)
-    cmds.setAttr(shape + ".sfnh", height)
-    cmds.setAttr(shape + ".sfnws", width)
+    cmds.setAttr(shape + ".fnt", kind)
+    cmds.setAttr(shape + ".fnh", height)
+    cmds.setAttr(shape + ".fnws", width)
     for fin, guide, offset in product((False, True), repeat=3):
-        cmds.setAttr(shape + ".sfn", fin)
-        cmds.setAttr(shape + ".sgl", guide)
-        cmds.setAttr(shape + ".sol", offset)
+        cmds.setAttr(shape + ".fn", fin)
+        cmds.setAttr(shape + ".gl", guide)
+        cmds.setAttr(shape + ".ol", offset)
         assert _bounds(shape) == pytest.approx(
             _expected(
                 limits,
@@ -174,49 +169,49 @@ def test_offset_fin_and_guide_toggle_union(node_type):
 def test_offset_exact_zero_and_sub_epsilon_translation(node_type):
     """原点に潰れた形状と、極小だがゼロでない移動を区別する。"""
     _, shape = _create(node_type)
-    cmds.setAttr(shape + ".ss", 0)
-    cmds.setAttr(shape + ".sol", True)
+    cmds.setAttr(shape + ".s", 0)
+    cmds.setAttr(shape + ".ol", True)
     assert _bounds(shape) == (0,) * 6
     for translation in (1e-14, -1e-14, 0.0):
         cmds.setAttr(shape + ".stx", translation)
         expected = (min(0, translation), 0, 0, max(0, translation), 0, 0)
         assert _bounds(shape) == pytest.approx(expected, rel=1e-6, abs=0)
-        cmds.setAttr(shape + ".sol", False)
+        cmds.setAttr(shape + ".ol", False)
         assert _bounds(shape) == pytest.approx(
             (translation, 0, 0) * 2, rel=1e-6, abs=0
         )
-        cmds.setAttr(shape + ".sol", True)
+        cmds.setAttr(shape + ".ol", True)
 
 
 def test_deform_singular_matrix_translation_and_cancellation():
     """特異行列では線も潰し、終点が原点へ移動しても静的に作った線を保つ。"""
     _, shape = _create(NODE_TYPES[1])
-    cmds.setAttr(shape + ".sol", True)
+    cmds.setAttr(shape + ".ol", True)
     singular = om.MMatrix(
         ((0, 0, 0, 0), (0, 0, 0, 0), (0, 0, 0, 0), (3, -4, 5, 1))
     )
-    cmds.setAttr(shape + ".sdm", *list(singular), type="matrix")
+    cmds.setAttr(shape + ".dm", *list(singular), type="matrix")
     assert _bounds(shape) == pytest.approx((3, -4, 5) * 2)
-    cmds.setAttr(shape + ".sol", False)
+    cmds.setAttr(shape + ".ol", False)
     assert _bounds(shape) == pytest.approx((3, -4, 5) * 2)
-    cmds.setAttr(shape + ".sol", True)
-    cmds.setAttr(shape + ".ss", 0)
+    cmds.setAttr(shape + ".ol", True)
+    cmds.setAttr(shape + ".s", 0)
     cmds.setAttr(shape + ".st", 1, 2, 3, type="double3")
     assert _bounds(shape) == pytest.approx((3, -4, 5) * 2)
     cancel = om.MMatrix(
         ((1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (-1, -2, -3, 1))
     )
-    cmds.setAttr(shape + ".sdm", *list(cancel), type="matrix")
+    cmds.setAttr(shape + ".dm", *list(cancel), type="matrix")
     assert _bounds(shape) == pytest.approx((-1, -2, -3, 0, 0, 0))
-    cmds.setAttr(shape + ".sol", False)
+    cmds.setAttr(shape + ".ol", False)
     assert _bounds(shape) == (0,) * 6
-    cmds.setAttr(shape + ".sol", True)
+    cmds.setAttr(shape + ".ol", True)
     assert _bounds(shape) == pytest.approx((-1, -2, -3, 0, 0, 0))
-    cmds.setAttr(shape + ".sdm", *list(om.MMatrix()), type="matrix")
+    cmds.setAttr(shape + ".dm", *list(om.MMatrix()), type="matrix")
     assert _bounds(shape) == pytest.approx((0, 0, 0, 1, 2, 3))
-    cmds.setAttr(shape + ".srs", 0)
+    cmds.setAttr(shape + ".rs", 0)
     assert _bounds(shape) == (0,) * 6
-    cmds.setAttr(shape + ".sdm", *list(singular), type="matrix")
+    cmds.setAttr(shape + ".dm", *list(singular), type="matrix")
     assert _bounds(shape) == pytest.approx((3, -4, 5) * 2)
 
 
@@ -234,12 +229,12 @@ def test_offset_hidden_edit_modifier_history_duplicate_and_save(
     cmds.setAttr(parent + ".visibility", False)
     modifier = bdu.ModifierManager()
     node = bdu.Nodes(modifier_manager=modifier).existing(shape)
-    node.sol.set(True)
-    assert node.shapeOffsetLine.get() is False
+    node.ol.set(True)
+    assert node.offsetLine.get() is False
     assert _bounds(shape) == original
     modifier.do_it_dg()
     expected = _expected(DEFAULT_LIMITS, {"shapeTranslate": (3, -2, 4)})
-    assert node.shapeOffsetLine.get() is True
+    assert node.offsetLine.get() is True
     assert _bounds(shape) == pytest.approx(expected)
     modifier.undo_it()
     assert _bounds(shape) == original
@@ -247,8 +242,8 @@ def test_offset_hidden_edit_modifier_history_duplicate_and_save(
     assert _bounds(shape) == pytest.approx(expected)
     copied_parent = cmds.duplicate(parent, returnRootsOnly=True)[0]
     copied = cmds.listRelatives(copied_parent, shapes=True, fullPath=True)[0]
-    assert cmds.getAttr(copied + ".sol") is True
-    cmds.setAttr(copied + ".sol", False)
+    assert cmds.getAttr(copied + ".ol") is True
+    cmds.setAttr(copied + ".ol", False)
     assert _bounds(copied) == original
     assert _bounds(shape) == pytest.approx(expected)
     cmds.setAttr(shape + ".st", 0, 0, 0, type="double3")
@@ -257,8 +252,8 @@ def test_offset_hidden_edit_modifier_history_duplicate_and_save(
     cmds.file(save=True, type=file_type, force=True)
     cmds.file(new=True, force=True)
     cmds.file(str(filename), open=True, force=True)
-    assert cmds.getAttr(shape + ".sol") is True
-    assert cmds.getAttr(copied + ".sol") is False
+    assert cmds.getAttr(shape + ".ol") is True
+    assert cmds.getAttr(copied + ".ol") is False
     assert _bounds(shape) == pytest.approx((-0.5,) * 3 + (0.5,) * 3)
     cmds.setAttr(shape + ".st", 3, -2, 4, type="double3")
     assert _bounds(shape) == pytest.approx(expected)
@@ -269,20 +264,20 @@ def test_offset_hidden_edit_modifier_history_duplicate_and_save(
 def test_connected_deform_preserves_static_line_decision(static_offset):
     """行列だけの移動では線を作らず、既存の線は始点も一緒に移動する。"""
     _, shape = _create(NODE_TYPES[1])
-    cmds.setAttr(shape + ".ss", 0)
+    cmds.setAttr(shape + ".s", 0)
     cmds.setAttr(shape + ".stx", static_offset)
-    cmds.setAttr(shape + ".sol", True)
+    cmds.setAttr(shape + ".ol", True)
     driver = cmds.createNode("composeMatrix")
     cmds.setKeyframe(driver, attribute="inputTranslateZ", time=1, value=0)
     cmds.setKeyframe(driver, attribute="inputTranslateZ", time=10, value=3)
-    cmds.connectAttr(driver + ".outputMatrix", shape + ".sdm")
+    cmds.connectAttr(driver + ".outputMatrix", shape + ".dm")
     for frame, distance in ((1, 0), (10, 3), (1, 0), (10, 3)):
         cmds.currentTime(frame)
         assert _bounds(shape) == pytest.approx(
             (0, 0, distance, static_offset, 0, distance)
         )
-        cmds.setAttr(shape + ".sol", False)
+        cmds.setAttr(shape + ".ol", False)
         assert _bounds(shape) == pytest.approx(
             (static_offset, 0, distance) * 2
         )
-        cmds.setAttr(shape + ".sol", True)
+        cmds.setAttr(shape + ".ol", True)

@@ -39,14 +39,17 @@
 
 ### Changed
 
-- 標準 Cube 2種と `bdControllerShape` の Part の配置別サイズ属性を `shapePartPrimarySize`、`shapePartOtherSize` に改名。
-  短縮名は `spps`、`spos`。
-- Cube 4種、`bdShpL_FocusBoundingBox`、`bdControllerShape` の面位置6属性を `shapeFaceOffset1P` から
-  `shapeFaceOffset3N` の形式へ改名。面スケールの親と子も `shapeFaceScale1P`、`shapeFaceScale1P2` の形式に揃える。
+- Cube 4種、`bdShpL_FocusBoundingBox`、`bdControllerShape` の形状・描画属性を `axis1`（`a1`）、
+  `axis2`（`a2`）、`faceScale1P2`（`fs1p2`）などの長名・短縮名に統一。
+  本体の種類は `shape`、輪郭全体の変換は `shapeTranslate`・`shapeRotate`・`shapeScale` で指定する。
+- 標準 Cube 2種と `bdControllerShape` の Part の配置別サイズ属性を `partPrimarySize`、`partOtherSize` に改名。
+  短縮名は `pps`、`pos`。
+- Cube 4種、`bdShpL_FocusBoundingBox`、`bdControllerShape` の面位置6属性を `faceOffset1P` から
+  `faceOffset3N` の形式へ改名。面スケールの親と子も `faceScale1P`、`faceScale1P2` の形式に揃える。
 - 標準 Cube 2種で、Channel Box の付属線を Fin、Part、Wide、GuideLine、OffsetLine の順に整理。
   描画3属性は末尾に置き、Node Editor の Custom Mode に接続ポートを追加。
 - `bdShpL_FocusBoundingBox` の XYZ 基準の面距離を、標準 Cube と共通の
-  `shape1stAxis`、`shape2ndAxis` と6面の距離指定に変更。
+  `axis1`、`axis2` と6面の距離指定に変更。
 - `bd_util.ui.qt.QComboBox`を、画面内で可能な限り全候補を表示する共通サブクラスへ変更。
   `EnumComboBox`と`BoolComboBox`にも適用し、画面を超える候補はQt標準でスクロールする。
   利用側の`setMaxVisibleItems()`は優先する。`qt.QtWidgets.QComboBox`は元クラスを維持し、
@@ -58,8 +61,8 @@
   谷をTemplate区間、歯先を通常区間の中央とし、既定のRate 0.7ではTemplate 70%・通常30%となる。
   閉輪郭の始終端とWideの追加輪郭でも位相を保ち、内円のCircle規約、Rate 0/1・Invert、面のTemplateFill指定は維持する。
 - `bdControllerShape.shape` を24種類の基本本体へ整理し、既定は `Cube`（12）とした。
-  `shapeAxisSwap`、`shapeWide`、`shapeTemplateLine`、`shapeTemplateLineRate`、
-  `shapeTemplateFill` を共通属性として分離する。Wide・Swapped・SquareTemplate専用の公開enumは設けない。
+  `axisSwap`、`wide`、`templateLine`、`templateLineRate`、
+  `templateFill` を共通属性として分離する。Wide・Swapped・SquareTemplate専用の公開enumは設けない。
   全本体でWideを選べ、線と平面は帯、立体は面・曲面上の厚み0のフレームを両面表示する。
   本体のFillは帯だけへ適用し、穴は塗りも選択面も持たない。多面体の元稜線とColorCornerCubeの小四角は維持する。
   Sphereは3大円由来の帯の和集合とし、中央線・交差の継ぎ目・色境界線を消す。
@@ -70,28 +73,28 @@
   軸属性値・AxisOffset・Axis系TRSと独立したCustom Boundsの意味は維持する。
 - `bdControllerShape` の本体線と本体面を独立してTemplate表示にできるようにした。
   線の割合は既定0.7、0で全線通常、1で全本体線Templateとする。
-  `shapeTemplateLineInvert` は区間の通常・Templateをそのまま反転し、Rate 0/1も交換する。
+  `templateLineInvert` は区間の通常・Templateをそのまま反転し、Rate 0/1も交換する。
   多角形・立体稜線、Line・CrossLine、円・Arcの論理区間ごとの割当てに従い、
   CrossArcのAtEndでも両円の4端を通常表示にする。
   Cube・ColorCube・ColorCornerCubeの稜線は保持したRateに従い中央をTemplate、両端を通常表示にする。
   Wide CrossLine3Axis系へPartを付けた場合は切取り後の本体終端を通常区間の端として扱い、
   PartTemplateの指定を本体の端へ引き継がない。
   尖り形状とCylinder・Coneの母線は端を通常、中央をTemplateとし、Arrowは先端・両肩を端点とする3経路の弧長を使う。
-  `shapePartTemplate` と `shapeFinTemplate` で各部品の線・面も個別にTemplate化できる。
+  `partTemplate` と `finTemplate` で各部品の線・面も個別にTemplate化できる。
   本体・各部品・GuideLine・OffsetLineの指定を独立させ、ColorCornerCubeのマーカーを保護する。
   Channel Boxは先頭の区切り直後へ軸2属性・AxisSwap・基本本体をまとめ、
   Fillの後へLine・Rate・Invert・Fill・Part・Fin・Guide・OffsetのTemplate8属性をまとめる。
   先頭を含む16本の区切り・16区画とし、AxisOffset・Direction・LengthはOffsetLine後・TRS前に残す。
-- `bdControllerShape.shapePartHeightScale` を追加し、Length・Width・Heightを独立した局所軸の倍率にした。
+- `bdControllerShape.partHeightScale` を追加し、Length・Width・Heightを独立した局所軸の倍率にした。
   Heightは符号を保ち、Arrow3Dの追加面と立体Part、OctahedronArrow本体へ適用する。
   Arrow3DのHeight 0はArrow2Dと一致し、ArcRadialでは法線、ArcAxialでは半径方向の高さを調整する。
-- `bdControllerShape` の非Arc系の `AtEnds` に、代表用の `shapePartPrimarySize` と
-  その他用の `shapePartOtherSize` を追加した。共通の `shapePartSize` へ掛け合わせ、
+- `bdControllerShape` の非Arc系の `AtEnds` に、代表用の `partPrimarySize` と
+  その他用の `partOtherSize` を追加した。共通の `partSize` へ掛け合わせ、
   全11種類のPartの寸法を個別に調整できる。既定値は1と0.5で、両方1なら等サイズ、Otherが0なら代表だけを残す。
   0の配置は省略し、両方0なら本体・Fin・GuideLine・BoundsをPart OFFと同じにする。
   負値も許容し、配置ピボットとOffsetは維持する。AtEnd・AtApex・Arc系4基本形状では設定を保持して無視する。
 - `bdControllerShape` のColor系本体は向きと軸色を固定したまま、
-  `shape1stAxis` / `shape2ndAxis` と `shapeAxisSwap` にPart・Finの配置姿勢だけを追従させる。
+  `axis1` / `axis2` と `axisSwap` にPart・Finの配置姿勢だけを追従させる。
   回転無視・負スケールの絶対値化など、Color系の他の変形規則とPart・Finの対応本体は維持する。
   Arc系を除くPart対応本体の `AtEnds` は全11種類のPartで、追加倍率の既定値なら代表1つを標準サイズ、
   残りを0.5倍にする。配置ピボットとOffsetの距離、Arc系のサイズ規約は維持する。
@@ -99,13 +102,13 @@
   通常版の基準円を主軸と第3軸の平面、中央方向を+主軸へ揃え、Cross版は主軸と補助軸の平面を追加する。
   角度は中央方向を固定して両端を対称に動かし、薄線本体のFillはPartだけへ適用する。
   Wideの幅0は対応する薄線本体の線・Part・Boundsと一致させ、Fin・GuideLineは4基本形状とも対象外とする。
-- `bdControllerShape` の中央ガイドを `shapeGuideLine` / `shapeGuideLineTemplate`
+- `bdControllerShape` の中央ガイドを `guideLine` / `guideLineTemplate`
   に統合し、十字付きの専用本体を整理した。
   ガイドは本体表面までとし、Square系、WideLine、WideCrossLine・Circleと各Swappedの
   Arrow先端接続、WideCircle系の内周停止、
   Color系の正側RGB・負側通常色と、ガイドだけのtemplate表示・選択不可に対応する。
   GuideLineのON/OFFはFinとOffsetLineの間に置き、Template指定は共通のTemplate区画へまとめる。
-  `shapeArcAngle` の既定値を180°に変更し、ColorCubeの正側3面のFillをRGB、負側3面を通常色にした。
+  `arcAngle` の既定値を180°に変更し、ColorCubeの正側3面のFillをRGB、負側3面を通常色にした。
 - `Nodes()` の IDE 補完対象を、配布外の `bd_util_typing_config.pyi` で選択可能にした。
   IDE の `stubPath` から参照し、パッケージ更新後も利用者設定を保持する。
   同梱の `config` は標準値とテンプレートの置き場にし、標準値は `Maya2025Plus` とする。

@@ -2,23 +2,23 @@
 <templates>
     <using package="maya"/>
     <template name="NEbdCtrlShpL_DeformableCube">
-        <attribute name="shapeDeformMatrix" type="maya.matrix">
-            <label>Shape Deform Matrix</label>
+        <attribute name="deformMatrix" type="maya.matrix">
+            <label>Deform Matrix</label>
         </attribute>
-        <attribute name="shapeDrawOnTop" type="maya.bool">
-            <label>Shape Draw On Top</label>
+        <attribute name="drawOnTop" type="maya.bool">
+            <label>Draw On Top</label>
         </attribute>
-        <attribute name="shapeDrawLineWidth" type="maya.float">
-            <label>Shape Draw Line Width</label>
+        <attribute name="drawLineWidth" type="maya.float">
+            <label>Draw Line Width</label>
         </attribute>
-        <attribute name="shapeTransparency" type="maya.float">
-            <label>Shape Transparency</label>
+        <attribute name="transparency" type="maya.float">
+            <label>Transparency</label>
         </attribute>
     </template>
     <view name="NEDefault" template="NEbdCtrlShpL_DeformableCube">
-        <property name="shapeDeformMatrix"/>
-        <property name="shapeDrawOnTop"/>
-        <property name="shapeDrawLineWidth"/>
-        <property name="shapeTransparency"/>
+        <property name="deformMatrix"/>
+        <property name="drawOnTop"/>
+        <property name="drawLineWidth"/>
+        <property name="transparency"/>
     </view>
 </templates>

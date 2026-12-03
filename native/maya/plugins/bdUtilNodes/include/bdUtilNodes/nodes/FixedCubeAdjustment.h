@@ -210,8 +210,8 @@ struct AdjustmentAttributes {
         const char axisNumbers[] = "123";
         for (unsigned int normal = 0; normal < 3; ++normal) for (unsigned int side = 0; side < 2; ++side) {
             const auto index = normal * 2 + side;
-            const auto name = std::string("shapeFaceScale") + axisNumbers[normal] + (side == 0 ? 'P' : 'N');
-            const auto shortName = std::string("sfs") + axisNumbers[normal] + (side == 0 ? 'p' : 'n');
+            const auto name = std::string("faceScale") + axisNumbers[normal] + (side == 0 ? 'P' : 'N');
+            const auto shortName = std::string("fs") + axisNumbers[normal] + (side == 0 ? 'p' : 'n');
             unsigned int child = 0;
             for (unsigned int axis = 0; axis < 3; ++axis) {
                 if (axis == normal) continue;
@@ -226,14 +226,14 @@ struct AdjustmentAttributes {
             faceParents[index] = numeric.create(name.c_str(), shortName.c_str(), faceChildren[index * 2], faceChildren[index * 2 + 1], MObject::kNullObj, &status);
             if (!status) return status;
         }
-        rootSize = numeric.create("shapeRootSize", "srs", MFnNumericData::kDouble, 1.0, &status);
+        rootSize = numeric.create("rootSize", "rs", MFnNumericData::kDouble, 1.0, &status);
         if (!status) return status;
-        size = numeric.create("shapeSize", "ss", MFnNumericData::kDouble, 1.0, &status);
+        size = numeric.create("size", "s", MFnNumericData::kDouble, 1.0, &status);
         if (!status) return status;
         for (const auto result : {
             translate.create("shapeTranslate", "st", Kind::distance), rotate.create("shapeRotate", "sr", Kind::angle),
-            scale.create("shapeScale", "ssc", Kind::number), axisTranslate.create("shapeAxisTranslate", "sat", Kind::distance),
-            axisRotate.create("shapeAxisRotate", "sar", Kind::angle), axisScale.create("shapeAxisScale", "sasc", Kind::number),
+            scale.create("shapeScale", "ssc", Kind::number), axisTranslate.create("axisTranslate", "at", Kind::distance),
+            axisRotate.create("axisRotate", "ar", Kind::angle), axisScale.create("axisScale", "asc", Kind::number),
         }) if (!result) return result;
         return MS::kSuccess;
     }

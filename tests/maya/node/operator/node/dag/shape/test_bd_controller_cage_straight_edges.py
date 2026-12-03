@@ -15,8 +15,8 @@ pytestmark = pytest.mark.maya
 LIMITS = ((-0.5, 0.5),) * 3
 ANGLES = (17, 31, -23)
 FACE_SCALES = (
-    {(0, "Plus", 2): 3, (2, "Minus", 0): 0.2},
-    {(0, "Minus", 2): 0.1, (2, "Plus", 0): 2.7, (1, "Plus", 2): 1.6},
+    {(0, "P", 2): 3, (2, "N", 0): 0.2},
+    {(0, "N", 2): 0.1, (2, "P", 0): 2.7, (1, "P", 2): 1.6},
 )
 POLYGON_VERTICES = {
     "Triangle": ((0.5, 0, 0), (-0.37, 0, -0.5), (-0.37, 0, 0.5)),
@@ -61,10 +61,10 @@ def test_cage_polygon_bounds_use_only_the_deformed_original_vertices(
         maya_cmds,
         "straightCagePolygon",
         preset,
-        shapeFill=filled,
-        shapeAxisSwap=swapped,
-        shape1stAxis=0,
-        shape2ndAxis=2,
+        fill=filled,
+        axisSwap=swapped,
+        axis1=0,
+        axis2=2,
     )
     _set_faces(maya_cmds, shape, scales)
     maya_cmds.setAttr(f"{shape}.shapeRotate", *ANGLES)
@@ -84,10 +84,10 @@ def test_cage_circle_preserves_its_original_sixty_four_sample_vertices(
         maya_cmds,
         "sampledCageCircle",
         "Circle",
-        shapeFill=filled,
-        shapeAxisSwap=swapped,
-        shape1stAxis=0,
-        shape2ndAxis=2,
+        fill=filled,
+        axisSwap=swapped,
+        axis1=0,
+        axis2=2,
     )
     scales = FACE_SCALES[0]
     _set_faces(maya_cmds, shape, scales)
@@ -120,15 +120,15 @@ def test_cage_template_boundaries_do_not_change_the_rendered_body_extent(
         maya_cmds,
         "straightCageTemplate",
         preset,
-        shapeFill=filled,
-        shape1stAxis=0,
-        shape2ndAxis=2,
+        fill=filled,
+        axis1=0,
+        axis2=2,
     )
     _set_faces(maya_cmds, shape, FACE_SCALES[0])
     maya_cmds.setAttr(f"{shape}.shapeRotate", *ANGLES)
     original = _bounds(maya_om, shape)
-    maya_cmds.setAttr(f"{shape}.shapeTemplateLineRate", rate)
-    maya_cmds.setAttr(f"{shape}.shapeTemplateLineInvert", inverted)
-    maya_cmds.setAttr(f"{shape}.shapeTemplateLine", True)
-    maya_cmds.setAttr(f"{shape}.shapeTemplateFill", filled)
+    maya_cmds.setAttr(f"{shape}.templateLineRate", rate)
+    maya_cmds.setAttr(f"{shape}.templateLineInvert", inverted)
+    maya_cmds.setAttr(f"{shape}.templateLine", True)
+    maya_cmds.setAttr(f"{shape}.templateFill", filled)
     assert _bounds(maya_om, shape) == pytest.approx(original, abs=1e-8)

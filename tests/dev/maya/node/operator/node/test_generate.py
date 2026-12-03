@@ -180,7 +180,7 @@ def test_shape_generator_skips_channel_box_separators(node_type):
                 "enum",
                 enum_name=["-----------------------------------"],
             ),
-            _attr("shapeSize", "ss", "double"),
+            _attr("size", "s", "double"),
         ],
         node_kind="shape",
         inherited_attr_infos=[],
@@ -188,7 +188,7 @@ def test_shape_generator_skips_channel_box_separators(node_type):
 
     compile(code, _node_type_to_file_name(node_type) + ".py", "exec")
     assert "shape = ShapeEnumField(" in code
-    assert "shapeSize = DoubleField(" in code
+    assert "size = DoubleField(" in code
     assert "AttrEnum" not in code
     assert "    attr = " not in code
 

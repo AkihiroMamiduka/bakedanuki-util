@@ -160,7 +160,7 @@ def main():
             c.setAttr(self.plug, True)
             other = c.duplicate(parent, returnRootsOnly=True)[0]
             other_shape = c.listRelatives(other, shapes=True, fullPath=True)[0]
-            plugs = (self.plug, other_shape + ".shapeDrawOnTop")
+            plugs = (self.plug, other_shape + ".drawOnTop")
             states = (
                 ("both_off", False, False),
                 ("left", True, False),
@@ -212,11 +212,11 @@ def main():
             for case in ("wire", "accessories"):
                 if case == "accessories":
                     for name, value in {
-                        "shapeWide": True,
-                        "shapePart": True,
-                        "shapeFin": True,
-                        "shapeGuideLine": True,
-                        "shapeOffsetLine": True,
+                        "wide": True,
+                        "part": True,
+                        "fin": True,
+                        "guideLine": True,
+                        "offsetLine": True,
                         "shapeTranslateX": 0.27,
                         "shapeRotateX": 18,
                         "shapeRotateY": 23,
@@ -315,7 +315,7 @@ def main():
                 matrix = c.createNode("composeMatrix")
                 move = matrix + ".inputTranslateX"
                 c.connectAttr(
-                    matrix + ".outputMatrix", shape + ".shapeDeformMatrix"
+                    matrix + ".outputMatrix", shape + ".deformMatrix"
                 )
             c.select(clear=True)
             c.setAttr(parent + ".translateZ", 6)
@@ -445,7 +445,7 @@ def main():
                 self.backgrounds = {}
                 self._scene(1, self.node_type)
                 shape = self.shapes[0]
-                self.plug = shape + ".shapeDrawOnTop"
+                self.plug = shape + ".drawOnTop"
                 c.setAttr(shape + ".overrideEnabled", True)
                 c.setAttr(shape + ".overrideRGBColors", True)
                 c.setAttr(shape + ".overrideColorRGB", 0.88, 0.13, 0.07)

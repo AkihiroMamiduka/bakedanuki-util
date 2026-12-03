@@ -32,22 +32,22 @@ def test_curved_wide_keeps_physical_width_when_base_space_size_changes(
 ):
     _load_bd_util_nodes(maya_cmds)
     options = dict(
-        shapeWide=True,
-        shapeWideWidth=0.12,
-        shapeFill=filled,
-        shapeArcAngle=240,
-        shapePart=True,
-        shapePartShape=3,
-        shapePartSize=1.2,
-        shapePartOffset=0.08,
+        wide=True,
+        wideWidth=0.12,
+        fill=filled,
+        arcAngle=240,
+        part=True,
+        partShape=3,
+        partSize=1.2,
+        partOffset=0.08,
     )
     actual = _controller(maya_cmds, "physicalWide", preset, **options)
     reference = _controller(maya_cmds, "referenceWide", preset, **options)
     _set_base_space(maya_cmds, actual, ((-scale / 2, scale / 2),) * 3)
-    maya_cmds.setAttr(f"{reference}.shapeSize", scale)
-    maya_cmds.setAttr(f"{reference}.shapeWideWidth", 0.12 / scale)
-    maya_cmds.setAttr(f"{reference}.shapePartSize", 1.2 / scale)
-    maya_cmds.setAttr(f"{reference}.shapePartOffset", 0.08 / scale)
+    maya_cmds.setAttr(f"{reference}.size", scale)
+    maya_cmds.setAttr(f"{reference}.wideWidth", 0.12 / scale)
+    maya_cmds.setAttr(f"{reference}.partSize", 1.2 / scale)
+    maya_cmds.setAttr(f"{reference}.partOffset", 0.08 / scale)
     assert _bounds(maya_om, actual) == pytest.approx(
         _bounds(maya_om, reference), abs=3e-7
     )
@@ -64,10 +64,10 @@ def test_ellipse_wide_uses_normal_distance_instead_of_scaled_radius(
         maya_cmds,
         "normalWidth",
         preset,
-        shapeWide=True,
-        shapeWideWidth=0.2,
-        shapeAxisSwap=swapped,
-        shapeFill=filled,
+        wide=True,
+        wideWidth=0.2,
+        axisSwap=swapped,
+        fill=filled,
     )
     _set_base_space(maya_cmds, shape, ((-2, 2), (-1, 1), (-3, 3)))
     if preset == "ArcAxial":
@@ -94,13 +94,13 @@ def test_curved_wide_nonuniform_reflection_and_small_body_remain_finite(
 ):
     _load_bd_util_nodes(maya_cmds)
     shape = _controller(
-        maya_cmds, "smallWide", preset, shapeWide=True, shapeWideWidth=width
+        maya_cmds, "smallWide", preset, wide=True, wideWidth=width
     )
     _set_base_space(
         maya_cmds, shape, ((0.15, -0.15), (-0.05, 0.05), (-0.3, 0.3))
     )
     for filled in (False, True):
-        maya_cmds.setAttr(f"{shape}.shapeFill", filled)
+        maya_cmds.setAttr(f"{shape}.fill", filled)
         assert all(math.isfinite(value) for value in _bounds(maya_om, shape))
 
 
@@ -125,19 +125,19 @@ def test_curved_wide_template_classification_preserves_nonuniform_geometry_bound
         maya_cmds,
         "metricTemplate",
         preset,
-        shapeWide=True,
-        shapeWideWidth=0.14,
-        shapeFill=filled,
-        shapePart=True,
-        shapePartShape=6,
-        shapePartOffset=0.13,
+        wide=True,
+        wideWidth=0.14,
+        fill=filled,
+        part=True,
+        partShape=6,
+        partOffset=0.13,
     )
     _set_base_space(maya_cmds, shape, ((-1, 1), (-1.5, 1.5), (-2, 2)))
     expected = _bounds(maya_om, shape)
-    maya_cmds.setAttr(f"{shape}.shapeTemplateLine", True)
-    maya_cmds.setAttr(f"{shape}.shapeTemplateLineRate", 0.37)
-    maya_cmds.setAttr(f"{shape}.shapeTemplateFill", True)
-    maya_cmds.setAttr(f"{shape}.shapePartTemplate", True)
+    maya_cmds.setAttr(f"{shape}.templateLine", True)
+    maya_cmds.setAttr(f"{shape}.templateLineRate", 0.37)
+    maya_cmds.setAttr(f"{shape}.templateFill", True)
+    maya_cmds.setAttr(f"{shape}.partTemplate", True)
     assert _bounds(maya_om, shape) == pytest.approx(expected, abs=1e-8)
 
 
@@ -146,10 +146,10 @@ def test_common_scale_still_scales_the_physical_wide_width(
 ):
     _load_bd_util_nodes(maya_cmds)
     shape = _controller(
-        maya_cmds, "scaledWidth", "Circle", shapeWide=True, shapeWideWidth=0.2
+        maya_cmds, "scaledWidth", "Circle", wide=True, wideWidth=0.2
     )
     _set_base_space(maya_cmds, shape, ((-2, 2), (-1, 1), (-3, 3)))
-    maya_cmds.setAttr(f"{shape}.shapeSize", 2)
+    maya_cmds.setAttr(f"{shape}.size", 2)
     assert _bounds(maya_om, shape) == pytest.approx(
         (-4.2, 0, -6.2, 4.2, 0, 6.2)
     )
@@ -173,14 +173,14 @@ def test_straight_and_polyhedral_wide_keep_width_under_uniform_base_change(
     maya_cmds, maya_om, new_scene, preset, scale, filled
 ):
     _load_bd_util_nodes(maya_cmds)
-    options = dict(shapeWide=True, shapeWideWidth=0.12, shapeFill=filled)
+    options = dict(wide=True, wideWidth=0.12, fill=filled)
     actual = _controller(maya_cmds, "physicalStraightWide", preset, **options)
     reference = _controller(
         maya_cmds, "referenceStraightWide", preset, **options
     )
     _set_base_space(maya_cmds, actual, ((-scale / 2, scale / 2),) * 3)
-    maya_cmds.setAttr(f"{reference}.shapeSize", scale)
-    maya_cmds.setAttr(f"{reference}.shapeWideWidth", 0.12 / scale)
+    maya_cmds.setAttr(f"{reference}.size", scale)
+    maya_cmds.setAttr(f"{reference}.wideWidth", 0.12 / scale)
     assert _bounds(maya_om, actual) == pytest.approx(
         _bounds(maya_om, reference), abs=1e-8
     )
@@ -196,10 +196,10 @@ def test_line_wide_tracks_body_length_and_keeps_its_width(
         maya_cmds,
         "lineWidth",
         "Line",
-        shapeWide=True,
-        shapeWideWidth=0.2,
-        shapeAxisSwap=swapped,
-        shapeFill=filled,
+        wide=True,
+        wideWidth=0.2,
+        axisSwap=swapped,
+        fill=filled,
     )
     _set_base_space(maya_cmds, shape, ((1, 5), (2, 8), (3, 13)))
     expected = (3, 2, 7.9, 3, 8, 8.1) if swapped else (1, 5, 7.9, 5, 5, 8.1)

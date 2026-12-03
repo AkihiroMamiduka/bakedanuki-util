@@ -57,28 +57,28 @@ def test_uniform_base_space_matches_inverse_part_size_and_global_scale(
 ):
     _load_bd_util_nodes(maya_cmds)
     options = dict(
-        shapePart=True,
-        shapePartShape=part,
-        shapePartType=placement,
-        shapePartSize=1.3,
-        shapePartLengthScale=1.7,
-        shapePartWidthScale=1.4,
-        shapePartHeightScale=0.8,
-        shapePartOffset=0.11,
-        shapeArcAngle=120,
-        shapeWideWidth=0.08,
+        part=True,
+        partShape=part,
+        partType=placement,
+        partSize=1.3,
+        partLengthScale=1.7,
+        partWidthScale=1.4,
+        partHeightScale=0.8,
+        partOffset=0.11,
+        arcAngle=120,
+        wideWidth=0.08,
     )
     actual = _controller(maya_cmds, "baseSpaceArc", preset, **options)
     reference = _controller(maya_cmds, "scaledArc", preset, **options)
     _set_base_space(maya_cmds, actual, ((-1, 1),) * 3)
-    maya_cmds.setAttr(f"{reference}.shapeSize", 2)
-    maya_cmds.setAttr(f"{reference}.shapePartSize", 0.65)
-    maya_cmds.setAttr(f"{reference}.shapePartOffset", 0.055)
-    maya_cmds.setAttr(f"{reference}.shapeWideWidth", 0.04)
+    maya_cmds.setAttr(f"{reference}.size", 2)
+    maya_cmds.setAttr(f"{reference}.partSize", 0.65)
+    maya_cmds.setAttr(f"{reference}.partOffset", 0.055)
+    maya_cmds.setAttr(f"{reference}.wideWidth", 0.04)
     for swapped, filled in itertools.product((False, True), repeat=2):
         for shape in (actual, reference):
-            maya_cmds.setAttr(f"{shape}.shapeAxisSwap", swapped)
-            maya_cmds.setAttr(f"{shape}.shapeFill", filled)
+            maya_cmds.setAttr(f"{shape}.axisSwap", swapped)
+            maya_cmds.setAttr(f"{shape}.fill", filled)
         assert _bounds(maya_om, actual) == pytest.approx(
             _bounds(maya_om, reference), abs=2e-7
         ), (preset, part, placement, swapped, filled)
@@ -93,10 +93,10 @@ def test_axial_wrap_length_uses_the_physical_ellipse_arc_length(
         maya_cmds,
         "ellipseLength",
         "ArcAxial",
-        shapePart=True,
-        shapePartShape=3,
-        shapePartLengthScale=4,
-        shapeAxisSwap=swapped,
+        part=True,
+        partShape=3,
+        partLengthScale=4,
+        axisSwap=swapped,
     )
     _set_base_space(maya_cmds, shape, ((-1, 1), (-1, 1), (-2, 2)))
     # 半長0.2のSquareが、半径1・2の楕円の端点から同じ弧長だけ伸びる。
@@ -128,29 +128,29 @@ def test_small_solid_finds_a_short_contact_interval_on_a_large_arc(
         maya_cmds,
         "largeArcContact",
         preset,
-        shapePart=True,
-        shapePartShape=6,
-        shapePartLengthScale=2,
-        shapePartWidthScale=1.4,
-        shapePartHeightScale=0.8,
-        shapePartOffset=-5,
-        shapeArcAngle=120,
-        shapeFill=True,
+        part=True,
+        partShape=6,
+        partLengthScale=2,
+        partWidthScale=1.4,
+        partHeightScale=0.8,
+        partOffset=-5,
+        arcAngle=120,
+        fill=True,
     )
     reference = _controller(
         maya_cmds,
         "smallArcContact",
         preset,
-        shapePart=True,
-        shapePartShape=6,
-        shapePartSize=0.001,
-        shapePartLengthScale=2,
-        shapePartWidthScale=1.4,
-        shapePartHeightScale=0.8,
-        shapePartOffset=-0.005,
-        shapeArcAngle=120,
-        shapeSize=1000,
-        shapeFill=True,
+        part=True,
+        partShape=6,
+        partSize=0.001,
+        partLengthScale=2,
+        partWidthScale=1.4,
+        partHeightScale=0.8,
+        partOffset=-0.005,
+        arcAngle=120,
+        size=1000,
+        fill=True,
     )
     _set_base_space(maya_cmds, actual, ((-500, 500),) * 3)
     for shape in (actual, reference):
@@ -167,13 +167,13 @@ def test_zero_base_normal_keeps_the_wide_body_and_wrapped_part_width_intact(
 ):
     _load_bd_util_nodes(maya_cmds)
     options = dict(
-        shapePart=True,
-        shapePartShape=part,
-        shapePartLengthScale=4,
-        shapePartWidthScale=1.4,
-        shapePartHeightScale=1.3,
-        shapePartOffset=0 if part >= 6 else 0.7,
-        shapeAxisSwap=swapped,
+        part=True,
+        partShape=part,
+        partLengthScale=4,
+        partWidthScale=1.4,
+        partHeightScale=1.3,
+        partOffset=0 if part >= 6 else 0.7,
+        axisSwap=swapped,
     )
     actual = _controller(
         maya_cmds, "zeroAxialWidth", "WideArcAxial", **options
@@ -188,7 +188,7 @@ def test_zero_base_normal_keeps_the_wide_body_and_wrapped_part_width_intact(
     _set_base_space(maya_cmds, reference, limits)
     for filled in (False, True):
         for shape in (actual, reference):
-            maya_cmds.setAttr(f"{shape}.shapeFill", filled)
+            maya_cmds.setAttr(f"{shape}.fill", filled)
         assert _bounds(maya_om, actual) == pytest.approx(
             _bounds(maya_om, reference), abs=1e-8
         ), (part, swapped, filled)
@@ -203,12 +203,12 @@ def test_cross_arc_keeps_wrap_on_the_plane_that_survives_a_zero_axis(
         maya_cmds,
         "oneSurvivingPlane",
         "WideCrossArcAxial",
-        shapePart=True,
-        shapePartShape=3,
-        shapePartLengthScale=4,
-        shapePartOffset=0.7,
-        shapeWideWidth=0.08,
-        shapeAxisSwap=swapped,
+        part=True,
+        partShape=3,
+        partLengthScale=4,
+        partOffset=0.7,
+        wideWidth=0.08,
+        axisSwap=swapped,
     )
     limits = [(-1, 1), (-1, 1), (-2, 2)]
     limits[0 if swapped else 1] = (0, 0)
@@ -231,7 +231,7 @@ def test_cross_arc_keeps_wrap_on_the_plane_that_survives_a_zero_axis(
     if swapped:
         expected = (-0.05, -extent, -2, 0.05, apex, 2)
     for filled in (False, True):
-        maya_cmds.setAttr(f"{shape}.shapeFill", filled)
+        maya_cmds.setAttr(f"{shape}.fill", filled)
         assert _bounds(maya_om, shape) == pytest.approx(expected, abs=1e-8)
 
 
@@ -246,16 +246,16 @@ def test_solid_part_keeps_orthogonal_dimensions_at_an_oblique_ellipse_endpoint(
         maya_cmds,
         "ellipseCube",
         "ArcAxial" if axial else "ArcRadial",
-        shapePart=True,
-        shapePartShape=6,
-        shapePartSize=1.4,
-        shapePartLengthScale=1.3,
-        shapePartWidthScale=1.7,
-        shapePartHeightScale=0.8,
-        shapePartOffset=2,
-        shapeArcAngle=120,
-        shapeAxisSwap=swapped,
-        shapeFill=filled,
+        part=True,
+        partShape=6,
+        partSize=1.4,
+        partLengthScale=1.3,
+        partWidthScale=1.7,
+        partHeightScale=0.8,
+        partOffset=2,
+        arcAngle=120,
+        axisSwap=swapped,
+        fill=filled,
     )
     _set_base_space(maya_cmds, shape, ((-1, 1), (-1.5, 1.5), (-2, 2)))
     radius = 1.5 if swapped else 1.0

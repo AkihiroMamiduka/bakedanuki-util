@@ -85,11 +85,11 @@ def test_wide_solid_fills_only_the_band_and_leaves_the_hole_unselectable(
     with _drawing_view(
         maya_cmds,
         preset,
-        shapeWide=True,
-        shapeWideWidth=0.2,
-        shapeFill=True,
-        shapeFillTransparency=0,
-        shapeLineTransparency=1,
+        wide=True,
+        wideWidth=0.2,
+        fill=True,
+        fillTransparency=0,
+        lineTransparency=1,
     ) as (_, _, camera, _, panel):
         _aim_at_origin(maya_cmds, camera, position)
         pixels = _capture_view(panel, tmp_path / "surface_band.png")
@@ -126,11 +126,11 @@ def test_wide_surface_bands_are_visible_from_outside_and_inside(
     with _drawing_view(
         maya_cmds,
         preset,
-        shapeWide=True,
-        shapeWideWidth=0.2,
-        shapeFill=True,
-        shapeFillTransparency=0,
-        shapeLineTransparency=1,
+        wide=True,
+        wideWidth=0.2,
+        fill=True,
+        fillTransparency=0,
+        lineTransparency=1,
     ) as (_, _, camera, camera_shape, panel):
         _aim_at_origin(maya_cmds, camera, (0, 0, -4))
         outside = _capture_view(panel, tmp_path / "outside_band.png")
@@ -150,7 +150,7 @@ def test_wide_sphere_draws_only_union_boundaries_without_center_or_join_lines(
 ):
     _require_viewport(maya_cmds)
     with _drawing_view(
-        maya_cmds, preset, shapeWide=True, shapeWideWidth=0.2, shapeFill=False
+        maya_cmds, preset, wide=True, wideWidth=0.2, fill=False
     ) as (_, _, camera, _, panel):
         maya_cmds.setAttr(f"{camera}.translate", 0, 4, 0)
         maya_cmds.setAttr(f"{camera}.rotate", -90, 0, 0)
@@ -191,11 +191,11 @@ def test_color_sphere_bands_use_axis_colors_and_mixed_overlap_fill(
     with _drawing_view(
         maya_cmds,
         "ColorSphere",
-        shapeWide=True,
-        shapeWideWidth=0.2,
-        shapeFill=True,
-        shapeFillTransparency=0,
-        shapeLineTransparency=1,
+        wide=True,
+        wideWidth=0.2,
+        fill=True,
+        fillTransparency=0,
+        lineTransparency=1,
     ) as (_, shape, camera, _, panel):
         _aim_at_origin(maya_cmds, camera, (4, 4, 4))
         pixels = _capture_view(panel, tmp_path / "sphere_axis_bands.png")
@@ -225,11 +225,11 @@ def test_color_sphere_three_band_overlap_uses_the_neutral_mix(
     with _drawing_view(
         maya_cmds,
         "ColorSphere",
-        shapeWide=True,
-        shapeWideWidth=0.8,
-        shapeFill=True,
-        shapeFillTransparency=0,
-        shapeLineTransparency=1,
+        wide=True,
+        wideWidth=0.8,
+        fill=True,
+        fillTransparency=0,
+        lineTransparency=1,
     ) as (_, shape, camera, _, panel):
         _aim_at_origin(maya_cmds, camera, (4, 4, 4))
         pixels = _capture_view(panel, tmp_path / "sphere_three_band_mix.png")
@@ -252,15 +252,15 @@ def test_color_sphere_mixes_keep_template_fill_and_selection_priority(
     with _drawing_view(
         maya_cmds,
         "ColorSphere",
-        shapeWide=True,
-        shapeWideWidth=0.8,
-        shapeFill=True,
-        shapeFillTransparency=0,
-        shapeLineTransparency=1,
+        wide=True,
+        wideWidth=0.8,
+        fill=True,
+        fillTransparency=0,
+        lineTransparency=1,
     ) as (transform, shape, camera, _, panel):
         _aim_at_origin(maya_cmds, camera, (4, 4, 4))
         if mode == "template_fill":
-            maya_cmds.setAttr(f"{shape}.shapeTemplateFill", True)
+            maya_cmds.setAttr(f"{shape}.templateFill", True)
         else:
             maya_cmds.modelEditor(
                 panel, edit=True, selectionHiliteDisplay=True
@@ -293,15 +293,15 @@ def test_zero_width_solid_has_normal_lines_without_body_fill(
     with _drawing_view(
         maya_cmds,
         preset,
-        shapeWide=True,
-        shapeWideWidth=0,
-        shapeFill=True,
-        shapeFillTransparency=0,
+        wide=True,
+        wideWidth=0,
+        fill=True,
+        fillTransparency=0,
     ) as (_, shape, camera, _, panel):
         _aim_at_origin(maya_cmds, camera, (4, 3, 4))
         wide = _capture_view(panel, tmp_path / "zero_width.png")
-        maya_cmds.setAttr(f"{shape}.shapeWide", False)
-        maya_cmds.setAttr(f"{shape}.shapeFill", False)
+        maya_cmds.setAttr(f"{shape}.wide", False)
+        maya_cmds.setAttr(f"{shape}.fill", False)
         ordinary = _capture_view(panel, tmp_path / "ordinary_lines.png")
         assert wide == ordinary
 
@@ -314,20 +314,20 @@ def test_fully_covered_sphere_has_no_internal_lines_and_unfilled_fallback(
     with _drawing_view(
         maya_cmds,
         preset,
-        shapeWide=True,
-        shapeWideWidth=0.8,
-        shapeFill=True,
-        shapeFillTransparency=0.5,
+        wide=True,
+        wideWidth=0.8,
+        fill=True,
+        fillTransparency=0.5,
     ) as (_, shape, camera, _, panel):
         _aim_at_origin(maya_cmds, camera, (4, 3, 4))
         with_lines = _capture_view(panel, tmp_path / "covered.png")
-        maya_cmds.setAttr(f"{shape}.shapeLineTransparency", 1)
+        maya_cmds.setAttr(f"{shape}.lineTransparency", 1)
         without_lines = _capture_view(panel, tmp_path / "covered_no_lines.png")
         assert with_lines == without_lines, "全球面の帯に内部線が残っている"
-        maya_cmds.setAttr(f"{shape}.shapeFill", False)
-        maya_cmds.setAttr(f"{shape}.shapeLineTransparency", 0)
+        maya_cmds.setAttr(f"{shape}.fill", False)
+        maya_cmds.setAttr(f"{shape}.lineTransparency", 0)
         fallback = _capture_view(panel, tmp_path / "fallback.png")
-        maya_cmds.setAttr(f"{shape}.shapeWide", False)
+        maya_cmds.setAttr(f"{shape}.wide", False)
         ordinary = _capture_view(panel, tmp_path / "normal_sphere.png")
         assert fallback == ordinary
 
@@ -340,11 +340,11 @@ def test_wide_curved_sides_have_open_panels_between_rim_and_generator_bands(
     with _drawing_view(
         maya_cmds,
         preset,
-        shapeWide=True,
-        shapeWideWidth=0.2,
-        shapeFill=True,
-        shapeFillTransparency=0,
-        shapeLineTransparency=1,
+        wide=True,
+        wideWidth=0.2,
+        fill=True,
+        fillTransparency=0,
+        lineTransparency=1,
     ) as (_, _, camera, _, panel):
         _aim_at_origin(maya_cmds, camera, (0, 4, 4))
         side = (0, _CIRCLE_DIAGONAL, _CIRCLE_DIAGONAL)
@@ -365,10 +365,10 @@ def test_wide_cylinder_hides_original_generators_but_keeps_rims_and_band_edges(
     with _drawing_view(
         maya_cmds,
         "Cylinder",
-        shapeWide=True,
-        shapeWideWidth=0.2,
-        shapeFill=filled,
-        shapeFillTransparency=0.85,
+        wide=True,
+        wideWidth=0.2,
+        fill=filled,
+        fillTransparency=0.85,
     ) as (_, shape, camera, _, panel):
         maya_cmds.setAttr(f"{camera}.translate", 0, 4, 0)
         maya_cmds.setAttr(f"{camera}.rotate", -90, 0, 0)
@@ -384,7 +384,7 @@ def test_wide_cylinder_hides_original_generators_but_keeps_rims_and_band_edges(
         edge = (0, 0.5 * math.cos(0.2), 0.5 * math.sin(0.2))
         assert _brightness_near_world(panel, pixels, edge) > 600
         assert _brightness_near_world(panel, pixels, (0.5, 0.4, 0.3)) > 600
-        maya_cmds.setAttr(f"{shape}.shapeWideWidth", 0)
+        maya_cmds.setAttr(f"{shape}.wideWidth", 0)
         zero = _capture_view(panel, tmp_path / "cylinder_zero_width_lines.png")
         assert _brightness_near_world(panel, zero, center) > 600
 
@@ -396,11 +396,11 @@ def test_wide_gear_fills_both_outline_bands_without_filling_the_gap_or_center(
     with _drawing_view(
         maya_cmds,
         "Gear",
-        shapeWide=True,
-        shapeWideWidth=0.05,
-        shapeFill=True,
-        shapeFillTransparency=0,
-        shapeLineTransparency=1,
+        wide=True,
+        wideWidth=0.05,
+        fill=True,
+        fillTransparency=0,
+        lineTransparency=1,
     ) as (_, _, camera, _, panel):
         maya_cmds.setAttr(f"{camera}.translate", 0, 4, 0)
         maya_cmds.setAttr(f"{camera}.rotate", -90, 0, 0)
@@ -423,20 +423,20 @@ def test_fully_transparent_lines_do_not_cut_wide_fill(
     with _drawing_view(
         maya_cmds,
         preset,
-        shapeWide=True,
-        shapeWideWidth=0.2,
-        shapeFill=True,
-        shapeFillTransparency=transparency,
-        shapeLineTransparency=1,
-        shapeDrawOnTop=draw_on_top,
+        wide=True,
+        wideWidth=0.2,
+        fill=True,
+        fillTransparency=transparency,
+        lineTransparency=1,
+        drawOnTop=draw_on_top,
     ) as (_, shape, camera, _, panel):
         _aim_at_origin(maya_cmds, camera, (4, 4, 4))
         normal = _capture_view(panel, tmp_path / "transparent_lines.png")
-        maya_cmds.setAttr(f"{shape}.shapeLineWidth", 5)
+        maya_cmds.setAttr(f"{shape}.lineWidth", 5)
         assert normal == _capture_view(
             panel, tmp_path / "wide_transparent_lines.png"
         )
-        maya_cmds.setAttr(f"{shape}.shapeTemplateLine", True)
+        maya_cmds.setAttr(f"{shape}.templateLine", True)
         assert normal == _capture_view(
             panel, tmp_path / "template_transparent_lines.png"
         )

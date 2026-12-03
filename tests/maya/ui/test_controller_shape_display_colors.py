@@ -26,13 +26,13 @@ def test_disabled_override_highlighting_off_matches_actual_dormant_color(
     with _drawing_view(
         maya_cmds,
         preset,
-        shapeWide=True,
-        shapeFill=filled,
-        shapeFillTransparency=0.2,
-        shapePart=True,
-        shapePartShape=1,
-        shapePartType=1,
-        shapeFin=True,
+        wide=True,
+        fill=filled,
+        fillTransparency=0.2,
+        part=True,
+        partShape=1,
+        partType=1,
+        fin=True,
     ) as (transform, shape, camera, _, panel):
         _aim_at_origin(maya_cmds, camera, (3, 2, 4))
         maya_cmds.setAttr(f"{shape}.overrideRGBColors", rgb_override)
@@ -75,7 +75,7 @@ def test_enabled_override_highlighting_off_matches_actual_dormant_color(
     if maya_cmds.about(batch=True):
         pytest.skip("実際のViewport 2.0があるMaya GUIで実行する")
     with _drawing_view(
-        maya_cmds, "Cube", fixed_viewport=True, shapeFill=filled
+        maya_cmds, "Cube", fixed_viewport=True, fill=filled
     ) as (transform, shape, camera, _, panel):
         _aim_at_origin(maya_cmds, camera, (3, 2, 4))
         maya_cmds.setToolTo("selectSuperContext")

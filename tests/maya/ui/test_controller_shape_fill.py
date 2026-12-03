@@ -20,47 +20,47 @@ from test_controller_shape_viewport import (
 pytestmark = pytest.mark.maya
 
 FILL_VARIANTS = (
-    ("Cube", {"shapeFillTransparency": 0.0}),
-    ("Sphere", {"shapeFillTransparency": 0.0}),
-    ("Circle", {"shapeFillTransparency": 0.0}),
+    ("Cube", {"fillTransparency": 0.0}),
+    ("Sphere", {"fillTransparency": 0.0}),
+    ("Circle", {"fillTransparency": 0.0}),
     ("WideCube", {}),
     ("WideSphere", {}),
     ("WideCircle", {}),
     ("WideCrossLine3Axis", {}),
-    ("ColorCube", {"shapePart": True, "shapePartShape": 1}),
+    ("ColorCube", {"part": True, "partShape": 1}),
     (
         "ColorCube",
-        {"shapePart": True, "shapePartShape": 1, "shapeFillTransparency": 0.0},
+        {"part": True, "partShape": 1, "fillTransparency": 0.0},
     ),
-    ("ColorCornerCube", {"shapeFin": True}),
+    ("ColorCornerCube", {"fin": True}),
     (
         "WideArcRadial",
         {
-            "shapePart": True,
-            "shapePartShape": 3,
-            "shape1stAxis": 2,
-            "shape2ndAxis": 0,
+            "part": True,
+            "partShape": 3,
+            "axis1": 2,
+            "axis2": 0,
         },
     ),
     (
         "WideArcAxial",
         {
-            "shapePart": True,
-            "shapePartShape": 1,
-            "shape1stAxis": 2,
-            "shape2ndAxis": 0,
+            "part": True,
+            "partShape": 1,
+            "axis1": 2,
+            "axis2": 0,
         },
     ),
     (
         "WideCrossArcAxial",
         {
-            "shapePart": True,
-            "shapeFin": True,
-            "shape1stAxis": 2,
-            "shape2ndAxis": 0,
+            "part": True,
+            "fin": True,
+            "axis1": 2,
+            "axis2": 0,
         },
     ),
-    ("Circle", {"shapePart": True, "shapePartShape": 1, "shapeFin": True}),
+    ("Circle", {"part": True, "partShape": 1, "fin": True}),
 )
 
 
@@ -79,11 +79,11 @@ def _assert_visible(pixels):
 @contextmanager
 def _fill_view(cmds, preset, *, fixed=True, **options):
     settings = dict(
-        shapeFill=True,
-        shapeFillTransparency=0.85,
-        shapeLineWidth=1.0,
-        shapeLineTransparency=0.0,
-        shapeDrawOnTop=False,
+        fill=True,
+        fillTransparency=0.85,
+        lineWidth=1.0,
+        lineTransparency=0.0,
+        drawOnTop=False,
     )
     settings.update(options)
     with _drawing_view(
@@ -172,7 +172,7 @@ def test_fill_shape_motion_and_wire_restore(
             panel,
             tmp_path,
             "wire_control",
-            lambda: maya_cmds.setAttr(f"{shape}.shapeFill", False),
+            lambda: maya_cmds.setAttr(f"{shape}.fill", False),
         )
         _assert_visible(wire)
         assert (
@@ -180,7 +180,7 @@ def test_fill_shape_motion_and_wire_restore(
                 panel,
                 tmp_path,
                 "fill_restored",
-                lambda: maya_cmds.setAttr(f"{shape}.shapeFill", True),
+                lambda: maya_cmds.setAttr(f"{shape}.fill", True),
             )
             == first
         )
@@ -227,12 +227,12 @@ def test_fill_display_routes_restore(maya_cmds, new_scene, tmp_path, preset):
         _, shape, _, _, panel = values
         first = _warm(maya_cmds, values, tmp_path)
         for label, attribute, value in (
-            ("fill_off", "shapeFill", False),
-            ("line_alpha", "shapeLineTransparency", 0.55),
-            ("width_fallback", "shapeLineWidth", 2.0),
-            ("top_fallback", "shapeDrawOnTop", True),
-            ("template_fallback", "shapeTemplateLine", True),
-            ("fill_invisible", "shapeFillTransparency", 1.0),
+            ("fill_off", "fill", False),
+            ("line_alpha", "lineTransparency", 0.55),
+            ("width_fallback", "lineWidth", 2.0),
+            ("top_fallback", "drawOnTop", True),
+            ("template_fallback", "templateLine", True),
+            ("fill_invisible", "fillTransparency", 1.0),
         ):
             old = maya_cmds.getAttr(f"{shape}.{attribute}")
             _take(
@@ -288,7 +288,7 @@ def test_fill_independent_reflections_restore(
         first = _warm(maya_cmds, values, tmp_path)
         driver = maya_cmds.createNode("composeMatrix")
         maya_cmds.connectAttr(
-            f"{driver}.outputMatrix", f"{shape}.shapeTransformMatrix"
+            f"{driver}.outputMatrix", f"{shape}.transformMatrix"
         )
         for label, node, attribute in (
             ("parent", transform, "scaleX"),
@@ -509,11 +509,11 @@ def _initially_mirrored_view(cmds, preset):
     shape = cmds.createNode("bdControllerShape", parent=transform)
     set_preset(cmds, shape, preset)
     for attribute, value in (
-        ("shapeFill", True),
-        ("shapeFillTransparency", 0.0),
-        ("shapeLineWidth", 1.0),
-        ("shapeLineTransparency", 0.0),
-        ("shapeDrawOnTop", False),
+        ("fill", True),
+        ("fillTransparency", 0.0),
+        ("lineWidth", 1.0),
+        ("lineTransparency", 0.0),
+        ("drawOnTop", False),
         ("overrideEnabled", True),
         ("overrideRGBColors", True),
     ):
@@ -675,7 +675,7 @@ def test_fill_connected_motion_during_actual_playback(
                 driver = maya_cmds.createNode("composeMatrix")
                 maya_cmds.connectAttr(
                     f"{driver}.outputMatrix",
-                    f"{shape}.shapeTransformMatrix",
+                    f"{shape}.transformMatrix",
                 )
                 attributes = ("inputTranslateX", "inputRotateY", "inputScaleX")
             else:

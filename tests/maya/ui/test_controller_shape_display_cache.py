@@ -14,10 +14,10 @@ from test_controller_shape_viewport import (
 pytestmark = pytest.mark.maya
 
 DISPLAY_VALUES = (
-    ("shapeLineWidth", 1.0, 6.0, 2.5),
-    ("shapeLineTransparency", 0.0, 0.75, 0.35),
-    ("shapeFillTransparency", 0.85, 0.15, 0.5),
-    ("shapeDrawOnTop", False, True, False),
+    ("lineWidth", 1.0, 6.0, 2.5),
+    ("lineTransparency", 0.0, 0.75, 0.35),
+    ("fillTransparency", 0.85, 0.15, 0.5),
+    ("drawOnTop", False, True, False),
 )
 
 
@@ -52,7 +52,7 @@ def _display_scene(cmds, path, attribute, first, second):
         cmds.evaluator(name="cache", enable=False)
     try:
         with _drawing_view(
-            cmds, "Cube", shapeFill=attribute == "shapeFillTransparency"
+            cmds, "Cube", fill=attribute == "fillTransparency"
         ) as (transform, shape, camera, _, panel):
             view = omui.M3dView.getM3dViewFromModelPanel(panel)
             widget = wrapInstance(int(view.widget()), QtWidgets.QWidget)
@@ -61,9 +61,9 @@ def _display_scene(cmds, path, attribute, first, second):
             cmds.modelEditor(panel, edit=True, activeView=True)
             target = f"{shape}.{attribute}"
             cmds.setAttr(target, first)
-            if attribute == "shapeFillTransparency":
-                cmds.setAttr(f"{shape}.shapeLineTransparency", 1.0)
-            if attribute == "shapeDrawOnTop":
+            if attribute == "fillTransparency":
+                cmds.setAttr(f"{shape}.lineTransparency", 1.0)
+            if attribute == "drawOnTop":
                 plane = cmds.polyPlane(
                     width=1.25,
                     height=1.25,
@@ -469,9 +469,14 @@ def test_display_cache_hidden_playback_direct_set_is_visible_after_stop(
         for flag in flags
     }
     try:
-        with _display_scene(
-            maya_cmds, tmp_path, "shapeLineWidth", 1.0, 6.0
-        ) as (transform, _, target, take, _, wide):
+        with _display_scene(maya_cmds, tmp_path, "lineWidth", 1.0, 6.0) as (
+            transform,
+            _,
+            target,
+            take,
+            _,
+            wide,
+        ):
             take(
                 "hidden_before_play",
                 lambda: maya_cmds.setAttr(f"{transform}.visibility", False),
@@ -540,9 +545,14 @@ def test_display_cache_time_changed_direct_set_during_programmatic_scrub(
 
     previous_time = maya_cmds.currentTime(query=True)
     try:
-        with _display_scene(
-            maya_cmds, tmp_path, "shapeLineWidth", 1.0, 6.0
-        ) as (_, _, target, take, thin, wide):
+        with _display_scene(maya_cmds, tmp_path, "lineWidth", 1.0, 6.0) as (
+            _,
+            _,
+            target,
+            take,
+            thin,
+            wide,
+        ):
             maya_cmds.currentTime(1)
             requested = []
 

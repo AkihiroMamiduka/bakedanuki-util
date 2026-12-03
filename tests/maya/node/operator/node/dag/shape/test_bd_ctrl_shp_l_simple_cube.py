@@ -15,11 +15,11 @@ from test_bd_shp_l_cube_fin import _bounds, _create, _fn, fin_scene
 pytestmark = pytest.mark.maya
 NODE_TYPES = ("bdCtrlShpL_SimpleCube", "bdCtrlShpL_DeformableSimpleCube")
 ATTRIBUTES = tuple(
-    (f"shapeFaceOffset{axis}{side}", f"sfo{axis}{side.lower()}")
+    (f"faceOffset{axis}{side}", f"fo{axis}{side.lower()}")
     for axis in ("1", "2", "3")
     for side in ("P", "N")
 )
-AXIS_ATTRIBUTES = (("shape1stAxis", "s1a", 0), ("shape2ndAxis", "s2a", 2))
+AXIS_ATTRIBUTES = (("axis1", "a1", 0), ("axis2", "a2", 2))
 AXIS_VECTORS = (
     (1, 0, 0),
     (-1, 0, 0),
@@ -57,11 +57,11 @@ def _set_limits(shape, limits):
     """内部単位の面位置を、符号付き方向距離へ変換して設定する。"""
     for axis, (minus, plus) in zip(("1", "2", "3"), limits):
         cmds.setAttr(
-            f"{shape}.shapeFaceOffset{axis}N",
+            f"{shape}.faceOffset{axis}N",
             om.MDistance.internalToUI(-minus),
         )
         cmds.setAttr(
-            f"{shape}.shapeFaceOffset{axis}P",
+            f"{shape}.faceOffset{axis}P",
             om.MDistance.internalToUI(plus),
         )
 
@@ -110,7 +110,7 @@ def test_simple_cube_identity_and_exact_attributes(
         name for name, _, _ in AXIS_ATTRIBUTES
     }
     if node_type == NODE_TYPES[1]:
-        expected.add("shapeDeformMatrix")
+        expected.add("deformMatrix")
     assert set(cmds.listAttr(shape)) - set(cmds.listAttr(locator)) == expected
     assert _bounds(shape) == pytest.approx(_expected(DEFAULT))
     for name, short in ATTRIBUTES:
@@ -162,10 +162,10 @@ def test_simple_cube_identity_and_exact_attributes(
         *(name for name, _ in ATTRIBUTES),
     ]
     for name in (
-        "shapeFin",
-        "shapeGuideLine",
-        "shapeOffsetLine",
-        "shapeSize",
+        "fin",
+        "guideLine",
+        "offsetLine",
+        "size",
         "_",
         "shapeBaseSpaceXPlus",
         "shapeBaseSpaceXMinus",
@@ -193,7 +193,7 @@ def test_simple_cube_distance_units(node_type, unit):
     """表示単位を変えても既定サイズと内部距離が変わらない。"""
     cmds.currentUnit(linear=unit)
     _, shape = _create(node_type)
-    assert cmds.getAttr(shape + ".sfo1p") == pytest.approx(
+    assert cmds.getAttr(shape + ".fo1p") == pytest.approx(
         om.MDistance.internalToUI(0.5)
     )
     assert _bounds(shape) == pytest.approx(_expected(DEFAULT))
@@ -218,13 +218,13 @@ def test_shared_base_settings_match_custom_cube(
     limits = ((3, 1), (-2, 4), (5, -7))
     matrix = AFFINE if simple_type == NODE_TYPES[1] else None
     for shape in (simple, custom):
-        cmds.setAttr(shape + ".s1a", axes[0])
-        cmds.setAttr(shape + ".s2a", axes[1])
+        cmds.setAttr(shape + ".a1", axes[0])
+        cmds.setAttr(shape + ".a2", axes[1])
         _set_limits(shape, limits)
         if matrix is not None:
-            cmds.setAttr(shape + ".sdm", *matrix, type="matrix")
+            cmds.setAttr(shape + ".dm", *matrix, type="matrix")
         assert _bounds(shape) == pytest.approx(_expected(limits, matrix, axes))
-        assert cmds.getAttr(shape + ".s2a") == axes[1]
+        assert cmds.getAttr(shape + ".a2") == axes[1]
     assert _bounds(simple) == pytest.approx(_bounds(custom))
 
 
@@ -268,28 +268,25 @@ def test_simple_deformable_cube_exact_transformed_bounds(limits, matrix):
     """反転・せん断・特異行列は八頂点へ適用してから境界を求める。"""
     _, shape = _create(NODE_TYPES[1])
     _set_limits(shape, limits)
-    cmds.setAttr(shape + ".sdm", *matrix, type="matrix")
+    cmds.setAttr(shape + ".dm", *matrix, type="matrix")
     assert _bounds(shape) == pytest.approx(_expected(limits, matrix))
-    cmds.setAttr(shape + ".sdm", *om.MMatrix(), type="matrix")
+    cmds.setAttr(shape + ".dm", *om.MMatrix(), type="matrix")
     assert _bounds(shape) == pytest.approx(_expected(limits))
 
 
 def test_simple_deformable_cube_matrix_connection_and_time_updates():
     """行列の既定値・接続契約と時刻変更、距離編集、切断後を確認する。"""
     _, shape = _create(NODE_TYPES[1])
-    plug = shape + ".shapeDeformMatrix"
+    plug = shape + ".deformMatrix"
     assert (
-        cmds.attributeQuery("shapeDeformMatrix", node=shape, shortName=True)
-        == "sdm"
+        cmds.attributeQuery("deformMatrix", node=shape, shortName=True) == "dm"
     )
     assert cmds.getAttr(plug, type=True) == "matrix"
     assert cmds.getAttr(plug) == list(om.MMatrix())
     assert not cmds.getAttr(plug, keyable=True)
     assert not cmds.getAttr(plug, channelBox=True)
     for flag in ("readable", "writable", "storable", "connectable"):
-        assert cmds.attributeQuery(
-            "shapeDeformMatrix", node=shape, **{flag: True}
-        )
+        assert cmds.attributeQuery("deformMatrix", node=shape, **{flag: True})
     driver = cmds.createNode("composeMatrix")
     cmds.connectAttr(driver + ".outputMatrix", plug)
     for frame, value in ((1, 2), (10, -4)):
@@ -318,7 +315,7 @@ def test_simple_cube_undo_duplicate_and_scene_persistence(
     parent, shape = _create(node_type)
     cmds.setAttr(parent + ".visibility", False)
     original = _bounds(shape)
-    cmds.setAttr(shape + ".sfo1p", 2)
+    cmds.setAttr(shape + ".fo1p", 2)
     edited = _bounds(shape)
     assert edited != original
     cmds.undo()
@@ -327,11 +324,11 @@ def test_simple_cube_undo_duplicate_and_scene_persistence(
     assert _bounds(shape) == pytest.approx(edited)
     _set_limits(shape, ASYMMETRIC)
     axes = (4, 1)
-    cmds.setAttr(shape + ".s1a", axes[0])
-    cmds.setAttr(shape + ".s2a", axes[1])
+    cmds.setAttr(shape + ".a1", axes[0])
+    cmds.setAttr(shape + ".a2", axes[1])
     matrix = AFFINE if node_type == NODE_TYPES[1] else None
     if matrix is not None:
-        cmds.setAttr(shape + ".sdm", *matrix, type="matrix")
+        cmds.setAttr(shape + ".dm", *matrix, type="matrix")
     expected = _expected(ASYMMETRIC, matrix, axes)
     duplicate = cmds.duplicate(parent)[0]
     duplicate_shape = cmds.listRelatives(
@@ -339,7 +336,7 @@ def test_simple_cube_undo_duplicate_and_scene_persistence(
     )[0]
     assert cmds.nodeType(duplicate_shape) == node_type
     assert _bounds(duplicate_shape) == pytest.approx(expected)
-    cmds.setAttr(duplicate_shape + ".sfo1p", 8)
+    cmds.setAttr(duplicate_shape + ".fo1p", 8)
     assert _bounds(shape) == pytest.approx(expected)
     values = {
         name: cmds.getAttr(shape + "." + name)
@@ -359,7 +356,7 @@ def test_simple_cube_undo_duplicate_and_scene_persistence(
     for name, value in values.items():
         assert cmds.getAttr(shape + "." + name) == pytest.approx(value)
     if matrix is not None:
-        assert cmds.getAttr(shape + ".sdm") == pytest.approx(list(matrix))
+        assert cmds.getAttr(shape + ".dm") == pytest.approx(list(matrix))
 
 
 @pytest.mark.parametrize(
@@ -385,8 +382,8 @@ def test_simple_cube_public_node_operator_and_modifier_history(
     assert existing.m_obj == shape.m_obj
     assert type(existing) is type(shape)
     assert type(bd_nodes.existing(shape.full_path)) is type(shape)
-    shape.shapeFaceOffset1P.set(2)
-    shape.sfo1n.set(-1)
+    shape.faceOffset1P.set(2)
+    shape.fo1n.set(-1)
     assert _bounds(shape.full_path) == pytest.approx(_expected(DEFAULT))
     mod.do_it_dg()
     expected = (1, -0.5, -0.5, 2, 0.5, 0.5)
@@ -421,7 +418,7 @@ def test_four_cube_types_keep_attribute_handles_and_matrices_independent(
                 driver + ".inputTranslate", index * 3, -index, index + 2
             )
             cmds.setAttr(driver + ".inputScale", -index, 0.5, 2)
-            cmds.connectAttr(driver + ".outputMatrix", shape + ".sdm")
+            cmds.connectAttr(driver + ".outputMatrix", shape + ".dm")
             matrix = om.MMatrix(cmds.getAttr(driver + ".outputMatrix"))
         records.append((parent, shape, node_type, _expected(limits, matrix)))
     for parent, shape, node_type, expected in records:

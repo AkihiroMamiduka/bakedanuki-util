@@ -1,19 +1,19 @@
 # coding: utf-8
 from .._core import Shape
 from .....attr.define.node_attr.bd_controller_shape import (
+    AxisRotateField,
+    AxisScaleField,
+    AxisTranslateField,
     CompInstObjGroupsField,
     ComponentTagsField,
+    FaceScale1NField,
+    FaceScale1PField,
+    FaceScale2NField,
+    FaceScale2PField,
+    FaceScale3NField,
+    FaceScale3PField,
     LocalPositionField,
     LocalScaleField,
-    ShapeAxisRotateField,
-    ShapeAxisScaleField,
-    ShapeAxisTranslateField,
-    ShapeFaceScale1NField,
-    ShapeFaceScale1PField,
-    ShapeFaceScale2NField,
-    ShapeFaceScale2PField,
-    ShapeFaceScale3NField,
-    ShapeFaceScale3PField,
     ShapeRotateField,
     ShapeScaleField,
     ShapeTranslateField,
@@ -39,9 +39,7 @@ from .....attr.define.std.at.scalar.unit.range.double_linear import (
 from .....attr.define.std.dt.matrix import DataMatrixField
 
 
-class Shape1stAxisEnumPlugOperator(
-    EnumPlugOperator["Shape1stAxisEnumAttrOperator"]
-):
+class Axis1EnumPlugOperator(EnumPlugOperator["Axis1EnumAttrOperator"]):
     __slots__ = ()
 
     PLUS_X = 0
@@ -52,53 +50,7 @@ class Shape1stAxisEnumPlugOperator(
     MINUS_Z = 5
 
 
-class Shape1stAxisEnumAttrOperator(
-    EnumAttrOperator[Shape1stAxisEnumPlugOperator]
-):
-    __slots__ = ()
-
-    PLUS_X = 0
-    MINUS_X = 1
-    PLUS_Y = 2
-    MINUS_Y = 3
-    PLUS_Z = 4
-    MINUS_Z = 5
-
-    NAME_MAP = {
-        PLUS_X: "+X",
-        MINUS_X: "-X",
-        PLUS_Y: "+Y",
-        MINUS_Y: "-Y",
-        PLUS_Z: "+Z",
-        MINUS_Z: "-Z",
-    }
-
-
-class Shape1stAxisEnumField(
-    EnumField[Shape1stAxisEnumAttrOperator, Shape1stAxisEnumPlugOperator]
-):
-    __slots__ = ()
-
-    ATTR_CLS = Shape1stAxisEnumAttrOperator
-    PLUG_CLS = Shape1stAxisEnumPlugOperator
-
-
-class Shape2ndAxisEnumPlugOperator(
-    EnumPlugOperator["Shape2ndAxisEnumAttrOperator"]
-):
-    __slots__ = ()
-
-    PLUS_X = 0
-    MINUS_X = 1
-    PLUS_Y = 2
-    MINUS_Y = 3
-    PLUS_Z = 4
-    MINUS_Z = 5
-
-
-class Shape2ndAxisEnumAttrOperator(
-    EnumAttrOperator[Shape2ndAxisEnumPlugOperator]
-):
+class Axis1EnumAttrOperator(EnumAttrOperator[Axis1EnumPlugOperator]):
     __slots__ = ()
 
     PLUS_X = 0
@@ -118,13 +70,49 @@ class Shape2ndAxisEnumAttrOperator(
     }
 
 
-class Shape2ndAxisEnumField(
-    EnumField[Shape2ndAxisEnumAttrOperator, Shape2ndAxisEnumPlugOperator]
-):
+class Axis1EnumField(EnumField[Axis1EnumAttrOperator, Axis1EnumPlugOperator]):
     __slots__ = ()
 
-    ATTR_CLS = Shape2ndAxisEnumAttrOperator
-    PLUG_CLS = Shape2ndAxisEnumPlugOperator
+    ATTR_CLS = Axis1EnumAttrOperator
+    PLUG_CLS = Axis1EnumPlugOperator
+
+
+class Axis2EnumPlugOperator(EnumPlugOperator["Axis2EnumAttrOperator"]):
+    __slots__ = ()
+
+    PLUS_X = 0
+    MINUS_X = 1
+    PLUS_Y = 2
+    MINUS_Y = 3
+    PLUS_Z = 4
+    MINUS_Z = 5
+
+
+class Axis2EnumAttrOperator(EnumAttrOperator[Axis2EnumPlugOperator]):
+    __slots__ = ()
+
+    PLUS_X = 0
+    MINUS_X = 1
+    PLUS_Y = 2
+    MINUS_Y = 3
+    PLUS_Z = 4
+    MINUS_Z = 5
+
+    NAME_MAP = {
+        PLUS_X: "+X",
+        MINUS_X: "-X",
+        PLUS_Y: "+Y",
+        MINUS_Y: "-Y",
+        PLUS_Z: "+Z",
+        MINUS_Z: "-Z",
+    }
+
+
+class Axis2EnumField(EnumField[Axis2EnumAttrOperator, Axis2EnumPlugOperator]):
+    __slots__ = ()
+
+    ATTR_CLS = Axis2EnumAttrOperator
+    PLUG_CLS = Axis2EnumPlugOperator
 
 
 class ShapeEnumPlugOperator(EnumPlugOperator["ShapeEnumAttrOperator"]):
@@ -243,9 +231,7 @@ class ShapeEnumField(EnumField[ShapeEnumAttrOperator, ShapeEnumPlugOperator]):
     PLUG_CLS = ShapeEnumPlugOperator
 
 
-class ShapePartShapeEnumPlugOperator(
-    EnumPlugOperator["ShapePartShapeEnumAttrOperator"]
-):
+class PartShapeEnumPlugOperator(EnumPlugOperator["PartShapeEnumAttrOperator"]):
     __slots__ = ()
 
     ARROW2D = 0
@@ -261,9 +247,7 @@ class ShapePartShapeEnumPlugOperator(
     CONE = 10
 
 
-class ShapePartShapeEnumAttrOperator(
-    EnumAttrOperator[ShapePartShapeEnumPlugOperator]
-):
+class PartShapeEnumAttrOperator(EnumAttrOperator[PartShapeEnumPlugOperator]):
     __slots__ = ()
 
     ARROW2D = 0
@@ -293,18 +277,16 @@ class ShapePartShapeEnumAttrOperator(
     }
 
 
-class ShapePartShapeEnumField(
-    EnumField[ShapePartShapeEnumAttrOperator, ShapePartShapeEnumPlugOperator]
+class PartShapeEnumField(
+    EnumField[PartShapeEnumAttrOperator, PartShapeEnumPlugOperator]
 ):
     __slots__ = ()
 
-    ATTR_CLS = ShapePartShapeEnumAttrOperator
-    PLUG_CLS = ShapePartShapeEnumPlugOperator
+    ATTR_CLS = PartShapeEnumAttrOperator
+    PLUG_CLS = PartShapeEnumPlugOperator
 
 
-class ShapePartTypeEnumPlugOperator(
-    EnumPlugOperator["ShapePartTypeEnumAttrOperator"]
-):
+class PartTypeEnumPlugOperator(EnumPlugOperator["PartTypeEnumAttrOperator"]):
     __slots__ = ()
 
     ATEND = 0
@@ -312,9 +294,7 @@ class ShapePartTypeEnumPlugOperator(
     ATAPEX = 2
 
 
-class ShapePartTypeEnumAttrOperator(
-    EnumAttrOperator[ShapePartTypeEnumPlugOperator]
-):
+class PartTypeEnumAttrOperator(EnumAttrOperator[PartTypeEnumPlugOperator]):
     __slots__ = ()
 
     ATEND = 0
@@ -328,27 +308,23 @@ class ShapePartTypeEnumAttrOperator(
     }
 
 
-class ShapePartTypeEnumField(
-    EnumField[ShapePartTypeEnumAttrOperator, ShapePartTypeEnumPlugOperator]
+class PartTypeEnumField(
+    EnumField[PartTypeEnumAttrOperator, PartTypeEnumPlugOperator]
 ):
     __slots__ = ()
 
-    ATTR_CLS = ShapePartTypeEnumAttrOperator
-    PLUG_CLS = ShapePartTypeEnumPlugOperator
+    ATTR_CLS = PartTypeEnumAttrOperator
+    PLUG_CLS = PartTypeEnumPlugOperator
 
 
-class ShapeFinTypeEnumPlugOperator(
-    EnumPlugOperator["ShapeFinTypeEnumAttrOperator"]
-):
+class FinTypeEnumPlugOperator(EnumPlugOperator["FinTypeEnumAttrOperator"]):
     __slots__ = ()
 
     STANDARD = 0
     TAPERED = 1
 
 
-class ShapeFinTypeEnumAttrOperator(
-    EnumAttrOperator[ShapeFinTypeEnumPlugOperator]
-):
+class FinTypeEnumAttrOperator(EnumAttrOperator[FinTypeEnumPlugOperator]):
     __slots__ = ()
 
     STANDARD = 0
@@ -360,13 +336,13 @@ class ShapeFinTypeEnumAttrOperator(
     }
 
 
-class ShapeFinTypeEnumField(
-    EnumField[ShapeFinTypeEnumAttrOperator, ShapeFinTypeEnumPlugOperator]
+class FinTypeEnumField(
+    EnumField[FinTypeEnumAttrOperator, FinTypeEnumPlugOperator]
 ):
     __slots__ = ()
 
-    ATTR_CLS = ShapeFinTypeEnumAttrOperator
-    PLUG_CLS = ShapeFinTypeEnumPlugOperator
+    ATTR_CLS = FinTypeEnumAttrOperator
+    PLUG_CLS = FinTypeEnumPlugOperator
 
 
 class BoundsModeEnumPlugOperator(
@@ -522,187 +498,187 @@ class GeneratedBdControllerShape(Shape):
     localScaleZ = localScale.localScaleZ
     lsz = localScaleZ
 
-    shapeTransformMatrix = DataMatrixField()
-    stm = shapeTransformMatrix
+    transformMatrix = DataMatrixField()
+    tm = transformMatrix
 
-    shape1stAxis = Shape1stAxisEnumField(default_value=0)
-    s1a = shape1stAxis
+    axis1 = Axis1EnumField(default_value=0)
+    a1 = axis1
 
-    shape2ndAxis = Shape2ndAxisEnumField(default_value=2)
-    s2a = shape2ndAxis
+    axis2 = Axis2EnumField(default_value=2)
+    a2 = axis2
 
-    shapeAxisSwap = BoolField(default_value=False)
-    sasw = shapeAxisSwap
+    axisSwap = BoolField(default_value=False)
+    asw = axisSwap
 
     shape = ShapeEnumField(default_value=16)
     sh = shape
 
-    shapeFaceOffset1P = DoubleLinearField(default_value=0.5)
-    sfo1p = shapeFaceOffset1P
+    faceOffset1P = DoubleLinearField(default_value=0.5)
+    fo1p = faceOffset1P
 
-    shapeFaceOffset1N = DoubleLinearField(default_value=0.5)
-    sfo1n = shapeFaceOffset1N
+    faceOffset1N = DoubleLinearField(default_value=0.5)
+    fo1n = faceOffset1N
 
-    shapeFaceOffset2P = DoubleLinearField(default_value=0.5)
-    sfo2p = shapeFaceOffset2P
+    faceOffset2P = DoubleLinearField(default_value=0.5)
+    fo2p = faceOffset2P
 
-    shapeFaceOffset2N = DoubleLinearField(default_value=0.5)
-    sfo2n = shapeFaceOffset2N
+    faceOffset2N = DoubleLinearField(default_value=0.5)
+    fo2n = faceOffset2N
 
-    shapeFaceOffset3P = DoubleLinearField(default_value=0.5)
-    sfo3p = shapeFaceOffset3P
+    faceOffset3P = DoubleLinearField(default_value=0.5)
+    fo3p = faceOffset3P
 
-    shapeFaceOffset3N = DoubleLinearField(default_value=0.5)
-    sfo3n = shapeFaceOffset3N
+    faceOffset3N = DoubleLinearField(default_value=0.5)
+    fo3n = faceOffset3N
 
-    shapeFaceScale1P = ShapeFaceScale1PField(default_value=(1.0, 1.0))
-    sfs1p = shapeFaceScale1P
-    shapeFaceScale1P2 = shapeFaceScale1P.shapeFaceScale1P2
-    sfs1p2 = shapeFaceScale1P2
-    shapeFaceScale1P3 = shapeFaceScale1P.shapeFaceScale1P3
-    sfs1p3 = shapeFaceScale1P3
+    faceScale1P = FaceScale1PField(default_value=(1.0, 1.0))
+    fs1p = faceScale1P
+    faceScale1P2 = faceScale1P.faceScale1P2
+    fs1p2 = faceScale1P2
+    faceScale1P3 = faceScale1P.faceScale1P3
+    fs1p3 = faceScale1P3
 
-    shapeFaceScale1N = ShapeFaceScale1NField(default_value=(1.0, 1.0))
-    sfs1n = shapeFaceScale1N
-    shapeFaceScale1N2 = shapeFaceScale1N.shapeFaceScale1N2
-    sfs1n2 = shapeFaceScale1N2
-    shapeFaceScale1N3 = shapeFaceScale1N.shapeFaceScale1N3
-    sfs1n3 = shapeFaceScale1N3
+    faceScale1N = FaceScale1NField(default_value=(1.0, 1.0))
+    fs1n = faceScale1N
+    faceScale1N2 = faceScale1N.faceScale1N2
+    fs1n2 = faceScale1N2
+    faceScale1N3 = faceScale1N.faceScale1N3
+    fs1n3 = faceScale1N3
 
-    shapeFaceScale2P = ShapeFaceScale2PField(default_value=(1.0, 1.0))
-    sfs2p = shapeFaceScale2P
-    shapeFaceScale2P1 = shapeFaceScale2P.shapeFaceScale2P1
-    sfs2p1 = shapeFaceScale2P1
-    shapeFaceScale2P3 = shapeFaceScale2P.shapeFaceScale2P3
-    sfs2p3 = shapeFaceScale2P3
+    faceScale2P = FaceScale2PField(default_value=(1.0, 1.0))
+    fs2p = faceScale2P
+    faceScale2P1 = faceScale2P.faceScale2P1
+    fs2p1 = faceScale2P1
+    faceScale2P3 = faceScale2P.faceScale2P3
+    fs2p3 = faceScale2P3
 
-    shapeFaceScale2N = ShapeFaceScale2NField(default_value=(1.0, 1.0))
-    sfs2n = shapeFaceScale2N
-    shapeFaceScale2N1 = shapeFaceScale2N.shapeFaceScale2N1
-    sfs2n1 = shapeFaceScale2N1
-    shapeFaceScale2N3 = shapeFaceScale2N.shapeFaceScale2N3
-    sfs2n3 = shapeFaceScale2N3
+    faceScale2N = FaceScale2NField(default_value=(1.0, 1.0))
+    fs2n = faceScale2N
+    faceScale2N1 = faceScale2N.faceScale2N1
+    fs2n1 = faceScale2N1
+    faceScale2N3 = faceScale2N.faceScale2N3
+    fs2n3 = faceScale2N3
 
-    shapeFaceScale3P = ShapeFaceScale3PField(default_value=(1.0, 1.0))
-    sfs3p = shapeFaceScale3P
-    shapeFaceScale3P1 = shapeFaceScale3P.shapeFaceScale3P1
-    sfs3p1 = shapeFaceScale3P1
-    shapeFaceScale3P2 = shapeFaceScale3P.shapeFaceScale3P2
-    sfs3p2 = shapeFaceScale3P2
+    faceScale3P = FaceScale3PField(default_value=(1.0, 1.0))
+    fs3p = faceScale3P
+    faceScale3P1 = faceScale3P.faceScale3P1
+    fs3p1 = faceScale3P1
+    faceScale3P2 = faceScale3P.faceScale3P2
+    fs3p2 = faceScale3P2
 
-    shapeFaceScale3N = ShapeFaceScale3NField(default_value=(1.0, 1.0))
-    sfs3n = shapeFaceScale3N
-    shapeFaceScale3N1 = shapeFaceScale3N.shapeFaceScale3N1
-    sfs3n1 = shapeFaceScale3N1
-    shapeFaceScale3N2 = shapeFaceScale3N.shapeFaceScale3N2
-    sfs3n2 = shapeFaceScale3N2
+    faceScale3N = FaceScale3NField(default_value=(1.0, 1.0))
+    fs3n = faceScale3N
+    faceScale3N1 = faceScale3N.faceScale3N1
+    fs3n1 = faceScale3N1
+    faceScale3N2 = faceScale3N.faceScale3N2
+    fs3n2 = faceScale3N2
 
-    shapeDrawOnTop = BoolField(default_value=False)
-    sdot = shapeDrawOnTop
+    drawOnTop = BoolField(default_value=False)
+    dot = drawOnTop
 
-    shapeLineWidth = FloatField(default_value=1.0, min_value=1.0)
-    slw = shapeLineWidth
+    lineWidth = FloatField(default_value=1.0, min_value=1.0)
+    lw = lineWidth
 
-    shapeLineTransparency = FloatField(
+    lineTransparency = FloatField(
         default_value=0.0, min_value=0.0, max_value=1.0
     )
-    slt = shapeLineTransparency
+    lt = lineTransparency
 
-    shapeFill = BoolField(default_value=False)
-    sfl = shapeFill
+    fill = BoolField(default_value=False)
+    fl = fill
 
-    shapeFillTransparency = FloatField(
+    fillTransparency = FloatField(
         default_value=0.0, min_value=0.0, max_value=1.0
     )
-    sftp = shapeFillTransparency
+    ftp = fillTransparency
 
-    shapeWide = BoolField(default_value=False)
-    swd = shapeWide
+    wide = BoolField(default_value=False)
+    wd = wide
 
-    shapeWideWidth = DoubleLinearField(default_value=0.05, min_value=0.0)
-    sww = shapeWideWidth
+    wideWidth = DoubleLinearField(default_value=0.05, min_value=0.0)
+    ww = wideWidth
 
-    shapeArcAngle = DoubleAngleField(
+    arcAngle = DoubleAngleField(
         default_value=180.0, min_value=0.0, max_value=360.0
     )
-    saa = shapeArcAngle
+    aa = arcAngle
 
-    shapeTemplateLine = BoolField(default_value=False)
-    stl = shapeTemplateLine
+    templateLine = BoolField(default_value=False)
+    tl = templateLine
 
-    shapeTemplateLineRate = DoubleField(
+    templateLineRate = DoubleField(
         default_value=0.7, min_value=0.0, max_value=1.0
     )
-    stlr = shapeTemplateLineRate
+    tlr = templateLineRate
 
-    shapeTemplateLineInvert = BoolField(default_value=False)
-    stli = shapeTemplateLineInvert
+    templateLineInvert = BoolField(default_value=False)
+    tli = templateLineInvert
 
-    shapeTemplateFill = BoolField(default_value=False)
-    stf = shapeTemplateFill
+    templateFill = BoolField(default_value=False)
+    tf = templateFill
 
-    shapePartTemplate = BoolField(default_value=False)
-    spte = shapePartTemplate
+    partTemplate = BoolField(default_value=False)
+    ptpl = partTemplate
 
-    shapeFinTemplate = BoolField(default_value=False)
-    sft = shapeFinTemplate
+    finTemplate = BoolField(default_value=False)
+    ft = finTemplate
 
-    shapeGuideLineTemplate = BoolField(default_value=False)
-    sglt = shapeGuideLineTemplate
+    guideLineTemplate = BoolField(default_value=False)
+    glt = guideLineTemplate
 
-    shapeOffsetLineTemplate = BoolField(default_value=False)
-    solt = shapeOffsetLineTemplate
+    offsetLineTemplate = BoolField(default_value=False)
+    olt = offsetLineTemplate
 
-    shapePart = BoolField(default_value=False)
-    spt = shapePart
+    part = BoolField(default_value=False)
+    pt = part
 
-    shapePartShape = ShapePartShapeEnumField(default_value=0)
-    spsh = shapePartShape
+    partShape = PartShapeEnumField(default_value=0)
+    psh = partShape
 
-    shapePartType = ShapePartTypeEnumField(default_value=0)
-    sptp = shapePartType
+    partType = PartTypeEnumField(default_value=0)
+    ptp = partType
 
-    shapePartOffset = DoubleLinearField(default_value=0.0)
-    spo = shapePartOffset
+    partOffset = DoubleLinearField(default_value=0.0)
+    po = partOffset
 
-    shapePartSize = DoubleField(default_value=1.0)
-    sps = shapePartSize
+    partSize = DoubleField(default_value=1.0)
+    ps = partSize
 
-    shapePartPrimarySize = DoubleField(default_value=1.0)
-    spps = shapePartPrimarySize
+    partPrimarySize = DoubleField(default_value=1.0)
+    pps = partPrimarySize
 
-    shapePartOtherSize = DoubleField(default_value=0.5)
-    spos = shapePartOtherSize
+    partOtherSize = DoubleField(default_value=0.5)
+    pos = partOtherSize
 
-    shapePartLengthScale = DoubleField(default_value=1.0)
-    spls = shapePartLengthScale
+    partLengthScale = DoubleField(default_value=1.0)
+    pls = partLengthScale
 
-    shapePartWidthScale = DoubleField(default_value=1.0)
-    spws = shapePartWidthScale
+    partWidthScale = DoubleField(default_value=1.0)
+    pws = partWidthScale
 
-    shapePartHeightScale = DoubleField(default_value=1.0)
-    sphs = shapePartHeightScale
+    partHeightScale = DoubleField(default_value=1.0)
+    phs = partHeightScale
 
-    shapeFin = BoolField(default_value=False)
-    sfn = shapeFin
+    fin = BoolField(default_value=False)
+    fn = fin
 
-    shapeFinType = ShapeFinTypeEnumField(default_value=0)
-    sfnt = shapeFinType
+    finType = FinTypeEnumField(default_value=0)
+    fnt = finType
 
-    shapeFinHeight = DoubleLinearField(default_value=0.5)
-    sfnh = shapeFinHeight
+    finHeight = DoubleLinearField(default_value=0.5)
+    fnh = finHeight
 
-    shapeFinWidthScale = DoubleField(default_value=1.0)
-    sfnws = shapeFinWidthScale
+    finWidthScale = DoubleField(default_value=1.0)
+    fnws = finWidthScale
 
-    shapeGuideLine = BoolField(default_value=False)
-    sgl = shapeGuideLine
+    guideLine = BoolField(default_value=False)
+    gl = guideLine
 
-    shapeOffsetLine = BoolField(default_value=False)
-    sol = shapeOffsetLine
+    offsetLine = BoolField(default_value=False)
+    ol = offsetLine
 
-    shapeRootSize = DoubleField(default_value=1.0)
-    srs = shapeRootSize
+    rootSize = DoubleField(default_value=1.0)
+    rs = rootSize
 
     shapeTranslate = ShapeTranslateField(default_value=(0.0, 0.0, 0.0))
     st = shapeTranslate
@@ -731,35 +707,35 @@ class GeneratedBdControllerShape(Shape):
     shapeScaleZ = shapeScale.shapeScaleZ
     sscz = shapeScaleZ
 
-    shapeAxisTranslate = ShapeAxisTranslateField(default_value=(0.0, 0.0, 0.0))
-    sat = shapeAxisTranslate
-    shapeAxisTranslateX = shapeAxisTranslate.shapeAxisTranslateX
-    satx = shapeAxisTranslateX
-    shapeAxisTranslateY = shapeAxisTranslate.shapeAxisTranslateY
-    saty = shapeAxisTranslateY
-    shapeAxisTranslateZ = shapeAxisTranslate.shapeAxisTranslateZ
-    satz = shapeAxisTranslateZ
+    axisTranslate = AxisTranslateField(default_value=(0.0, 0.0, 0.0))
+    at = axisTranslate
+    axisTranslateX = axisTranslate.axisTranslateX
+    atx = axisTranslateX
+    axisTranslateY = axisTranslate.axisTranslateY
+    aty = axisTranslateY
+    axisTranslateZ = axisTranslate.axisTranslateZ
+    atz = axisTranslateZ
 
-    shapeAxisRotate = ShapeAxisRotateField(default_value=(0.0, 0.0, 0.0))
-    sar = shapeAxisRotate
-    shapeAxisRotateX = shapeAxisRotate.shapeAxisRotateX
-    sarx = shapeAxisRotateX
-    shapeAxisRotateY = shapeAxisRotate.shapeAxisRotateY
-    sary = shapeAxisRotateY
-    shapeAxisRotateZ = shapeAxisRotate.shapeAxisRotateZ
-    sarz = shapeAxisRotateZ
+    axisRotate = AxisRotateField(default_value=(0.0, 0.0, 0.0))
+    ar = axisRotate
+    axisRotateX = axisRotate.axisRotateX
+    arx = axisRotateX
+    axisRotateY = axisRotate.axisRotateY
+    ary = axisRotateY
+    axisRotateZ = axisRotate.axisRotateZ
+    arz = axisRotateZ
 
-    shapeAxisScale = ShapeAxisScaleField(default_value=(1.0, 1.0, 1.0))
-    sasc = shapeAxisScale
-    shapeAxisScaleX = shapeAxisScale.shapeAxisScaleX
-    sascx = shapeAxisScaleX
-    shapeAxisScaleY = shapeAxisScale.shapeAxisScaleY
-    sascy = shapeAxisScaleY
-    shapeAxisScaleZ = shapeAxisScale.shapeAxisScaleZ
-    sascz = shapeAxisScaleZ
+    axisScale = AxisScaleField(default_value=(1.0, 1.0, 1.0))
+    asc = axisScale
+    axisScaleX = axisScale.axisScaleX
+    ascx = axisScaleX
+    axisScaleY = axisScale.axisScaleY
+    ascy = axisScaleY
+    axisScaleZ = axisScale.axisScaleZ
+    ascz = axisScaleZ
 
-    shapeSize = DoubleField(default_value=1.0)
-    ss = shapeSize
+    size = DoubleField(default_value=1.0)
+    s = size
 
     boundsMode = BoundsModeEnumField(default_value=0)
     bdm = boundsMode

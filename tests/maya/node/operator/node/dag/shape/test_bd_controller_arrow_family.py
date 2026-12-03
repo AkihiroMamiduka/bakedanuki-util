@@ -153,12 +153,12 @@ def test_arrow_family_body_bounds_follow_planar_axial_and_spatial_contracts(
     maya_cmds, maya_om, new_scene, preset, swapped, main, transverse
 ):
     _load_bd_util_nodes(maya_cmds)
-    shape = _controller(maya_cmds, "familyBody", preset, shapeAxisSwap=swapped)
+    shape = _controller(maya_cmds, "familyBody", preset, axisSwap=swapped)
     limits = _limits(main, swapped, transverse)
     _set_base_space(maya_cmds, shape, limits)
     expected = _family_bounds(preset, limits, swapped)
     for filled in (False, True):
-        maya_cmds.setAttr(f"{shape}.shapeFill", filled)
+        maya_cmds.setAttr(f"{shape}.fill", filled)
         assert _bounds(maya_om, shape) == pytest.approx(expected, abs=1e-9)
 
 
@@ -173,8 +173,8 @@ def test_new_arrow_family_rotated_bounds_use_independent_vertices_or_circle_supp
         maya_cmds,
         "familyRotatedBody",
         preset,
-        shapeAxisSwap=swapped,
-        shapeFill=True,
+        axisSwap=swapped,
+        fill=True,
     )
     limits = _limits(main, swapped)
     _set_base_space(maya_cmds, shape, limits)
@@ -232,14 +232,14 @@ def test_new_arrow_family_parts_use_four_one_or_five_independent_sites(
         maya_cmds,
         "familyPartSites",
         preset,
-        shapeAxisSwap=swapped,
-        shapeFill=True,
-        shapePart=True,
-        shapePartShape=6,
-        shapePartType=placement,
-        shapePartOffset=3,
-        shapePartPrimarySize=1.4,
-        shapePartOtherSize=0.6,
+        axisSwap=swapped,
+        fill=True,
+        part=True,
+        partShape=6,
+        partType=placement,
+        partOffset=3,
+        partPrimarySize=1.4,
+        partOtherSize=0.6,
     )
     limits = _limits(main, swapped)
     _set_base_space(maya_cmds, shape, limits)
@@ -282,41 +282,41 @@ def test_new_arrow_family_supports_all_part_profiles_and_restores_body_options(
         maya_cmds,
         "familyPartProfiles",
         preset,
-        shapeAxisSwap=swapped,
-        shapeWide=wide,
-        shapeWideWidth=0.08,
-        shapePartShape=part,
-        shapePartType=1,
-        shapePartOffset=3,
+        axisSwap=swapped,
+        wide=wide,
+        wideWidth=0.08,
+        partShape=part,
+        partType=1,
+        partOffset=3,
     )
     _set_base_space(maya_cmds, shape, _limits((-0.2, 2), swapped))
     for filled in (False, True):
-        maya_cmds.setAttr(f"{shape}.shapeFill", filled)
+        maya_cmds.setAttr(f"{shape}.fill", filled)
         body = _bounds(maya_om, shape)
-        maya_cmds.setAttr(f"{shape}.shapePart", True)
+        maya_cmds.setAttr(f"{shape}.part", True)
         decorated = _bounds(maya_om, shape)
         assert all(math.isfinite(value) for value in decorated)
         assert decorated != pytest.approx(body)
         for attribute in (
-            "shapeGuideLine",
-            "shapeGuideLineTemplate",
-            "shapePartTemplate",
-            "shapeTemplateLine",
-            "shapeTemplateFill",
+            "guideLine",
+            "guideLineTemplate",
+            "partTemplate",
+            "templateLine",
+            "templateFill",
         ):
             maya_cmds.setAttr(f"{shape}.{attribute}", True)
             assert _bounds(maya_om, shape) == pytest.approx(
                 decorated, abs=1e-9
             )
         for attribute in (
-            "shapeGuideLine",
-            "shapeGuideLineTemplate",
-            "shapePartTemplate",
-            "shapeTemplateLine",
-            "shapeTemplateFill",
+            "guideLine",
+            "guideLineTemplate",
+            "partTemplate",
+            "templateLine",
+            "templateFill",
         ):
             maya_cmds.setAttr(f"{shape}.{attribute}", False)
-        maya_cmds.setAttr(f"{shape}.shapePart", False)
+        maya_cmds.setAttr(f"{shape}.part", False)
         assert _bounds(maya_om, shape) == pytest.approx(body, abs=1e-9)
 
 
@@ -331,16 +331,16 @@ def test_new_arrow_family_face_scale_changes_cage_without_changing_base_radius(
         maya_cmds,
         "familyCageRadius",
         preset,
-        shapeAxisSwap=swapped,
-        shapeFill=True,
+        axisSwap=swapped,
+        fill=True,
     )
     limits = _limits((0.2, 0.3), swapped)
     _set_base_space(maya_cmds, shape, limits)
     expected = _family_bounds(preset, limits, swapped)
     for scales in (
-        {(axis, "Plus", 2): 2.4},
-        {(axis, "Minus", 2): 0},
-        {(axis, "Minus", 1 - axis): -1.8},
+        {(axis, "P", 2): 2.4},
+        {(axis, "N", 2): 0},
+        {(axis, "N", 1 - axis): -1.8},
     ):
         _set_faces(maya_cmds, shape, scales)
         actual = _bounds(maya_om, shape)
@@ -361,10 +361,10 @@ def test_new_arrow_family_zero_transverse_radius_keeps_reversed_part_dimensions(
         maya_cmds,
         "zeroRadiusFamilyPart",
         preset,
-        shapeAxisSwap=swapped,
-        shapePart=True,
-        shapePartShape=6,
-        shapePartOffset=2,
+        axisSwap=swapped,
+        part=True,
+        partShape=6,
+        partOffset=2,
     )
     limits = _limits((1, -1), swapped, (0, 0))
     _set_base_space(maya_cmds, shape, limits)
@@ -388,13 +388,13 @@ def test_new_arrow_family_zero_radius_wide_preserves_the_shifted_main_segment(
         maya_cmds,
         "zeroRadiusWideFamily",
         preset,
-        shapeAxisSwap=swapped,
-        shapeWideWidth=0.2,
+        axisSwap=swapped,
+        wideWidth=0.2,
     )
     _set_base_space(maya_cmds, shape, _limits((1, 3), swapped, (0, 0)))
     for wide, filled in itertools.product((False, True), repeat=2):
-        maya_cmds.setAttr(f"{shape}.shapeWide", wide)
-        maya_cmds.setAttr(f"{shape}.shapeFill", filled)
+        maya_cmds.setAttr(f"{shape}.wide", wide)
+        maya_cmds.setAttr(f"{shape}.fill", filled)
         box = _bounds(maya_om, shape)
         assert all(math.isfinite(value) and abs(value) < 4 for value in box)
         assert (box[axis], box[axis + 3]) == pytest.approx((1, 3), abs=1e-9)

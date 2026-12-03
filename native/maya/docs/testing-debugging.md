@@ -246,7 +246,7 @@ Maya自身のplug-in読み込み確認が表示された場合は、利用者が
 - 不透明なTemplate面に通常線が隠れる場合は、同一深度の競合を確認する。
   面には `MRenderItem::sDormantFilledDepthPriority`、線には `sDormantWireDepthPriority` を使い、
   状態がリセットされる各 `beginDrawable()` の後で指定する。
-  `shapeDrawOnTop=false` で前方の不透明な別形状が線と面を遮ることも確認する。
+  `drawOnTop=false` で前方の不透明な別形状が線と面を遮ることも確認する。
 
 ## DG, Serial, And Parallel
 
@@ -355,7 +355,7 @@ assert cmds.getAttr(f"{node}.outputX") == 40.0
 `MNodeMessage` は親への直接設定を親だけに通知する場合があります。実装上の経路は
 [面内Scaleの保守](controller-shape.md#基準空間の面内scaleを保守するとき) を参照してください。
 
-`shape.shapeFaceScale1P.set(0.5, 1.5)` は現在の共通PlugOperatorで子ごとの
+`shape.faceScale1P.set(0.5, 1.5)` は現在の共通PlugOperatorで子ごとの
 modifier操作を積みます。この経路と、Mayaの `setAttr(..., type="double2")` による
 親への直接設定は分けて検証します。
 
@@ -364,7 +364,7 @@ modifier操作を積みます。この経路と、Mayaの `setAttr(..., type="do
 2. 親と子を直接編集し、Undo/Redo・保存再読込後も値と範囲を確認する。
 3. 親・子への `connectAttr()`、`MDGModifier` の入力接続を拒否し、明示的なキー設定でもanimCurve入力を作らないことを確認する。
 4. Maya GUIで親の直接編集とUndoを行い、画素と必要な選択範囲が更新されるか確認する。
-5. `shapeTransformMatrix` の接続と接続元の数値属性のキー、表示属性・Bounds設定の接続とキーによる動的更新を確認する。
+5. `transformMatrix` の接続と接続元の数値属性のキー、表示属性・Bounds設定の接続とキーによる動的更新を確認する。
 
 テスト用のdynamic `double2` は、親と両子の `addAttr()` を完了してから子へ値・キー・接続を設定します。
 子を1つだけ追加した途中状態で操作すると、属性が見つからないことがあります。
@@ -386,7 +386,7 @@ FillPartごとにbit同一の座標を共有します。論理プリミティブ
 - indexを展開した線分・三角形とその順序、重複数、style・marker・singleSided、boundsが
   共有前の独立した参照計算と一致する。`MPoint` のx・y・z・wをbit単位で比較し、
   signed zero・NaN payload・wが異なる点を統合しない。長い `lineStrip` の座標と分割を保つ。
-- `shapeTransformMatrix` の正・負・ゼロの行列式、シアー、射影変換を確認する。
+- `transformMatrix` の正・負・ゼロの行列式、シアー、射影変換を確認する。
   片面Fillの逆向きindex切替と、退化・輪郭付近のカリングfallbackが同じ3点・演算順を使う。
   個別には射影変換を含み、合成するとaffineに見える組合せもfallbackを通す。
 - 実GUIで通常・Xray・太線・半透明、Normal / Templateの色と選択、Wireframeへの切替を比較する。

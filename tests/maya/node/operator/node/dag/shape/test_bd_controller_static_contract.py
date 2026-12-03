@@ -15,52 +15,52 @@ pytestmark = pytest.mark.maya
 
 STATIC_ATTRIBUTES = (
     "shape",
-    "shapeAxisSwap",
-    "shapeWide",
-    "shapeTemplateLine",
-    "shapeTemplateLineRate",
-    "shapeTemplateLineInvert",
-    "shapeTemplateFill",
-    "shapePartTemplate",
-    "shapeFinTemplate",
-    "shapeWideWidth",
-    "shapeArcAngle",
-    "shapeFill",
-    "shapePart",
-    "shapePartShape",
-    "shapePartType",
-    "shapeFin",
-    "shapeFinType",
-    "shapeFinWidthScale",
-    "shapeGuideLine",
-    "shapeGuideLineTemplate",
-    "shape1stAxis",
-    "shape2ndAxis",
-    "shapeRootSize",
-    "shapeSize",
-    "shapePartOffset",
-    "shapeFinHeight",
-    "shapePartLengthScale",
-    "shapePartWidthScale",
-    "shapePartHeightScale",
-    "shapePartSize",
-    "shapePartPrimarySize",
-    "shapePartOtherSize",
-    "shapeOffsetLine",
-    "shapeOffsetLineTemplate",
+    "axisSwap",
+    "wide",
+    "templateLine",
+    "templateLineRate",
+    "templateLineInvert",
+    "templateFill",
+    "partTemplate",
+    "finTemplate",
+    "wideWidth",
+    "arcAngle",
+    "fill",
+    "part",
+    "partShape",
+    "partType",
+    "fin",
+    "finType",
+    "finWidthScale",
+    "guideLine",
+    "guideLineTemplate",
+    "axis1",
+    "axis2",
+    "rootSize",
+    "size",
+    "partOffset",
+    "finHeight",
+    "partLengthScale",
+    "partWidthScale",
+    "partHeightScale",
+    "partSize",
+    "partPrimarySize",
+    "partOtherSize",
+    "offsetLine",
+    "offsetLineTemplate",
     *(
-        f"shape{prefix}{transform}{component}"
-        for prefix in ("", "Axis")
+        f"{prefix}{transform}{component}"
+        for prefix in ("shape", "axis")
         for transform in ("Translate", "Rotate", "Scale")
         for component in ("", "X", "Y", "Z")
     ),
     *(
-        f"shapeFaceOffset{axis}{side}"
+        f"faceOffset{axis}{side}"
         for axis in ("1", "2", "3")
         for side in ("N", "P")
     ),
     *(
-        f"shapeFaceScale{axis}{side}{component}"
+        f"faceScale{axis}{side}{component}"
         for axis in ("1", "2", "3")
         for side in ("N", "P")
         for component in ("", "1", "2", "3")
@@ -95,11 +95,11 @@ def test_shape_settings_reject_incoming_connections_and_keys(
     "attribute",
     (
         "shape",
-        "shapeFill",
+        "fill",
         "shapeTranslate",
         "shapeRotateZ",
-        "shapeFaceScale1P",
-        "shapeFaceScale1P2",
+        "faceScale1P",
+        "faceScale1P2",
     ),
 )
 def test_modifier_connections_cannot_bypass_static_shape_contract(
@@ -135,18 +135,18 @@ def test_static_values_can_drive_other_nodes(maya_cmds, new_scene):
     maya_cmds.setAttr(f"{shape}.shapeTranslate", 1.5, -2, 3)
     assert maya_cmds.getAttr(f"{target}.translate")[0] == (1.5, -2, 3)
     scalar = maya_cmds.createNode("addDoubleLinear")
-    maya_cmds.connectAttr(f"{shape}.shapePartOffset", f"{scalar}.input1")
-    maya_cmds.setAttr(f"{shape}.shapePartOffset", 0.75)
+    maya_cmds.connectAttr(f"{shape}.partOffset", f"{scalar}.input1")
+    maya_cmds.setAttr(f"{shape}.partOffset", 0.75)
     assert maya_cmds.getAttr(f"{scalar}.output") == pytest.approx(0.75)
 
 
 @pytest.mark.parametrize(
     "attribute,kind,first,last",
     (
-        ("shapeLineWidth", "double", 1, 3),
-        ("shapeLineTransparency", "double", 0.1, 0.8),
-        ("shapeFillTransparency", "double", 0.2, 0.7),
-        ("shapeDrawOnTop", "bool", 0, 1),
+        ("lineWidth", "double", 1, 3),
+        ("lineTransparency", "double", 0.1, 0.8),
+        ("fillTransparency", "double", 0.2, 0.7),
+        ("drawOnTop", "bool", 0, 1),
         ("boundsMode", "long", 0, 2),
         ("showBoundsPreview", "bool", 0, 1),
         ("customBoundsBaseSpaceXPlus", "doubleLinear", 0.5, 1.5),
@@ -183,14 +183,14 @@ def test_static_shape_edits_keep_modifier_history_and_scene_values(
     original = _bounds(maya_om, name)
     mod = bdu.ModifierManager()
     shape = bdu.Nodes(modifier_manager=mod).existing(name)
-    shape.shapeFill.set(True)
+    shape.fill.set(True)
     shape.shapeTranslate.set(2, -1, 0.5)
     shape.shapeRotate.set(17, 29, 43)
     shape.shapeScale.set(1.5, -2, 0.75)
-    shape.shapeFaceScale1P.set(1.25, 0.8)
-    shape.shapePart.set(True)
-    shape.shapeFin.set(True)
-    shape.shapeGuideLine.set(True)
+    shape.faceScale1P.set(1.25, 0.8)
+    shape.part.set(True)
+    shape.fin.set(True)
+    shape.guideLine.set(True)
     mod.do_it_dg()
     expected = _bounds(maya_om, name)
     assert expected != pytest.approx(original)
@@ -210,6 +210,6 @@ def test_static_shape_edits_keep_modifier_history_and_scene_values(
     maya_cmds.file(str(scene), open=True, force=True)
     assert _bounds(maya_om, name) == pytest.approx(expected)
     assert maya_cmds.getAttr(f"{name}.shapeTranslate")[0] == (2, -1, 0.5)
-    assert maya_cmds.getAttr(f"{name}.shapePart")
-    assert maya_cmds.getAttr(f"{name}.shapeFin")
-    assert maya_cmds.getAttr(f"{name}.shapeGuideLine")
+    assert maya_cmds.getAttr(f"{name}.part")
+    assert maya_cmds.getAttr(f"{name}.fin")
+    assert maya_cmds.getAttr(f"{name}.guideLine")

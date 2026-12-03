@@ -83,9 +83,9 @@ def test_arrow_body_keeps_its_rear_section_and_uses_exact_endpoint_coordinates(
         maya_cmds,
         "fixedRearBody",
         preset,
-        shapeAxisSwap=swapped,
-        shapeFill=filled,
-        shapeGuideLine=True,
+        axisSwap=swapped,
+        fill=filled,
+        guideLine=True,
     )
     limits = [(-2.0, 2.0), (1.0, 4.0), (-0.8, 1.2)]
     limits[int(swapped)] = (minus, plus)
@@ -120,25 +120,25 @@ def test_disabled_part_controls_are_retained_without_deforming_arrow_bodies_or_f
         maya_cmds,
         "independentArrowBody",
         preset,
-        shapeFin=fin,
-        shapeFill=filled,
-        shapeGuideLine=True,
-        shapePart=False,
+        fin=fin,
+        fill=filled,
+        guideLine=True,
+        part=False,
     )
     _set_base_space(maya_cmds, shape, ((1, 3), (-0.5, 0.5), (-1.5, 1.5)))
     maya_cmds.setAttr(f"{shape}.shapeRotate", 17, -29, 37)
     expected = _bounds(maya_om, shape)
     values = {
-        "shapePartShape": 10,
-        "shapePartType": 2,
-        "shapePartOffset": -4.0,
-        "shapePartSize": -7.0,
-        "shapePartPrimarySize": 3.0,
-        "shapePartOtherSize": -2.0,
-        "shapePartLengthScale": 0.0,
-        "shapePartWidthScale": 0.0,
-        "shapePartHeightScale": 0.0,
-        "shapePartTemplate": True,
+        "partShape": 10,
+        "partType": 2,
+        "partOffset": -4.0,
+        "partSize": -7.0,
+        "partPrimarySize": 3.0,
+        "partOtherSize": -2.0,
+        "partLengthScale": 0.0,
+        "partWidthScale": 0.0,
+        "partHeightScale": 0.0,
+        "partTemplate": True,
     }
     for attribute, value in values.items():
         maya_cmds.setAttr(f"{shape}.{attribute}", value)
@@ -149,18 +149,18 @@ def test_disabled_part_controls_are_retained_without_deforming_arrow_bodies_or_f
         )
     # 有効な寸法でPartを表示してから戻しても、本体の固定長とFinは変えない。
     active_sizes = {
-        "shapePartSize": 1.7,
-        "shapePartLengthScale": 1.3,
-        "shapePartWidthScale": 0.8,
-        "shapePartHeightScale": 1.2,
+        "partSize": 1.7,
+        "partLengthScale": 1.3,
+        "partWidthScale": 0.8,
+        "partHeightScale": 1.2,
     }
     for attribute, value in active_sizes.items():
         maya_cmds.setAttr(f"{shape}.{attribute}", value)
     values.update(active_sizes)
     assert _bounds(maya_om, shape) == pytest.approx(expected, abs=1e-9)
-    maya_cmds.setAttr(f"{shape}.shapePart", True)
+    maya_cmds.setAttr(f"{shape}.part", True)
     assert _bounds(maya_om, shape) != pytest.approx(expected, abs=1e-9)
-    maya_cmds.setAttr(f"{shape}.shapePart", False)
+    maya_cmds.setAttr(f"{shape}.part", False)
     assert _bounds(maya_om, shape) == pytest.approx(expected, abs=1e-9)
     for attribute, value in values.items():
         assert maya_cmds.getAttr(f"{shape}.{attribute}") == pytest.approx(
@@ -179,10 +179,10 @@ def test_arrow_fins_follow_new_body_coordinates_and_keep_their_height(
         maya_cmds,
         "fixedRearFin",
         preset,
-        shapeAxisSwap=swapped,
-        shapeFin=True,
-        shapeFinType=fin_type,
-        shapeFinHeight=1.7,
+        axisSwap=swapped,
+        fin=True,
+        finType=fin_type,
+        finHeight=1.7,
     )
     limits = [(-1, 1), (-1, 1), (-2, 2)]
     limits[int(swapped)] = (1, 3)
@@ -190,7 +190,7 @@ def test_arrow_fins_follow_new_body_coordinates_and_keep_their_height(
     expected = list(_point_bounds(_body_points(preset, swapped, limits)))
     expected[4 if not swapped else 3] = 1.7
     for filled in (False, True):
-        maya_cmds.setAttr(f"{shape}.shapeFill", filled)
+        maya_cmds.setAttr(f"{shape}.fill", filled)
         assert _bounds(maya_om, shape) == pytest.approx(expected, abs=1e-9)
 
 
@@ -203,8 +203,8 @@ def test_fixed_rear_length_is_a_scene_distance_in_centimeters(
     try:
         maya_cmds.currentUnit(linear="mm")
         shape = _controller(maya_cmds, "millimeterRear", preset)
-        maya_cmds.setAttr(f"{shape}.shapeFaceOffset1N", -10)
-        maya_cmds.setAttr(f"{shape}.shapeFaceOffset1P", 11)
+        maya_cmds.setAttr(f"{shape}.faceOffset1N", -10)
+        maya_cmds.setAttr(f"{shape}.faceOffset1P", 11)
         expected = _point_bounds(
             _body_points(preset, False, ((1, 1.1), (-0.5, 0.5), (-0.5, 0.5)))
         )
@@ -223,10 +223,10 @@ def test_wide_arrow_keeps_the_finished_plane_offset_and_width_on_a_collapsed_axi
         maya_cmds,
         "flatWideArrow",
         "ArrowPlanar",
-        shapeAxisSwap=swapped,
-        shapeWide=True,
-        shapeWideWidth=0.2,
-        shapeFill=filled,
+        axisSwap=swapped,
+        wide=True,
+        wideWidth=0.2,
+        fill=filled,
     )
     limits = [(2, 4), (2, 4), (1.5, 1.5)]
     limits[int(swapped)] = (1, 3)
@@ -284,10 +284,10 @@ def test_wide_arrow_tip_keeps_the_exact_sharp_offset_intersection(
         maya_cmds,
         "sharpWideArrow",
         "ArrowPlanar",
-        shapeAxisSwap=swapped,
-        shapeWide=True,
-        shapeWideWidth=band_width,
-        shapeFill=filled,
+        axisSwap=swapped,
+        wide=True,
+        wideWidth=band_width,
+        fill=filled,
     )
     limits = [(2, 4), (2, 4), (4.5 - half_body, 4.5 + half_body)]
     axis = int(swapped)
@@ -333,10 +333,10 @@ def test_degenerate_wide_arrow_tips_keep_finite_geometry(
         maya_cmds,
         "degenerateSharpArrow",
         "ArrowPlanar",
-        shapeAxisSwap=swapped,
-        shapeWide=True,
-        shapeWideWidth=band_width,
-        shapeFill=filled,
+        axisSwap=swapped,
+        wide=True,
+        wideWidth=band_width,
+        fill=filled,
     )
     limits = [(-0.5, 0.5), (-0.5, 0.5), (-body_width / 2, body_width / 2)]
     limits[int(swapped)] = (-0.5, tip)
@@ -363,19 +363,19 @@ def test_sharp_wide_arrow_tip_still_ignores_part_controls(
         maya_cmds,
         "independentSharpTip",
         "ArrowPlanar",
-        shapeAxisSwap=swapped,
-        shapeWide=True,
+        axisSwap=swapped,
+        wide=True,
     )
     limits = [(-0.5, 0.5), (-0.5, 0.5), (-0.5, 0.5)]
     limits[int(swapped)] = (-0.5, 10)
     _set_base_space(maya_cmds, shape, limits)
     expected = _bounds(maya_om, shape)
     for attribute, value in (
-        ("shapePartOffset", -100),
-        ("shapePartLengthScale", 0),
-        ("shapePartWidthScale", 0),
-        ("shapePartHeightScale", -8),
-        ("shapePartSize", 0),
+        ("partOffset", -100),
+        ("partLengthScale", 0),
+        ("partWidthScale", 0),
+        ("partHeightScale", -8),
+        ("partSize", 0),
     ):
         maya_cmds.setAttr(f"{shape}.{attribute}", value)
         assert _bounds(maya_om, shape) == pytest.approx(expected, abs=1e-9)

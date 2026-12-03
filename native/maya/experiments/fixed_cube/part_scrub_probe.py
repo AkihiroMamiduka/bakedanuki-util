@@ -81,11 +81,11 @@ def main():
                     parent=transform,
                     name=f"partScrubShape{index}",
                 )
-                cmds.setAttr(f"{shape}.spt", True)
-                cmds.setAttr(f"{shape}.spls", 3.0)
+                cmds.setAttr(f"{shape}.pt", True)
+                cmds.setAttr(f"{shape}.pls", 3.0)
                 if driver:
                     cmds.connectAttr(
-                        f"{driver}.outputMatrix", f"{shape}.shapeDeformMatrix"
+                        f"{driver}.outputMatrix", f"{shape}.deformMatrix"
                     )
                 for axis, initial in zip("XYZ", (0, 1, 2)):
                     for frame in (0, 60):
@@ -130,7 +130,7 @@ def main():
             if driver:
                 connected = sum(
                     cmds.isConnected(
-                        f"{driver}.outputMatrix", f"{shape}.shapeDeformMatrix"
+                        f"{driver}.outputMatrix", f"{shape}.deformMatrix"
                     )
                     for shape in self.shapes
                 )
@@ -180,8 +180,8 @@ def main():
         def _verify_part(self, enabled, length):
             cmds = self.cmds
             if any(
-                cmds.getAttr(f"{shape}.spt") != enabled
-                or cmds.getAttr(f"{shape}.spls") != length
+                cmds.getAttr(f"{shape}.pt") != enabled
+                or cmds.getAttr(f"{shape}.pls") != length
                 for shape in self.shapes
             ):
                 raise RuntimeError(
@@ -352,11 +352,11 @@ def main():
                     label = f"{mode}_{fill}_{name}"
                     for shape in self.shapes:
                         for attribute, value in (
-                            ("spsh", 6),
-                            ("spls", 2),
-                            ("sphs", height),
-                            ("spws", width),
-                            ("spo", offset),
+                            ("psh", 6),
+                            ("pls", 2),
+                            ("phs", height),
+                            ("pws", width),
+                            ("po", offset),
                         ):
                             self.cmds.setAttr(f"{shape}.{attribute}", value)
                     self._refresh()
@@ -405,8 +405,8 @@ def main():
                     (True, 3.0),
                 ):
                     for shape in self.shapes:
-                        self.cmds.setAttr(f"{shape}.spt", enabled)
-                        self.cmds.setAttr(f"{shape}.spls", length)
+                        self.cmds.setAttr(f"{shape}.pt", enabled)
+                        self.cmds.setAttr(f"{shape}.pls", length)
                     self._refresh()
                     tip = self._verify_part(enabled, length)
                     label = (

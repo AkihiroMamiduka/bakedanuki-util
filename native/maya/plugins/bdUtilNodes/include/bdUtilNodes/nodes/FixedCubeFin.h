@@ -60,17 +60,17 @@ struct FinAttributes {
     MStatus create() {
         MStatus status;
         MFnEnumAttribute enumAttribute;
-        type = enumAttribute.create("shapeFinType", "sfnt", 0, &status);
+        type = enumAttribute.create("finType", "fnt", 0, &status);
         if (!status) return status;
         status = enumAttribute.addField("Standard", 0);
         if (!status) return status;
         status = enumAttribute.addField("Tapered", 1);
         if (!status) return status;
         MFnUnitAttribute unit;
-        height = unit.create("shapeFinHeight", "sfnh", MDistance(defaultFinHeight, MDistance::kCentimeters), &status);
+        height = unit.create("finHeight", "fnh", MDistance(defaultFinHeight, MDistance::kCentimeters), &status);
         if (!status) return status;
         MFnNumericAttribute numeric;
-        widthScale = numeric.create("shapeFinWidthScale", "sfnws", MFnNumericData::kDouble, defaultFinWidthScale, &status);
+        widthScale = numeric.create("finWidthScale", "fnws", MFnNumericData::kDouble, defaultFinWidthScale, &status);
         return status;
     }
 

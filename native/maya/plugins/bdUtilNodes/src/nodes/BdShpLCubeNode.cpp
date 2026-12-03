@@ -85,7 +85,7 @@ MStatus BdShpLCubeNode::initialize() {
     if (!status) return status;
     MFnTypedAttribute matrixAttribute;
     shapeTransformMatrix = matrixAttribute.create(
-        "shapeTransformMatrix", "stm", MFnData::kMatrix, identity, &status);
+        "transformMatrix", "tm", MFnData::kMatrix, identity, &status);
     if (!status) return status;
     status = matrixAttribute.setKeyable(false);
     if (!status) return status;
@@ -378,21 +378,21 @@ void BdShpLCubeNode::configCache(const MEvaluationNode& evalNode, MCacheSchema& 
     const auto inputs = connectedDrawInputs_.load(std::memory_order_acquire);
     if (inputs & kDrawOnTopInput) {
         const auto status = schema.add(attributes_.drawOnTop);
-        if (!status) status.perror("Could not cache shapeDrawOnTop");
+        if (!status) status.perror("Could not cache drawOnTop");
     }
     if (inputs & kLineWidthInput) {
         const auto status = schema.add(attributes_.lineWidth);
-        if (!status) status.perror("Could not cache shapeDrawLineWidth");
+        if (!status) status.perror("Could not cache drawLineWidth");
     }
     if (inputs & kTransparencyInput) {
         const auto status = schema.add(attributes_.transparency);
-        if (!status) status.perror("Could not cache shapeTransparency");
+        if (!status) status.perror("Could not cache transparency");
     }
 #ifdef BD_CUBE_RESEARCH_SHAPE_MATRIX
     // 描画更新から読む入力行列を、接続がある場合はフレームごとに復元する。
     if (geometryRevision() & kAnimationConnected) {
         const auto status = schema.add(shapeTransformMatrix);
-        if (!status) status.perror("Could not cache bdShpL_Cube.shapeTransformMatrix");
+        if (!status) status.perror("Could not cache bdShpL_Cube.transformMatrix");
     }
 #endif
 }

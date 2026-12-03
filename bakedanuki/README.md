@@ -173,7 +173,7 @@ print(bd_util.__file__)
 線のみのコントローラー用 Cube 4種は、同梱の `bdUtilNodes.mll` に含まれます。
 通常の Maya Module 設定で `cmds.loadPlugin("bdUtilNodes")` を実行して使用できます。
 `bdCtrlShpL_SimpleCube` は第1・第2軸と6面の位置を指定でき、`bdCtrlShpL_Cube` は面スケールや GuideLine、Fin も調整できます。
-それぞれの Deformable 版は `shapeDeformMatrix` に対応します。
+それぞれの Deformable 版は `deformMatrix` に対応します。
 [4種の仕様と作成例](bakedanuki-util/README.md#コントローラー用-cube)を参照してください。
 
 ## Package Docs

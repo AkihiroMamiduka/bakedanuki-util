@@ -137,15 +137,13 @@ def _drawing_view(cmds, preset, *, fixed_viewport=False, **options):
     ):
         # 中心基準の矢印は比較図の中心を原点へ揃え、公開既定値は独立して確認する。
         axis = (
-            "2"
-            if options.get("shapeAxisSwap", preset.endswith("Swapped"))
-            else "1"
+            "2" if options.get("axisSwap", preset.endswith("Swapped")) else "1"
         )
-        cmds.setAttr(f"{shape}.shapeFaceOffset{axis}N", 0)
+        cmds.setAttr(f"{shape}.faceOffset{axis}N", 0)
     if "Arc" in preset and not preset.endswith("Swapped"):
         # 曲面と接合の画像回帰は、明示した軸で従来のYZ基準座標へ戻す。
-        cmds.setAttr(f"{shape}.shape1stAxis", 2)
-        cmds.setAttr(f"{shape}.shape2ndAxis", 0)
+        cmds.setAttr(f"{shape}.axis1", 2)
+        cmds.setAttr(f"{shape}.axis2", 0)
     for name, value in options.items():
         cmds.setAttr(f"{shape}.{name}", value)
     cmds.setAttr(f"{shape}.overrideEnabled", True)
@@ -205,9 +203,7 @@ def test_retained_ui_visibility_hides_and_restores(
     """保持された描画も親・shape・displayLayerの表示変更へ即座に追従する。"""
     if maya_cmds.about(batch=True):
         pytest.skip("実際のViewport 2.0があるMaya GUIで実行する")
-    with _drawing_view(
-        maya_cmds, "Cube", fixed_viewport=True, shapeFill=False
-    ) as (
+    with _drawing_view(maya_cmds, "Cube", fixed_viewport=True, fill=False) as (
         transform,
         shape,
         camera,
@@ -260,7 +256,7 @@ def test_retained_ui_bounding_box_display_and_override_restore_sphere(
     if maya_cmds.about(batch=True):
         pytest.skip("実際のViewport 2.0があるMaya GUIで実行する")
     with _drawing_view(
-        maya_cmds, "Sphere", fixed_viewport=True, shapeFill=False
+        maya_cmds, "Sphere", fixed_viewport=True, fill=False
     ) as (
         _,
         shape,
@@ -367,9 +363,9 @@ def test_closed_fill_faces_outward(
     with _drawing_view(
         maya_cmds,
         preset,
-        shapeFill=True,
-        shapeLineTransparency=1,
-        shapeFillTransparency=0.5,
+        fill=True,
+        lineTransparency=1,
+        fillTransparency=0.5,
     ) as (transform, shape, camera, camera_shape, panel):
         if mirrored:
             maya_cmds.setAttr(f"{shape}.shapeScaleX", -1)
@@ -398,13 +394,13 @@ def test_solid_part_fill_faces_outward(
     with _drawing_view(
         maya_cmds,
         "Line",
-        shapeFill=True,
-        shapeLineTransparency=1,
-        shapePart=True,
-        shapePartShape=part_shape,
-        shapePartSize=5,
-        shapePartWidthScale=width,
-        shapePartHeightScale=height,
+        fill=True,
+        lineTransparency=1,
+        part=True,
+        partShape=part_shape,
+        partSize=5,
+        partWidthScale=width,
+        partHeightScale=height,
     ) as (_, _, camera, camera_shape, panel):
         maya_cmds.setAttr(f"{camera_shape}.orthographic", False)
         outside = _capture_view(panel, tmp_path / "outside.png")
@@ -425,8 +421,8 @@ def test_solid_part_fill_faces_outward(
     "preset,options",
     (
         ("Triangle", {}),
-        ("Line", {"shapePart": True, "shapePartShape": 1}),
-        ("Line", {"shapeFin": True}),
+        ("Line", {"part": True, "partShape": 1}),
+        ("Line", {"fin": True}),
     ),
 )
 def test_thin_fill_remains_visible_from_both_sides(
@@ -436,7 +432,7 @@ def test_thin_fill_remains_visible_from_both_sides(
         pytest.skip("実際のViewport 2.0があるMaya GUIで実行する")
 
     with _drawing_view(
-        maya_cmds, preset, shapeFill=True, shapeLineTransparency=1, **options
+        maya_cmds, preset, fill=True, lineTransparency=1, **options
     ) as (_, _, camera, _, panel):
         axis = "Y" if preset == "Triangle" else "Z"
         for sign in (-1, 1):
@@ -492,17 +488,15 @@ def test_hidden_fill_restores_wireframe(
     if maya_cmds.about(batch=True):
         pytest.skip("実際のViewport 2.0があるMaya GUIで実行する")
 
-    options = dict(shapeDrawOnTop=draw_on_top)
+    options = dict(drawOnTop=draw_on_top)
     if guide_template is not None:
-        options.update(
-            shapeGuideLine=True, shapeGuideLineTemplate=guide_template
-        )
+        options.update(guideLine=True, guideLineTemplate=guide_template)
     if part_shape is not None:
         options.update(
-            shapePart=True,
-            shapePartShape=part_shape,
-            shapePartType=1,
-            shapePartOffset=0.2,
+            part=True,
+            partShape=part_shape,
+            partType=1,
+            partOffset=0.2,
         )
     with _drawing_view(maya_cmds, preset, **options) as (
         _,
@@ -520,14 +514,14 @@ def test_hidden_fill_restores_wireframe(
         for display_type in (0, 1, 2, 3):
             maya_cmds.setAttr(f"{shape}.overrideDisplayType", display_type % 3)
             maya_cmds.setAttr(
-                f"{shape}.shapeFillTransparency",
+                f"{shape}.fillTransparency",
                 1 if display_type == 3 else 0.85,
             )
             appearance = "wireframe" if display_type == 0 else "smoothShaded"
             maya_cmds.modelEditor(
                 panel, edit=True, displayAppearance=appearance
             )
-            maya_cmds.setAttr(f"{shape}.shapeFill", False)
+            maya_cmds.setAttr(f"{shape}.fill", False)
             expected = _capture_view(
                 panel, tmp_path / f"{display_type}_off.png"
             )
@@ -535,7 +529,7 @@ def test_hidden_fill_restores_wireframe(
                 expected[i : i + 4] != expected[:4]
                 for i in range(0, len(expected), 4)
             ), ("Viewportに検証対象の線が描かれていない", display_type)
-            maya_cmds.setAttr(f"{shape}.shapeFill", True)
+            maya_cmds.setAttr(f"{shape}.fill", True)
             actual = _capture_view(panel, tmp_path / f"{display_type}_on.png")
             assert (
                 actual == expected
@@ -589,14 +583,14 @@ def test_arrow_tip_connection_matches_fill_and_guide_style(
     with _drawing_view(
         maya_cmds,
         preset,
-        shapeFillTransparency=0.85,
-        shapePart=True,
-        shapePartShape=part_shape,
-        shapePartOffset=0.05,
-        shapeArcAngle=240,
-        shapeDrawOnTop=draw_on_top,
-        shapeGuideLine=guide,
-        shapeGuideLineTemplate=guide_template,
+        fillTransparency=0.85,
+        part=True,
+        partShape=part_shape,
+        partOffset=0.05,
+        arcAngle=240,
+        drawOnTop=draw_on_top,
+        guideLine=guide,
+        guideLineTemplate=guide_template,
     ) as (_, shape, camera, _, panel):
         maya_cmds.setAttr(f"{camera}.translate", 3, 2.5, 4)
         target = maya_cmds.createNode("transform")
@@ -612,7 +606,7 @@ def test_arrow_tip_connection_matches_fill_and_guide_style(
         else:
             point = (0.52, 0, 0)
         open_arrow = _capture_view(panel, tmp_path / "open.png")
-        maya_cmds.setAttr(f"{shape}.shapeFill", True)
+        maya_cmds.setAttr(f"{shape}.fill", True)
         filled_arrow = _capture_view(panel, tmp_path / "filled.png")
         open_brightness = _brightness_near_world(panel, open_arrow, point)
         filled_brightness = _brightness_near_world(panel, filled_arrow, point)
@@ -636,7 +630,7 @@ def test_arrow_tip_connection_matches_fill_and_guide_style(
     (
         ("CircleArrowAxial", (0, 0, 0.25), {}),
         ("Cylinder", (0, 0, 0.5), {}),
-        ("Line", (0.45, 0, 0.025), {"shapePart": True, "shapePartShape": 10}),
+        ("Line", (0.45, 0, 0.025), {"part": True, "partShape": 10}),
     ),
 )
 @pytest.mark.parametrize("draw_on_top", (False, True))
@@ -649,9 +643,9 @@ def test_cone_keeps_side_lines_and_cylinder_hides_them_with_fill(
     with _drawing_view(
         maya_cmds,
         preset,
-        shapeFill=True,
-        shapeFillTransparency=0.85,
-        shapeDrawOnTop=draw_on_top,
+        fill=True,
+        fillTransparency=0.85,
+        drawOnTop=draw_on_top,
         **options,
     ) as (_, _, _, _, panel):
         shaded = _capture_view(panel, tmp_path / "shaded.png")
@@ -701,18 +695,18 @@ def test_swapped_shape_matches_complete_axis_exchange(
     with _drawing_view(
         maya_cmds,
         base,
-        shapeFill=filled,
-        shapePart=True,
-        shapePartShape=1,
-        shapePartType=1,
-        shapePartOffset=0.08,
-        shapeFin=True,
-        shapeFinType=1,
-        shapeFinHeight=0.4,
-        shape1stAxis=3,
-        shape2ndAxis=1,
-        shapeGuideLine=True,
-        shapeGuideLineTemplate=guide_template,
+        fill=filled,
+        part=True,
+        partShape=1,
+        partType=1,
+        partOffset=0.08,
+        fin=True,
+        finType=1,
+        finHeight=0.4,
+        axis1=3,
+        axis2=1,
+        guideLine=True,
+        guideLineTemplate=guide_template,
     ) as (_, shape, camera, _, panel):
         maya_cmds.setAttr(f"{shape}.shapeScale", -0.9, 0.7, 1.1)
         maya_cmds.setAttr(f"{shape}.shapeRotate", 13, -19, 23)
@@ -722,8 +716,8 @@ def test_swapped_shape_matches_complete_axis_exchange(
             0
         ].split(":")
         set_preset(maya_cmds, shape, base + "Swapped")
-        maya_cmds.setAttr(f"{shape}.shape1stAxis", 1)
-        maya_cmds.setAttr(f"{shape}.shape2ndAxis", 3)
+        maya_cmds.setAttr(f"{shape}.axis1", 1)
+        maya_cmds.setAttr(f"{shape}.axis2", 3)
         actual = _capture_view(panel, tmp_path / "swapped_shape.png")
         assert (
             actual == reference
@@ -743,10 +737,10 @@ def test_arrow3d_raises_only_on_positive_side_and_draws_shoulder_edge(
     with _drawing_view(
         maya_cmds,
         "Line",
-        shapeFill=filled,
-        shapePart=True,
-        shapePartShape=1,
-        shapePartType=int(all_ends),
+        fill=filled,
+        part=True,
+        partShape=1,
+        partType=int(all_ends),
     ) as (_, _, camera, _, panel):
         maya_cmds.setAttr(f"{camera}.translate", 0, 0, -4)
         target = maya_cmds.createNode("transform")
@@ -787,28 +781,28 @@ def test_arrow3d_raises_only_on_positive_side_and_draws_shoulder_edge(
             "Line",
             True,
             {
-                "shapePart": True,
-                "shapePartShape": 6,
-                "shapePartType": 1,
-                "shapeFin": True,
+                "part": True,
+                "partShape": 6,
+                "partType": 1,
+                "fin": True,
             },
             id="LineCubeAtEnds",
         ),
         pytest.param(
             "SquareTemplate",
             True,
-            {"shapePart": True, "shapePartShape": 1, "shapePartType": 1},
+            {"part": True, "partShape": 1, "partType": 1},
             id="SquareTemplateArrow3DAtEnds",
         ),
         pytest.param(
             "WideArcRadial",
             True,
             {
-                "shapeArcAngle": 240,
-                "shapePart": True,
-                "shapePartShape": 0,
-                "shapePartType": 1,
-                "shapePartOffset": 0.2,
+                "arcAngle": 240,
+                "part": True,
+                "partShape": 0,
+                "partType": 1,
+                "partOffset": 0.2,
             },
             id="WideArcRadialArrow2DAtEnds",
         ),
@@ -816,10 +810,10 @@ def test_arrow3d_raises_only_on_positive_side_and_draws_shoulder_edge(
             "ColorCrossLine3Axis",
             True,
             {
-                "shapePart": True,
-                "shapePartShape": 9,
-                "shapePartType": 1,
-                "shapeFin": True,
+                "part": True,
+                "partShape": 9,
+                "partType": 1,
+                "fin": True,
             },
             id="ColorCrossLine3AxisPyramidAtEnds",
         ),
@@ -856,7 +850,7 @@ def test_highlighting_off_matches_dormant_display(
         0
     ].split(":")
     set_preset(maya_cmds, shape, preset)
-    maya_cmds.setAttr(f"{shape}.shapeFill", fill)
+    maya_cmds.setAttr(f"{shape}.fill", fill)
     for attribute, value in part_settings.items():
         maya_cmds.setAttr(f"{shape}.{attribute}", value)
     if override_source == "layer":
@@ -942,20 +936,20 @@ def test_circle_fin_has_no_visible_geometry(
     with _drawing_view(
         maya_cmds,
         preset,
-        shapeFill=filled,
-        shapeArcAngle=240,
-        shapePart=True,
-        shapePartShape=1,
-        shapePartType=1,
-        shapePartSize=2,
+        fill=filled,
+        arcAngle=240,
+        part=True,
+        partShape=1,
+        partType=1,
+        partSize=2,
     ) as (_, shape, camera, _, panel):
         _aim_at_origin(maya_cmds, camera, (3, 2, 4))
         baseline = _capture_view(panel, tmp_path / "without_fin.png")
-        maya_cmds.setAttr(f"{shape}.shapeFin", True)
-        maya_cmds.setAttr(f"{shape}.shapeFinWidthScale", 6)
+        maya_cmds.setAttr(f"{shape}.fin", True)
+        maya_cmds.setAttr(f"{shape}.finWidthScale", 6)
         for kind, height in ((0, 4), (1, -4)):
-            maya_cmds.setAttr(f"{shape}.shapeFinType", kind)
-            maya_cmds.setAttr(f"{shape}.shapeFinHeight", height)
+            maya_cmds.setAttr(f"{shape}.finType", kind)
+            maya_cmds.setAttr(f"{shape}.finHeight", height)
             assert (
                 _capture_view(panel, tmp_path / f"fin_{kind}.png") == baseline
             )
@@ -972,12 +966,12 @@ def test_cross_circle_part_sites_and_planes(
     with _drawing_view(
         maya_cmds,
         preset,
-        shapeFill=filled,
-        shapeArcAngle=180,
-        shapePart=True,
-        shapePartShape=0,
-        shapePartType=placement,
-        shapePartSize=10 if placement == 2 else 2,
+        fill=filled,
+        arcAngle=180,
+        part=True,
+        partShape=0,
+        partType=placement,
+        partSize=10 if placement == 2 else 2,
     ) as (_, _, camera, camera_shape, panel):
         _aim_at_origin(maya_cmds, camera, (3, 2, 4))
         maya_cmds.setAttr(
@@ -1027,11 +1021,11 @@ def test_radial_circle_long_arrow_follows_the_arc_and_keeps_its_tip(
     with _drawing_view(
         maya_cmds,
         preset,
-        shapeArcAngle=180,
-        shapePart=True,
-        shapePartShape=0,
-        shapePartLengthScale=6.7,
-        shapeFill=filled,
+        arcAngle=180,
+        part=True,
+        partShape=0,
+        partLengthScale=6.7,
+        fill=filled,
     ) as (_, shape, camera, camera_shape, panel):
         _aim_at_origin(maya_cmds, camera, (4, 0, 0))
         maya_cmds.setAttr(f"{camera}.translate", 4, 0.2, 0.05)
@@ -1040,7 +1034,7 @@ def test_radial_circle_long_arrow_follows_the_arc_and_keeps_its_tip(
         wing_y = 0.55 * math.sin(2 * depth)
         wing_z = 0.55 * math.cos(2 * depth)
         for placement in (0, 1):
-            maya_cmds.setAttr(f"{shape}.shapePartType", placement)
+            maya_cmds.setAttr(f"{shape}.partType", placement)
             pixels = _capture_view(
                 panel, tmp_path / f"long_arrow_{placement}.png"
             )
@@ -1081,13 +1075,13 @@ def test_radial_circle_wrapped_arrow_removes_internal_band_rims(
     with _drawing_view(
         maya_cmds,
         preset,
-        shapeArcAngle=180,
-        shapeWideWidth=0.05,
-        shapePart=True,
-        shapePartShape=0,
-        shapePartLengthScale=6.7,
-        shapeFill=filled,
-        shapeFillTransparency=0.8,
+        arcAngle=180,
+        wideWidth=0.05,
+        part=True,
+        partShape=0,
+        partLengthScale=6.7,
+        fill=filled,
+        fillTransparency=0.8,
     ) as (_, _, camera, camera_shape, panel):
         depth = 0.67 * math.cos(math.pi / 6)
         rear_angle = 2 * depth
@@ -1143,18 +1137,18 @@ def test_thin_radial_arc_fills_parts_without_sector(
     with _drawing_view(
         maya_cmds,
         preset,
-        shapeArcAngle=180,
-        shapePart=True,
-        shapePartShape=0,
-        shapePartType=1,
-        shapePartLengthScale=6.7,
-        shapeFill=True,
-        shapeLineTransparency=1,
-        shapeFillTransparency=0.5,
+        arcAngle=180,
+        part=True,
+        partShape=0,
+        partType=1,
+        partLengthScale=6.7,
+        fill=True,
+        lineTransparency=1,
+        fillTransparency=0.5,
     ) as (_, shape, camera, _, panel):
         _aim_at_origin(maya_cmds, camera, (4, 0, 0))
         actual = _capture_view(panel, tmp_path / "filled_parts.png")
-        maya_cmds.setAttr(f"{shape}.shapePart", False)
+        maya_cmds.setAttr(f"{shape}.part", False)
         reference = _capture_view(panel, tmp_path / "unfilled_body.png")
         for angle in (0.12, math.pi / 2):
             point = (0, 0.2 * math.sin(angle), 0.2 * math.cos(angle))
@@ -1177,12 +1171,12 @@ def test_radial_circle_wide_marker_does_not_fold_through_center(
     with _drawing_view(
         maya_cmds,
         "WideArcRadial",
-        shapeArcAngle=180,
-        shapePart=True,
-        shapePartShape=3,
-        shapePartLengthScale=6.7,
-        shapePartWidthScale=40,
-        shapeFill=filled,
+        arcAngle=180,
+        part=True,
+        partShape=3,
+        partLengthScale=6.7,
+        partWidthScale=40,
+        fill=filled,
     ) as (_, _, camera, camera_shape, panel):
         _aim_at_origin(maya_cmds, camera, (4, 0, 0))
         maya_cmds.setAttr(f"{camera_shape}.orthographicWidth", 6)
@@ -1200,11 +1194,11 @@ def test_radial_circle_arrow3d_crest_follows_curve_and_plane_normal(
     with _drawing_view(
         maya_cmds,
         "WideArcRadial",
-        shapeArcAngle=180,
-        shapePart=True,
-        shapePartShape=1,
-        shapePartLengthScale=6.7,
-        shapeFill=filled,
+        arcAngle=180,
+        part=True,
+        partShape=1,
+        partLengthScale=6.7,
+        fill=filled,
     ) as (_, _, camera, camera_shape, panel):
         maya_cmds.setAttr(f"{camera}.translate", 0, 0.4, 4)
         maya_cmds.setAttr(f"{camera_shape}.orthographicWidth", 0.35)
@@ -1226,15 +1220,15 @@ def test_radial_circle_multiple_turns_have_one_transparent_fill(
     with _drawing_view(
         maya_cmds,
         "WideArcRadial",
-        shapeArcAngle=180,
-        shapePart=True,
-        shapePartShape=3,
-        shapePartType=1,
-        shapePartLengthScale=50,
-        shapePartWidthScale=40,
-        shapeFill=True,
-        shapeLineTransparency=1,
-        shapeFillTransparency=0.5,
+        arcAngle=180,
+        part=True,
+        partShape=3,
+        partType=1,
+        partLengthScale=50,
+        partWidthScale=40,
+        fill=True,
+        lineTransparency=1,
+        fillTransparency=0.5,
     ) as (_, shape, camera, camera_shape, panel):
         _aim_at_origin(maya_cmds, camera, (4, 0, 0))
         maya_cmds.setAttr(f"{camera_shape}.orthographicWidth", 6)
@@ -1243,9 +1237,9 @@ def test_radial_circle_multiple_turns_have_one_transparent_fill(
             0
         ].split(":")
         set_preset(maya_cmds, shape, "Circle")
-        maya_cmds.setAttr(f"{shape}.shapePart", False)
-        maya_cmds.setAttr(f"{shape}.shapeArcAngle", 360)
-        maya_cmds.setAttr(f"{shape}.shapeRootSize", 5)
+        maya_cmds.setAttr(f"{shape}.part", False)
+        maya_cmds.setAttr(f"{shape}.arcAngle", 360)
+        maya_cmds.setAttr(f"{shape}.rootSize", 5)
         reference = _capture_view(panel, tmp_path / "single_disk.png")
         for point in ((0, 0.2, 0.2), (0, -1, 1), (0, 1.5, 0)):
             expected = _brightness_near_world(panel, reference, point)
@@ -1266,10 +1260,10 @@ def test_cross_circle_axial_join_removes_internal_rims_and_keeps_outer_arcs(
     with _drawing_view(
         maya_cmds,
         "WideCrossArcAxial",
-        shapeWideWidth=0.3,
-        shapeArcAngle=angle,
-        shapeFill=filled,
-        shapeFillTransparency=0.8,
+        wideWidth=0.3,
+        arcAngle=angle,
+        fill=filled,
+        fillTransparency=0.8,
     ) as (_, _, camera, camera_shape, panel):
         sign = 1 if angle == 180 else -1
         maya_cmds.setAttr(f"{camera}.translate", 0, sign * 4, 0)
@@ -1311,11 +1305,11 @@ def test_cross_circle_axial_join_has_one_transparent_top_face(
     with _drawing_view(
         maya_cmds,
         "WideCrossArcAxial",
-        shapeWideWidth=0.3,
-        shapeArcAngle=180,
-        shapeFill=True,
-        shapeLineTransparency=1,
-        shapeFillTransparency=0.5,
+        wideWidth=0.3,
+        arcAngle=180,
+        fill=True,
+        lineTransparency=1,
+        fillTransparency=0.5,
     ) as (_, shape, camera, _, panel):
         maya_cmds.setAttr(f"{camera}.translate", 0, 4, 0)
         maya_cmds.setAttr(f"{camera}.rotateX", -90)
@@ -1324,8 +1318,8 @@ def test_cross_circle_axial_join_has_one_transparent_top_face(
             0
         ].split(":")
         set_preset(maya_cmds, shape, "Square")
-        maya_cmds.setAttr(f"{shape}.shape1stAxis", 0)
-        maya_cmds.setAttr(f"{shape}.shape2ndAxis", 2)
+        maya_cmds.setAttr(f"{shape}.axis1", 0)
+        maya_cmds.setAttr(f"{shape}.axis2", 2)
         maya_cmds.setAttr(f"{shape}.shapeRotateZ", 0)
         reference = _capture_view(
             panel, tmp_path / "single_transparent_face.png"
@@ -1351,18 +1345,18 @@ def test_cross_circle_axial_apex_follows_the_joined_top_face(
     with _drawing_view(
         maya_cmds,
         "WideCrossArcAxial",
-        shapeWideWidth=0.6,
-        shapeArcAngle=180,
-        shapePart=True,
-        shapePartType=2,
-        shapePartShape=3,
-        shapePartSize=2,
-        shapeFill=filled,
-        shapeFillTransparency=0.8,
+        wideWidth=0.6,
+        arcAngle=180,
+        part=True,
+        partType=2,
+        partShape=3,
+        partSize=2,
+        fill=filled,
+        fillTransparency=0.8,
     ) as (_, shape, _, _, panel):
         height = math.sqrt(0.25 - 0.3**2)
         for offset in (0, 0.1):
-            maya_cmds.setAttr(f"{shape}.shapePartOffset", offset)
+            maya_cmds.setAttr(f"{shape}.partOffset", offset)
             pixels = _capture_view(
                 panel, tmp_path / f"joined_apex_{offset}.png"
             )
@@ -1388,14 +1382,14 @@ def test_cross_circle_axial_join_preserves_wrapped_arrow3d_crest(
     with _drawing_view(
         maya_cmds,
         "WideCrossArcAxial",
-        shapeWideWidth=0.3,
-        shapeArcAngle=90,
-        shapePart=True,
-        shapePartType=0,
-        shapePartShape=1,
-        shapePartSize=6,
-        shapeFill=filled,
-        shapeFillTransparency=0.8,
+        wideWidth=0.3,
+        arcAngle=90,
+        part=True,
+        partType=0,
+        partShape=1,
+        partSize=6,
+        fill=filled,
+        fillTransparency=0.8,
     ) as (_, _, camera, camera_shape, panel):
         maya_cmds.setAttr(f"{camera}.translate", 4, 0.6, 0.05)
         maya_cmds.setAttr(f"{camera_shape}.orthographicWidth", 0.6)
@@ -1434,11 +1428,11 @@ def test_axial_circle_thin_fill_is_visible_from_outside_and_inside(
     with _drawing_view(
         maya_cmds,
         "WideArcAxial",
-        shapeArcAngle=360,
-        shapeWideWidth=0.4,
-        shapeFill=True,
-        shapeLineTransparency=1,
-        shapeFillTransparency=0.5,
+        arcAngle=360,
+        wideWidth=0.4,
+        fill=True,
+        lineTransparency=1,
+        fillTransparency=0.5,
     ) as (_, _, camera, camera_shape, panel):
         maya_cmds.setAttr(f"{camera_shape}.orthographic", False)
         for name, position, point in (
@@ -1460,7 +1454,7 @@ def test_axial_circle_draws_two_rims_without_a_full_circle_seam(
         pytest.skip("実際のViewport 2.0があるMaya GUIで実行する")
 
     with _drawing_view(
-        maya_cmds, "WideArcAxial", shapeWideWidth=0.3, shapeArcAngle=360
+        maya_cmds, "WideArcAxial", wideWidth=0.3, arcAngle=360
     ) as (
         _,
         _,
@@ -1491,11 +1485,11 @@ def test_axial_circle_arrow3d_raises_radially_outward_at_both_ends(
     with _drawing_view(
         maya_cmds,
         "WideArcAxial",
-        shapeArcAngle=180,
-        shapeFill=True,
-        shapePart=True,
-        shapePartShape=1,
-        shapePartType=1,
+        arcAngle=180,
+        fill=True,
+        part=True,
+        partShape=1,
+        partType=1,
     ) as (_, _, camera, _, panel):
         maya_cmds.setAttr(f"{camera}.translate", 4, 0, 0)
         target = maya_cmds.createNode("transform")
@@ -1536,18 +1530,18 @@ def test_axial_circle_wrapped_part_ignores_distance_offset(
     with _drawing_view(
         maya_cmds,
         "WideArcAxial",
-        shapeArcAngle=180,
-        shapeWideWidth=0.1,
-        shapePart=True,
-        shapePartShape=part,
-        shapePartSize=2,
+        arcAngle=180,
+        wideWidth=0.1,
+        part=True,
+        partShape=part,
+        partSize=2,
     ) as (_, shape, _, _, panel):
         expected = _capture_view(panel, tmp_path / "offset_zero.png")
         for offset in (-0.3, 0.3):
-            maya_cmds.setAttr(f"{shape}.shapePartOffset", offset)
+            maya_cmds.setAttr(f"{shape}.partOffset", offset)
             actual = _capture_view(panel, tmp_path / f"offset_{offset}.png")
             assert actual == expected, "曲面Partへ距離Offsetが作用している"
-            assert maya_cmds.getAttr(f"{shape}.shapePartOffset") == offset
+            assert maya_cmds.getAttr(f"{shape}.partOffset") == offset
 
 
 def _frame_axial_join(
@@ -1578,12 +1572,12 @@ def test_axial_circle_wrapped_part_follows_the_circle(
     with _drawing_view(
         maya_cmds,
         "WideArcAxial",
-        shapeArcAngle=180,
-        shapePart=True,
-        shapePartShape=part,
-        shapePartType=1,
-        shapePartSize=6,
-        shapeFill=filled,
+        arcAngle=180,
+        part=True,
+        partShape=part,
+        partType=1,
+        partSize=6,
+        fill=filled,
     ) as (_, _, camera, camera_shape, panel):
         maya_cmds.setAttr(f"{camera}.translate", 4, 0.12, 0.46)
         maya_cmds.setAttr(f"{camera_shape}.orthographicWidth", 0.45)
@@ -1615,11 +1609,11 @@ def test_axial_circle_planar_part_removes_internal_rims(
     with _drawing_view(
         maya_cmds,
         "WideArcAxial",
-        shapeArcAngle=180,
-        shapePart=True,
-        shapePartShape=part,
-        shapePartType=1,
-        shapePartOffset=offset,
+        arcAngle=180,
+        part=True,
+        partShape=part,
+        partType=1,
+        partOffset=offset,
     ) as (_, _, camera, camera_shape, panel):
         _frame_axial_join(maya_cmds, camera, camera_shape)
         pixels = _capture_view(panel, tmp_path / "planar_rims.png")
@@ -1638,17 +1632,17 @@ def test_axial_circle_planar_part_has_no_duplicate_transparent_fill(
     with _drawing_view(
         maya_cmds,
         "WideArcAxial",
-        shapeArcAngle=180,
-        shapePart=True,
-        shapePartShape=part,
-        shapePartOffset=offset,
-        shapeFill=True,
-        shapeLineTransparency=1,
-        shapeFillTransparency=0.5,
+        arcAngle=180,
+        part=True,
+        partShape=part,
+        partOffset=offset,
+        fill=True,
+        lineTransparency=1,
+        fillTransparency=0.5,
     ) as (_, shape, camera, camera_shape, panel):
         _frame_axial_join(maya_cmds, camera, camera_shape, oblique=True)
         combined = _capture_view(panel, tmp_path / "combined_fill.png")
-        maya_cmds.setAttr(f"{shape}.shapeWideWidth", 0)
+        maya_cmds.setAttr(f"{shape}.wideWidth", 0)
         single = _capture_view(panel, tmp_path / "single_fill.png")
         point = (0.01, 0.015, 0.5)
         actual = _brightness_near_world(panel, combined, point)
@@ -1668,13 +1662,13 @@ def test_axial_circle_large_part_removes_the_tangent_step(
     with _drawing_view(
         maya_cmds,
         "WideArcAxial",
-        shapeArcAngle=180,
-        shapeWideWidth=0.1,
-        shapePart=True,
-        shapePartShape=part,
-        shapePartType=1,
-        shapePartSize=6,
-        shapeFill=filled,
+        arcAngle=180,
+        wideWidth=0.1,
+        part=True,
+        partShape=part,
+        partType=1,
+        partSize=6,
+        fill=filled,
     ) as (_, _, camera, camera_shape, panel):
         maya_cmds.setAttr(f"{camera}.translate", 4, 0.2, 0.3)
         maya_cmds.setAttr(f"{camera_shape}.orthographicWidth", 1.2)
@@ -1704,12 +1698,12 @@ def test_axial_circle_large_solid_part_removes_rims_inside_the_volume(
     with _drawing_view(
         maya_cmds,
         "WideArcAxial",
-        shapeArcAngle=180,
-        shapeWideWidth=0.1,
-        shapePart=True,
-        shapePartShape=part,
-        shapePartType=1,
-        shapePartSize=6,
+        arcAngle=180,
+        wideWidth=0.1,
+        part=True,
+        partShape=part,
+        partType=1,
+        partSize=6,
     ) as (_, _, _, _, panel):
         pixels = _capture_view(panel, tmp_path / "large_solid_rims.png")
         for x in (-0.05, 0.05):
@@ -1739,13 +1733,13 @@ def test_axial_circle_pointed_solid_replaces_the_arc_near_its_tip(
     with _drawing_view(
         maya_cmds,
         "WideArcAxial",
-        shapeArcAngle=360,
-        shapeWideWidth=0.1,
-        shapePart=True,
-        shapePartShape=part,
-        shapePartType=1,
-        shapePartSize=6,
-        shapeFill=filled,
+        arcAngle=360,
+        wideWidth=0.1,
+        part=True,
+        partShape=part,
+        partType=1,
+        partSize=6,
+        fill=filled,
     ) as (_, _, camera, camera_shape, panel):
         maya_cmds.setAttr(f"{camera}.translate", 4, 0, 0)
         maya_cmds.setAttr(f"{camera_shape}.orthographicWidth", 1.6)
@@ -1778,13 +1772,13 @@ def test_axial_circle_planar_apex_keeps_the_original_circle(
     with _drawing_view(
         maya_cmds,
         "WideArcAxial",
-        shapeArcAngle=360,
-        shapeWideWidth=width,
-        shapePart=True,
-        shapePartShape=part,
-        shapePartType=2,
-        shapePartSize=6,
-        shapeFill=filled,
+        arcAngle=360,
+        wideWidth=width,
+        part=True,
+        partShape=part,
+        partType=2,
+        partSize=6,
+        fill=filled,
     ) as (_, _, camera, _, panel):
         maya_cmds.setAttr(f"{camera}.translate", 4, 0, 0)
         target = maya_cmds.createNode("transform")
@@ -1813,20 +1807,20 @@ def test_axial_circle_long_wrapped_part_has_no_duplicate_periodic_fill(
     with _drawing_view(
         maya_cmds,
         "WideArcAxial",
-        shapeArcAngle=360,
-        shapePart=True,
-        shapePartShape=3,
-        shapePartType=int(all_ends),
-        shapePartSize=8,
-        shapePartLengthScale=5,
-        shapeFill=True,
-        shapeLineTransparency=1,
-        shapeFillTransparency=0.5,
+        arcAngle=360,
+        part=True,
+        partShape=3,
+        partType=int(all_ends),
+        partSize=8,
+        partLengthScale=5,
+        fill=True,
+        lineTransparency=1,
+        fillTransparency=0.5,
     ) as (_, shape, _, _, panel):
         wrapped = _capture_view(panel, tmp_path / "periodic_wrapped_fill.png")
         # 一周より長いSquareは、同じ幅の円筒側面一枚と一致する。
-        maya_cmds.setAttr(f"{shape}.shapePart", False)
-        maya_cmds.setAttr(f"{shape}.shapeWideWidth", 0.8)
+        maya_cmds.setAttr(f"{shape}.part", False)
+        maya_cmds.setAttr(f"{shape}.wideWidth", 0.8)
         reference = _capture_view(
             panel, tmp_path / "periodic_reference_fill.png"
         )
@@ -1850,14 +1844,14 @@ def test_planar_circle_ignores_arc_angle_with_parts_and_fin(
     with _drawing_view(
         maya_cmds,
         preset,
-        shapeFill=filled,
-        shapeWideWidth=0.2,
-        shapePart=True,
-        shapePartShape=1,
-        shapePartType=1,
-        shapePartOffset=0.12,
-        shapeFin=True,
-        shapeFinHeight=0.3,
+        fill=filled,
+        wideWidth=0.2,
+        part=True,
+        partShape=1,
+        partType=1,
+        partOffset=0.12,
+        fin=True,
+        finHeight=0.3,
     ) as (_, shape, camera, _, panel):
         _aim_at_origin(maya_cmds, camera, (3, 2, 4))
         reference = _capture_view(panel, tmp_path / "closed_circle.png")
@@ -1866,7 +1860,7 @@ def test_planar_circle_ignores_arc_angle_with_parts_and_fin(
             for i in range(0, len(reference), 4)
         )
         for angle in (0, 110, 270):
-            maya_cmds.setAttr(f"{shape}.shapeArcAngle", angle)
+            maya_cmds.setAttr(f"{shape}.arcAngle", angle)
             assert (
                 _capture_view(panel, tmp_path / f"angle_{angle}.png")
                 == reference
@@ -1883,10 +1877,10 @@ def test_wide_planar_circle_preserves_hole_and_zero_width_outline(
     with _drawing_view(
         maya_cmds,
         preset,
-        shapeWideWidth=0.2,
-        shapeFill=True,
-        shapeLineTransparency=1,
-        shapeFillTransparency=0.5,
+        wideWidth=0.2,
+        fill=True,
+        lineTransparency=1,
+        fillTransparency=0.5,
     ) as (_, shape, camera, _, panel):
         maya_cmds.setAttr(
             f"{camera}.translate", *((4, 0, 0) if swapped else (0, 4, 0))
@@ -1897,13 +1891,13 @@ def test_wide_planar_circle_preserves_hole_and_zero_width_outline(
         ring = _capture_view(panel, tmp_path / "ring.png")
         assert _brightness_near_world(panel, ring, (0, 0, 0)) < 120
         assert _brightness_near_world(panel, ring, (0, 0, 0.5)) > 120
-        maya_cmds.setAttr(f"{shape}.shapeWideWidth", 0)
+        maya_cmds.setAttr(f"{shape}.wideWidth", 0)
         zero_fill = _capture_view(panel, tmp_path / "zero_fill.png")
         assert all(
             zero_fill[i : i + 4] == zero_fill[:4]
             for i in range(0, len(zero_fill), 4)
         ), "幅0のWideCircleに塗り面が残っている"
-        maya_cmds.setAttr(f"{shape}.shapeLineTransparency", 0)
+        maya_cmds.setAttr(f"{shape}.lineTransparency", 0)
         outline = _capture_view(panel, tmp_path / "zero_outline.png")
         assert _brightness_near_world(panel, outline, (0, 0, 0.5)) > 600
         assert _brightness_near_world(panel, outline, (0, 0, 0)) < 120
@@ -1915,17 +1909,21 @@ def test_planar_circle_fin_adds_a_visible_normal_plane(
 ):
     if maya_cmds.about(batch=True):
         pytest.skip("実際のViewport 2.0があるMaya GUIで実行する")
-    with _drawing_view(
-        maya_cmds, preset, shapeWideWidth=0.2, shapeFinHeight=0.3
-    ) as (_, shape, camera, _, panel):
+    with _drawing_view(maya_cmds, preset, wideWidth=0.2, finHeight=0.3) as (
+        _,
+        shape,
+        camera,
+        _,
+        panel,
+    ):
         _aim_at_origin(maya_cmds, camera, (3, 2, 4))
         baseline = _capture_view(panel, tmp_path / "without_fin.png")
-        maya_cmds.setAttr(f"{shape}.shapeFin", True)
+        maya_cmds.setAttr(f"{shape}.fin", True)
         with_fin = _capture_view(panel, tmp_path / "with_fin.png")
         assert with_fin != baseline, "閉じたCircleのFinが表示されていない"
         tip = (0.3, 0, 0) if preset.endswith("Swapped") else (0, 0.3, 0)
         assert _brightness_near_world(panel, with_fin, tip) > 600
-        maya_cmds.setAttr(f"{shape}.shapeFinHeight", 0)
+        maya_cmds.setAttr(f"{shape}.finHeight", 0)
         assert _capture_view(panel, tmp_path / "zero_fin.png") == baseline
 
 
@@ -1959,10 +1957,10 @@ def test_color_wide_cross_three_axis_fill_matches_each_arm(
     with _drawing_view(
         maya_cmds,
         "ColorWideCrossLine3Axis",
-        shapeWideWidth=0.2,
-        shapeFill=True,
-        shapeLineTransparency=1,
-        shapeFillTransparency=0,
+        wideWidth=0.2,
+        fill=True,
+        lineTransparency=1,
+        fillTransparency=0,
     ) as (_, _, _, _, panel):
         pixels = _capture_view(panel, tmp_path / "axis_fill.png")
         for axis, point in enumerate(
@@ -1997,11 +1995,11 @@ def test_color_body_image_keeps_its_axes_without_attachments(
     with _drawing_view(
         maya_cmds,
         preset,
-        shapeFill=filled,
-        shapeGuideLine=guide,
-        shapePart=False,
-        shapeFin=False,
-        shapeAxisSwap=False,
+        fill=filled,
+        guideLine=guide,
+        part=False,
+        fin=False,
+        axisSwap=False,
     ) as (
         _,
         shape,
@@ -2011,12 +2009,12 @@ def test_color_body_image_keeps_its_axes_without_attachments(
     ):
         _aim_at_origin(maya_cmds, camera, (3, 2, 4))
         reference = _capture_view(panel, tmp_path / "fixed_body.png")
-        maya_cmds.setAttr(f"{shape}.shape1stAxis", 5)
-        maya_cmds.setAttr(f"{shape}.shape2ndAxis", 0)
+        maya_cmds.setAttr(f"{shape}.axis1", 5)
+        maya_cmds.setAttr(f"{shape}.axis2", 0)
         maya_cmds.setAttr(f"{shape}.shapeRotate", 17, -29, 43)
-        maya_cmds.setAttr(f"{shape}.shapeAxisRotate", -31, 13, 23)
+        maya_cmds.setAttr(f"{shape}.axisRotate", -31, 13, 23)
         for swapped in (False, True):
-            maya_cmds.setAttr(f"{shape}.shapeAxisSwap", swapped)
+            maya_cmds.setAttr(f"{shape}.axisSwap", swapped)
             assert (
                 _capture_view(
                     panel, tmp_path / f"reoriented_axes_body_{swapped}.png"
@@ -2051,32 +2049,32 @@ def test_color_attachments_match_plain_geometry_outside_the_fixed_body(
     with _drawing_view(
         maya_cmds,
         preset,
-        shapeFill=filled,
-        shapeFillTransparency=0.3,
-        shapePart=part,
-        shapePartShape=1,
-        shapePartType=1,
-        shapePartSize=2.5,
-        shapePartOffset=0.15,
-        shapeFin=True,
-        shapeFinType=1,
-        shapeFinHeight=0.9,
-        shape1stAxis=first,
-        shape2ndAxis=second,
+        fill=filled,
+        fillTransparency=0.3,
+        part=part,
+        partShape=1,
+        partType=1,
+        partSize=2.5,
+        partOffset=0.15,
+        fin=True,
+        finType=1,
+        finHeight=0.9,
+        axis1=first,
+        axis2=second,
     ) as (_, shape, camera, camera_shape, panel):
         _aim_at_origin(maya_cmds, camera, (3, 2, 4))
         maya_cmds.setAttr(f"{camera_shape}.orthographicWidth", 2.8)
         actual = _capture_view(panel, tmp_path / "color_attachments.png")
-        maya_cmds.setAttr(f"{shape}.shapePart", False)
-        maya_cmds.setAttr(f"{shape}.shapeFin", False)
+        maya_cmds.setAttr(f"{shape}.part", False)
+        maya_cmds.setAttr(f"{shape}.fin", False)
         color_body = _capture_view(panel, tmp_path / "color_body.png")
         names = maya_cmds.attributeQuery("shape", node=shape, listEnum=True)[
             0
         ].split(":")
         set_preset(maya_cmds, shape, plain)
         plain_body = _capture_view(panel, tmp_path / "plain_body.png")
-        maya_cmds.setAttr(f"{shape}.shapePart", part)
-        maya_cmds.setAttr(f"{shape}.shapeFin", True)
+        maya_cmds.setAttr(f"{shape}.part", part)
+        maya_cmds.setAttr(f"{shape}.fin", True)
         expected = _capture_view(panel, tmp_path / "plain_attachments.png")
         view = omui.M3dView.getM3dViewFromModelPanel(panel)
         width, height = view.portWidth(), view.portHeight()
@@ -2135,15 +2133,15 @@ def test_displaced_part_preserves_wide_cube_body_surface_bands(
     with _drawing_view(
         maya_cmds,
         preset,
-        shapeWide=True,
-        shapeWideWidth=0.12,
-        shapeFill=True,
-        shapeFillTransparency=0,
-        shapeLineTransparency=1,
-        shapePart=False,
-        shapePartShape=6,
-        shapePartType=0,
-        shapePartOffset=4,
+        wide=True,
+        wideWidth=0.12,
+        fill=True,
+        fillTransparency=0,
+        lineTransparency=1,
+        part=False,
+        partShape=6,
+        partType=0,
+        partOffset=4,
     ) as (_, shape, _, _, panel):
         points = (
             (0.47, 0, 0.5),
@@ -2178,7 +2176,7 @@ def test_displaced_part_preserves_wide_cube_body_surface_bands(
                 color,
             )
         for enabled in (True, False):
-            maya_cmds.setAttr(f"{shape}.shapePart", enabled)
+            maya_cmds.setAttr(f"{shape}.part", enabled)
             actual = _capture_view(
                 panel, tmp_path / f"wide_cube_part_{enabled}.png"
             )
@@ -2212,28 +2210,28 @@ def test_non_arc_at_ends_size_scales_match_independent_at_end_images(
     with _drawing_view(
         maya_cmds,
         "Line",
-        shapeFill=filled,
-        shapePart=primary_scale != 0,
-        shapePartShape=part,
-        shapePartSize=3.0 * primary_scale,
-        shapePartLengthScale=1.4,
-        shapePartWidthScale=1.5,
-        shapePartOffset=0.2,
+        fill=filled,
+        part=primary_scale != 0,
+        partShape=part,
+        partSize=3.0 * primary_scale,
+        partLengthScale=1.4,
+        partWidthScale=1.5,
+        partOffset=0.2,
     ) as (_, shape, camera, camera_shape, panel):
         maya_cmds.setAttr(f"{camera}.translate", 0, 4, 0)
         maya_cmds.setAttr(f"{camera}.rotate", -90, 0, 0)
         maya_cmds.setAttr(f"{camera_shape}.orthographicWidth", 2.6)
         primary = _capture_view(panel, tmp_path / "primary_at_end.png")
-        maya_cmds.setAttr(f"{shape}.shapePart", True)
-        maya_cmds.setAttr(f"{shape}.shapePartSize", 3.0)
-        maya_cmds.setAttr(f"{shape}.shapePartPrimarySize", primary_scale)
-        maya_cmds.setAttr(f"{shape}.shapePartOtherSize", other_scale)
-        maya_cmds.setAttr(f"{shape}.shapePartType", 1)
+        maya_cmds.setAttr(f"{shape}.part", True)
+        maya_cmds.setAttr(f"{shape}.partSize", 3.0)
+        maya_cmds.setAttr(f"{shape}.partPrimarySize", primary_scale)
+        maya_cmds.setAttr(f"{shape}.partOtherSize", other_scale)
+        maya_cmds.setAttr(f"{shape}.partType", 1)
         both = _capture_view(panel, tmp_path / "scaled_at_ends.png")
-        maya_cmds.setAttr(f"{shape}.shapePartType", 0)
-        maya_cmds.setAttr(f"{shape}.shapePart", other_scale != 0)
-        maya_cmds.setAttr(f"{shape}.shapePartSize", 3.0 * other_scale)
-        maya_cmds.setAttr(f"{shape}.shape1stAxis", 1)
+        maya_cmds.setAttr(f"{shape}.partType", 0)
+        maya_cmds.setAttr(f"{shape}.part", other_scale != 0)
+        maya_cmds.setAttr(f"{shape}.partSize", 3.0 * other_scale)
+        maya_cmds.setAttr(f"{shape}.axis1", 1)
         other = _capture_view(panel, tmp_path / "other_at_opposite_end.png")
         view = omui.M3dView.getM3dViewFromModelPanel(panel)
         width, height = view.portWidth(), view.portHeight()
@@ -2274,24 +2272,24 @@ def test_zero_part_size_scales_restore_the_body_fin_and_guide_image(
     with _drawing_view(
         maya_cmds,
         preset,
-        shapeFill=filled,
-        shapePartShape=part,
-        shapePartType=1,
-        shapePartSize=2.3,
-        shapePartOffset=0.22,
-        shapeFin=True,
-        shapeFinType=1,
-        shapeFinHeight=0.7,
-        shapeGuideLine=True,
-        shape1stAxis=5,
-        shape2ndAxis=0,
+        fill=filled,
+        partShape=part,
+        partType=1,
+        partSize=2.3,
+        partOffset=0.22,
+        fin=True,
+        finType=1,
+        finHeight=0.7,
+        guideLine=True,
+        axis1=5,
+        axis2=0,
     ) as (_, shape, camera, camera_shape, panel):
         _aim_at_origin(maya_cmds, camera, (3, 2, 4))
         maya_cmds.setAttr(f"{camera_shape}.orthographicWidth", 2.5)
         reference = _capture_view(panel, tmp_path / "part_off.png")
-        maya_cmds.setAttr(f"{shape}.shapePart", True)
-        maya_cmds.setAttr(f"{shape}.shapePartPrimarySize", 0)
-        maya_cmds.setAttr(f"{shape}.shapePartOtherSize", 0)
+        maya_cmds.setAttr(f"{shape}.part", True)
+        maya_cmds.setAttr(f"{shape}.partPrimarySize", 0)
+        maya_cmds.setAttr(f"{shape}.partOtherSize", 0)
         assert (
             _capture_view(panel, tmp_path / "zero_part_scales.png")
             == reference
@@ -2324,18 +2322,18 @@ def test_arc_part_size_scale_attributes_leave_the_image_unchanged(
     with _drawing_view(
         maya_cmds,
         preset,
-        shapeFill=filled,
-        shapeArcAngle=240,
-        shapePart=True,
-        shapePartShape=1,
-        shapePartType=1,
-        shapePartSize=2.4,
+        fill=filled,
+        arcAngle=240,
+        part=True,
+        partShape=1,
+        partType=1,
+        partSize=2.4,
     ) as (_, shape, camera, _, panel):
         _aim_at_origin(maya_cmds, camera, (3, 2, 4))
         reference = _capture_view(panel, tmp_path / "default_scales.png")
         for primary, other in ((0, 0), (2, 0.1), (-1, -0.5)):
-            maya_cmds.setAttr(f"{shape}.shapePartPrimarySize", primary)
-            maya_cmds.setAttr(f"{shape}.shapePartOtherSize", other)
+            maya_cmds.setAttr(f"{shape}.partPrimarySize", primary)
+            maya_cmds.setAttr(f"{shape}.partOtherSize", other)
             assert (
                 _capture_view(
                     panel, tmp_path / f"scales_{primary}_{other}.png"
@@ -2353,10 +2351,10 @@ def test_wide_cross_three_axis_has_one_transparent_outer_shell(
     with _drawing_view(
         maya_cmds,
         "WideCrossLine3Axis",
-        shapeWideWidth=width,
-        shapeFill=True,
-        shapeLineTransparency=1,
-        shapeFillTransparency=0.5,
+        wideWidth=width,
+        fill=True,
+        lineTransparency=1,
+        fillTransparency=0.5,
     ) as (_, shape, _, _, panel):
         actual = _capture_view(panel, tmp_path / "cross_shell.png")
         names = maya_cmds.attributeQuery("shape", node=shape, listEnum=True)[
@@ -2383,11 +2381,11 @@ def test_wide_cross_three_axis_solid_part_joins_at_the_actual_surface(
     with _drawing_view(
         maya_cmds,
         "WideCrossLine3Axis",
-        shapeWideWidth=0.2,
-        shapePart=True,
-        shapePartShape=part,
-        shapePartSize=4,
-        shapePartOffset=offset,
+        wideWidth=0.2,
+        part=True,
+        partShape=part,
+        partSize=4,
+        partOffset=offset,
     ) as (_, shape, camera, camera_shape, panel):
         center = 0.5 + offset
         old_stop = center - 0.2
@@ -2397,9 +2395,9 @@ def test_wide_cross_three_axis_solid_part_joins_at_the_actual_surface(
         assert (
             _brightness_near_world(panel, wire, (old_stop, 0.08, 0.1)) < 120
         ), "立体Partの最内点に腕の端面の稜線が残っている"
-        maya_cmds.setAttr(f"{shape}.shapeFill", True)
-        maya_cmds.setAttr(f"{shape}.shapeLineTransparency", 1)
-        maya_cmds.setAttr(f"{shape}.shapeFillTransparency", 0)
+        maya_cmds.setAttr(f"{shape}.fill", True)
+        maya_cmds.setAttr(f"{shape}.lineTransparency", 1)
+        maya_cmds.setAttr(f"{shape}.fillTransparency", 0)
         filled = _capture_view(panel, tmp_path / "solid_filled_join.png")
         assert (
             _brightness_near_world(
@@ -2421,17 +2419,17 @@ def test_wide_cross_three_axis_fin_height_starts_at_the_center_axis(
     with _drawing_view(
         maya_cmds,
         preset,
-        shapeFin=True,
-        shapeFinType=fin_type,
-        shapeFinHeight=0.42,
-        shapeFinWidthScale=1.4,
+        fin=True,
+        finType=fin_type,
+        finHeight=0.42,
+        finWidthScale=1.4,
     ) as (_, shape, _, _, panel):
         along = -0.3
         height = 0.42
         if fin_type == 1:
             height *= (0.7 - along) / 1.4
         for width in (0.2, 0.4):
-            maya_cmds.setAttr(f"{shape}.shapeWideWidth", width)
+            maya_cmds.setAttr(f"{shape}.wideWidth", width)
             pixels = _capture_view(panel, tmp_path / f"fin_{width}.png")
             assert (
                 _brightness_near_world(panel, pixels, (along, height, 0)) > 600
@@ -2456,9 +2454,9 @@ def test_wide_cross_three_axis_hides_only_the_concave_center_edges(
     with _drawing_view(
         maya_cmds,
         preset,
-        shapeWideWidth=0.2,
-        shapeFill=filled,
-        shapeFillTransparency=1,
+        wideWidth=0.2,
+        fill=filled,
+        fillTransparency=1,
     ) as (_, _, camera, _, panel):
         _aim_at_origin(maya_cmds, camera, (3, 2, 4))
         pixels = _capture_view(panel, tmp_path / "center_edges.png")
@@ -2493,14 +2491,14 @@ def test_planar_circle_arrow_attaches_to_the_rim_and_replaces_the_arc(
     with _drawing_view(
         maya_cmds,
         preset,
-        shapeWideWidth=0.2,
-        shapePart=True,
-        shapePartShape=part,
-        shapePartType=1,
-        shapePartSize=size,
-        shapePartWidthScale=1.4,
-        shapeFill=filled,
-        shapeFillTransparency=1,
+        wideWidth=0.2,
+        part=True,
+        partShape=part,
+        partType=1,
+        partSize=size,
+        partWidthScale=1.4,
+        fill=filled,
+        fillTransparency=1,
     ) as (_, shape, camera, camera_shape, panel):
         maya_cmds.setAttr(
             f"{camera}.translate", *((4, 0, 0) if swapped else (0, 4, 0))
@@ -2547,7 +2545,7 @@ def test_planar_circle_arrow_attaches_to_the_rim_and_replaces_the_arc(
                 > 600
             )
         for offset in (-0.1, 0.12):
-            maya_cmds.setAttr(f"{shape}.shapePartOffset", offset)
+            maya_cmds.setAttr(f"{shape}.partOffset", offset)
             shifted = _capture_view(
                 panel, tmp_path / f"arrow_offset_{offset}.png"
             )
@@ -2569,20 +2567,20 @@ def test_planar_circle_arrow_attaches_to_the_rim_and_replaces_the_arc(
         ("Square", (0.25, 0, 0), (0.55, 0, 0), {}),
         ("SquareSwapped", (0, 0.25, 0), (0, 0.55, 0), {}),
         ("Circle", (0.25, 0, 0), (0.55, 0, 0), {}),
-        ("WideCircle", (0.2, 0, 0), (0.5, 0, 0), {"shapeWideWidth": 0.2}),
+        ("WideCircle", (0.2, 0, 0), (0.5, 0, 0), {"wideWidth": 0.2}),
         (
             "WideCircleSwapped",
             (0, 0.2, 0),
             (0, 0.5, 0),
-            {"shapeWideWidth": 0.2},
+            {"wideWidth": 0.2},
         ),
-        ("WideLine", (0, 0, 0.05), (0, 0, 0.15), {"shapeWideWidth": 0.2}),
-        ("WideCrossLine", (0.25, 0, 0), (0.55, 0, 0), {"shapeWideWidth": 0.2}),
+        ("WideLine", (0, 0, 0.05), (0, 0, 0.15), {"wideWidth": 0.2}),
+        ("WideCrossLine", (0.25, 0, 0), (0.55, 0, 0), {"wideWidth": 0.2}),
         (
             "WideCrossLineSwapped",
             (0, 0.25, 0),
             (0, 0.55, 0),
-            {"shapeWideWidth": 0.2},
+            {"wideWidth": 0.2},
         ),
     ),
 )
@@ -2607,7 +2605,7 @@ def test_guide_line_uses_the_planar_body_surface(
         )
         before = _capture_view(panel, tmp_path / "guide_off.png")
         assert _brightness_near_world(panel, before, on_point) < 120
-        maya_cmds.setAttr(f"{shape}.shapeGuideLine", True)
+        maya_cmds.setAttr(f"{shape}.guideLine", True)
         after = _capture_view(panel, tmp_path / "guide_on.png")
         assert (
             _brightness_near_world(panel, after, on_point) > 600
@@ -2639,12 +2637,12 @@ def test_guide_line_disappears_when_the_wide_circle_has_no_hole(
         )
         maya_cmds.setAttr(f"{camera_shape}.orthographicWidth", 3)
         for width in (1, 1.4):
-            maya_cmds.setAttr(f"{shape}.shapeWideWidth", width)
-            maya_cmds.setAttr(f"{shape}.shapeGuideLine", False)
+            maya_cmds.setAttr(f"{shape}.wideWidth", width)
+            maya_cmds.setAttr(f"{shape}.guideLine", False)
             before = _capture_view(
                 panel, tmp_path / f"no_hole_{width}_off.png"
             )
-            maya_cmds.setAttr(f"{shape}.shapeGuideLine", True)
+            maya_cmds.setAttr(f"{shape}.guideLine", True)
             assert (
                 _capture_view(panel, tmp_path / f"no_hole_{width}_on.png")
                 == before
@@ -2660,7 +2658,7 @@ def test_guide_line_uses_axis_colors_only_on_positive_rays(
 ):
     if maya_cmds.about(batch=True):
         pytest.skip("実際のViewport 2.0があるMaya GUIで実行する")
-    with _drawing_view(maya_cmds, preset, shapeGuideLine=True) as (
+    with _drawing_view(maya_cmds, preset, guideLine=True) as (
         _,
         _,
         camera,
@@ -2696,9 +2694,9 @@ def test_color_cube_fill_colors_follow_the_face_axis(
     with _drawing_view(
         maya_cmds,
         "ColorCube",
-        shapeFill=True,
-        shapeLineTransparency=1,
-        shapeFillTransparency=0,
+        fill=True,
+        lineTransparency=1,
+        fillTransparency=0,
     ) as (_, _, camera, _, panel):
         sign = 1 if positive else -1
         position = [0, 0, 0]
@@ -2725,10 +2723,14 @@ def test_color_cube_fill_colors_follow_the_face_axis(
 def test_arc_initial_angle_is_a_semicircle(maya_cmds, new_scene, tmp_path):
     if maya_cmds.about(batch=True):
         pytest.skip("実際のViewport 2.0があるMaya GUIで実行する")
-    with _drawing_view(
-        maya_cmds, "ArcRadial", shape1stAxis=0, shape2ndAxis=2
-    ) as (_, shape, camera, _, panel):
-        assert maya_cmds.getAttr(f"{shape}.shapeArcAngle") == 180
+    with _drawing_view(maya_cmds, "ArcRadial", axis1=0, axis2=2) as (
+        _,
+        shape,
+        camera,
+        _,
+        panel,
+    ):
+        assert maya_cmds.getAttr(f"{shape}.arcAngle") == 180
         _aim_at_origin(maya_cmds, camera, (0, 4, 0.2))
         pixels = _capture_view(panel, tmp_path / "initial_arc.png")
         assert _brightness_near_world(panel, pixels, (0.5, 0, 0)) > 600
@@ -2756,10 +2758,10 @@ def test_thin_arc_draws_fill_only_on_its_part(
     with _drawing_view(
         maya_cmds,
         preset,
-        shape1stAxis=0,
-        shape2ndAxis=2,
-        shapeArcAngle=90,
-        shapeFillTransparency=0.3,
+        axis1=0,
+        axis2=2,
+        arcAngle=90,
+        fillTransparency=0.3,
     ) as (_, shape, camera, _, panel):
         _aim_at_origin(maya_cmds, camera, (3, 2, 4))
         outline = _capture_view(panel, tmp_path / "body_outline.png")
@@ -2767,13 +2769,13 @@ def test_thin_arc_draws_fill_only_on_its_part(
             max(sum(outline[i : i + 3]) for i in range(0, len(outline), 4))
             > 600
         )
-        maya_cmds.setAttr(f"{shape}.shapeLineTransparency", 1)
-        maya_cmds.setAttr(f"{shape}.shapeFill", True)
+        maya_cmds.setAttr(f"{shape}.lineTransparency", 1)
+        maya_cmds.setAttr(f"{shape}.fill", True)
         body = _capture_view(panel, tmp_path / "body_without_fill.png")
         assert max(sum(body[i : i + 3]) for i in range(0, len(body), 4)) < 120
-        maya_cmds.setAttr(f"{shape}.shapePart", True)
-        maya_cmds.setAttr(f"{shape}.shapePartShape", 3)
-        maya_cmds.setAttr(f"{shape}.shapePartSize", 3)
+        maya_cmds.setAttr(f"{shape}.part", True)
+        maya_cmds.setAttr(f"{shape}.partShape", 3)
+        maya_cmds.setAttr(f"{shape}.partSize", 3)
         part = _capture_view(panel, tmp_path / "filled_part.png")
         assert max(sum(part[i : i + 3]) for i in range(0, len(part), 4)) > 150
 
@@ -2801,14 +2803,14 @@ def test_guide_line_template_changes_only_guide_selection(
     with _drawing_view(
         maya_cmds,
         preset,
-        shapeGuideLine=True,
-        shapePart=True,
-        shapePartShape=0,
-        shapePartSize=1.4,
-        shapePartLengthScale=1.7,
-        shapePartWidthScale=1.2,
-        shapePartOffset=0.35,
-        shapeWideWidth=0.2,
+        guideLine=True,
+        part=True,
+        partShape=0,
+        partSize=1.4,
+        partLengthScale=1.7,
+        partWidthScale=1.2,
+        partOffset=0.35,
+        wideWidth=0.2,
     ) as (
         _,
         shape,
@@ -2862,7 +2864,7 @@ def test_guide_line_template_changes_only_guide_selection(
 
         assert pick(guide_point), "先端へ延長した通常のガイド線を選択できない"
         maya_cmds.select(clear=True)
-        maya_cmds.setAttr(f"{shape}.shapeGuideLineTemplate", True)
+        maya_cmds.setAttr(f"{shape}.guideLineTemplate", True)
         template = _capture_view(panel, tmp_path / "template_guide.png")
         assert (
             _brightness_near_world(panel, template, guide_point) > 120
@@ -2894,18 +2896,15 @@ def test_guide_line_is_ignored_on_excluded_shapes(
     with _drawing_view(maya_cmds, preset) as (_, shape, camera, _, panel):
         _aim_at_origin(maya_cmds, camera, (3, 2, 4))
         reference = _capture_view(panel, tmp_path / "without_guide.png")
-        maya_cmds.setAttr(f"{shape}.shapeGuideLine", True)
+        maya_cmds.setAttr(f"{shape}.guideLine", True)
         for template in (False, True):
-            maya_cmds.setAttr(f"{shape}.shapeGuideLineTemplate", template)
+            maya_cmds.setAttr(f"{shape}.guideLineTemplate", template)
             assert (
                 _capture_view(panel, tmp_path / f"ignored_{template}.png")
                 == reference
             ), "対象外の本体へガイド線が追加された"
-            assert maya_cmds.getAttr(f"{shape}.shapeGuideLine")
-            assert (
-                maya_cmds.getAttr(f"{shape}.shapeGuideLineTemplate")
-                == template
-            )
+            assert maya_cmds.getAttr(f"{shape}.guideLine")
+            assert maya_cmds.getAttr(f"{shape}.guideLineTemplate") == template
 
 
 @pytest.mark.parametrize(
@@ -2923,7 +2922,7 @@ def test_guide_line_stops_at_the_solid_body(
 ):
     if maya_cmds.about(batch=True):
         pytest.skip("実際のViewport 2.0があるMaya GUIで実行する")
-    with _drawing_view(maya_cmds, preset, shapeGuideLine=True) as (
+    with _drawing_view(maya_cmds, preset, guideLine=True) as (
         _,
         shape,
         camera,
@@ -2935,10 +2934,10 @@ def test_guide_line_stops_at_the_solid_body(
             _aim_at_origin(maya_cmds, camera, (4, 3, 5))
             maya_cmds.setAttr(f"{camera_shape}.orthographicWidth", 2.4)
             on_point, off_point = (-0.5, 0.23, 0), (-0.5, 0.6, 0)
-            maya_cmds.setAttr(f"{shape}.shapeGuideLine", False)
+            maya_cmds.setAttr(f"{shape}.guideLine", False)
             plain = _capture_view(panel, tmp_path / "solid_without_guide.png")
             assert _brightness_near_world(panel, plain, on_point) < 120
-            maya_cmds.setAttr(f"{shape}.shapeGuideLine", True)
+            maya_cmds.setAttr(f"{shape}.guideLine", True)
         else:
             _aim_at_origin(maya_cmds, camera, (3, 2, 4))
             on_point, off_point = (0.25, 0, 0), (0.6, 0, 0)
@@ -2958,11 +2957,11 @@ def test_guide_line_stops_at_wide_circle_inner_rim_with_parts(
     with _drawing_view(
         maya_cmds,
         preset,
-        shapeWideWidth=0.2,
-        shapeGuideLine=True,
-        shapePart=True,
-        shapePartShape=0,
-        shapePartSize=3,
+        wideWidth=0.2,
+        guideLine=True,
+        part=True,
+        partShape=0,
+        partSize=3,
     ) as (_, _, camera, _, panel):
         swapped = preset.endswith("Swapped")
         radius = 0.6 if preset.startswith("Wide") else 0.5
@@ -3001,15 +3000,15 @@ def test_guide_line_connects_planar_arrow_tips(
     with _drawing_view(
         maya_cmds,
         preset,
-        shapeFillTransparency=0.85,
-        shapeWideWidth=0.2,
-        shapePart=True,
-        shapePartShape=part_shape,
-        shapePartSize=1.4,
-        shapePartLengthScale=1.7,
-        shapePartWidthScale=1.2,
-        shapePartOffset=0.35,
-        shapeGuideLineTemplate=template,
+        fillTransparency=0.85,
+        wideWidth=0.2,
+        part=True,
+        partShape=part_shape,
+        partSize=1.4,
+        partLengthScale=1.7,
+        partWidthScale=1.2,
+        partOffset=0.35,
+        guideLineTemplate=template,
     ) as (_, shape, camera, camera_shape, panel):
         swapped = preset.endswith("Swapped")
         maya_cmds.setAttr(
@@ -3033,15 +3032,15 @@ def test_guide_line_connects_planar_arrow_tips(
         )
         gap = (0.5 + root) * 0.5
         for part_type in (0, 1):
-            maya_cmds.setAttr(f"{shape}.shapePartType", part_type)
+            maya_cmds.setAttr(f"{shape}.partType", part_type)
             active = directions if part_type == 1 else directions[:1]
             for filled in (False, True):
-                maya_cmds.setAttr(f"{shape}.shapeFill", filled)
-                maya_cmds.setAttr(f"{shape}.shapeGuideLine", False)
+                maya_cmds.setAttr(f"{shape}.fill", filled)
+                maya_cmds.setAttr(f"{shape}.guideLine", False)
                 before = _capture_view(
                     panel, tmp_path / f"before_{part_type}_{filled}.png"
                 )
-                maya_cmds.setAttr(f"{shape}.shapeGuideLine", True)
+                maya_cmds.setAttr(f"{shape}.guideLine", True)
                 after = _capture_view(
                     panel, tmp_path / f"after_{part_type}_{filled}.png"
                 )
@@ -3087,11 +3086,15 @@ def test_wide_cube_keeps_edges_and_adds_lines_inside_each_face(
 ):
     if maya_cmds.about(batch=True):
         pytest.skip("実際のViewport 2.0があるMaya GUIで実行する")
-    with _drawing_view(
-        maya_cmds, "Cube", shapeWide=True, shapeWideWidth=0.2
-    ) as (_, shape, _, _, panel):
+    with _drawing_view(maya_cmds, "Cube", wide=True, wideWidth=0.2) as (
+        _,
+        shape,
+        _,
+        _,
+        panel,
+    ):
         wide = _capture_view(panel, tmp_path / "wide_cube.png")
-        maya_cmds.setAttr(f"{shape}.shapeWide", False)
+        maya_cmds.setAttr(f"{shape}.wide", False)
         plain = _capture_view(panel, tmp_path / "plain_cube.png")
         outer = (0.5, 0.2, 0.5)
         inset = (0.4, 0.0, 0.5)
@@ -3110,12 +3113,12 @@ def test_template_line_rate_changes_only_body_and_wide_lines(
     with _drawing_view(
         maya_cmds,
         "Cube",
-        shapeWide=wide,
-        shapeWideWidth=0.2,
-        shapePart=True,
-        shapePartShape=6,
-        shapePartSize=3,
-        shapePartOffset=0.2,
+        wide=wide,
+        wideWidth=0.2,
+        part=True,
+        partShape=6,
+        partSize=3,
+        partOffset=0.2,
     ) as (_, shape, _, camera_shape, panel):
         maya_cmds.setAttr(f"{camera_shape}.orthographicWidth", 2.2)
         normal = _capture_view(panel, tmp_path / "normal_lines.png")
@@ -3123,11 +3126,11 @@ def test_template_line_rate_changes_only_body_and_wide_lines(
         part = (0.85, 0.1, 0.15)
         assert _brightness_near_world(panel, normal, body) > 600
         assert _brightness_near_world(panel, normal, part) > 600
-        maya_cmds.setAttr(f"{shape}.shapeTemplateLine", True)
-        maya_cmds.setAttr(f"{shape}.shapeTemplateLineRate", 0)
+        maya_cmds.setAttr(f"{shape}.templateLine", True)
+        maya_cmds.setAttr(f"{shape}.templateLineRate", 0)
         zero = _capture_view(panel, tmp_path / "zero_template_rate.png")
         assert zero == normal
-        maya_cmds.setAttr(f"{shape}.shapeTemplateLineRate", 1)
+        maya_cmds.setAttr(f"{shape}.templateLineRate", 1)
         template = _capture_view(panel, tmp_path / "template_body_lines.png")
         assert _rgb_near_world(panel, template, body) != _rgb_near_world(
             panel, normal, body
@@ -3152,13 +3155,13 @@ def test_template_fill_changes_body_faces_without_recoloring_parts(
     with _drawing_view(
         maya_cmds,
         "Square",
-        shapeFill=True,
-        shapeFillTransparency=0,
-        shapeLineTransparency=1,
-        shapePart=True,
-        shapePartShape=6,
-        shapePartSize=3,
-        shapePartOffset=0.2,
+        fill=True,
+        fillTransparency=0,
+        lineTransparency=1,
+        part=True,
+        partShape=6,
+        partSize=3,
+        partOffset=0.2,
     ) as (_, shape, camera, camera_shape, panel):
         maya_cmds.setAttr(f"{camera_shape}.orthographicWidth", 2.2)
         maya_cmds.setAttr(f"{camera}.translate", 0, 4, 0)
@@ -3167,7 +3170,7 @@ def test_template_fill_changes_body_faces_without_recoloring_parts(
         part = (0.7, 0, 0)
         assert _brightness_near_world(panel, normal, (0, 0, 0)) > 600
         assert _brightness_near_world(panel, normal, part) > 600
-        maya_cmds.setAttr(f"{shape}.shapeTemplateFill", True)
+        maya_cmds.setAttr(f"{shape}.templateFill", True)
         template = _capture_view(panel, tmp_path / "template_body_fill.png")
         assert _rgb_near_world(panel, template, (0, 0, 0)) != _rgb_near_world(
             panel, normal, (0, 0, 0)
@@ -3193,7 +3196,7 @@ def _assert_template_line_partition(
     from maya.api import OpenMaya as om
     from maya.api import OpenMayaUI as omui
 
-    cmds.setAttr(f"{shape}.shapeTemplateLine", False)
+    cmds.setAttr(f"{shape}.templateLine", False)
     baseline = _capture_view(panel, output / f"{name}_normal.png")
     for point in (*normal_points, *template_points):
         color = _rgb_near_world(panel, baseline, point)
@@ -3201,8 +3204,8 @@ def _assert_template_line_partition(
             "基準輪郭上の検証点に通常線がない",
             point,
         )
-    cmds.setAttr(f"{shape}.shapeTemplateLineRate", rate)
-    cmds.setAttr(f"{shape}.shapeTemplateLine", True)
+    cmds.setAttr(f"{shape}.templateLineRate", rate)
+    cmds.setAttr(f"{shape}.templateLine", True)
     pixels = _capture_view(panel, output / f"{name}_template_partition.png")
     for point in normal_points:
         assert _rgb_near_world(panel, pixels, point) == _rgb_near_world(
@@ -3271,12 +3274,12 @@ def test_template_line_partition_keeps_the_active_line_ends_normal(
     with _drawing_view(
         maya_cmds,
         "Line",
-        shapePart=part,
-        shapePartType=placement,
-        shapePartShape=6,
-        shapePartSize=0.2,
-        shape1stAxis=0,
-        shape2ndAxis=2,
+        part=part,
+        partType=placement,
+        partShape=6,
+        partSize=0.2,
+        axis1=0,
+        axis2=2,
     ) as (_, shape, camera, _, panel):
         maya_cmds.setAttr(f"{camera}.translate", 0, 4, 0)
         maya_cmds.setAttr(f"{camera}.rotate", -90, 0, 0)
@@ -3300,12 +3303,12 @@ def test_template_cross_line_partition_keeps_every_arm_end_normal(
     with _drawing_view(
         maya_cmds,
         preset,
-        shapePart=part,
-        shapePartType=placement,
-        shapePartShape=6,
-        shapePartSize=0.2,
-        shape1stAxis=0,
-        shape2ndAxis=2,
+        part=part,
+        partType=placement,
+        partShape=6,
+        partSize=0.2,
+        axis1=0,
+        axis2=2,
     ) as (_, shape, camera, _, panel):
         _aim_at_origin(maya_cmds, camera, (3, 2, 4))
         axes = (0, 2) if preset == "CrossLine" else (0, 1, 2)
@@ -3344,13 +3347,13 @@ def test_template_arc_partition_follows_the_active_part_sites(
     with _drawing_view(
         maya_cmds,
         preset,
-        shapeArcAngle=180,
-        shapePart=part,
-        shapePartType=placement,
-        shapePartShape=6,
-        shapePartSize=0.2,
-        shape1stAxis=0,
-        shape2ndAxis=2,
+        arcAngle=180,
+        part=part,
+        partType=placement,
+        partShape=6,
+        partSize=0.2,
+        axis1=0,
+        axis2=2,
     ) as (_, shape, camera, _, panel):
         maya_cmds.setAttr(f"{camera}.translate", 0, 4, 0)
         maya_cmds.setAttr(f"{camera}.rotate", -90, 0, 0)
@@ -3380,13 +3383,13 @@ def test_template_cross_arc_partition_uses_both_reference_planes(
     with _drawing_view(
         maya_cmds,
         preset,
-        shapeArcAngle=180,
-        shapePart=True,
-        shapePartType=placement,
-        shapePartShape=6,
-        shapePartSize=0.2,
-        shape1stAxis=0,
-        shape2ndAxis=2,
+        arcAngle=180,
+        part=True,
+        partType=placement,
+        partShape=6,
+        partSize=0.2,
+        axis1=0,
+        axis2=2,
     ) as (_, shape, camera, _, panel):
         normal, template = (
             ((-15, 15), (-60, 60))
@@ -3422,9 +3425,13 @@ def test_template_circle_partition_centers_normal_intervals_on_the_axes(
 ):
     if maya_cmds.about(batch=True):
         pytest.skip("実際のViewport 2.0があるMaya GUIで実行する")
-    with _drawing_view(
-        maya_cmds, "Circle", shape1stAxis=0, shape2ndAxis=2
-    ) as (_, shape, camera, _, panel):
+    with _drawing_view(maya_cmds, "Circle", axis1=0, axis2=2) as (
+        _,
+        shape,
+        camera,
+        _,
+        panel,
+    ):
         maya_cmds.setAttr(f"{camera}.translate", 0, 4, 0)
         maya_cmds.setAttr(f"{camera}.rotate", -90, 0, 0)
         _assert_template_line_partition(
@@ -3446,10 +3453,10 @@ def test_template_wide_sphere_circles_keep_their_parent_plane_intervals(
     with _drawing_view(
         maya_cmds,
         preset,
-        shapeWide=True,
-        shapeWideWidth=0.2,
-        shape1stAxis=0,
-        shape2ndAxis=2,
+        wide=True,
+        wideWidth=0.2,
+        axis1=0,
+        axis2=2,
     ) as (_, shape, camera, _, panel):
         maya_cmds.setAttr(f"{camera}.translate", 0, 4, 0)
         maya_cmds.setAttr(f"{camera}.rotate", -90, 0, 0)
@@ -3487,9 +3494,9 @@ def test_template_options_preserve_always_visible_color_corner_markers(
     with _drawing_view(
         maya_cmds,
         "ColorCornerCube",
-        shapeFill=False,
-        shapeFillTransparency=1,
-        shapeTemplateLineRate=1,
+        fill=False,
+        fillTransparency=1,
+        templateLineRate=1,
     ) as (_, shape, camera, _, panel):
         _aim_at_origin(maya_cmds, camera, (3, 2, 4))
         baseline = _capture_view(panel, tmp_path / "normal_corner_markers.png")
@@ -3507,8 +3514,8 @@ def test_template_options_preserve_always_visible_color_corner_markers(
         view = omui.M3dView.getM3dViewFromModelPanel(panel)
         for line, fill in ((False, True), (True, False), (True, True)):
             maya_cmds.select(clear=True)
-            maya_cmds.setAttr(f"{shape}.shapeTemplateLine", line)
-            maya_cmds.setAttr(f"{shape}.shapeTemplateFill", fill)
+            maya_cmds.setAttr(f"{shape}.templateLine", line)
+            maya_cmds.setAttr(f"{shape}.templateFill", fill)
             pixels = _capture_view(
                 panel, tmp_path / f"corner_markers_{line}_{fill}.png"
             )
@@ -3541,10 +3548,10 @@ def test_template_wide_cylinder_generators_keep_their_end_intervals(
     with _drawing_view(
         maya_cmds,
         "Cylinder",
-        shapeWide=True,
-        shapeWideWidth=0.2,
-        shape1stAxis=0,
-        shape2ndAxis=2,
+        wide=True,
+        wideWidth=0.2,
+        axis1=0,
+        axis2=2,
     ) as (_, shape, _, _, panel):
         y, z = 0.5 * math.cos(0.2), 0.5 * math.sin(0.2)
         _assert_template_line_partition(
@@ -3567,10 +3574,10 @@ def test_template_wide_cone_generators_follow_the_unfolded_parent_interval(
     with _drawing_view(
         maya_cmds,
         "CircleArrowAxial",
-        shapeWide=True,
-        shapeWideWidth=0.2,
-        shape1stAxis=0,
-        shape2ndAxis=2,
+        wide=True,
+        wideWidth=0.2,
+        axis1=0,
+        axis2=2,
     ) as (_, shape, _, _, panel):
         slant, offset = math.sqrt(1.25), 0.1
 
@@ -3603,18 +3610,18 @@ def test_template_wide_short_octahedron_arrow_keeps_the_parent_edge(
     with _drawing_view(
         maya_cmds,
         "DiamondArrowSpatial",
-        shapePart=False,
-        shapeFin=False,
-        shapeFaceOffset1N=0,
-        shapeFaceOffset1P=-0.125,
-        shapeFaceOffset2N=0.25,
-        shapeFaceOffset2P=0.25,
-        shapeFaceOffset3N=0.25,
-        shapeFaceOffset3P=0.25,
-        shapeWide=True,
-        shapeWideWidth=0.04,
-        shape1stAxis=0,
-        shape2ndAxis=2,
+        part=False,
+        fin=False,
+        faceOffset1N=0,
+        faceOffset1P=-0.125,
+        faceOffset2N=0.25,
+        faceOffset2P=0.25,
+        faceOffset3N=0.25,
+        faceOffset3P=0.25,
+        wide=True,
+        wideWidth=0.04,
+        axis1=0,
+        axis2=2,
     ) as (_, shape, camera, camera_shape, panel):
         point = (0.225, 0.025, 0)
         _aim_at_origin(maya_cmds, camera, (-0.5, 4, 4))
@@ -3631,7 +3638,7 @@ def test_template_wide_short_octahedron_arrow_keeps_the_parent_edge(
             (),
             rate=0.35,
         )
-        maya_cmds.setAttr(f"{shape}.shapeTemplateLineRate", 1)
+        maya_cmds.setAttr(f"{shape}.templateLineRate", 1)
         complete = _capture_view(
             panel, tmp_path / "all_template_arrow_edge.png"
         )
@@ -3675,13 +3682,13 @@ def test_solid_wide_fill_keeps_open_holes_unselectable(
     with _drawing_view(
         maya_cmds,
         preset,
-        shapeWide=True,
-        shapeWideWidth=0.2,
-        shapeFill=True,
-        shapeFillTransparency=0,
-        shapeLineTransparency=1,
-        shape1stAxis=0,
-        shape2ndAxis=2,
+        wide=True,
+        wideWidth=0.2,
+        fill=True,
+        fillTransparency=0,
+        lineTransparency=1,
+        axis1=0,
+        axis2=2,
     ) as (_, _, camera, _, panel):
         if preset == "Cube":
             hole, band = (0, 0, 0.5), (0.46, 0, 0.5)
@@ -3708,17 +3715,17 @@ def test_solid_wide_cube_frame_is_visible_from_inside(
     with _drawing_view(
         maya_cmds,
         "Cube",
-        shapeWide=True,
-        shapeWideWidth=0.2,
-        shapeFill=True,
-        shapeFillTransparency=0,
-        shapeLineTransparency=1,
+        wide=True,
+        wideWidth=0.2,
+        fill=True,
+        fillTransparency=0,
+        lineTransparency=1,
     ) as (_, shape, camera, _, panel):
         maya_cmds.setAttr(f"{camera}.translate", 0, 0, 0)
         frame = _capture_view(panel, tmp_path / "inside_wide_frame.png")
         assert _brightness_near_world(panel, frame, (0.46, 0, -0.5)) > 600
         assert _brightness_near_world(panel, frame, (0, 0, -0.5)) < 120
-        maya_cmds.setAttr(f"{shape}.shapeWide", False)
+        maya_cmds.setAttr(f"{shape}.wide", False)
         solid = _capture_view(panel, tmp_path / "inside_regular_cube.png")
         assert all(
             solid[i : i + 4] == solid[:4] for i in range(0, len(solid), 4)
@@ -3734,10 +3741,10 @@ def test_wide_sphere_draws_only_union_boundaries(
     with _drawing_view(
         maya_cmds,
         preset,
-        shapeWide=True,
-        shapeWideWidth=0.4,
-        shape1stAxis=0,
-        shape2ndAxis=2,
+        wide=True,
+        wideWidth=0.4,
+        axis1=0,
+        axis2=2,
     ) as (_, _, camera, _, panel):
         maya_cmds.setAttr(f"{camera}.translate", 0, 4, 0)
         maya_cmds.setAttr(f"{camera}.rotate", -90, 0, 0)
@@ -3765,11 +3772,11 @@ def test_color_wide_sphere_fill_has_axis_bands_mixed_overlap_and_open_holes(
     with _drawing_view(
         maya_cmds,
         "ColorSphere",
-        shapeWide=True,
-        shapeWideWidth=0.4,
-        shapeFill=True,
-        shapeFillTransparency=0,
-        shapeLineTransparency=1,
+        wide=True,
+        wideWidth=0.4,
+        fill=True,
+        fillTransparency=0,
+        lineTransparency=1,
     ) as (_, _, camera, _, panel):
         maya_cmds.setAttr(f"{camera}.translate", 0, 4, 0)
         maya_cmds.setAttr(f"{camera}.rotate", -90, 0, 0)
@@ -3799,20 +3806,20 @@ def test_fully_covered_wide_sphere_falls_back_to_three_circles_without_fill(
     with _drawing_view(
         maya_cmds,
         preset,
-        shapeWide=True,
-        shapeWideWidth=0.7,
+        wide=True,
+        wideWidth=0.7,
     ) as (_, shape, camera, _, panel):
         _aim_at_origin(maya_cmds, camera, (3, 2, 4))
         fallback = _capture_view(panel, tmp_path / "covered_sphere_wire.png")
-        maya_cmds.setAttr(f"{shape}.shapeWide", False)
+        maya_cmds.setAttr(f"{shape}.wide", False)
         assert (
             _capture_view(panel, tmp_path / "regular_sphere_wire.png")
             == fallback
         )
-        maya_cmds.setAttr(f"{shape}.shapeWide", True)
-        maya_cmds.setAttr(f"{shape}.shapeFill", True)
-        maya_cmds.setAttr(f"{shape}.shapeFillTransparency", 0)
-        maya_cmds.setAttr(f"{shape}.shapeLineTransparency", 1)
+        maya_cmds.setAttr(f"{shape}.wide", True)
+        maya_cmds.setAttr(f"{shape}.fill", True)
+        maya_cmds.setAttr(f"{shape}.fillTransparency", 0)
+        maya_cmds.setAttr(f"{shape}.lineTransparency", 1)
         filled = _capture_view(panel, tmp_path / "covered_sphere_fill.png")
         if preset == "ColorSphere":
             center_color = _rgb_near_world(panel, filled, (0, 0, 0))
@@ -3832,17 +3839,17 @@ def test_attachment_template_changes_only_its_lines_faces_and_selection(
     with _drawing_view(
         maya_cmds,
         "Square",
-        shapePart=part,
-        shapePartShape=6,
-        shapePartSize=3,
-        shapePartOffset=0.2,
-        shapeFin=not part,
-        shapeFinHeight=0.35,
-        shapeFill=filled,
-        shapeFillTransparency=0,
-        shapeLineTransparency=1 if filled else 0,
-        shape1stAxis=0,
-        shape2ndAxis=2,
+        part=part,
+        partShape=6,
+        partSize=3,
+        partOffset=0.2,
+        fin=not part,
+        finHeight=0.35,
+        fill=filled,
+        fillTransparency=0,
+        lineTransparency=1 if filled else 0,
+        axis1=0,
+        axis2=2,
     ) as (_, shape, camera, camera_shape, panel):
         maya_cmds.setAttr(f"{camera_shape}.orthographicWidth", 2.2)
         if part:
@@ -3858,7 +3865,7 @@ def test_attachment_template_changes_only_its_lines_faces_and_selection(
         assert _brightness_near_world(panel, normal, target) > 600
         assert _pick_world(maya_cmds, panel, target, surface=filled)
         maya_cmds.select(clear=True)
-        flag = "shapePartTemplate" if part else "shapeFinTemplate"
+        flag = "partTemplate" if part else "finTemplate"
         maya_cmds.setAttr(f"{shape}.{flag}", True)
         template = _capture_view(panel, tmp_path / "template_attachment.png")
         assert _rgb_near_world(panel, template, target) != _rgb_near_world(
@@ -3870,9 +3877,7 @@ def test_attachment_template_changes_only_its_lines_faces_and_selection(
         assert not _pick_world(maya_cmds, panel, target, surface=filled)
         assert _pick_world(maya_cmds, panel, body, surface=filled)
         maya_cmds.select(clear=True)
-        maya_cmds.setAttr(
-            f"{shape}.{'shapePart' if part else 'shapeFin'}", False
-        )
+        maya_cmds.setAttr(f"{shape}.{'part' if part else 'fin'}", False)
         absent = _capture_view(
             panel, tmp_path / "absent_attachment_template.png"
         )
@@ -3893,7 +3898,7 @@ def test_template_line_invert_exchanges_labels_without_moving_boundaries(
     with _drawing_view(
         maya_cmds,
         "Line",
-        shapeTemplateLineInvert=invert,
+        templateLineInvert=invert,
     ) as (_, shape, _, _, panel):
         ends, middle = ((-0.44, 0, 0), (0.44, 0, 0)), ((0, 0, 0),)
         normal, template = (
@@ -3920,11 +3925,11 @@ def test_template_wide_cross_arm_caps_keep_the_end_label(
     with _drawing_view(
         maya_cmds,
         preset,
-        shapeWide=True,
-        shapeWideWidth=0.2,
-        shapeTemplateLineInvert=invert,
-        shape1stAxis=0,
-        shape2ndAxis=2,
+        wide=True,
+        wideWidth=0.2,
+        templateLineInvert=invert,
+        axis1=0,
+        axis2=2,
     ) as (_, shape, camera, _, panel):
         maya_cmds.setAttr(f"{camera}.translate", 0, 4, 0)
         maya_cmds.setAttr(f"{camera}.rotate", -90, 0, 0)
@@ -3940,7 +3945,7 @@ def test_template_wide_cross_arm_caps_keep_the_end_label(
             template,
             colored=preset.startswith("Color"),
         )
-        maya_cmds.setAttr(f"{shape}.shapeTemplateLineRate", 1)
+        maya_cmds.setAttr(f"{shape}.templateLineRate", 1)
         full = _capture_view(panel, tmp_path / "full_cross_template.png")
         assert _pick_world(maya_cmds, panel, cap) == invert
         assert max(_rgb_near_world(panel, full, cap)) > 40
@@ -3961,7 +3966,7 @@ def test_pointed_shape_template_intervals_keep_vertices_normal(
 ):
     if maya_cmds.about(batch=True):
         pytest.skip("実際のViewport 2.0があるMaya GUIで実行する")
-    with _drawing_view(maya_cmds, preset, shape1stAxis=0, shape2ndAxis=2) as (
+    with _drawing_view(maya_cmds, preset, axis1=0, axis2=2) as (
         _,
         shape,
         camera,
@@ -3991,7 +3996,7 @@ def test_arrow_template_uses_three_paths_and_one_continuous_back_path(
     if maya_cmds.about(batch=True):
         pytest.skip("実際のViewport 2.0があるMaya GUIで実行する")
     with _drawing_view(
-        maya_cmds, "ArrowPlanar", shapeWide=wide, shapeWideWidth=0.05
+        maya_cmds, "ArrowPlanar", wide=wide, wideWidth=0.05
     ) as (_, shape, camera, _, panel):
         maya_cmds.setAttr(f"{camera}.translate", 0, 4, 0)
         maya_cmds.setAttr(f"{camera}.rotate", -90, 0, 0)
@@ -4052,18 +4057,18 @@ def test_zero_arrow_height_matches_arrow2d_geometry(
     with _drawing_view(
         maya_cmds,
         preset,
-        shapePart=True,
-        shapePartShape=1,
-        shapePartSize=3,
-        shapePartHeightScale=0,
-        shapeFill=filled,
-        shapeFillTransparency=0.3,
-        shape1stAxis=0,
-        shape2ndAxis=2,
+        part=True,
+        partShape=1,
+        partSize=3,
+        partHeightScale=0,
+        fill=filled,
+        fillTransparency=0.3,
+        axis1=0,
+        axis2=2,
     ) as (_, shape, camera, _, panel):
         _aim_at_origin(maya_cmds, camera, (3, 2, 4))
         flat = _capture_view(panel, tmp_path / "zero_arrow3d_height.png")
-        maya_cmds.setAttr(f"{shape}.shapePartShape", 0)
+        maya_cmds.setAttr(f"{shape}.partShape", 0)
         assert _capture_view(panel, tmp_path / "arrow2d.png") == flat
 
 
@@ -4075,25 +4080,25 @@ def test_arrow_width_and_signed_height_change_only_their_local_axes(
     with _drawing_view(
         maya_cmds,
         "Line",
-        shapePart=True,
-        shapePartShape=1,
-        shapePartSize=4,
-        shape1stAxis=0,
-        shape2ndAxis=2,
+        part=True,
+        partShape=1,
+        partSize=4,
+        axis1=0,
+        axis2=2,
     ) as (_, shape, camera, camera_shape, panel):
         maya_cmds.setAttr(f"{camera_shape}.orthographicWidth", 1.8)
         root = 0.5 - 0.4 * math.cos(math.pi / 6)
         original = _capture_view(panel, tmp_path / "height_view_original.png")
-        maya_cmds.setAttr(f"{shape}.shapePartWidthScale", 3)
+        maya_cmds.setAttr(f"{shape}.partWidthScale", 3)
         assert (
             _capture_view(panel, tmp_path / "height_view_wider.png")
             == original
         )
-        maya_cmds.setAttr(f"{shape}.shapePartHeightScale", 2)
+        maya_cmds.setAttr(f"{shape}.partHeightScale", 2)
         taller = _capture_view(panel, tmp_path / "height_view_taller.png")
         assert _brightness_near_world(panel, taller, (root, 0.4, 0)) > 600
         assert _brightness_near_world(panel, original, (root, 0.4, 0)) < 120
-        maya_cmds.setAttr(f"{shape}.shapePartHeightScale", -2)
+        maya_cmds.setAttr(f"{shape}.partHeightScale", -2)
         negative = _capture_view(panel, tmp_path / "height_view_negative.png")
         assert _brightness_near_world(panel, negative, (root, -0.4, 0)) > 600
         assert _brightness_near_world(panel, negative, (root, 0.4, 0)) < 120
@@ -4102,13 +4107,13 @@ def test_arrow_width_and_signed_height_change_only_their_local_axes(
         width_view = _capture_view(
             panel, tmp_path / "width_view_negative_height.png"
         )
-        maya_cmds.setAttr(f"{shape}.shapePartHeightScale", 2)
+        maya_cmds.setAttr(f"{shape}.partHeightScale", 2)
         assert (
             _capture_view(panel, tmp_path / "width_view_positive_height.png")
             == width_view
         )
         assert _brightness_near_world(panel, width_view, (root, 0, 0.6)) > 600
-        maya_cmds.setAttr(f"{shape}.shapePartWidthScale", 1)
+        maya_cmds.setAttr(f"{shape}.partWidthScale", 1)
         narrow = _capture_view(panel, tmp_path / "width_view_narrow.png")
         assert _brightness_near_world(panel, narrow, (root, 0, 0.6)) < 120
 
@@ -4121,12 +4126,12 @@ def test_radial_arc_negative_arrow_height_uses_the_other_side_of_the_main_plane(
     with _drawing_view(
         maya_cmds,
         "ArcRadial",
-        shapePart=True,
-        shapePartShape=1,
-        shapePartSize=4,
-        shapePartHeightScale=2,
-        shape1stAxis=0,
-        shape2ndAxis=2,
+        part=True,
+        partShape=1,
+        partSize=4,
+        partHeightScale=2,
+        axis1=0,
+        axis2=2,
     ) as (_, shape, camera, _, panel):
         maya_cmds.setAttr(f"{camera}.translate", 4, 0, 0)
         maya_cmds.setAttr(f"{camera}.rotate", 0, 90, 0)
@@ -4134,7 +4139,7 @@ def test_radial_arc_negative_arrow_height_uses_the_other_side_of_the_main_plane(
         root_z = -0.5 * math.sin(angle)
         positive = _capture_view(panel, tmp_path / "radial_positive_crest.png")
         assert _brightness_near_world(panel, positive, (0, 0.4, root_z)) > 600
-        maya_cmds.setAttr(f"{shape}.shapePartHeightScale", -2)
+        maya_cmds.setAttr(f"{shape}.partHeightScale", -2)
         negative = _capture_view(panel, tmp_path / "radial_negative_crest.png")
         assert _brightness_near_world(panel, negative, (0, -0.4, root_z)) > 600
         assert _brightness_near_world(panel, negative, (0, 0.4, root_z)) < 120
@@ -4149,13 +4154,13 @@ def test_part_template_covers_sphere_wire_and_flat_solid_wire_without_affecting_
     with _drawing_view(
         maya_cmds,
         "Line",
-        shapePart=True,
-        shapePartShape=part,
-        shapePartSize=4,
-        shapePartOffset=0.3,
-        shapePartHeightScale=height,
-        shape1stAxis=0,
-        shape2ndAxis=2,
+        part=True,
+        partShape=part,
+        partSize=4,
+        partOffset=0.3,
+        partHeightScale=height,
+        axis1=0,
+        axis2=2,
     ) as (_, shape, camera, camera_shape, panel):
         maya_cmds.setAttr(f"{camera_shape}.orthographicWidth", 2.6)
         if part == 8:
@@ -4171,7 +4176,7 @@ def test_part_template_covers_sphere_wire_and_flat_solid_wire_without_affecting_
         assert _brightness_near_world(panel, normal, body) > 600
         assert _pick_world(maya_cmds, panel, sample)
         maya_cmds.select(clear=True)
-        maya_cmds.setAttr(f"{shape}.shapePartTemplate", True)
+        maya_cmds.setAttr(f"{shape}.partTemplate", True)
         template = _capture_view(panel, tmp_path / "template_part_wire.png")
         assert 60 < _brightness_near_world(panel, template, sample) < 500
         assert _rgb_near_world(panel, template, body) == _rgb_near_world(
@@ -4189,10 +4194,10 @@ def test_template_wide_cylinder_circumference_keeps_its_circle_domain(
     with _drawing_view(
         maya_cmds,
         "Cylinder",
-        shapeWide=True,
-        shapeWideWidth=0.6,
-        shape1stAxis=0,
-        shape2ndAxis=2,
+        wide=True,
+        wideWidth=0.6,
+        axis1=0,
+        axis2=2,
     ) as (_, shape, camera, camera_shape, panel):
         angle = 0.605
         point = (-0.2, 0.5 * math.cos(angle), 0.5 * math.sin(angle))
@@ -4256,24 +4261,24 @@ def test_template_wide_cross_caps_follow_part_junctions_without_templating_the_h
     with _drawing_view(
         maya_cmds,
         preset,
-        shapeWide=True,
-        shapeWideWidth=0.4,
-        shapeAxisSwap=swapped,
-        shapePart=True,
-        shapePartShape=6,
-        shapePartType=placement,
-        shapePartOffset=offset,
-        shapePartSize=size,
-        shapePartWidthScale=width,
-        shapePartHeightScale=height,
-        shapePartPrimarySize=primary,
-        shapePartOtherSize=other,
-        shape1stAxis=0,
-        shape2ndAxis=2,
+        wide=True,
+        wideWidth=0.4,
+        axisSwap=swapped,
+        part=True,
+        partShape=6,
+        partType=placement,
+        partOffset=offset,
+        partSize=size,
+        partWidthScale=width,
+        partHeightScale=height,
+        partPrimarySize=primary,
+        partOtherSize=other,
+        axis1=0,
+        axis2=2,
     ) as (_, shape, camera, camera_shape, panel):
         maya_cmds.setAttr(f"{camera_shape}.orthographicWidth", 3)
-        maya_cmds.setAttr(f"{shape}.shapeFaceOffset3N", base_side_span * 0.5)
-        maya_cmds.setAttr(f"{shape}.shapeFaceOffset3P", base_side_span * 0.5)
+        maya_cmds.setAttr(f"{shape}.faceOffset3N", base_side_span * 0.5)
+        maya_cmds.setAttr(f"{shape}.faceOffset3P", base_side_span * 0.5)
         maya_cmds.setAttr(
             f"{camera}.translate", *((4, 0, 0) if swapped else (0, 4, 0))
         )
@@ -4303,8 +4308,8 @@ def test_template_wide_cross_caps_follow_part_junctions_without_templating_the_h
         normal = _capture_view(panel, tmp_path / "normal_joined_cap.png")
         for point in (cap, head, side):
             assert max(_rgb_near_world(panel, normal, point)) > 180, point
-        maya_cmds.setAttr(f"{shape}.shapeTemplateLine", True)
-        maya_cmds.setAttr(f"{shape}.shapePartTemplate", part_template)
+        maya_cmds.setAttr(f"{shape}.templateLine", True)
+        maya_cmds.setAttr(f"{shape}.partTemplate", part_template)
         divided = _capture_view(panel, tmp_path / "template_joined_cap.png")
         assert _rgb_near_world(panel, divided, cap) == _rgb_near_world(
             panel, normal, cap
@@ -4322,8 +4327,8 @@ def test_template_wide_cross_caps_follow_part_junctions_without_templating_the_h
             (0, True, False),
         ):
             maya_cmds.select(clear=True)
-            maya_cmds.setAttr(f"{shape}.shapeTemplateLineRate", rate)
-            maya_cmds.setAttr(f"{shape}.shapeTemplateLineInvert", invert)
+            maya_cmds.setAttr(f"{shape}.templateLineRate", rate)
+            maya_cmds.setAttr(f"{shape}.templateLineInvert", invert)
             _capture_view(panel, tmp_path / f"joined_cap_{rate}_{invert}.png")
             assert _pick_world(maya_cmds, panel, cap) == selectable
             assert _pick_world(maya_cmds, panel, head) != part_template
@@ -4349,11 +4354,11 @@ def test_cube_template_keeps_vertices_normal_and_edge_centers_template(
     with _drawing_view(
         maya_cmds,
         preset,
-        shapeWide=wide,
-        shapeWideWidth=0.2,
-        shapeAxisSwap=swapped,
-        shape1stAxis=0,
-        shape2ndAxis=2,
+        wide=wide,
+        wideWidth=0.2,
+        axisSwap=swapped,
+        axis1=0,
+        axis2=2,
     ) as (_, shape, _, _, panel):
         edge_y = -0.495 if preset == "ColorCube" else -0.5
         normal = ((-0.44, edge_y, 0.5), (0.44, edge_y, 0.5))
@@ -4410,41 +4415,41 @@ def test_base_space_uniform_expansion_matches_existing_size_with_fixed_parts(
     with _drawing_view(
         maya_cmds,
         preset,
-        shape1stAxis=0,
-        shape2ndAxis=2,
-        shapeFill=filled,
-        shapeFillTransparency=0.5,
-        shapeWideWidth=0.12,
-        shapeArcAngle=240,
-        shapePart=True,
-        shapePartShape=part,
-        shapePartType=1,
-        shapePartSize=1,
-        shapePartOffset=0.08,
-        shapeFin=True,
-        shapeFinHeight=0.2,
-        shapeFinType=1,
-        shapeGuideLine=True,
-        shapeTemplateLine=template,
-        shapeTemplateFill=template,
-        shapeFinTemplate=template,
+        axis1=0,
+        axis2=2,
+        fill=filled,
+        fillTransparency=0.5,
+        wideWidth=0.12,
+        arcAngle=240,
+        part=True,
+        partShape=part,
+        partType=1,
+        partSize=1,
+        partOffset=0.08,
+        fin=True,
+        finHeight=0.2,
+        finType=1,
+        guideLine=True,
+        templateLine=template,
+        templateFill=template,
+        finTemplate=template,
     ) as (_, shape, camera, camera_shape, panel):
         _aim_at_origin(maya_cmds, camera, (4, 3, 5))
         maya_cmds.setAttr(f"{camera_shape}.orthographicWidth", 3.4)
         for axis in ("1", "2", "3"):
-            maya_cmds.setAttr(f"{shape}.shapeFaceOffset{axis}N", 1)
-            maya_cmds.setAttr(f"{shape}.shapeFaceOffset{axis}P", 1)
+            maya_cmds.setAttr(f"{shape}.faceOffset{axis}N", 1)
+            maya_cmds.setAttr(f"{shape}.faceOffset{axis}P", 1)
         actual = _capture_view(panel, tmp_path / "base_space_expansion.png")
 
         # 従来の全体Sizeと部品寸法の調整で、同じ本体・Part・Finを作る。
         for axis in ("1", "2", "3"):
-            maya_cmds.setAttr(f"{shape}.shapeFaceOffset{axis}N", 0.5)
-            maya_cmds.setAttr(f"{shape}.shapeFaceOffset{axis}P", 0.5)
-        maya_cmds.setAttr(f"{shape}.shapeSize", 2)
-        maya_cmds.setAttr(f"{shape}.shapePartSize", 0.5)
-        maya_cmds.setAttr(f"{shape}.shapePartOffset", 0.04)
-        maya_cmds.setAttr(f"{shape}.shapeFinHeight", 0.1)
-        maya_cmds.setAttr(f"{shape}.shapeWideWidth", 0.06)
+            maya_cmds.setAttr(f"{shape}.faceOffset{axis}N", 0.5)
+            maya_cmds.setAttr(f"{shape}.faceOffset{axis}P", 0.5)
+        maya_cmds.setAttr(f"{shape}.size", 2)
+        maya_cmds.setAttr(f"{shape}.partSize", 0.5)
+        maya_cmds.setAttr(f"{shape}.partOffset", 0.04)
+        maya_cmds.setAttr(f"{shape}.finHeight", 0.1)
+        maya_cmds.setAttr(f"{shape}.wideWidth", 0.06)
         reference = _capture_view(
             panel, tmp_path / "existing_size_reference.png"
         )
@@ -4463,15 +4468,15 @@ def test_base_space_wide_cube_keeps_face_inset_and_inner_line_width(
     with _drawing_view(
         maya_cmds,
         "Cube",
-        shapeWide=True,
-        shapeWideWidth=0.2,
-        shapeFill=True,
-        shapeFillTransparency=0,
-        shapeLineTransparency=1,
-        shapeFaceOffset1N=2,
-        shapeFaceOffset1P=2,
-        shapeFaceOffset2N=-1 if reflected else 1,
-        shapeFaceOffset2P=-1 if reflected else 1,
+        wide=True,
+        wideWidth=0.2,
+        fill=True,
+        fillTransparency=0,
+        lineTransparency=1,
+        faceOffset1N=2,
+        faceOffset1P=2,
+        faceOffset2N=-1 if reflected else 1,
+        faceOffset2P=-1 if reflected else 1,
     ) as (_, shape, _, camera_shape, panel):
         maya_cmds.setAttr(f"{camera_shape}.orthographicWidth", 5.2)
         pixels = _capture_view(panel, tmp_path / "constant_face_band.png")
@@ -4479,8 +4484,8 @@ def test_base_space_wide_cube_keeps_face_inset_and_inner_line_width(
         assert _brightness_near_world(panel, pixels, (1.8, 0, 0.5)) < 120
         assert _pick_world(maya_cmds, panel, (1.95, 0, 0.5), surface=True)
         assert not _pick_world(maya_cmds, panel, (1.8, 0, 0.5), surface=True)
-        maya_cmds.setAttr(f"{shape}.shapeFill", False)
-        maya_cmds.setAttr(f"{shape}.shapeLineTransparency", 0)
+        maya_cmds.setAttr(f"{shape}.fill", False)
+        maya_cmds.setAttr(f"{shape}.lineTransparency", 0)
         lines = _capture_view(panel, tmp_path / "constant_inner_line.png")
         assert _brightness_near_world(panel, lines, (1.9, 0, 0.5)) > 600
         assert _brightness_near_world(panel, lines, (1.6, 0, 0.5)) < 120
@@ -4509,24 +4514,24 @@ def test_base_space_wide_body_matches_existing_width_in_the_finished_space(
     with _drawing_view(
         maya_cmds,
         preset,
-        shapeWide=True,
-        shapeWideWidth=0.12,
-        shapeFill=filled,
-        shapeFillTransparency=0.5,
-        shape1stAxis=0,
-        shape2ndAxis=2,
+        wide=True,
+        wideWidth=0.12,
+        fill=filled,
+        fillTransparency=0.5,
+        axis1=0,
+        axis2=2,
     ) as (_, shape, camera, camera_shape, panel):
         _aim_at_origin(maya_cmds, camera, (4, 3, 5))
         maya_cmds.setAttr(f"{camera_shape}.orthographicWidth", 3.4)
         for axis in ("1", "2", "3"):
-            maya_cmds.setAttr(f"{shape}.shapeFaceOffset{axis}N", 1)
-            maya_cmds.setAttr(f"{shape}.shapeFaceOffset{axis}P", 1)
+            maya_cmds.setAttr(f"{shape}.faceOffset{axis}N", 1)
+            maya_cmds.setAttr(f"{shape}.faceOffset{axis}P", 1)
         actual = _capture_view(panel, tmp_path / "physical_wide_body.png")
         for axis in ("1", "2", "3"):
-            maya_cmds.setAttr(f"{shape}.shapeFaceOffset{axis}N", 0.5)
-            maya_cmds.setAttr(f"{shape}.shapeFaceOffset{axis}P", 0.5)
-        maya_cmds.setAttr(f"{shape}.shapeSize", 2)
-        maya_cmds.setAttr(f"{shape}.shapeWideWidth", 0.06)
+            maya_cmds.setAttr(f"{shape}.faceOffset{axis}N", 0.5)
+            maya_cmds.setAttr(f"{shape}.faceOffset{axis}P", 0.5)
+        maya_cmds.setAttr(f"{shape}.size", 2)
+        maya_cmds.setAttr(f"{shape}.wideWidth", 0.06)
         reference = _capture_view(panel, tmp_path / "equivalent_wide_body.png")
         _assert_base_space_image_match(actual, reference, (preset, filled))
 
@@ -4567,27 +4572,27 @@ def test_base_space_flat_unused_line_axis_keeps_part_fin_and_template_partition(
     with _drawing_view(
         maya_cmds,
         "Line",
-        shape1stAxis=0,
-        shape2ndAxis=2,
-        shapeFill=filled,
-        shapeFillTransparency=0.5,
-        shapePart=True,
-        shapePartShape=part,
-        shapePartType=0,
-        shapePartSize=2.3,
-        shapePartOffset=0.16,
-        shapeFin=True,
-        shapeFinType=1,
-        shapeFinHeight=0.2,
-        shapeTemplateLine=True,
-        shapeTemplateLineRate=0.6,
-        shapeTemplateLineInvert=inverted,
+        axis1=0,
+        axis2=2,
+        fill=filled,
+        fillTransparency=0.5,
+        part=True,
+        partShape=part,
+        partType=0,
+        partSize=2.3,
+        partOffset=0.16,
+        fin=True,
+        finType=1,
+        finHeight=0.2,
+        templateLine=True,
+        templateLineRate=0.6,
+        templateLineInvert=inverted,
     ) as (_, shape, camera, camera_shape, panel):
         _aim_at_origin(maya_cmds, camera, (4, 3, 5))
         maya_cmds.setAttr(f"{camera_shape}.orthographicWidth", 2.2)
         reference = _capture_view(panel, tmp_path / "line_original_axis.png")
-        maya_cmds.setAttr(f"{shape}.shapeFaceOffset2N", 0)
-        maya_cmds.setAttr(f"{shape}.shapeFaceOffset2P", 0)
+        maya_cmds.setAttr(f"{shape}.faceOffset2N", 0)
+        maya_cmds.setAttr(f"{shape}.faceOffset2P", 0)
         actual = _capture_view(panel, tmp_path / "line_flat_unused_axis.png")
         _assert_base_space_image_match(
             actual, reference, (part, filled, inverted)
@@ -4607,31 +4612,31 @@ def test_base_space_flat_arc_normal_keeps_wrapped_parts_and_template_display(
     with _drawing_view(
         maya_cmds,
         preset,
-        shape1stAxis=0,
-        shape2ndAxis=2,
-        shapeArcAngle=240,
-        shapeFill=filled,
-        shapeFillTransparency=0.5,
-        shapePart=True,
-        shapePartShape=part,
-        shapePartType=1,
-        shapePartSize=2,
-        shapeTemplateLine=True,
-        shapeTemplateLineRate=0.6,
-        shapeTemplateFill=template,
-        shapePartTemplate=template,
+        axis1=0,
+        axis2=2,
+        arcAngle=240,
+        fill=filled,
+        fillTransparency=0.5,
+        part=True,
+        partShape=part,
+        partType=1,
+        partSize=2,
+        templateLine=True,
+        templateLineRate=0.6,
+        templateFill=template,
+        partTemplate=template,
     ) as (_, shape, camera, camera_shape, panel):
         _aim_at_origin(maya_cmds, camera, (4, 3, 5))
         maya_cmds.setAttr(f"{camera_shape}.orthographicWidth", 2.2)
         for enabled in (False, True):
-            maya_cmds.setAttr(f"{shape}.shapePart", enabled)
-            maya_cmds.setAttr(f"{shape}.shapeFaceOffset2N", 0.5)
-            maya_cmds.setAttr(f"{shape}.shapeFaceOffset2P", 0.5)
+            maya_cmds.setAttr(f"{shape}.part", enabled)
+            maya_cmds.setAttr(f"{shape}.faceOffset2N", 0.5)
+            maya_cmds.setAttr(f"{shape}.faceOffset2P", 0.5)
             reference = _capture_view(
                 panel, tmp_path / f"arc_original_normal_part_{enabled}.png"
             )
-            maya_cmds.setAttr(f"{shape}.shapeFaceOffset2N", 0)
-            maya_cmds.setAttr(f"{shape}.shapeFaceOffset2P", 0)
+            maya_cmds.setAttr(f"{shape}.faceOffset2N", 0)
+            maya_cmds.setAttr(f"{shape}.faceOffset2P", 0)
             actual = _capture_view(
                 panel, tmp_path / f"arc_flat_normal_part_{enabled}.png"
             )
@@ -4671,13 +4676,13 @@ def test_base_space_octahedron_arrow_fills_each_half_outward(
     with _drawing_view(
         maya_cmds,
         "DiamondArrowSpatial",
-        shapeFaceOffset1N=-minus,
-        shapeFaceOffset1P=plus,
-        shapeFill=True,
-        shapeLineTransparency=1,
-        shapeFillTransparency=0.2,
-        shape1stAxis=0,
-        shape2ndAxis=2,
+        faceOffset1N=-minus,
+        faceOffset1P=plus,
+        fill=True,
+        lineTransparency=1,
+        fillTransparency=0.2,
+        axis1=0,
+        axis2=2,
     ) as (_, shape, camera, camera_shape, panel):
         # 短域で保持した母体の面も、面の直前から局所的に確認する。
         maya_cmds.setAttr(f"{camera}.translate", *position)
@@ -4690,7 +4695,7 @@ def test_base_space_octahedron_arrow_fills_each_half_outward(
         maya_cmds.setAttr(f"{camera_shape}.orthographicWidth", 0.08)
         maya_cmds.setAttr(f"{camera_shape}.farClipPlane", 0.012)
         filled = _capture_view(panel, tmp_path / "local_arrow_face.png")
-        maya_cmds.setAttr(f"{shape}.shapeFill", False)
+        maya_cmds.setAttr(f"{shape}.fill", False)
         empty = _capture_view(panel, tmp_path / "local_arrow_face_hidden.png")
         fill_color = _rgb_near_world(panel, filled, point)
         background = _rgb_near_world(panel, empty, point)
@@ -4733,15 +4738,15 @@ def test_arrow_wide_tip_keeps_the_sharp_offset_intersection_and_is_selectable(
     with _drawing_view(
         maya_cmds,
         "ArrowPlanar",
-        shapeWide=True,
-        shapeWideWidth=half_width * 2,
-        shapeAxisSwap=swapped,
-        shape1stAxis=0,
-        shape2ndAxis=2,
+        wide=True,
+        wideWidth=half_width * 2,
+        axisSwap=swapped,
+        axis1=0,
+        axis2=2,
     ) as (_, shape, camera, camera_shape, panel):
         axis = "2" if swapped else "1"
-        maya_cmds.setAttr(f"{shape}.shapeFaceOffset{axis}N", -minus)
-        maya_cmds.setAttr(f"{shape}.shapeFaceOffset{axis}P", plus)
+        maya_cmds.setAttr(f"{shape}.faceOffset{axis}N", -minus)
+        maya_cmds.setAttr(f"{shape}.faceOffset{axis}P", plus)
         maya_cmds.setAttr(
             f"{camera_shape}.orthographicWidth", max(0.35, extension * 3)
         )
@@ -4788,7 +4793,7 @@ def test_arrow_wide_tip_keeps_the_sharp_offset_intersection_and_is_selectable(
             swapped,
             old_bevel,
         )
-        maya_cmds.setAttr(f"{shape}.shapeFill", True)
+        maya_cmds.setAttr(f"{shape}.fill", True)
         filled = _capture_view(
             panel, tmp_path / "sharp_arrow_wide_tip_fill.png"
         )
@@ -4826,15 +4831,15 @@ def test_corner_marker_size_keeps_point_two_centimeters_and_clips_to_the_body(
     with _drawing_view(
         maya_cmds,
         "ColorCornerCube",
-        shapeWide=wide,
-        shapeWideWidth=0.06,
-        shapeFill=filled,
-        shapeFillTransparency=0.5,
-        shapeTemplateLineRate=0.6,
+        wide=wide,
+        wideWidth=0.06,
+        fill=filled,
+        fillTransparency=0.5,
+        templateLineRate=0.6,
     ) as (_, shape, camera, camera_shape, panel):
         for axis, (minus, plus) in zip(("1", "2", "3"), limits):
-            maya_cmds.setAttr(f"{shape}.shapeFaceOffset{axis}N", -minus)
-            maya_cmds.setAttr(f"{shape}.shapeFaceOffset{axis}P", plus)
+            maya_cmds.setAttr(f"{shape}.faceOffset{axis}N", -minus)
+            maya_cmds.setAttr(f"{shape}.faceOffset{axis}P", plus)
         _aim_at_origin(maya_cmds, camera, (4, 3, 5))
         maya_cmds.setAttr(
             f"{camera}.translate",
@@ -4895,8 +4900,8 @@ def test_corner_marker_size_keeps_point_two_centimeters_and_clips_to_the_body(
             )
 
         if template:
-            maya_cmds.setAttr(f"{shape}.shapeTemplateLine", True)
-            maya_cmds.setAttr(f"{shape}.shapeTemplateFill", True)
+            maya_cmds.setAttr(f"{shape}.templateLine", True)
+            maya_cmds.setAttr(f"{shape}.templateFill", True)
             templated = _capture_view(
                 panel, tmp_path / "protected_corner_markers.png"
             )
@@ -4919,15 +4924,15 @@ def test_corner_marker_size_distinguishes_base_space_from_common_size(
     with _drawing_view(
         maya_cmds,
         "ColorCornerCube",
-        shapeWide=wide,
-        shapeWideWidth=0.06,
+        wide=wide,
+        wideWidth=0.06,
     ) as (_, shape, camera, camera_shape, panel):
         _aim_at_origin(maya_cmds, camera, (4, 3, 5))
         maya_cmds.setAttr(f"{camera}.translate", 4.85, 3.85, 5.85)
         maya_cmds.setAttr(f"{camera_shape}.orthographicWidth", 0.75)
         for axis in ("1", "2", "3"):
-            maya_cmds.setAttr(f"{shape}.shapeFaceOffset{axis}N", 1)
-            maya_cmds.setAttr(f"{shape}.shapeFaceOffset{axis}P", 1)
+            maya_cmds.setAttr(f"{shape}.faceOffset{axis}N", 1)
+            maya_cmds.setAttr(f"{shape}.faceOffset{axis}P", 1)
         base_space = _capture_view(
             panel, tmp_path / "base_space_marker_size.png"
         )
@@ -4936,10 +4941,10 @@ def test_corner_marker_size_distinguishes_base_space_from_common_size(
         color = _rgb_near_world(panel, base_space, difference_point)
         assert color[0] - max(color[1:]) < 100, color
         for axis in ("1", "2", "3"):
-            maya_cmds.setAttr(f"{shape}.shapeFaceOffset{axis}N", 0.5)
-            maya_cmds.setAttr(f"{shape}.shapeFaceOffset{axis}P", 0.5)
-        maya_cmds.setAttr(f"{shape}.shapeSize", 2)
-        maya_cmds.setAttr(f"{shape}.shapeWideWidth", 0.03)
+            maya_cmds.setAttr(f"{shape}.faceOffset{axis}N", 0.5)
+            maya_cmds.setAttr(f"{shape}.faceOffset{axis}P", 0.5)
+        maya_cmds.setAttr(f"{shape}.size", 2)
+        maya_cmds.setAttr(f"{shape}.wideWidth", 0.03)
         common_size = _capture_view(
             panel, tmp_path / "common_size_marker_size.png"
         )
@@ -4954,9 +4959,9 @@ def test_cage_wide_cube_insets_the_stretched_face_by_a_fixed_physical_width(
     with _drawing_view(
         maya_cmds,
         "Cube",
-        shapeWide=True,
-        shapeWideWidth=0.1,
-        shapeFaceScale1P2=2,
+        wide=True,
+        wideWidth=0.1,
+        faceScale1P2=2,
     ) as (_, shape, camera, camera_shape, panel):
         maya_cmds.setAttr(f"{camera}.translate", 4, 0, 0)
         maya_cmds.setAttr(f"{camera}.rotate", 0, 90, 0)
@@ -4967,7 +4972,7 @@ def test_cage_wide_cube_insets_the_stretched_face_by_a_fixed_physical_width(
         assert _brightness_near_world(panel, pixels, (0.5, 0.9, 0)) < 120
         assert _pick_world(maya_cmds, panel, inner)
         maya_cmds.select(clear=True)
-        maya_cmds.setAttr(f"{shape}.shapeTemplateLine", True)
+        maya_cmds.setAttr(f"{shape}.templateLine", True)
         template = _capture_view(
             panel, tmp_path / "cage_wide_template_inset.png"
         )
@@ -5005,12 +5010,12 @@ def test_cage_wide_curved_surface_keeps_real_open_holes(
     with _drawing_view(
         maya_cmds,
         preset,
-        shapeWide=True,
-        shapeWideWidth=0.1,
-        shapeFill=True,
-        shapeFillTransparency=0,
-        shapeLineTransparency=1,
-        shapeFaceScale1P2=2,
+        wide=True,
+        wideWidth=0.1,
+        fill=True,
+        fillTransparency=0,
+        lineTransparency=1,
+        faceScale1P2=2,
     ) as (_, shape, camera, camera_shape, panel):
         _aim_at_origin(maya_cmds, camera, tuple(value * 4 for value in normal))
         maya_cmds.setAttr(
@@ -5025,7 +5030,7 @@ def test_cage_wide_curved_surface_keeps_real_open_holes(
         opened = _capture_view(panel, tmp_path / "cage_curved_wide_hole.png")
         assert _brightness_near_world(panel, opened, point) < 120
         assert not _pick_world(maya_cmds, panel, point, surface=True)
-        maya_cmds.setAttr(f"{shape}.shapeWide", False)
+        maya_cmds.setAttr(f"{shape}.wide", False)
         closed = _capture_view(
             panel, tmp_path / "cage_curved_full_surface.png"
         )
@@ -5043,15 +5048,15 @@ def test_cage_corner_marker_keeps_surface_size_color_and_template_protection(
     with _drawing_view(
         maya_cmds,
         "ColorCornerCube",
-        shapeWide=True,
-        shapeWideWidth=0.06,
-        shapeFaceScale1P2=2,
-        shapeTemplateLineRate=0.6,
+        wide=True,
+        wideWidth=0.06,
+        faceScale1P2=2,
+        templateLineRate=0.6,
     ) as (_, shape, camera, camera_shape, panel):
         if small:
             for axis in ("1", "2", "3"):
-                maya_cmds.setAttr(f"{shape}.shapeFaceOffset{axis}N", 0.05)
-                maya_cmds.setAttr(f"{shape}.shapeFaceOffset{axis}P", 0.05)
+                maya_cmds.setAttr(f"{shape}.faceOffset{axis}N", 0.05)
+                maya_cmds.setAttr(f"{shape}.faceOffset{axis}P", 0.05)
             points = ((0.05, 0, 0), (0, 0.075, 0), (0, 0, 0.05))
             focus = (0, 0, 0)
         else:
@@ -5079,8 +5084,8 @@ def test_cage_corner_marker_keeps_surface_size_color_and_template_protection(
             outside = _rgb_near_world(panel, baseline, (0.5, 0.7, 0.4))
             assert outside[0] - max(outside[1:]) < 100, outside
             _assert_corner_marker_color(panel, baseline, (0.5, 0.97, 0.4), 0)
-        maya_cmds.setAttr(f"{shape}.shapeTemplateLine", True)
-        maya_cmds.setAttr(f"{shape}.shapeTemplateFill", True)
+        maya_cmds.setAttr(f"{shape}.templateLine", True)
+        maya_cmds.setAttr(f"{shape}.templateFill", True)
         templated = _capture_view(
             panel, tmp_path / "cage_corner_markers_template.png"
         )
@@ -5110,15 +5115,15 @@ def test_cage_swapped_octahedron_arrow_keeps_reflected_faces_outward(
     with _drawing_view(
         maya_cmds,
         "DiamondArrowSpatial",
-        shapeAxisSwap=True,
-        shapeFaceOffset1N=-0.5,
-        shapeFaceOffset1P=-0.5,
-        shapeFaceScale2P1=2,
-        shapeFill=True,
-        shapeFillTransparency=0,
-        shapeLineTransparency=1,
-        shape1stAxis=0,
-        shape2ndAxis=2,
+        axisSwap=True,
+        faceOffset1N=-0.5,
+        faceOffset1P=-0.5,
+        faceScale2P1=2,
+        fill=True,
+        fillTransparency=0,
+        lineTransparency=1,
+        axis1=0,
+        axis2=2,
     ) as (_, shape, camera, camera_shape, panel):
         # 反転した公開X軸とSwap後のY主軸では、幅軸の符号だけが負になる。
         _aim_at_origin(maya_cmds, camera, tuple(value * 4 for value in normal))
@@ -5132,7 +5137,7 @@ def test_cage_swapped_octahedron_arrow_keeps_reflected_faces_outward(
         maya_cmds.setAttr(f"{camera_shape}.orthographicWidth", 0.3)
         maya_cmds.setAttr(f"{camera_shape}.farClipPlane", 2.05)
         filled = _capture_view(panel, tmp_path / "cage_swapped_arrow_face.png")
-        maya_cmds.setAttr(f"{shape}.shapeFill", False)
+        maya_cmds.setAttr(f"{shape}.fill", False)
         empty = _capture_view(
             panel, tmp_path / "cage_swapped_arrow_face_hidden.png"
         )
@@ -5199,9 +5204,9 @@ def test_animation_matrix_playback_updates_fill_and_reflected_culling(
         with _drawing_view(
             maya_cmds,
             preset,
-            shapeFill=True,
-            shapeLineTransparency=1,
-            shapeFillTransparency=0.5,
+            fill=True,
+            lineTransparency=1,
+            fillTransparency=0.5,
         ) as (_, shape, camera, camera_shape, panel):
             maya_cmds.setAttr(f"{camera_shape}.orthographic", False)
             maya_cmds.setAttr(f"{camera}.translate", 0, 0, 6)
@@ -5209,7 +5214,7 @@ def test_animation_matrix_playback_updates_fill_and_reflected_culling(
             driver = maya_cmds.createNode("composeMatrix")
             maya_cmds.connectAttr(
                 f"{driver}.outputMatrix",
-                f"{shape}.shapeTransformMatrix",
+                f"{shape}.transformMatrix",
             )
             for attribute, first, last in (
                 ("inputTranslateX", -0.75, 0.75),

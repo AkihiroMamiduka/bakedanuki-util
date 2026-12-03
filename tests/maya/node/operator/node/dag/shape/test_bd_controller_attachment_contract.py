@@ -35,8 +35,8 @@ def _controller(cmds, name, preset, **values):
 
 
 def _set_axes(cmds, shape, first, second):
-    cmds.setAttr(f"{shape}.shape1stAxis", first)
-    cmds.setAttr(f"{shape}.shape2ndAxis", second)
+    cmds.setAttr(f"{shape}.axis1", first)
+    cmds.setAttr(f"{shape}.axis2", second)
 
 
 def _union_bounds(bounds):
@@ -73,18 +73,18 @@ def test_color_body_keeps_fixed_axes_without_attachments(
     maya_cmds, maya_om, new_scene, preset, plain, filled
 ):
     _load_bd_util_nodes(maya_cmds)
-    shape = _controller(maya_cmds, "colorBody", preset, shapeFill=filled)
+    shape = _controller(maya_cmds, "colorBody", preset, fill=filled)
     maya_cmds.setAttr(f"{shape}.shapeScale", 1.3, 0.7, 1.1)
-    maya_cmds.setAttr(f"{shape}.shapeAxisScale", 0.8, 1.2, 1.5)
-    maya_cmds.setAttr(f"{shape}.shapeAxisTranslate", 0.13, -0.21, 0.09)
+    maya_cmds.setAttr(f"{shape}.axisScale", 0.8, 1.2, 1.5)
+    maya_cmds.setAttr(f"{shape}.axisTranslate", 0.13, -0.21, 0.09)
     expected = _bounds(maya_om, shape)
     for first, second in AXIS_PAIRS:
         _set_axes(maya_cmds, shape, first, second)
         maya_cmds.setAttr(f"{shape}.shapeRotate", 17, -29, 43)
-        maya_cmds.setAttr(f"{shape}.shapeAxisRotate", -31, 13, 23)
+        maya_cmds.setAttr(f"{shape}.axisRotate", -31, 13, 23)
         assert _bounds(maya_om, shape) == pytest.approx(expected, abs=1e-9)
-        assert maya_cmds.getAttr(f"{shape}.shape1stAxis") == first
-        assert maya_cmds.getAttr(f"{shape}.shape2ndAxis") == second
+        assert maya_cmds.getAttr(f"{shape}.axis1") == first
+        assert maya_cmds.getAttr(f"{shape}.axis2") == second
 
 
 @pytest.mark.parametrize("preset,plain", COLOR_PAIRS)
@@ -95,14 +95,14 @@ def test_color_parts_follow_selected_axes_like_the_plain_body(
 ):
     _load_bd_util_nodes(maya_cmds)
     options = dict(
-        shapeFill=filled,
-        shapePart=True,
-        shapePartShape=part,
-        shapePartSize=2.1,
-        shapePartLengthScale=1.3,
-        shapePartWidthScale=1.7,
-        shapePartHeightScale=-0.8,
-        shapePartOffset=0.13,
+        fill=filled,
+        part=True,
+        partShape=part,
+        partSize=2.1,
+        partLengthScale=1.3,
+        partWidthScale=1.7,
+        partHeightScale=-0.8,
+        partOffset=0.13,
     )
     color = _controller(maya_cmds, "colorPart", preset, **options)
     reference = _controller(maya_cmds, "plainPart", plain, **options)
@@ -111,12 +111,12 @@ def test_color_parts_follow_selected_axes_like_the_plain_body(
         maya_cmds.setAttr(f"{shape}.shapeTranslate", 0.1, -0.2, 0.3)
     # Colorの回転制約は、付属形状にも従来どおり適用する。
     maya_cmds.setAttr(f"{color}.shapeRotate", 19, -13, 31)
-    maya_cmds.setAttr(f"{color}.shapeAxisRotate", -17, 29, 11)
+    maya_cmds.setAttr(f"{color}.axisRotate", -17, 29, 11)
     for first, second in PART_AXIS_PAIRS:
         for placement in range(3):
             for shape in (color, reference):
                 _set_axes(maya_cmds, shape, first, second)
-                maya_cmds.setAttr(f"{shape}.shapePartType", placement)
+                maya_cmds.setAttr(f"{shape}.partType", placement)
             assert _bounds(maya_om, color) == pytest.approx(
                 _bounds(maya_om, reference), abs=1e-9
             ), (preset, part, placement, first, second)
@@ -130,11 +130,11 @@ def test_color_fin_follows_selected_axes_with_its_body_fixed(
 ):
     _load_bd_util_nodes(maya_cmds)
     options = dict(
-        shapeFill=filled,
-        shapeFin=True,
-        shapeFinType=fin_type,
-        shapeFinHeight=1.17,
-        shapeFinWidthScale=1.56,
+        fill=filled,
+        fin=True,
+        finType=fin_type,
+        finHeight=1.17,
+        finWidthScale=1.56,
     )
     color = _controller(maya_cmds, "colorFin", preset, **options)
     reference = _controller(maya_cmds, "plainFin", plain, **options)
@@ -156,15 +156,15 @@ def test_color_attachments_keep_fixed_xyz_transform_meanings(
         maya_cmds,
         "colorTransform",
         preset,
-        shapeFill=filled,
-        shapePart=True,
-        shapePartShape=1,
-        shapePartType=1,
-        shapePartSize=2.3,
-        shapePartOffset=0.17,
-        shapeFin=True,
-        shapeFinType=1,
-        shapeFinHeight=0.9,
+        fill=filled,
+        part=True,
+        partShape=1,
+        partType=1,
+        partSize=2.3,
+        partOffset=0.17,
+        fin=True,
+        finType=1,
+        finHeight=0.9,
     )
     _set_axes(maya_cmds, shape, 2, 4)
     baseline = _bounds(maya_om, shape)
@@ -173,19 +173,19 @@ def test_color_attachments_keep_fixed_xyz_transform_meanings(
     scale = (1.1, 0.7, 1.2)
     axis_translate = (0.13, -0.21, 0.09)
     translate = (0.1, 0.2, -0.3)
-    maya_cmds.setAttr(f"{shape}.shapeSize", -size)
-    maya_cmds.setAttr(f"{shape}.shapeRootSize", -root)
+    maya_cmds.setAttr(f"{shape}.size", -size)
+    maya_cmds.setAttr(f"{shape}.rootSize", -root)
     maya_cmds.setAttr(f"{shape}.shapeScale", -scale[0], scale[1], -scale[2])
     maya_cmds.setAttr(
-        f"{shape}.shapeAxisScale",
+        f"{shape}.axisScale",
         -axis_scale[0],
         axis_scale[1],
         -axis_scale[2],
     )
-    maya_cmds.setAttr(f"{shape}.shapeAxisTranslate", *axis_translate)
+    maya_cmds.setAttr(f"{shape}.axisTranslate", *axis_translate)
     maya_cmds.setAttr(f"{shape}.shapeTranslate", *translate)
     maya_cmds.setAttr(f"{shape}.shapeRotate", 17, -29, 43)
-    maya_cmds.setAttr(f"{shape}.shapeAxisRotate", -31, 13, 23)
+    maya_cmds.setAttr(f"{shape}.axisRotate", -31, 13, 23)
     expected = []
     for index in range(6):
         component = index % 3
@@ -220,20 +220,20 @@ def test_at_ends_matches_one_standard_and_other_half_size_at_end_parts(
 ):
     _load_bd_util_nodes(maya_cmds)
     options = dict(
-        shapeFill=filled,
-        shapePart=True,
-        shapePartShape=part,
-        shapePartSize=1.7,
-        shapePartLengthScale=1.3,
-        shapePartWidthScale=1.8,
-        shapePartHeightScale=1.8,
-        shapePartOffset=0.13,
+        fill=filled,
+        part=True,
+        partShape=part,
+        partSize=1.7,
+        partLengthScale=1.3,
+        partWidthScale=1.8,
+        partHeightScale=1.8,
+        partOffset=0.13,
     )
     actual = _controller(maya_cmds, "allEnds", preset, **options)
     reference = _controller(maya_cmds, "oneEnd", preset, **options)
-    maya_cmds.setAttr(f"{actual}.shapePartType", 1)
+    maya_cmds.setAttr(f"{actual}.partType", 1)
     representative = _bounds(maya_om, reference)
-    maya_cmds.setAttr(f"{reference}.shapePartSize", 0.85)
+    maya_cmds.setAttr(f"{reference}.partSize", 0.85)
     half_size = _bounds(maya_om, reference)
     expected = _union_bounds(
         [representative]
@@ -245,7 +245,7 @@ def test_at_ends_matches_one_standard_and_other_half_size_at_end_parts(
         ]
     )
     assert _bounds(maya_om, actual) == pytest.approx(expected, abs=1e-9)
-    maya_cmds.setAttr(f"{actual}.shapePartType", 2)
+    maya_cmds.setAttr(f"{actual}.partType", 2)
     assert _bounds(maya_om, actual) == pytest.approx(representative, abs=1e-9)
 
 
@@ -254,15 +254,15 @@ def test_color_attachment_axis_direct_edits_update_and_survive_reload(
 ):
     _load_bd_util_nodes(maya_cmds)
     options = dict(
-        shapeFill=True,
-        shapePart=True,
-        shapePartShape=1,
-        shapePartType=1,
-        shapePartSize=2,
-        shapePartOffset=0.11,
-        shapeFin=True,
-        shapeFinType=1,
-        shapeFinHeight=0.9,
+        fill=True,
+        part=True,
+        partShape=1,
+        partType=1,
+        partSize=2,
+        partOffset=0.11,
+        fin=True,
+        finType=1,
+        finHeight=0.9,
     )
     color = _controller(maya_cmds, "colorAnimated", "ColorSphere", **options)
     reference = _controller(maya_cmds, "plainAnimated", "Sphere", **options)
@@ -270,8 +270,8 @@ def test_color_attachment_axis_direct_edits_update_and_survive_reload(
     expected = []
     for first, second in values:
         for shape in (color, reference):
-            maya_cmds.setAttr(f"{shape}.shape1stAxis", first)
-            maya_cmds.setAttr(f"{shape}.shape2ndAxis", second)
+            maya_cmds.setAttr(f"{shape}.axis1", first)
+            maya_cmds.setAttr(f"{shape}.axis2", second)
         box = _bounds(maya_om, color)
         assert box == pytest.approx(_bounds(maya_om, reference), abs=1e-9)
         expected.append(box)
@@ -283,6 +283,6 @@ def test_color_attachment_axis_direct_edits_update_and_survive_reload(
     maya_cmds.file(str(scene), open=True, force=True)
     assert _bounds(maya_om, color) == pytest.approx(expected[-1], abs=1e-9)
     for (first, second), box in zip(values, expected):
-        maya_cmds.setAttr(f"{color}.shape1stAxis", first)
-        maya_cmds.setAttr(f"{color}.shape2ndAxis", second)
+        maya_cmds.setAttr(f"{color}.axis1", first)
+        maya_cmds.setAttr(f"{color}.axis2", second)
         assert _bounds(maya_om, color) == pytest.approx(box, abs=1e-9)
