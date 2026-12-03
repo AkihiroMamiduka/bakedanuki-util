@@ -9,6 +9,19 @@
 
 ### Added
 
+- `bd_util.maya.ui.shared_plugs_events()`を追加。同じ生成範囲内で作る
+  `monitor=True`のscalar属性群Bindingは、単位変更・Undo・Redoと接続編集用の
+  Auto Key・Layerの固定7通知を共有できる。範囲を抜けても同期を維持し、各Bindingの
+  `dispose()`とQt owner破棄で自分の購読を即解除する。最後の購読で共有監視も解放する。
+  node固有通知、動的な時刻・カーブ監視、Registry終了通知、状態編集Bindingは集約しない。
+  既存利用は変更不要。共有する構築箇所を`with shared_plugs_events():`で囲み、
+  reload前には古いWindowと全Bindingを終了する。scene・保存設定の移行は不要。
+- BoolCheckBox・EnumComboBox・StringLineEditと、float／intのSpinBox・Slider・
+  ValueStepSpinBox・SliderSpinBox・RangeSliderSpinBoxへ`set_source()`を追加。
+  入力部品を残して生存中の同型ViewModel／Bindingへ接続し直し、旧通知と未確定入力を
+  取り消して新しい値を無書込みで表示する。Viewの設定と外側の入力handlerは維持し、
+  Bindingの破棄とhandlerが保持する対象の切替は利用側が行う。
+  既存API・設定・sceneの移行は不要。UI再生成またはMaya再起動で反映する。
 - `bd_util.site.SITE_BASE_URL`と`build_url()`を追加。同梱`site/site.json`を
   初回読込時に検証して公開定数へ保持し、サイトの共通パスを保ってURLを生成する。
   汎用の`bd_util.py.web.open_url()`はHTTP/HTTPS URLを既定ブラウザーへ渡し、
@@ -25,6 +38,10 @@
 
 ### Fixed
 
+- 複数属性Bindingと`MayaChannelStateBinding`で、Undo / Redo中の途中状態の
+  再読取りを、復元後のQt event loopで一度の同期へまとめた。
+  通常の外部変更の即時同期、削除履歴の即時無効化、Undo / Redo履歴を維持する。
+  API・scene・保存設定の移行は不要。UI再生成またはMaya再起動で反映する。
 - 標準 Cube 2種の `Arrow3D` Part で、Cube の外面に沿う根元の立ち上がり線を表示する。
 - `bdControllerShape` の不透明なTemplate塗りに、同一面上の輪郭線が隠れる不具合を修正。
   通常描画で輪郭の通常色・Template色を保ち、手前にある他のシーン形状による遮蔽は維持する。
@@ -40,25 +57,6 @@
 
 ### Changed
 
-- 標準 Cube 2種と `bdControllerShape` の Fin 調整属性を `finOffsetH`、`finScaleW` に改名し、この順に表示。
-  `axisOffset`・`axisRotate`・`axisScale` の子属性には、主軸・補助軸・第3軸に対応する番号 1～3 を付ける。
-- フォーカス範囲を指定するノード型を `bdShpL_FocusBoundingBox` から
-  `bdCtrlShpL_FocusBoundingBox` に改名。登録済みの `MTypeId` は `0x00142721`。
-- Cube 4種、`bdShpL_FocusBoundingBox`、`bdControllerShape` の面位置を `offset1P` の形式に短縮。
-  標準 Cube 2種と `bdControllerShape` は面スケールを `scale1P2` の形式、Part 設定を
-  `partMainSize`・`partSubSize`・`partScaleL`・`partScaleW`・`partScaleH`、変換属性を
-  `geoOffset`・`geoRotate`・`geoScale`・`axisOffset`、描画線幅を `drawWidth` に揃える。
-- Cube 4種、`bdShpL_FocusBoundingBox`、`bdControllerShape` の形状・描画属性を `axis1`（`a1`）、
-  `axis2`（`a2`）、`faceScale1P2`（`fs1p2`）などの長名・短縮名に統一。
-  本体の種類は `shape`、輪郭全体の変換は `shapeTranslate`・`shapeRotate`・`shapeScale` で指定する。
-- 標準 Cube 2種と `bdControllerShape` の Part の配置別サイズ属性を `partPrimarySize`、`partOtherSize` に改名。
-  短縮名は `pps`、`pos`。
-- Cube 4種、`bdShpL_FocusBoundingBox`、`bdControllerShape` の面位置6属性を `faceOffset1P` から
-  `faceOffset3N` の形式へ改名。面スケールの親と子も `faceScale1P`、`faceScale1P2` の形式に揃える。
-- 標準 Cube 2種で、Channel Box の付属線を Fin、Part、Wide、GuideLine、OffsetLine の順に整理。
-  描画3属性は末尾に置き、Node Editor の Custom Mode に接続ポートを追加。
-- `bdShpL_FocusBoundingBox` の XYZ 基準の面距離を、標準 Cube と共通の
-  `axis1`、`axis2` と6面の距離指定に変更。
 - `bd_util.ui.qt.QComboBox`を、画面内で可能な限り全候補を表示する共通サブクラスへ変更。
   `EnumComboBox`と`BoolComboBox`にも適用し、画面を超える候補はQt標準でスクロールする。
   利用側の`setMaxVisibleItems()`は優先する。`qt.QtWidgets.QComboBox`は元クラスを維持し、
