@@ -39,9 +39,9 @@ def test_axis_swap_matches_exchanging_the_selected_basis(
     maya_cmds.setAttr(f"{reference}.axis1", 2)
     maya_cmds.setAttr(f"{reference}.axis2", 0)
     for shape in (swapped, reference):
-        maya_cmds.setAttr(f"{shape}.shapeScale", 1.2, 0.7, 1.4)
-        maya_cmds.setAttr(f"{shape}.shapeRotate", 13, -29, 23)
-        maya_cmds.setAttr(f"{shape}.shapeTranslate", 0.2, -0.3, 0.1)
+        maya_cmds.setAttr(f"{shape}.geoScale", 1.2, 0.7, 1.4)
+        maya_cmds.setAttr(f"{shape}.geoRotate", 13, -29, 23)
+        maya_cmds.setAttr(f"{shape}.geoOffset", 0.2, -0.3, 0.1)
     assert _bounds(maya_om, swapped) == pytest.approx(
         _bounds(maya_om, reference), abs=1e-8
     )
@@ -96,13 +96,13 @@ def test_shape_options_keep_direct_values_and_history_across_presets(
     for attribute, value in values.items():
         getattr(shape, attribute).set(value)
     shape.templateLineRate.set(0.35)
-    shape.partHeightScale.set(0.35)
+    shape.partScaleH.set(0.35)
     mod.do_it_dg()
     after = _bounds(maya_om, name)
     assert after != pytest.approx(before)
     mod.undo_it()
     assert _bounds(maya_om, name) == pytest.approx(before)
-    assert maya_cmds.getAttr(f"{name}.partHeightScale") == 1
+    assert maya_cmds.getAttr(f"{name}.partScaleH") == 1
     for attribute in values:
         assert not maya_cmds.getAttr(f"{name}.{attribute}")
     mod.redo_it()
@@ -114,16 +114,14 @@ def test_shape_options_keep_direct_values_and_history_across_presets(
         assert maya_cmds.getAttr(f"{name}.templateLineRate") == pytest.approx(
             0.35
         )
-        assert maya_cmds.getAttr(f"{name}.partHeightScale") == pytest.approx(
-            0.35
-        )
+        assert maya_cmds.getAttr(f"{name}.partScaleH") == pytest.approx(0.35)
     scene = tmp_path / "controller_shape_options.ma"
     maya_cmds.file(rename=str(scene))
     maya_cmds.file(save=True, type="mayaAscii", force=True)
     maya_cmds.file(new=True, force=True)
     maya_cmds.file(str(scene), open=True, force=True)
     assert maya_cmds.getAttr(f"{name}.templateLineRate") == pytest.approx(0.35)
-    assert maya_cmds.getAttr(f"{name}.partHeightScale") == pytest.approx(0.35)
+    assert maya_cmds.getAttr(f"{name}.partScaleH") == pytest.approx(0.35)
     for attribute, value in values.items():
         assert maya_cmds.getAttr(f"{name}.{attribute}") == value
     assert _bounds(maya_om, name) == pytest.approx(after)
@@ -151,8 +149,8 @@ def test_wide_arrow_ignores_extreme_part_scales_and_preserves_bounded_bands(
     options = dict(
         fill=filled,
         wideWidth=wide_width,
-        partLengthScale=length,
-        partWidthScale=width,
+        partScaleL=length,
+        partScaleW=width,
         partOffset=0.17,
     )
     plain = _controller(maya_cmds, "plainArrow", "ArrowPlanar", **options)
@@ -188,8 +186,8 @@ def test_wide_arrow_ignores_extreme_part_scales_and_preserves_bounded_bands(
     assert actual[4] == pytest.approx(0, abs=1e-9)
     assert actual[3] - actual[0] >= 1
     assert actual[5] - actual[2] >= 1
-    assert maya_cmds.getAttr(f"{wide}.partLengthScale") == length
-    assert maya_cmds.getAttr(f"{wide}.partWidthScale") == width
+    assert maya_cmds.getAttr(f"{wide}.partScaleL") == length
+    assert maya_cmds.getAttr(f"{wide}.partScaleW") == width
 
 
 @pytest.mark.parametrize("filled", (False, True))
@@ -206,8 +204,8 @@ def test_wide_arrow_ignores_zero_part_dimensions_and_part_offset(
         wide=True,
         fill=filled,
         axisSwap=swapped,
-        partLengthScale=0,
-        partWidthScale=0,
+        partScaleL=0,
+        partScaleW=0,
         partOffset=offset,
     )
     reference = _controller(
@@ -224,8 +222,8 @@ def test_wide_arrow_ignores_zero_part_dimensions_and_part_offset(
     assert actual[axis + 3] - actual[axis] >= 1
     assert actual[5] - actual[2] >= 1
     for attribute, value in (
-        ("partLengthScale", 0),
-        ("partWidthScale", 0),
+        ("partScaleL", 0),
+        ("partScaleW", 0),
         ("partOffset", offset),
     ):
         assert maya_cmds.getAttr(f"{shape}.{attribute}") == pytest.approx(
@@ -248,14 +246,14 @@ def test_planar_parts_keep_height_without_changing_geometry(
         fill=True,
         part=True,
         partShape=part,
-        partLengthScale=1.3,
-        partWidthScale=1.7,
+        partScaleL=1.3,
+        partScaleW=1.7,
     )
     expected = _bounds(maya_om, shape)
     for height in (-3, 0, 0.4, 2):
-        maya_cmds.setAttr(f"{shape}.partHeightScale", height)
+        maya_cmds.setAttr(f"{shape}.partScaleH", height)
         assert _bounds(maya_om, shape) == pytest.approx(expected, abs=1e-9)
-        assert maya_cmds.getAttr(f"{shape}.partHeightScale") == height
+        assert maya_cmds.getAttr(f"{shape}.partScaleH") == height
 
 
 @pytest.mark.parametrize("wide", (False, True))
@@ -270,15 +268,15 @@ def test_arrow_body_ignores_part_height_with_its_fin_independent(
         "ArrowPlanar",
         wide=wide,
         fill=filled,
-        partLengthScale=1.7,
-        partWidthScale=2.1,
+        partScaleL=1.7,
+        partScaleW=2.1,
         finHeight=0.8,
     )
     for fin in (False, True):
         maya_cmds.setAttr(f"{shape}.fin", fin)
         expected = _bounds(maya_om, shape)
         for height in (-3, 0, 0.4, 2):
-            maya_cmds.setAttr(f"{shape}.partHeightScale", height)
+            maya_cmds.setAttr(f"{shape}.partScaleH", height)
             assert _bounds(maya_om, shape) == pytest.approx(expected, abs=1e-9)
 
 
@@ -298,9 +296,9 @@ def test_solid_part_length_width_and_height_have_independent_local_axes(
         partShape=part,
         partSize=2,
         partOffset=1,
-        partLengthScale=1.3,
-        partWidthScale=2.1,
-        partHeightScale=height,
+        partScaleL=1.3,
+        partScaleW=2.1,
+        partScaleH=height,
     )
     maximum_x = 1.5 if part >= 9 else 1.63
     assert _bounds(maya_om, shape) == pytest.approx(
@@ -317,13 +315,13 @@ def test_solid_part_length_width_and_height_have_independent_local_axes(
             partShape=part,
             partSize=2,
             partOffset=1,
-            partLengthScale=1.3,
-            partWidthScale=2.1,
-            partHeightScale=-height,
+            partScaleL=1.3,
+            partScaleW=2.1,
+            partScaleH=-height,
         )
         maya_cmds.setAttr(f"{reference}.axisScaleY", -1)
         for node in (shape, reference):
-            maya_cmds.setAttr(f"{node}.shapeRotate", 17, -29, 23)
+            maya_cmds.setAttr(f"{node}.geoRotate", 17, -29, 23)
         assert _bounds(maya_om, shape) == pytest.approx(
             _bounds(maya_om, reference), abs=1e-9
         )
@@ -352,9 +350,9 @@ def test_zero_arrow3d_height_preserves_the_arrow2d_main_plane(
         fill=filled,
         part=True,
         partSize=1.8,
-        partLengthScale=1.3,
-        partWidthScale=1.7,
-        partHeightScale=0,
+        partScaleL=1.3,
+        partScaleW=1.7,
+        partScaleH=0,
     )
     actual = _controller(
         maya_cmds, "flatArrow3d", preset, partShape=1, **options
@@ -389,18 +387,18 @@ def test_arrow3d_height_is_signed_and_independent_of_its_main_width(
         partShape=1,
         partType=1,
         partSize=2,
-        partLengthScale=1.3,
-        partWidthScale=1.7,
+        partScaleL=1.3,
+        partScaleW=1.7,
     )
     for height in (-3, 0, 2):
-        maya_cmds.setAttr(f"{shape}.partHeightScale", height)
+        maya_cmds.setAttr(f"{shape}.partScaleH", height)
         actual = _bounds(maya_om, shape)
         assert (actual[1], actual[4]) == pytest.approx(
             (min(0, 0.1 * height), max(0, 0.1 * height)), abs=1e-9
         )
-        maya_cmds.setAttr(f"{shape}.partWidthScale", -1.7)
+        maya_cmds.setAttr(f"{shape}.partScaleW", -1.7)
         assert _bounds(maya_om, shape) == pytest.approx(actual, abs=1e-9)
-        maya_cmds.setAttr(f"{shape}.partWidthScale", 1.7)
+        maya_cmds.setAttr(f"{shape}.partScaleW", 1.7)
 
 
 @pytest.mark.parametrize("wide", (False, True))
@@ -419,12 +417,12 @@ def test_axial_arrow3d_height_offsets_the_radius_with_its_sign(
         part=True,
         partShape=1,
         partSize=2,
-        partLengthScale=1.3,
-        partWidthScale=1.7,
+        partScaleL=1.3,
+        partScaleW=1.7,
     )
     root_angle = math.pi / 3 + 2 * 0.1 * math.cos(math.pi / 6) * 2 * 1.3
     for height in (-3, 0, 2):
-        maya_cmds.setAttr(f"{shape}.partHeightScale", height)
+        maya_cmds.setAttr(f"{shape}.partScaleH", height)
         actual = _bounds(maya_om, shape)
         assert (actual[1], actual[4]) == pytest.approx((-0.17, 0.17), abs=1e-9)
         if height:
@@ -451,9 +449,9 @@ def test_octahedron_arrow_ignores_part_height_and_uses_independent_fin_height(
         fill=filled,
         partSize=1.3,
         partOffset=0.17,
-        partLengthScale=1.7,
-        partWidthScale=2.1,
-        partHeightScale=height,
+        partScaleL=1.7,
+        partScaleW=2.1,
+        partScaleH=height,
         guideLine=True,
         finHeight=0.6,
     )
@@ -464,7 +462,7 @@ def test_octahedron_arrow_ignores_part_height_and_uses_independent_fin_height(
         maya_cmds.setAttr(f"{shape}.finHeight", fin_height)
         with_fin = (*expected[:4], max(0.5, fin_height), expected[5])
         assert _bounds(maya_om, shape) == pytest.approx(with_fin, abs=1e-9)
-        assert maya_cmds.getAttr(f"{shape}.partHeightScale") == height
+        assert maya_cmds.getAttr(f"{shape}.partScaleH") == height
 
 
 @pytest.mark.parametrize("filled", (False, True))

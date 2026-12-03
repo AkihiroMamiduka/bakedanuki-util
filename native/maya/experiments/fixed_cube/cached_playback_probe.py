@@ -140,8 +140,8 @@ def _probe(benchmark, images, metadata):
         if metadata.get("adjusted", False):
             shape = benchmark.shapes[0]
             cmds.setAttr(f"{shape}.axis1", 2)
-            cmds.setAttr(f"{shape}.faceOffset1P", 0.75)
-            cmds.setAttr(f"{shape}.faceOffset2N", 0.25)
+            cmds.setAttr(f"{shape}.offset1P", 0.75)
+            cmds.setAttr(f"{shape}.offset2N", 0.25)
         transform = (
             benchmark.group if target == "group" else benchmark.transforms[0]
         )

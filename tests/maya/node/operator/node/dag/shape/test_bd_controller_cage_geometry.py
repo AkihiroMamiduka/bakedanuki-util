@@ -25,7 +25,7 @@ FACE_CASES = (
 def _set_faces(cmds, shape, scales):
     for (normal, side, component), value in scales.items():
         cmds.setAttr(
-            f"{shape}.faceScale{normal + 1}{side}{component + 1}",
+            f"{shape}.scale{normal + 1}{side}{component + 1}",
             value,
         )
 
@@ -72,7 +72,7 @@ def test_cage_cube_shared_corners_and_common_rotation_follow_the_same_map(
     )
     _set_base_space(maya_cmds, shape, LIMITS)
     _set_faces(maya_cmds, shape, scales)
-    maya_cmds.setAttr(f"{shape}.shapeRotate", *angles)
+    maya_cmds.setAttr(f"{shape}.geoRotate", *angles)
     rotation = maya_om.MEulerRotation(
         *(math.radians(value) for value in angles)
     ).asQuaternion()
@@ -150,7 +150,7 @@ def test_constant_opposing_face_scales_match_the_existing_base_space_path(
         templateLine=True,
         templateFill=True,
     )
-    actual = _controller(maya_cmds, "constantFaceScales", preset, **options)
+    actual = _controller(maya_cmds, "constantScales", preset, **options)
     reference = _controller(
         maya_cmds, "equivalentBaseSpace", preset, **options
     )

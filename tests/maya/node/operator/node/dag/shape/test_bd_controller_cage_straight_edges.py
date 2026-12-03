@@ -67,7 +67,7 @@ def test_cage_polygon_bounds_use_only_the_deformed_original_vertices(
         axis2=2,
     )
     _set_faces(maya_cmds, shape, scales)
-    maya_cmds.setAttr(f"{shape}.shapeRotate", *ANGLES)
+    maya_cmds.setAttr(f"{shape}.geoRotate", *ANGLES)
     assert _bounds(maya_om, shape) == pytest.approx(
         _mapped_bounds(maya_om, POLYGON_VERTICES[preset], scales, swapped),
         abs=1e-8,
@@ -91,7 +91,7 @@ def test_cage_circle_preserves_its_original_sixty_four_sample_vertices(
     )
     scales = FACE_SCALES[0]
     _set_faces(maya_cmds, shape, scales)
-    maya_cmds.setAttr(f"{shape}.shapeRotate", *ANGLES)
+    maya_cmds.setAttr(f"{shape}.geoRotate", *ANGLES)
     vertices = tuple(
         (
             0.5 * math.cos(2 * math.pi * index / 64),
@@ -125,7 +125,7 @@ def test_cage_template_boundaries_do_not_change_the_rendered_body_extent(
         axis2=2,
     )
     _set_faces(maya_cmds, shape, FACE_SCALES[0])
-    maya_cmds.setAttr(f"{shape}.shapeRotate", *ANGLES)
+    maya_cmds.setAttr(f"{shape}.geoRotate", *ANGLES)
     original = _bounds(maya_om, shape)
     maya_cmds.setAttr(f"{shape}.templateLineRate", rate)
     maya_cmds.setAttr(f"{shape}.templateLineInvert", inverted)

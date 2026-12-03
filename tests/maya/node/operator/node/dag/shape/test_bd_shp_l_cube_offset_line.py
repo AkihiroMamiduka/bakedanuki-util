@@ -145,7 +145,7 @@ def test_offset_fin_and_guide_toggle_union(node_type):
     _, shape = _create(node_type)
     _, kind, height, width, limits, fin_points = CASES[9]
     _set_limits(shape, limits)
-    settings = {"shapeTranslate": (7, 2, -5), "shapeRotate": (17, 29, -31)}
+    settings = {"geoOffset": (7, 2, -5), "geoRotate": (17, 29, -31)}
     _set_static(shape, settings)
     cmds.setAttr(shape + ".fnt", kind)
     cmds.setAttr(shape + ".fnh", height)
@@ -173,7 +173,7 @@ def test_offset_exact_zero_and_sub_epsilon_translation(node_type):
     cmds.setAttr(shape + ".ol", True)
     assert _bounds(shape) == (0,) * 6
     for translation in (1e-14, -1e-14, 0.0):
-        cmds.setAttr(shape + ".stx", translation)
+        cmds.setAttr(shape + ".gox", translation)
         expected = (min(0, translation), 0, 0, max(0, translation), 0, 0)
         assert _bounds(shape) == pytest.approx(expected, rel=1e-6, abs=0)
         cmds.setAttr(shape + ".ol", False)
@@ -196,7 +196,7 @@ def test_deform_singular_matrix_translation_and_cancellation():
     assert _bounds(shape) == pytest.approx((3, -4, 5) * 2)
     cmds.setAttr(shape + ".ol", True)
     cmds.setAttr(shape + ".s", 0)
-    cmds.setAttr(shape + ".st", 1, 2, 3, type="double3")
+    cmds.setAttr(shape + ".go", 1, 2, 3, type="double3")
     assert _bounds(shape) == pytest.approx((3, -4, 5) * 2)
     cancel = om.MMatrix(
         ((1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (-1, -2, -3, 1))
@@ -224,7 +224,7 @@ def test_offset_hidden_edit_modifier_history_duplicate_and_save(
 ):
     """非表示中の遅延編集・Undo・複製と、ゼロ端点で保存したON値を復元する。"""
     parent, shape = _create(node_type)
-    cmds.setAttr(shape + ".st", 3, -2, 4, type="double3")
+    cmds.setAttr(shape + ".go", 3, -2, 4, type="double3")
     original = _bounds(shape)
     cmds.setAttr(parent + ".visibility", False)
     modifier = bdu.ModifierManager()
@@ -233,7 +233,7 @@ def test_offset_hidden_edit_modifier_history_duplicate_and_save(
     assert node.offsetLine.get() is False
     assert _bounds(shape) == original
     modifier.do_it_dg()
-    expected = _expected(DEFAULT_LIMITS, {"shapeTranslate": (3, -2, 4)})
+    expected = _expected(DEFAULT_LIMITS, {"geoOffset": (3, -2, 4)})
     assert node.offsetLine.get() is True
     assert _bounds(shape) == pytest.approx(expected)
     modifier.undo_it()
@@ -246,7 +246,7 @@ def test_offset_hidden_edit_modifier_history_duplicate_and_save(
     cmds.setAttr(copied + ".ol", False)
     assert _bounds(copied) == original
     assert _bounds(shape) == pytest.approx(expected)
-    cmds.setAttr(shape + ".st", 0, 0, 0, type="double3")
+    cmds.setAttr(shape + ".go", 0, 0, 0, type="double3")
     filename = tmp_path / ("cube_offset_line." + extension)
     cmds.file(rename=str(filename))
     cmds.file(save=True, type=file_type, force=True)
@@ -255,7 +255,7 @@ def test_offset_hidden_edit_modifier_history_duplicate_and_save(
     assert cmds.getAttr(shape + ".ol") is True
     assert cmds.getAttr(copied + ".ol") is False
     assert _bounds(shape) == pytest.approx((-0.5,) * 3 + (0.5,) * 3)
-    cmds.setAttr(shape + ".st", 3, -2, 4, type="double3")
+    cmds.setAttr(shape + ".go", 3, -2, 4, type="double3")
     assert _bounds(shape) == pytest.approx(expected)
     assert _bounds(copied) == original
 
@@ -265,7 +265,7 @@ def test_connected_deform_preserves_static_line_decision(static_offset):
     """行列だけの移動では線を作らず、既存の線は始点も一緒に移動する。"""
     _, shape = _create(NODE_TYPES[1])
     cmds.setAttr(shape + ".s", 0)
-    cmds.setAttr(shape + ".stx", static_offset)
+    cmds.setAttr(shape + ".gox", static_offset)
     cmds.setAttr(shape + ".ol", True)
     driver = cmds.createNode("composeMatrix")
     cmds.setKeyframe(driver, attribute="inputTranslateZ", time=1, value=0)

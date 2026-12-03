@@ -16,7 +16,7 @@ _TRANSFORM_MATRIX = ("transformMatrix", "tm", "matrix")
 _DEFORM_MATRIX = ("deformMatrix", "dm", "matrix")
 _DRAW_PORTS = (
     ("drawOnTop", "dot", "bool"),
-    ("drawLineWidth", "dlw", "float"),
+    ("drawWidth", "dw", "float"),
     ("transparency", "tp", "float"),
 )
 _FOCUS_BOX_TYPE = "bdShpL_FocusBoundingBox"

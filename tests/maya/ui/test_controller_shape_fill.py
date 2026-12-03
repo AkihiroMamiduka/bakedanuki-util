@@ -81,7 +81,7 @@ def _fill_view(cmds, preset, *, fixed=True, **options):
     settings = dict(
         fill=True,
         fillTransparency=0.85,
-        lineWidth=1.0,
+        drawWidth=1.0,
         lineTransparency=0.0,
         drawOnTop=False,
     )
@@ -229,7 +229,7 @@ def test_fill_display_routes_restore(maya_cmds, new_scene, tmp_path, preset):
         for label, attribute, value in (
             ("fill_off", "fill", False),
             ("line_alpha", "lineTransparency", 0.55),
-            ("width_fallback", "lineWidth", 2.0),
+            ("width_fallback", "drawWidth", 2.0),
             ("top_fallback", "drawOnTop", True),
             ("template_fallback", "templateLine", True),
             ("fill_invisible", "fillTransparency", 1.0),
@@ -292,7 +292,7 @@ def test_fill_independent_reflections_restore(
         )
         for label, node, attribute in (
             ("parent", transform, "scaleX"),
-            ("static", shape, "shapeScaleX"),
+            ("static", shape, "geoScaleX"),
             ("animation", driver, "inputScaleX"),
         ):
             reflected = _take(
@@ -511,7 +511,7 @@ def _initially_mirrored_view(cmds, preset):
     for attribute, value in (
         ("fill", True),
         ("fillTransparency", 0.0),
-        ("lineWidth", 1.0),
+        ("drawWidth", 1.0),
         ("lineTransparency", 0.0),
         ("drawOnTop", False),
         ("overrideEnabled", True),

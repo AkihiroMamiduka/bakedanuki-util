@@ -224,20 +224,20 @@ class GeneratedBdCtrlShpLSimpleCube(Shape):
     axis2 = Axis2EnumField(default_value=2)
     a2 = axis2
 
-    faceOffset1P = DoubleLinearField(default_value=0.5)
-    fo1p = faceOffset1P
+    offset1P = DoubleLinearField(default_value=0.5)
+    o1p = offset1P
 
-    faceOffset1N = DoubleLinearField(default_value=0.5)
-    fo1n = faceOffset1N
+    offset1N = DoubleLinearField(default_value=0.5)
+    o1n = offset1N
 
-    faceOffset2P = DoubleLinearField(default_value=0.5)
-    fo2p = faceOffset2P
+    offset2P = DoubleLinearField(default_value=0.5)
+    o2p = offset2P
 
-    faceOffset2N = DoubleLinearField(default_value=0.5)
-    fo2n = faceOffset2N
+    offset2N = DoubleLinearField(default_value=0.5)
+    o2n = offset2N
 
-    faceOffset3P = DoubleLinearField(default_value=0.5)
-    fo3p = faceOffset3P
+    offset3P = DoubleLinearField(default_value=0.5)
+    o3p = offset3P
 
-    faceOffset3N = DoubleLinearField(default_value=0.5)
-    fo3n = faceOffset3N
+    offset3N = DoubleLinearField(default_value=0.5)
+    o3n = offset3N

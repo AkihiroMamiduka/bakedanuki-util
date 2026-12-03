@@ -59,7 +59,7 @@ def test_triangle_face_scale_keeps_edges_straight_with_fill_and_template(
         fillTransparency=0,
         templateLine=template,
         templateLineRate=0.5,
-        **{f"faceScale{axis}P3": 2},
+        **{f"scale{axis}P3": 2},
     ) as (_, _, camera, camera_shape, panel):
         _camera(maya_cmds, camera, camera_shape, swapped, planar=True)
         image = _capture_view(panel, tmp_path / "straight_triangle.png")
@@ -89,7 +89,7 @@ def test_triangle_wide_band_follows_the_straight_deformed_edge(
         fill=True,
         fillTransparency=0,
         lineTransparency=1,
-        **{f"faceScale{axis}P3": 2},
+        **{f"scale{axis}P3": 2},
     ) as (_, _, camera, camera_shape, panel):
         _camera(maya_cmds, camera, camera_shape, swapped, planar=True)
         image = _capture_view(panel, tmp_path / "straight_triangle_wide.png")
@@ -124,8 +124,8 @@ def test_axial_guides_start_at_the_minus_base_center(
         axisSwap=swapped,
         drawOnTop=True,
         **{
-            f"faceOffset{axis}N": 0.5,
-            f"faceOffset{axis}P": 1.5,
+            f"offset{axis}N": 0.5,
+            f"offset{axis}P": 1.5,
         },
     ) as (_, shape, camera, camera_shape, panel):
         _aim_at_origin(maya_cmds, camera, _point((4, 3, 5), swapped))
@@ -157,8 +157,8 @@ def test_arrow_planar_fin_rises_from_the_minus_notch(
         fin=True,
         finHeight=0.6,
         **{
-            f"faceOffset{axis}N": 0.5,
-            f"faceOffset{axis}P": 1.5,
+            f"offset{axis}N": 0.5,
+            f"offset{axis}P": 1.5,
         },
     ) as (_, _, camera, camera_shape, panel):
         _camera(maya_cmds, camera, camera_shape, swapped)
@@ -196,11 +196,11 @@ def test_standard_arrow_fin_top_remains_parallel_to_the_main_axis(
     axis = "2" if swapped else "1"
     lateral = "1" if swapped else "2"
     options = {
-        f"faceOffset{axis}N": 0.5,
-        f"faceOffset{axis}P": 1.5,
+        f"offset{axis}N": 0.5,
+        f"offset{axis}P": 1.5,
     }
     if deformed:
-        options[f"faceScale{axis}N{lateral}"] = 1.6
+        options[f"scale{axis}N{lateral}"] = 1.6
     with _drawing_view(
         maya_cmds,
         preset,
@@ -231,8 +231,8 @@ def test_arrow_spatial_keeps_the_downward_standard_fin_edge(
         axisSwap=swapped,
         finHeight=0.1,
         **{
-            f"faceOffset{axis}N": 0.5,
-            f"faceOffset{axis}P": 1.5,
+            f"offset{axis}N": 0.5,
+            f"offset{axis}P": 1.5,
         },
     ) as (_, shape, camera, camera_shape, panel):
         _camera(maya_cmds, camera, camera_shape, swapped)
@@ -262,7 +262,7 @@ def test_capsule_minus_face_scale_leaves_the_plus_cap_unchanged(
         maya_cmds.setAttr(f"{camera_shape}.orthographicWidth", 3.5)
         before = _capture_view(panel, tmp_path / "capsule_equal_caps.png")
         for component in (lateral, "3"):
-            maya_cmds.setAttr(f"{shape}.faceScale{axis}N{component}", 2)
+            maya_cmds.setAttr(f"{shape}.scale{axis}N{component}", 2)
         after = _capture_view(panel, tmp_path / "capsule_larger_minus_cap.png")
         for angle in (math.pi / 8, math.pi / 4, 3 * math.pi / 8):
             plus = _point(
@@ -291,7 +291,7 @@ def test_wide_three_axis_standard_fin_keeps_its_center_height_and_parallel_top(
         wideWidth=0.2,
         axisSwap=swapped,
         finHeight=1.2,
-        **{f"faceScale{axis}P{lateral}": 2},
+        **{f"scale{axis}P{lateral}": 2},
     ) as (_, shape, camera, camera_shape, panel):
         _camera(maya_cmds, camera, camera_shape, swapped)
         before = _capture_view(panel, tmp_path / "wide_cross_without_fin.png")
@@ -345,7 +345,7 @@ def test_default_shape_bounds_frame_the_visible_position_and_offset_line(
     maya_cmds, new_scene, tmp_path
 ):
     _require_viewport(maya_cmds)
-    with _drawing_view(maya_cmds, "Cube", shapeTranslateX=3) as (
+    with _drawing_view(maya_cmds, "Cube", geoOffsetX=3) as (
         transform,
         shape,
         camera,

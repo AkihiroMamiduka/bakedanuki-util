@@ -131,7 +131,7 @@ def main(probe_factory=None):
                 "offsetLine",
             )
             # 原点線を長く取り、奥行き方向にも延びる線を斜めから観察する。
-            c.setAttr(shape + ".shapeTranslateX", 0.8)
+            c.setAttr(shape + ".geoOffsetX", 0.8)
             c.setAttr(shape + ".wideWidth", 0.12)
             c.setAttr(self.transforms[0] + ".rotate", 17, 25, 9)
             rows = self.report["accessories"] = {}
@@ -146,7 +146,7 @@ def main(probe_factory=None):
                     row[width] = int(np.count_nonzero(with_lines & ~without))
                 assert row[1] > 4 and row[6] > 2 * row[1], (attr, row)
             c.setAttr(self.transforms[0] + ".rotate", 0, 0, 0)
-            c.setAttr(shape + ".shapeTranslateX", 0)
+            c.setAttr(shape + ".geoOffsetX", 0)
 
         def _click(self, x, y, offset=0):
             c = self.cmds
@@ -234,7 +234,7 @@ def main(probe_factory=None):
             other = c.duplicate(parent, returnRootsOnly=True)[0]
             other_plug = (
                 c.listRelatives(other, shapes=True, fullPath=True)[0]
-                + ".drawLineWidth"
+                + ".drawWidth"
             )
             rows = self.report["same_color_instances"] = []
             camera_plug = (
@@ -444,9 +444,7 @@ def main(probe_factory=None):
                 self._scene(1, self.node_type)
                 shape = self.shapes[0]
                 reference = self.node_type == "bdControllerShape"
-                self.plug = shape + (
-                    ".lineWidth" if reference else ".drawLineWidth"
-                )
+                self.plug = shape + ".drawWidth"
                 c.setAttr(shape + ".overrideEnabled", True)
                 c.setAttr(shape + ".overrideRGBColors", True)
                 c.setAttr(shape + ".overrideColorRGB", 0.88, 0.13, 0.07)

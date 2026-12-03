@@ -8,8 +8,8 @@
         <attribute name="drawOnTop" type="maya.bool">
             <label>Draw On Top</label>
         </attribute>
-        <attribute name="drawLineWidth" type="maya.float">
-            <label>Draw Line Width</label>
+        <attribute name="drawWidth" type="maya.float">
+            <label>Draw Width</label>
         </attribute>
         <attribute name="transparency" type="maya.float">
             <label>Transparency</label>
@@ -18,7 +18,7 @@
     <view name="NEDefault" template="NEbdCtrlShpL_DeformableCube">
         <property name="deformMatrix"/>
         <property name="drawOnTop"/>
-        <property name="drawLineWidth"/>
+        <property name="drawWidth"/>
         <property name="transparency"/>
     </view>
 </templates>

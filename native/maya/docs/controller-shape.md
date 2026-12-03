@@ -70,7 +70,7 @@ shape.partShape.set(shape.partShape.ARROW2D)
 shape.partType.set(shape.partType.ATEND)
 shape.rootSize.set(1.5)
 shape.size.set(0.8)
-shape.lineWidth.set(2.0)  # 画面上で 2 px の線
+shape.drawWidth.set(2.0)  # 画面上で 2 px の線
 shape.lineTransparency.set(0.25)  # 25% 透明
 shape.drawOnTop.set(True)
 
@@ -104,7 +104,7 @@ OffsetLine・`fill` は静的な形状調整です。Channel Box、`setAttr()`�
 これらの親属性と子属性への入力接続、キー設定は受け付けません。
 形状をアニメーションするときは `transformMatrix` だけを使います。
 静的調整値を別ノードへ読み出す出力接続は許可します。
-`lineWidth`・`lineTransparency`・`fillTransparency`・`drawOnTop` と
+`drawWidth`・`lineTransparency`・`fillTransparency`・`drawOnTop` と
 Bounds設定は動的入力を維持し、接続と明示的なキー設定を利用できます。
 
 他の共通変形が既定値の場合、`Cube` の根元を原点に合わせて主軸方向へ5 cm伸ばすには、
@@ -112,8 +112,8 @@ Bounds設定は動的入力を維持し、接続と明示的なキー設定を�
 
 ```python
 shape.shape.set(shape.shape.CUBE)
-shape.faceOffset1N.set(0.0)
-shape.faceOffset1P.set(5.0)
+shape.offset1N.set(0.0)
+shape.offset1P.set(5.0)
 mod.do_it_dg()
 ```
 
@@ -142,7 +142,7 @@ mod.do_it_dg()
 オプションがOFF、または本体が対象外でも、設定値を保持します。
 形状・描画属性の長名は用途から始まり、第1・第2軸には `axis1`（`a1`）・`axis2`（`a2`）、
 Part の Template 表示には `partTemplate`（`ptpl`）を使います。輪郭全体の移動・回転・拡縮は
-`shapeTranslate`・`shapeRotate`・`shapeScale` とその XYZ 子属性で親 transform の変換と区別します。
+`geoOffset`・`geoRotate`・`geoScale` とその XYZ 子属性で親 transform の変換と区別します。
 
 | Attribute | Maya の型 | 既定値 | 意味 |
 | --- | --- | --- | --- |
@@ -150,32 +150,32 @@ Part の Template 表示には `partTemplate`（`ptpl`）を使います。輪�
 | `axis2` | enum | `+Y` (2) | 基準補助軸の行先。Color系ではPart・Finの配置姿勢に適用。選択肢はaxis1と同じ |
 | `axisSwap` | `bool` | `false` | 基準形状の主軸・補助軸を交換し、第3軸を反転。Color系ではPart・Finだけに適用。軸属性値やAxis系TRSの意味は交換しない。`asw` |
 | `shape` | enum | `Cube` (16) | 下表の32種類の基本本体。組合せは共通属性で選ぶ |
-| `faceOffset1P` | `doubleLinear` | `+0.5 cm` | 基準主軸の元の正端 `+0.5` の行き先。Capsuleの主軸では正側半球の中心。 `fo1p` |
-| `faceOffset1N` | `doubleLinear` | `+0.5 cm` | 負方向への符号付き距離。内部座標は入力の符号を反転。Capsuleでは負側キャップ中心、Planar / Spatial Arrow8種では本体・肩中心。 `fo1n` |
-| `faceOffset2P` | `doubleLinear` | `+0.5 cm` | 基準補助軸の元の正端 `+0.5` の行き先。CapsuleのAxisSwap ONでは正側半球の中心。 `fo2p` |
-| `faceOffset2N` | `doubleLinear` | `+0.5 cm` | 補助軸の負方向への符号付き距離。AxisSwap ONではCapsule・中心基準Arrowの主軸として使う。 `fo2n` |
-| `faceOffset3P` | `doubleLinear` | `+0.5 cm` | 基準第3軸の元の正端 `+0.5` の行き先。 `fo3p` |
-| `faceOffset3N` | `doubleLinear` | `+0.5 cm` | 第3軸の負方向への符号付き距離。内部座標は入力の符号を反転。 `fo3n` |
-| `faceScale1P` | `double2` | `(1, 1)` | 1st正面の(2nd, 3rd)倍率をまとめるnumeric compound。`fs1p` |
-| `faceScale1P2` | `double` | `1` | 1st正面の2nd方向の倍率。`fs1p2` |
-| `faceScale1P3` | `double` | `1` | 1st正面の3rd方向の倍率。`fs1p3` |
-| `faceScale1N` | `double2` | `(1, 1)` | 1st負面の(2nd, 3rd)倍率をまとめるnumeric compound。`fs1n` |
-| `faceScale1N2` | `double` | `1` | 1st負面の2nd方向の倍率。`fs1n2` |
-| `faceScale1N3` | `double` | `1` | 1st負面の3rd方向の倍率。`fs1n3` |
-| `faceScale2P` | `double2` | `(1, 1)` | 2nd正面の(1st, 3rd)倍率をまとめるnumeric compound。`fs2p` |
-| `faceScale2P1` | `double` | `1` | 2nd正面の1st方向の倍率。`fs2p1` |
-| `faceScale2P3` | `double` | `1` | 2nd正面の3rd方向の倍率。`fs2p3` |
-| `faceScale2N` | `double2` | `(1, 1)` | 2nd負面の(1st, 3rd)倍率をまとめるnumeric compound。`fs2n` |
-| `faceScale2N1` | `double` | `1` | 2nd負面の1st方向の倍率。`fs2n1` |
-| `faceScale2N3` | `double` | `1` | 2nd負面の3rd方向の倍率。`fs2n3` |
-| `faceScale3P` | `double2` | `(1, 1)` | 3rd正面の(1st, 2nd)倍率をまとめるnumeric compound。`fs3p` |
-| `faceScale3P1` | `double` | `1` | 3rd正面の1st方向の倍率。`fs3p1` |
-| `faceScale3P2` | `double` | `1` | 3rd正面の2nd方向の倍率。`fs3p2` |
-| `faceScale3N` | `double2` | `(1, 1)` | 3rd負面の(1st, 2nd)倍率をまとめるnumeric compound。`fs3n` |
-| `faceScale3N1` | `double` | `1` | 3rd負面の1st方向の倍率。`fs3n1` |
-| `faceScale3N2` | `double` | `1` | 3rd負面の2nd方向の倍率。`fs3n2` |
+| `offset1P` | `doubleLinear` | `+0.5 cm` | 基準主軸の元の正端 `+0.5` の行き先。Capsuleの主軸では正側半球の中心。 `o1p` |
+| `offset1N` | `doubleLinear` | `+0.5 cm` | 負方向への符号付き距離。内部座標は入力の符号を反転。Capsuleでは負側キャップ中心、Planar / Spatial Arrow8種では本体・肩中心。 `o1n` |
+| `offset2P` | `doubleLinear` | `+0.5 cm` | 基準補助軸の元の正端 `+0.5` の行き先。CapsuleのAxisSwap ONでは正側半球の中心。 `o2p` |
+| `offset2N` | `doubleLinear` | `+0.5 cm` | 補助軸の負方向への符号付き距離。AxisSwap ONではCapsule・中心基準Arrowの主軸として使う。 `o2n` |
+| `offset3P` | `doubleLinear` | `+0.5 cm` | 基準第3軸の元の正端 `+0.5` の行き先。 `o3p` |
+| `offset3N` | `doubleLinear` | `+0.5 cm` | 第3軸の負方向への符号付き距離。内部座標は入力の符号を反転。 `o3n` |
+| `scale1P` | `double2` | `(1, 1)` | 1st正面の(2nd, 3rd)倍率をまとめるnumeric compound。`s1p` |
+| `scale1P2` | `double` | `1` | 1st正面の2nd方向の倍率。`s1p2` |
+| `scale1P3` | `double` | `1` | 1st正面の3rd方向の倍率。`s1p3` |
+| `scale1N` | `double2` | `(1, 1)` | 1st負面の(2nd, 3rd)倍率をまとめるnumeric compound。`s1n` |
+| `scale1N2` | `double` | `1` | 1st負面の2nd方向の倍率。`s1n2` |
+| `scale1N3` | `double` | `1` | 1st負面の3rd方向の倍率。`s1n3` |
+| `scale2P` | `double2` | `(1, 1)` | 2nd正面の(1st, 3rd)倍率をまとめるnumeric compound。`s2p` |
+| `scale2P1` | `double` | `1` | 2nd正面の1st方向の倍率。`s2p1` |
+| `scale2P3` | `double` | `1` | 2nd正面の3rd方向の倍率。`s2p3` |
+| `scale2N` | `double2` | `(1, 1)` | 2nd負面の(1st, 3rd)倍率をまとめるnumeric compound。`s2n` |
+| `scale2N1` | `double` | `1` | 2nd負面の1st方向の倍率。`s2n1` |
+| `scale2N3` | `double` | `1` | 2nd負面の3rd方向の倍率。`s2n3` |
+| `scale3P` | `double2` | `(1, 1)` | 3rd正面の(1st, 2nd)倍率をまとめるnumeric compound。`s3p` |
+| `scale3P1` | `double` | `1` | 3rd正面の1st方向の倍率。`s3p1` |
+| `scale3P2` | `double` | `1` | 3rd正面の2nd方向の倍率。`s3p2` |
+| `scale3N` | `double2` | `(1, 1)` | 3rd負面の(1st, 2nd)倍率をまとめるnumeric compound。`s3n` |
+| `scale3N1` | `double` | `1` | 3rd負面の1st方向の倍率。`s3n1` |
+| `scale3N2` | `double` | `1` | 3rd負面の2nd方向の倍率。`s3n2` |
 | `drawOnTop` | `bool` | `false` | 本体・Part・Fin・GuideLine・OffsetLineを他のシーン形状に隠れないように描画 |
-| `lineWidth` | `float` | `1` | 本体・GuideLine・OffsetLineの画面上の線幅。pixel単位、最小値1 |
+| `drawWidth` | `float` | `1` | 本体・GuideLine・OffsetLineの画面上の線幅。pixel単位、最小値1。`dw` |
 | `lineTransparency` | `float` | `0` | 輪郭・GuideLine・OffsetLine・ColorCornerCubeの小四角の透明度。0は不透明、1は完全透明 |
 | `fill` | `bool` | `false` | 本体・Part・Finの面を表示。薄線のArc系・CrossArc系はPartのみ。`fl` |
 | `fillTransparency` | `float` | `0` | 通常の塗り面の透明度。0は不透明、1は完全透明。ColorCornerCubeの小四角には適用しない |
@@ -194,12 +194,12 @@ Part の Template 表示には `partTemplate`（`ptpl`）を使います。輪�
 | `partShape` | enum | `Arrow2D` (0) | 小形状の11種類。`psh` |
 | `partType` | enum | `AtEnd` (0) | `AtEnd` (0)、`AtEnds` (1)、`AtApex` (2)。`ptp` |
 | `partOffset` | `doubleLinear` | `0 cm` | Partを配置方向へ移動。Arc系・CrossArc系のAtEnd・AtEndsで円周へ曲げる6種類では無視し、値は保持。追加Part専用 |
-| `partSize` | `double` | `1` | Partの長さ・幅・高さの共通倍率。Arc系以外のPart対応本体のAtEndsではPrimary / Otherの配置倍率も掛ける。`ps` |
-| `partPrimarySize` | `double` | `1` | Arc系以外のAtEndsで、AtEndと同じ代表1つへ掛ける追加倍率。0ならそのPartを省略。負値を含め上下限なし。対象外では値を保持して無視。`pps` |
-| `partOtherSize` | `double` | `0.5` | Arc系以外のAtEndsで、代表以外へ掛ける追加倍率。0なら該当Partを省略。負値を含め上下限なし。対象外では値を保持して無視。`pos` |
-| `partLengthScale` | `double` | `1` | Partの長手方向の倍率。円周へ曲げるPartでは変形後の曲線上の弧長へ作用 |
-| `partWidthScale` | `double` | `1` | Partの局所幅の倍率。円周変形時はRadialの曲線法線方向、Axialの円軸方向 |
-| `partHeightScale` | `double` | `1` | Partの局所高さの独立した符号付き倍率。平面Partでは保持して無視し、Arrow3Dの追加面と立体Partへ適用する。0ではArrow3Dの追加面を省略しArrow2Dと一致する。`phs` |
+| `partSize` | `double` | `1` | Partの長さ・幅・高さの共通倍率。Arc系以外のPart対応本体のAtEndsでは配置に応じて `partMainSize` または `partSubSize` も掛ける。`ps` |
+| `partMainSize` | `double` | `1` | Arc系以外のAtEndsで、AtEndと同じ代表1つへ掛ける追加倍率。0ならそのPartを省略。負値を含め上下限なし。対象外では値を保持して無視。`pms` |
+| `partSubSize` | `double` | `0.5` | Arc系以外のAtEndsで、代表以外へ掛ける追加倍率。0なら該当Partを省略。負値を含め上下限なし。対象外では値を保持して無視。`pss` |
+| `partScaleL` | `double` | `1` | Partの長手方向の倍率。円周へ曲げるPartでは変形後の曲線上の弧長へ作用。`pscl` |
+| `partScaleW` | `double` | `1` | Partの局所幅の倍率。円周変形時はRadialの曲線法線方向、Axialの円軸方向。`pscw` |
+| `partScaleH` | `double` | `1` | Partの局所高さの独立した符号付き倍率。平面Partでは保持して無視し、Arrow3Dの追加面と立体Partへ適用する。0ではArrow3Dの追加面を省略しArrow2Dと一致する。`psch` |
 | `fin` | `bool` | `false` | Arc系4基本形状を除く28本体へ通常色のFinを1枚追加。対象外では値を保持して無視。`fn` |
 | `finType` | enum | `Standard` (0) | `Standard` (0)、`Tapered` (1)。`fnt` |
 | `finHeight` | `doubleLinear` | `0.5 cm` | Finの張り出す高さ。0ならFinのみ省略。`fnh` |
@@ -207,10 +207,10 @@ Part の Template 表示には `partTemplate`（`ptpl`）を使います。輪�
 | `guideLine` | `bool` | `false` | 本体中心から表面までガイド線を追加。対象外では設定を保持して無視。`gl` |
 | `offsetLine` | `bool` | `false` | 親transformのローカル原点から、共通変形後の基準中心へ補助線を描画。`ol` |
 | `rootSize` | `double` | `1` | 平行移動を含む全体の一律スケール |
-| `shapeTranslate` | `doubleLinear3` | `(0, 0, 0)` | 軸指定の外側で平行移動 |
-| `shapeRotate` | `doubleAngle3` | `(0, 0, 0)` | 軸指定の外側でXYZ固定順に回転 |
-| `shapeScale` | `double3` | `(1, 1, 1)` | 軸指定の外側、shapeRotateの内側で拡縮 |
-| `axisTranslate` | `doubleLinear3` | `(0, 0, 0)` | 指定軸を基準に平行移動 |
+| `geoOffset` | `doubleLinear3` | `(0, 0, 0)` | 軸指定の外側で平行移動。`go` |
+| `geoRotate` | `doubleAngle3` | `(0, 0, 0)` | 軸指定の外側でXYZ固定順に回転。`gr` |
+| `geoScale` | `double3` | `(1, 1, 1)` | 軸指定の外側、`geoRotate` の内側で拡縮。`gs` |
+| `axisOffset` | `doubleLinear3` | `(0, 0, 0)` | 指定軸を基準に平行移動。`ao` |
 | `axisRotate` | `doubleAngle3` | `(0, 0, 0)` | 指定軸を基準にXYZ固定順に回転 |
 | `axisScale` | `double3` | `(1, 1, 1)` | 指定軸を基準に、axisRotateの内側で拡縮 |
 | `size` | `double` | `1` | 組み立てた形状の頂点を一律スケール。短縮名 `s` はシェイプに指定する（親 transform の `s` は `scale`） |
@@ -263,7 +263,7 @@ APIでは32基本形状の定数と個別の属性を設定し、状態の略記
 
 基準形状は各軸おおむね `-0.5..+0.5` を使います。矢印・小形状・FinやWideの帯は
 その範囲から張り出すことがあり、形状全体を長さ1へ正規化しません。
-この本体の基準空間は `faceOffset1P` から `faceOffset3N` の6属性で調整できます。
+この本体の基準空間は `offset1P` から `offset3N` の6属性で調整できます。
 Lineは主軸方向の長さ1、CrossLineは主軸と第3軸、CrossLineSwappedは補助軸と第3軸、
 CrossLine3Axisは3軸の線を使います。既定軸ではそれぞれX、XZ、YZ、XYZです。
 WideLineの帯、Gear・Triangle・Square系・Diamond・Circle系の通常本体は既定軸でXZ平面に置き、
@@ -279,7 +279,7 @@ DiamondはSquare各辺の中点を結び、縦横の対角線が1となります
 基準座標へ `(x, y, z) → (y, x, -z)` を一括適用します。
 主軸と補助軸の交換に合わせて第3軸も反転し、右手系を維持します。
 その後に適用する `axis1` / `axis2` とAxis系TRSの
-指定軸の意味や保持値は交換しません。Swappedでも `axisTranslateX` は指定した主軸方向への移動です。
+指定軸の意味や保持値は交換しません。Swappedでも `axisOffsetX` は指定した主軸方向への移動です。
 立体や3軸線で本体の外形が対称な場合も、代表PartやFinの配置は交換します。
 Color系は基準配置の交換をPart・Finへ適用してから選択軸のフレームへ向け、固定本体・軸色・GuideLineを交換しません。
 OffsetLineとCustom Boundsはこの交換から独立しています。
@@ -294,11 +294,11 @@ WideのCylinderは正の幅ではFillのON/OFFにかかわらず元の4本の母
 
 ### 本体の基準空間
 
-`faceOffset` に続く数字は基準軸、`P` と `N` は正側面と負側面を表します。
-`faceOffset1P` / `faceOffset1N` は、第1軸の両側面までの基準原点からの符号付き距離です。
+`offset` に続く数字は基準軸、`P` と `N` は正側面と負側面を表します。
+`offset1P` / `offset1N` は、第1軸の両側面までの基準原点からの符号付き距離です。
 正側の入力を `P`、負側の入力を `N` とすると、内部の端座標は `p=P`、`m=-N` です。
-`faceOffset2N` / `faceOffset2P` と
-`faceOffset3N` / `faceOffset3P` も同じ規則で補助軸・第3軸へ作用します。
+`offset2N` / `offset2P` と
+`offset3N` / `offset3P` も同じ規則で補助軸・第3軸へ作用します。
 既定値は全軸の両側とも `+0.5 cm` です。通常の端座標写像では両方を同じ正値にすると基準中心を保ち、対称に広げられます。
 負値と0も保持し、原点を越す端の調整や反転を許容します。内部の幅は `P+N`、中心は `(P-N)/2` です。
 Capsuleの主軸ではこの2座標をキャップ中心に使い、全体の先端は各端面の倍率を含む横2半径の平均R-/R+だけ外側へ進みます。
@@ -320,9 +320,9 @@ Triangleの底辺 `-0.37` やArcの角度による部分的な範囲も、その
 
 基準空間の6面には、それぞれ面内2軸の倍率を指定できます。
 子属性は面に続けてスケール方向の軸番号を付けます。
-`faceScale1P2` は第1軸の正側面を第2軸方向に、`faceScale1P3` は同じ面を第3軸方向に拡縮します。
+`scale1P2` は第1軸の正側面を第2軸方向に、`scale1P3` は同じ面を第3軸方向に拡縮します。
 面の法線軸を除く2軸を指定し、計12属性です。全て単位なしの `double`、既定値1で、
-0や負値も保持します。各面の2成分は `faceScale1P` など6個の
+0や負値も保持します。各面の2成分は `scale1P` など6個の
 numeric compound親にまとめます。親の型は `double2`、既定値は `(1, 1)` です。
 成分の順序は法線軸を除いた軸番号順で、1st面は `(2nd, 3rd)`、2nd面は `(1st, 3rd)`、
 3rd面は `(1st, 2nd)` です。端座標6個と面内Scale親6個は別区画へ表示します。
@@ -340,7 +340,7 @@ Capsuleの主軸面は接合位置を基準にし、半球では対応する端�
 移るため、完成形状の軸平行範囲の上下限を固定する値ではありません。
 
 ```python
-shape.faceScale1P.set(0.5, 1.5)
+shape.scale1P.set(0.5, 1.5)
 mod.do_it_dg()
 ```
 
@@ -349,7 +349,7 @@ Capsuleの正側半球の主軸半径も、この端の横2半径の平均へ変
 他面の倍率も変更すると、隣接面の影響を乗算した結果になります。
 親は `.set((0.5, 1.5))` の形式でも設定でき、`.get()` は `bdu.Double2` を返します。
 親のshort名は `fs1p` / `fs1n`、`fs2p` / `fs2n`、`fs3p` / `fs3n` です。
-`shape.faceScale1P2` の直接アクセスと、
+`shape.scale1P2` の直接アクセスと、
 `shape.fs1p.fs1p2` の親経由アクセスの両方で型付き補完を使えます。
 
 通常本体では内部の `m > p`、つまり入力の `N + P < 0` も許容し、その軸を反転します。
@@ -359,8 +359,8 @@ Color系は軸色と固定XYZの対応を保つため、入力した両端の中
 Partの局所寸法・OffsetやFinの高さは潰しません。
 
 ```python
-shape.faceOffset1N.set(-1.0)
-shape.faceOffset1P.set(2.0)
+shape.offset1N.set(-1.0)
+shape.offset1P.set(2.0)
 mod.do_it_dg()
 ```
 
@@ -386,7 +386,7 @@ Axial Arrow3種は内部主軸Minusの底面中心を起点にします。
 Wideは基準空間を適用した本体の表面から生成し、`wideWidth` の実距離を保ちます。
 Arrow系はPlanar・Axial・Spatialごとの基準空間を使います。基準半径へ面Scaleを掛けず、各本体を構成した後のCage変形として一度だけ適用します。
 
-組み立てた後の `size`・`axisScale`・`shapeScale`・`rootSize` と
+組み立てた後の `size`・`axisScale`・`geoScale`・`rootSize` と
 `transformMatrix` は、本体・Part・Fin・Wideを共通に変形します。
 基準空間による伸縮から独立したPart寸法・Fin高さ・Wide幅も、これらの共通スケールでは変化します。
 
@@ -592,15 +592,15 @@ ColorCube・ColorCornerCubeはCubeと同じ6面の中心を使います。
 AtEndsの各矢印は、それぞれ配置先の端から外向きに進みます。
 主軸方向への先端という規約は代表方向を指し、他端を主軸方向へ揃えません。
 Arc系4基本形状を除く全Part対応本体では、AtEndsの代表となる1つへ
-`partPrimarySize`、残りへ `partOtherSize` を `partSize` と掛け合わせます。
+`partMainSize`、残りへ `partSubSize` を `partSize` と掛け合わせます。
 代表はAtEndで配置するものと同じで、SwappedやColor系の軸指定にも追従します。
 Arrow2D・Arrow3Dだけでなく全11種類のPartに適用し、既定値では代表1倍・残り0.5倍です。
-Axial Arrow3種もAtEndsでは先端の1点へ `partPrimarySize` を掛け、
-代表以外の配置点がないため `partOtherSize` は保持して無視します。
+Axial Arrow3種もAtEndsでは先端の1点へ `partMainSize` を掛け、
+代表以外の配置点がないため `partSubSize` は保持して無視します。
 これらの本体のAtEndとAtEndsは配置点が同じでも、Primary倍率が1以外なら寸法や生成の有無が変わります。
 倍率は各Partの長さ・幅・高さへ掛け、元の配置点とピボット、`partOffset` の距離は変えません。
-`partPrimarySize=0` では代表だけを省き、他端を代表へ繰り上げません。
-`partOtherSize=0` なら代表だけを残します。両方0ではPartを生成せず、
+`partMainSize=0` では代表だけを省き、他端を代表へ繰り上げません。
+`partSubSize=0` なら代表だけを残します。両方0ではPartを生成せず、
 本体・Fin・GuideLine・BoundsもPart OFFと同じ結果にします。
 両倍率は上下限のない符号付きの値です。負値は `partSize` と同じく、各Partのピボットを基準に反転させます。
 AtEnd・AtApexとArc系4基本形状では両倍率を無視し、値を保持します。
@@ -610,8 +610,8 @@ AtEnd・AtApexとArc系4基本形状では両倍率を無視し、値を保持�
 
 ```python
 shape.partType.set(shape.partType.ATENDS)
-shape.partPrimarySize.set(1.0)
-shape.partOtherSize.set(1.0)
+shape.partMainSize.set(1.0)
+shape.partSubSize.set(1.0)
 mod.do_it_dg()
 ```
 
@@ -639,11 +639,11 @@ Wide・AxisSwap・Templateの設定でPartの対応範囲は変わりません�
 小形状の中心または先端を固定して拡縮し、Offsetは伸縮後に配置方向へ加算します。
 
 ```text
-site_scale = partPrimarySize  # Arc系以外のAtEndsの代表。
-# 代表以外はpartOtherSize、AtEnd・AtApex・Arc系は1。0のPartは生成しない。
-length = site_scale * partSize * partLengthScale
-width = site_scale * partSize * partWidthScale
-height = site_scale * partSize * partHeightScale
+site_scale = partMainSize  # Arc系以外のAtEndsの代表。
+# 代表以外はpartSubSize、AtEnd・AtApex・Arc系は1。0のPartは生成しない。
+length = site_scale * partSize * partScaleL
+width = site_scale * partSize * partScaleW
+height = site_scale * partSize * partScaleH
 p' = endpoint + along * (localLength * length + partOffset)
               + side * localWidth * width + up * localDepth * height
 ```
@@ -664,7 +664,7 @@ Triangle・Pyramid・Coneと線・円弧端のArrowは先端がピボットで�
 表面から突出するTriangle・Pyramid・Coneも底面を基準にします。
 SizeやAtEndsの配置倍率を変えても、Offsetの距離自体は変わりません。
 Partの変形後に、size・軸指定・回転・animation matrixなどの全体変形を適用します。
-`faceOffset` と `faceScale` はPartの配置点と本体側の接合位置に反映し、Partの局所寸法へ掛けません。
+面位置と面スケールはPartの配置点と本体側の接合位置に反映し、Partの局所寸法へ掛けません。
 WidthとHeightは独立した局所軸の倍率で、Heightの負値は高さ側だけを反転します。
 Arrow3Dは主面の幅をWidth、追加面の高さをHeightで調整し、Height 0では追加面を省いてArrow2Dと一致します。
 
@@ -738,7 +738,7 @@ Fillは完成した外殻だけを塗り、箱・錐や球・錐の内部へ円�
 Partは横方向と後端を保持した本体へ配置し、前側1点だけを突出時のPlusへ追従させます。
 突出しない場合の前Partはm+s*Rに残し、本体内のPlusには配置しません。
 AtEnd / AtApexは前1点、AtEndsはPlanarが4方向、Spatialが6方向です。
-肩のPartは各横軸方向へ向け、辺の角二等分線へ変更しません。Primary / OtherとPartの局所寸法は共通規約です。
+肩のPartは各横軸方向へ向け、辺の角二等分線へ変更しません。`partMainSize`・`partSubSize` とPartの局所寸法は共通規約です。
 GuideLineは箱・球の中心から各方向へ伸ばし、対象方向のArrow2D / Arrow3Dの先端まで接続します。
 Wide・Fin・Templateも完成した外殻へ適用します。面内Scaleは本体と突出部の組立後に適用し、
 共通TRS・Size・入力行列は本体・Part・Finへ同じ順序で作用します。負値・ゼロ値も保持します。
@@ -794,7 +794,7 @@ AxisSwap OFFでは2nd軸と3rd軸、ONでは1st軸と3rd軸が横軸です。
 Fillは半球と円筒がつながる外側の殻だけを塗り、接合位置に内部の円盤を追加しません。
 Partは両端キャップの先端だけを使い、AtEndとAtApexはPlus側中心から外側R+の先端、
 AtEndsはMinus側中心から外側R-の先端にも配置します。
-Primary / Other倍率は他の非Arc本体と共通で、倍率0のPartだけを省略します。
+`partMainSize`・`partSubSize` は他の非Arc本体と共通で、倍率0のPartだけを省略します。
 Wide・Fin・GuideLine・Template表示と軸交換も対応し、付属形状のON/OFFで本体の半球や円筒の長さを変えません。
 Finは完成した本体の断面を付け根として共通のStandard / Tapered規約を適用します。
 Wideでも輪郭線と帯面だけでなく、完全な本体表面の範囲をboundsへ保持します。
@@ -813,7 +813,7 @@ Arc系の円周変形、接線方向の配置、立体Partの角度補正は使�
 
 Partの配置はSquare系と共通です。AtEndは通常版の+1st、Swapped版の+2ndへ外向きに1つ、
 AtEndsは平面内の4方向へ配置します。AtApexはAtEndとして扱います。
-全11種類のPartで代表方向に `partPrimarySize`、他の3方向に `partOtherSize` を掛け、
+全11種類のPartで代表方向に `partMainSize`、他の3方向に `partSubSize` を掛け、
 既定値では代表を標準サイズ、他の3方向を0.5倍にします。
 全11種類のPartを直線方向の寸法で配置し、`partOffset` は配置方向へ通常どおり加算します。
 Partの平面は本体面と揃え、Arrow3Dの追加面は通常版で+2nd、Swapped版で+1stへ立ち上げます。
@@ -889,7 +889,7 @@ WideのArc系・CrossArc系は幅0で対応する薄線本体と本体線・Part
 
 ArcRadial・WideArcRadialと各Cross版・Swapped版のAtEnd・AtEndsのArrow2D・Arrow3D・Triangle・Square・Diamond・Circleは、
 長手方向を半径0.5の中心円弧上の距離、幅方向を半径方向の距離として、同じ平面内で円周へ曲げます。
-`partLengthScale` は中心円弧長、`partWidthScale` は半径方向の幅を調整し、
+`partScaleL` は中心円弧長、`partScaleW` は半径方向の幅を調整し、
 どちらにも `partSize` を掛けます。幅によって円の中心を越える部分は半径0へ制限します。
 基準となる長さ・幅はArcAxial・WideArcAxialと共通です。
 `arcAngle` で変わる円弧端点へ追従し、`partOffset` は無視します。
@@ -902,7 +902,7 @@ Arrow2D・Arrow3D・Triangleの長さが正で幅が0でない場合は、端点
 WideArcRadialは元の帯とPartを一体化し、接合部以外の内外半径を保ちます。
 
 Arrow3Dの追加面は曲がった主面に沿い、各円の平面の法線方向へ立ち上がります。
-高さは根元で `0.05 * partSize * partHeightScale`、先端で0です。
+高さは根元で `0.05 * partSize * partScaleH`、先端で0です。
 符号を保ち、負のHeightでは法線の反対側へ立ち上がります。Widthは主面の半径方向幅だけを調整します。
 既定軸の通常版の基準円では+Y、Cross版の追加円では+X軸まわりに90°回した+Zへ立ち上がります。
 Swappedでは形状全体の交換に従い、基準円は+X、追加円は-Zです。
@@ -931,7 +931,7 @@ SwappedではYZ面の円弧を `X=±wideWidth/2` に置きます。
 ArcAxial・WideArcAxialと各Cross版・Swapped版のPartは全11種類に対応し、幅方向を円の軸方向へ揃えます。
 AtEnd・AtEndsのArrow2D・Arrow3D・Triangle・Square・Diamond・Circleは、
 展開した円筒面の上で形状を作り、半径0.5の円周へ巻き付けます。
-`partLengthScale` は主面の円周方向の弧長、`partWidthScale` は
+`partScaleL` は主面の円周方向の弧長、`partScaleW` は
 円の軸方向の幅を調整し、どちらにも `partSize` を掛けます。
 Arrow2D・Arrow3Dの根元から先端までの基準弧長は `0.1 * cos(pi / 6)`、
 その他の4種類の基準長さは0.1、6種類の基準幅は0.1です。
@@ -949,7 +949,7 @@ Partの幅0では本体の帯を短縮せず、円周上の退化したPartの�
 `partSize=0` ではPartを省き、元の本体円弧を残します。
 
 Arrow3Dは、円筒面上の曲がった主面に加え、曲面の根元から半径外側へ立ち上がる薄い面を持ちます。
-立ち上がる高さは根元で `0.05 * partSize * partHeightScale`、先端で0です。
+立ち上がる高さは根元で `0.05 * partSize * partScaleH`、先端で0です。
 負のHeightでは半径内側へ立ち上がり、Widthは円軸方向の主面幅だけを調整します。
 根元の弧長と高さを保ち、上側の外周辺の長さや面積は曲がり方に応じて変わります。
 
@@ -1055,7 +1055,7 @@ GuideLine自体は線だけで、`fill` に塗り面を追加しません。
 負側を通常色にします。`guideLineTemplate` がONなら、ガイド線だけを
 Mayaのtemplate色・選択不可にし、本体・Part・Fin・OffsetLineの表示種別を変更しません。
 `guideLine` がOFFまたは対象外の本体なら、Templateの設定を保持したまま無視します。
-線幅・透明度・最前面表示には `lineWidth`・`lineTransparency`・`drawOnTop` を共用します。
+線幅・透明度・最前面表示には `drawWidth`・`lineTransparency`・`drawOnTop` を共用します。
 既存の輪郭と同一直線で重なる区間は追加せず、本体の色と選択可否を保ちます。
 
 GuideLineは本体のTemplate表示とは独立しています。
@@ -1093,7 +1093,7 @@ width = finWidthScale
 ```
 
 PartのSize・Width・Offset・LengthをFinの寸法へ掛けません。
-`faceOffset` と `faceScale` では付け根と幅を本体へ追従させ、高さには `finHeight` を使います。
+面位置と面スケールでは付け根と幅を本体へ追従させ、高さには `finHeight` を使います。
 Standardの上辺は先端側の既存高さを基準に両端の高さを揃え、Cubeなど既に水平な本体の高さ基準を保ちます。
 本体の両根元の高さが異なる場合は、片側の立ち上がりが下向きになる形も許容し、その線を残します。
 面内Scaleの局所法線へStandardを傾けず、全体の軸指定・AxisSwap・共通TRSで方向を変えます。
@@ -1101,7 +1101,7 @@ Arrow系本体に追従する付け根は、本体側の変形を反映します
 高さ0またはFin OFFではFinの線・面だけを省略し、本体・Partを残します。
 負の高さは自由頂点の張り出す向きを反転し、付け根を移し替えません。
 Color系でもFinは通常色で、`axis1` / `axis2` に配置姿勢を追従させます。
-`shapeRotate` / `axisRotate` の回転無視とスケールの制約は本体と共通です。
+`geoRotate` / `axisRotate` の回転無視とスケールの制約は本体と共通です。
 方向の規約は正の寸法倍率・全体変形前の基準姿勢で定義します。
 負の幅・高さによる反転を許容し、全体スケールの符号はColor系を含む各本体の変形規則に従います。
 同じ平面の本体・Partと重なる塗りを差し引き、小形状内部のFinの線・面を除きます。
@@ -1231,9 +1231,9 @@ Color系4基本本体は、シェイプ編集を適用する段階で軸色と�
 | --- | --- |
 | `axis1` / `axis2` | 本体の基準は `+X` / `+Y` に固定し、Part・Finの配置姿勢へ選択軸を適用 |
 | `axisSwap` | Part・Finの基準配置へ交換を適用してから選択軸へ向ける。本体・軸色・GuideLineは交換しない |
-| `shapeRotate` / `axisRotate` | 各XYZ成分を0として扱う |
-| `shapeScale` / `axisScale` | 各XYZ成分の絶対値を適用 |
-| `faceScale` の子 | 12属性それぞれの絶対値を描画用の面内倍率へ適用 |
+| `geoRotate` / `axisRotate` | 各XYZ成分を0として扱う。`gr` |
+| `geoScale` / `axisScale` | 各XYZ成分の絶対値を適用。`gs` |
+| `scale1P2` などの面スケールの子 | 12属性それぞれの絶対値を描画用の面内倍率へ適用 |
 | `size` / `rootSize` | 絶対値を適用 |
 
 移動、正のスケール、基準空間と部品の変形は引き続き適用します。0スケールも0のままです。
@@ -1243,7 +1243,7 @@ Part・Finは通常色のまま、AxisSwapによる基準配置の交換後に�
 本体の向きや軸色は変えません。ColorCube・ColorCornerCubeのPart配置はCubeと共通です。
 Partは固定された本体表面との接合を再計算し、Finも配置姿勢を変えてから本体・Part内部を切り取ります。
 FinはColor系4基本本体に対応し、Wide・AxisSwap・Template設定で各オプションの対応範囲は変わりません。
-`shapeRotate` / `axisRotate` の回転無視はPart・Finにも適用し、軸指定による配置姿勢の変更を反映します。
+`geoRotate` / `axisRotate` の回転無視はPart・Finにも適用し、軸指定による配置姿勢の変更を反映します。
 基準空間とAxis系TRSの基準は親transformのローカルXYZに固定します。
 Shape / ShapeCentered Boundsは、これらを組み立てた実際の本体・Part・Finの頂点から計算します。
 Custom Boundsの専用XYZ両端座標には、本体の軸指定やColorの特殊な描画設定を適用しません。
@@ -1276,13 +1276,13 @@ Channel Boxの表示順は次の14区画です。区切りは `_` から `______
 非keyable・非接続・非保存・ロック済みとし、先頭と各区画の間へ1本ずつ置きます。
 
 1. `axis1`、`axis2`、`axisSwap`、`shape`
-2. `faceOffset` 6個。1P→1N→2P→2N→3P→3N
-3. `faceScale` の親6個。1P→1N→2P→2N→3P→3N。各親に面内2軸の子を軸番号順でまとめる
-4. `drawOnTop`、`lineWidth`、`lineTransparency`、`fill`、`fillTransparency`
+2. `offset1P` から `offset3N` までの6属性。1P→1N→2P→2N→3P→3N
+3. `scale1P` から `scale3N` までの親6属性。1P→1N→2P→2N→3P→3N。各親に面内2軸の子を軸番号順でまとめる
+4. `drawOnTop`、`drawWidth`、`lineTransparency`、`fill`、`fillTransparency`
 5. `wide`、`wideWidth`
 6. `arcAngle`
 7. `templateLine`、`templateLineRate`、`templateLineInvert`、`templateFill`、`partTemplate`、`finTemplate`、`guideLineTemplate`、`offsetLineTemplate`
-8. `part`、`partShape`、`partType`、`partOffset`、`partSize`、`partPrimarySize`、`partOtherSize`、`partLengthScale`、`partWidthScale`、`partHeightScale`
+8. `part`、`partShape`、`partType`、`partOffset`、`partSize`、`partMainSize`、`partSubSize`、`partScaleL`、`partScaleW`、`partScaleH`
 9. `fin`、`finType`、`finHeight`、`finWidthScale`
 10. `guideLine`
 11. `offsetLine`
@@ -1294,16 +1294,16 @@ Channel Boxの表示順は次の14区画です。区切りは `_` から `______
 継承する `localPositionX/Y/Z` と `localScaleX/Y/Z` は描画に使わないためChannel Boxの既定表示から外し、
 標準locatorの表示設定には影響しません。
 
-点 `p` に適用する階層は `transformMatrix > rootSize > shapeTranslate > shapeRotate >
-shapeScale > 軸指定 > axisTranslate > axisRotate > axisScale > size > p` です。
+点 `p` に適用する階層は `transformMatrix > rootSize > geoOffset > geoRotate >
+geoScale > 軸指定 > axisOffset > axisRotate > axisScale > size > p` です。
 `p` は端座標と面内Scaleによる本体変形、横半径から構成した矢印の母体、Wide、寸法を保つPart・Fin、GuideLineと
 Swappedの入替を反映して組み立てた頂点です。軸指定から作る回転を `A` とすると次の式になります。
 
 ```text
 p_out = rootSize * (
-    shapeTranslate + R_XYZ(
-        shapeScale ⊙ A(
-            axisTranslate + R_axis_XYZ(
+    geoOffset + R_XYZ(
+        geoScale ⊙ A(
+            axisOffset + R_axis_XYZ(
                 axisScale ⊙ (size * p)
             )
         )
@@ -1337,7 +1337,7 @@ Mayaのテンプレート保存先と、Node Editorの既定表示モードのpr
 
 ### 描画属性
 
-`lineWidth`、`lineTransparency`、`fillTransparency`、
+`drawWidth`、`lineTransparency`、`fillTransparency`、
 `drawOnTop` は Viewport 2.0 の描画だけを調整します。線幅は画面上の
 pixel 指定で、シーン単位や `size` とは独立しています。
 `lineTransparency` は輪郭線・GuideLine・OffsetLine、`fillTransparency` は
@@ -1369,7 +1369,7 @@ Custom Boundsは塗りのON/OFFから独立しています。接続・明示的�
 既定の `boundsMode=Shape` は変形済みの形状本体と表示中の OffsetLine を
 含む範囲を返します。
 
-`boundsMode=ShapeCentered` は完成形状の寸法を使い、`shapeTranslate`・`axisTranslate`・
+`boundsMode=ShapeCentered` は完成形状の寸法を使い、`geoOffset`・`axisOffset`・
 基準空間の中心移動とOffsetLineによる位置ずれを除きます。
 形状の軸平行範囲を親transformのローカル原点中心へ置き直し、
 その8角へ `transformMatrix` を適用して最終の範囲を求めます。
@@ -1406,7 +1406,7 @@ F / Ctrl+F によるフレームへ反映されます。Ctrl+F は子 transform 
 
 補助線の始点は親transformのローカル原点 `(0, 0, 0)`、
 終点は `p=base(0, 0, 0)` を共通変形の式へ代入して求める基準中心です。
-`shapeTranslate` と `axisTranslate`、共有の `transformMatrix` の移動を反映します。
+`geoOffset` と `axisOffset`、共有の `transformMatrix` の移動を反映します。
 基準中心が原点なら `axisRotate`・`axisScale`・`size` は終点を動かしません。
 基準中心が原点から離れる場合は、その中心へこれらの回転と拡縮も作用します。
 始点と終点が重なる場合は線を描きません。
@@ -2353,14 +2353,14 @@ Selection Highlightingがオフの選択中も同じ軸色を使います。
 4. Show > LocatorsをOFFにして標準locatorが消えても、このshapeは表示される。shape自身のvisibilityでは表示を切り替えられる。
 5. shapeと調整値の直接変更・Undo/Redoで描画と選択範囲が直後に更新され、入力接続・キーは拒否される。行列・表示・Boundsの動的入力は維持する。
 6. Maya ASCIIへ保存・再読込して、本体・Part・Fin・透明度・軸・区切りの順序と値を保持する。
-7. shapeTranslateを動かしoffsetLineをONにすると、親のローカル原点から形状基準位置へ補助線が出る。始点と終点が一致すると省略する。
+7. `geoOffset` を動かし `offsetLine` をONにすると、親のローカル原点から形状基準位置へ補助線が出る。始点と終点が一致すると省略する。
 8. offsetLineTemplateをONにすると補助線だけがtemplate色・選択不可になる。本体の通常線は引き続き選択できる。
 9. 軸指定と内側のTRSを変更して本体・Part・Fin・OffsetLine・選択範囲が追従し、無効な軸の組では主軸を保つ。
 10. 親transformをアニメーションしても形状が追従し、ローカル形状の調整値は変化しない。
 11. Cubeの基準空間の主軸両端を0/5へ変更し、根元と先端が0/5になる。Partの局所寸法・OffsetとFin高さを保ち、共通スケールでは全体が伸縮する。
 12. 基準空間の中心を移しoffsetLineをONにすると、共通変形後の基準中心へ補助線が伸びる。両端を対称に保った伸縮では中心が移らない。
 13. 基準空間の距離の直接編集とシーン単位変更、入力接続・キーの拒否を確認し、通常本体の反転、Colorの実効絶対幅、両端一致の退化を保つ。
-14. axisTranslateは基準空間の後で加算し、基準空間の幅では伸縮しない。回転・共通スケール・行列をOffsetLineの終点にも反映する。
+14. `axisOffset` は基準空間の後で加算し、基準空間の幅では伸縮しない。回転・共通スケール・行列をOffsetLineの終点にも反映する。
 15. transformMatrixへcomposeMatrix出力を接続し、移動・回転・非等方スケール・シアーに本体・Part・Fin・範囲が追従する。
 16. 行列の移動で形状基準位置が原点から離れるとOffsetLineが出て、戻すと消える。行列の移動量はrootSizeに掛からない。
 17. boundsModeの3値でF / Ctrl+Fの範囲が追従し、Ctrl+Fでは子transformも含まれる。
@@ -2371,7 +2371,7 @@ Selection Highlightingがオフの選択中も同じ軸色を使います。
 22. lineWidthを大きくすると本体・Part・Fin・OffsetLineが画面上で太くなり、ズームやシーン単位によらず指定pixel幅を保つ。
 23. lineTransparencyの0・中間値・1を通常色・選択色・template色・軸色で確認し、fillTransparencyとは独立して変わる。
 24. drawOnTopのON/OFFで隠れた線・面を表示し、形状・クリック選択・Boundsを変えない。透明度・選択色との併用も確認する。
-25. Channel Boxの14本の区切りと14区画の順序を確認する。shape直後の区切りから `faceOffset` 6個、次の区切りから `faceScale` の親6個を置き、各親に面内2軸の子をまとめる。各区画内は1P→1N→2P→2N→3P→3Nの順とする。次の区切りから表示5属性→Wide→Arc→Template、PartのSize→Primary→Other→Length→Width→Height、末尾のCustom XYZ Plus/Minusも保ち、形状調整の親子への入力接続・キーの拒否、表示・Boundsの動的入力と区切りのロックを確認する。
+25. Channel Boxの14本の区切りと14区画の順序を確認する。shape直後の区切りから `offset` 6個、次の区切りから `scale` の親6個を置き、各親に面内2軸の子をまとめる。各区画内は1P→1N→2P→2N→3P→3Nの順とする。次の区切りから表示5属性→Wide→Arc→Template、Partの`partSize`→`partMainSize`→`partSubSize`→`partScaleL`→`partScaleW`→`partScaleH`、末尾のCustom XYZ Plus/Minusも保ち、形状調整の親子への入力接続・キーの拒否、表示・Boundsの動的入力と区切りのロックを確認する。
 26. shapeの32項目と順序、PartShapeの11項目、PartTypeの3項目と、既定shapeがCube（16）であることを確認する。Capsuleは20、Arrow系はArrowPlanar（21）からCircleArrowSpatial（31）までの11本体とし、上表の順序へ揃える。Wide/Swapped/SquareTemplate専用のenumを持たず、基本形状と独立した属性で選択する。
 27. 全本体でfillを切り替え、Shadedでは面・輪郭、Wireframeでは輪郭、Wireframe on Shadedでは両方を表示する。ColorCornerCubeの小四角は常に残る。
 28. Triangle・Square・Circle・WideArcRadialの帯・WideArcAxialの側面・Fin・Arrow3Dは両面から見える。閉じた立体の本体・小形状・Color面は外側だけ見え、内側からは見えない。負のスケール・親transform・Animation行列の反転、透視・平行投影でも確認する。
@@ -2428,8 +2428,8 @@ Selection Highlightingがオフの選択中も同じ軸色を使います。
 79. Square・SquareTemplateと各Swapped、WideLine、WideCrossLine・Circleと各Swapped、Triangle・Diamond・Octahedron・Capsuleと全Planar / Spatial Arrow8本体では、Arrow2D/3Dを配置した方向のGuideLineを先端へつなぐ。Size・Length・Offset、AtEnd/AtEnds、Fill ON/OFFへ追従し、矢印のない方向や他のPart形状、WideCircle系は本体表面・内周までに留める。Color系は正側RGB・負側通常色で、GuideLineTemplateをONにすると延長部分を含むガイド線だけがtemplate色・選択不可になる。本体・Part・Fin・OffsetLineの選択可否は変わらない。
 80. Gear・Arc系4基本形状と、Wide OFFのLine/CrossLine/CrossLine3Axis/ColorCrossLine3AxisではGuideLineを保持して無視する。対象の23本体とWide ONでのみ対象となる4本体を区別し、ArrowPlanarを含む11Arrow本体にも適用する。
 81. 通常本体のGuideLineは軸・AxisSwap・TRS・Animation行列へ追従し、Color系は固定本体側の基準を保つ。GuideLineとTemplateのON/OFFでShape / ShapeCentered / Customのフォーカス範囲を変えない。Undo/Redo・保存再読込でも設定と描画を保つ。
-82. 非Arc系の全Part対応本体・全11種類のAtEndsでPrimary / Otherを変更し、共通Sizeと長さ・幅の倍率へ掛け合わせる。代表はAtEndの配置点と同じで、SwappedとColor系の軸指定にも追従する。両方1なら等サイズ、Primary=0なら他端だけ、Other=0なら代表だけとなり、他端を代表へ繰り上げない。Axial Arrow3種は先端1点だけへPrimaryを掛け、Otherを無視し、AtEndでは両倍率を無視する。配置点・ピボットとOffsetの距離は保つ。
-83. Primary / Otherの両方0でPart OFFと本体・Fin・GuideLine・描画・選択・Boundsが一致する。負値で既存Sizeと同じ符号付き拡縮になり、AtEnd・AtApex・Arc系4基本形状では保持して無視する。直接編集・Undo/Redo・保存再読込と、入力接続・キーの拒否も確認する。
+82. 非Arc系の全Part対応本体・全11種類のAtEndsで `partMainSize`・`partSubSize` を変更し、共通Sizeと長さ・幅の倍率へ掛け合わせる。代表はAtEndの配置点と同じで、SwappedとColor系の軸指定にも追従する。両方1なら等サイズ、`partMainSize=0` なら他端だけ、`partSubSize=0` なら代表だけとなり、他端を代表へ繰り上げない。Axial Arrow3種は先端1点だけへ `partMainSize` を掛け、`partSubSize` を無視し、AtEndでは両倍率を無視する。配置点・ピボットとOffsetの距離は保つ。
+83. `partMainSize`・`partSubSize` の両方0でPart OFFと本体・Fin・GuideLine・描画・選択・Boundsが一致する。負値で既存Sizeと同じ符号付き拡縮になり、AtEnd・AtApex・Arc系4基本形状では保持して無視する。直接編集・Undo/Redo・保存再読込と、入力接続・キーの拒否も確認する。
 84. 全32基本本体でWide・AxisSwap・TemplateLine・TemplateFillを独立に切り替え、基本shape enumの値と各オプションの保持値を保つ。短名asw/wd/tl/tlr/tfと既定値を確認する。
 85. Gear/Triangle/Square/Diamondと全Planar Arrow・ArrowSpatialのWide帯で角と重なりを確認し、Fillは帯だけを塗る。幅0は元の輪郭線を残し、本体帯面を省略する。
 86. 立体のWideでは元の全面Fillをフレームの帯へ置き換え、多面体の元稜線を保つ。球・円柱・円錐の帯は面上距離w/2へ追従し、穴が成立しない領域は全面の帯とする。Colorの軸色とCornerマーカーの保護も確認する。

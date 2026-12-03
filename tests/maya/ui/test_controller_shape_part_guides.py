@@ -192,11 +192,11 @@ def test_triangle_arrow_guides_follow_the_vertex_bisectors_to_the_tips(
         part=True,
         partShape=part_shape,
         partSize=1.4,
-        partLengthScale=1.6,
-        partWidthScale=1.2,
+        partScaleL=1.6,
+        partScaleW=1.2,
         partOffset=0.45,
-        partPrimarySize=1,
-        partOtherSize=1,
+        partMainSize=1,
+        partSubSize=1,
         guideLineTemplate=template,
     ) as (_, shape, camera, camera_shape, panel):
         _guide_camera(maya_cmds, "Triangle", swapped, camera, camera_shape)
@@ -279,8 +279,8 @@ def test_triangle_guides_skip_absent_or_non_arrow_heads(
         partShape=6 if mode == "non_arrow" else 0,
         partType=1,
         partOffset=0.45,
-        partPrimarySize=0 if mode == "zero_primary" else 1,
-        partOtherSize=0 if mode == "zero_other" else 1,
+        partMainSize=0 if mode == "zero_primary" else 1,
+        partSubSize=0 if mode == "zero_other" else 1,
     ) as (_, _, camera, camera_shape, panel):
         _guide_camera(maya_cmds, "Triangle", False, camera, camera_shape)
         image = _capture_view(panel, tmp_path / f"triangle_omitted_{mode}.png")
@@ -315,9 +315,9 @@ def test_triangle_inward_offset_keeps_the_bent_arrow_axis_continuous(
         partShape=0,
         partType=1,
         partOffset=-0.3,
-        partLengthScale=length,
-        partPrimarySize=1,
-        partOtherSize=1,
+        partScaleL=length,
+        partMainSize=1,
+        partSubSize=1,
         drawOnTop=True,
     ) as (_, shape, camera, camera_shape, panel):
         _guide_camera(maya_cmds, "Triangle", swapped, camera, camera_shape)
@@ -359,11 +359,11 @@ def test_vertex_arrow_guides_connect_body_roots_to_tips(
         part=True,
         partShape=part_shape,
         partSize=1.4,
-        partLengthScale=1.6,
-        partWidthScale=1.2,
+        partScaleL=1.6,
+        partScaleW=1.2,
         partOffset=0.45,
-        partPrimarySize=1,
-        partOtherSize=1,
+        partMainSize=1,
+        partSubSize=1,
         guideLineTemplate=template,
     ) as (_, shape, camera, camera_shape, panel):
         _guide_camera(maya_cmds, preset, swapped, camera, camera_shape)
@@ -456,8 +456,8 @@ def test_vertex_guides_skip_absent_or_non_arrow_heads(
         partShape=6 if mode == "non_arrow" else 0,
         partType=1,
         partOffset=0.45,
-        partPrimarySize=0 if mode == "zero_primary" else 1,
-        partOtherSize=0 if mode == "zero_other" else 1,
+        partMainSize=0 if mode == "zero_primary" else 1,
+        partSubSize=0 if mode == "zero_other" else 1,
     ) as (_, _, camera, camera_shape, panel):
         _guide_camera(maya_cmds, preset, False, camera, camera_shape)
         image = _capture_view(panel, tmp_path / f"omitted_guide_{mode}.png")
@@ -533,9 +533,7 @@ def test_oct_arrow_guides_keep_the_stretched_joint_origin(
 ):
     _require_viewport(maya_cmds)
     options = {
-        f"faceOffset{2 if swapped else 1}{end}": (
-            -value if end == "N" else value
-        )
+        f"offset{2 if swapped else 1}{end}": (-value if end == "N" else value)
         for end, value in (("N", 1.5), ("P", 3))
     }
     with _drawing_view(
@@ -546,8 +544,8 @@ def test_oct_arrow_guides_keep_the_stretched_joint_origin(
         partShape=0,
         partType=1,
         partOffset=0.45,
-        partPrimarySize=1,
-        partOtherSize=1,
+        partMainSize=1,
+        partSubSize=1,
         drawOnTop=True,
         **options,
     ) as (_, shape, camera, camera_shape, panel):
@@ -590,7 +588,7 @@ def test_deformed_vertex_guide_keeps_its_body_segment(
         "Diamond",
         wide=True,
         wideWidth=0.08,
-        faceScale1P3=1.6,
+        scale1P3=1.6,
         lineTransparency=0.5,
         guideLine=True,
         partShape=0,
@@ -626,7 +624,7 @@ def test_inward_offset_keeps_the_guide_through_the_arrow_axis(
         part=True,
         partShape=0,
         partOffset=-0.3,
-        partLengthScale=length,
+        partScaleL=length,
         drawOnTop=True,
     ) as (_, shape, camera, camera_shape, panel):
         _guide_camera(maya_cmds, "Diamond", swapped, camera, camera_shape)

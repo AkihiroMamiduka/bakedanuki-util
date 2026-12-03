@@ -217,9 +217,9 @@ def main():
                         "fin": True,
                         "guideLine": True,
                         "offsetLine": True,
-                        "shapeTranslateX": 0.27,
-                        "shapeRotateX": 18,
-                        "shapeRotateY": 23,
+                        "geoOffsetX": 0.27,
+                        "geoRotateX": 18,
+                        "geoRotateY": 23,
                     }.items():
                         c.setAttr(shape + "." + name, value)
                 bounds = c.exactWorldBoundingBox(shape)

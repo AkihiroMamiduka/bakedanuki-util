@@ -40,27 +40,33 @@ STATIC_ATTRIBUTES = (
     "size",
     "partOffset",
     "finHeight",
-    "partLengthScale",
-    "partWidthScale",
-    "partHeightScale",
+    "partScaleL",
+    "partScaleW",
+    "partScaleH",
     "partSize",
-    "partPrimarySize",
-    "partOtherSize",
+    "partMainSize",
+    "partSubSize",
     "offsetLine",
     "offsetLineTemplate",
     *(
-        f"{prefix}{transform}{component}"
-        for prefix in ("shape", "axis")
-        for transform in ("Translate", "Rotate", "Scale")
+        f"{transform}{component}"
+        for transform in (
+            "geoOffset",
+            "geoRotate",
+            "geoScale",
+            "axisOffset",
+            "axisRotate",
+            "axisScale",
+        )
         for component in ("", "X", "Y", "Z")
     ),
     *(
-        f"faceOffset{axis}{side}"
+        f"offset{axis}{side}"
         for axis in ("1", "2", "3")
         for side in ("N", "P")
     ),
     *(
-        f"faceScale{axis}{side}{component}"
+        f"scale{axis}{side}{component}"
         for axis in ("1", "2", "3")
         for side in ("N", "P")
         for component in ("", "1", "2", "3")
@@ -96,10 +102,10 @@ def test_shape_settings_reject_incoming_connections_and_keys(
     (
         "shape",
         "fill",
-        "shapeTranslate",
-        "shapeRotateZ",
-        "faceScale1P",
-        "faceScale1P2",
+        "geoOffset",
+        "geoRotateZ",
+        "scale1P",
+        "scale1P2",
     ),
 )
 def test_modifier_connections_cannot_bypass_static_shape_contract(
@@ -131,8 +137,8 @@ def test_static_values_can_drive_other_nodes(maya_cmds, new_scene):
     _load_bd_util_nodes(maya_cmds)
     _, shape = _create_controller(maya_cmds)
     target = maya_cmds.createNode("transform")
-    maya_cmds.connectAttr(f"{shape}.shapeTranslate", f"{target}.translate")
-    maya_cmds.setAttr(f"{shape}.shapeTranslate", 1.5, -2, 3)
+    maya_cmds.connectAttr(f"{shape}.geoOffset", f"{target}.translate")
+    maya_cmds.setAttr(f"{shape}.geoOffset", 1.5, -2, 3)
     assert maya_cmds.getAttr(f"{target}.translate")[0] == (1.5, -2, 3)
     scalar = maya_cmds.createNode("addDoubleLinear")
     maya_cmds.connectAttr(f"{shape}.partOffset", f"{scalar}.input1")
@@ -143,7 +149,7 @@ def test_static_values_can_drive_other_nodes(maya_cmds, new_scene):
 @pytest.mark.parametrize(
     "attribute,kind,first,last",
     (
-        ("lineWidth", "double", 1, 3),
+        ("drawWidth", "double", 1, 3),
         ("lineTransparency", "double", 0.1, 0.8),
         ("fillTransparency", "double", 0.2, 0.7),
         ("drawOnTop", "bool", 0, 1),
@@ -184,10 +190,10 @@ def test_static_shape_edits_keep_modifier_history_and_scene_values(
     mod = bdu.ModifierManager()
     shape = bdu.Nodes(modifier_manager=mod).existing(name)
     shape.fill.set(True)
-    shape.shapeTranslate.set(2, -1, 0.5)
-    shape.shapeRotate.set(17, 29, 43)
-    shape.shapeScale.set(1.5, -2, 0.75)
-    shape.faceScale1P.set(1.25, 0.8)
+    shape.geoOffset.set(2, -1, 0.5)
+    shape.geoRotate.set(17, 29, 43)
+    shape.geoScale.set(1.5, -2, 0.75)
+    shape.scale1P.set(1.25, 0.8)
     shape.part.set(True)
     shape.fin.set(True)
     shape.guideLine.set(True)
@@ -209,7 +215,7 @@ def test_static_shape_edits_keep_modifier_history_and_scene_values(
     maya_cmds.file(new=True, force=True)
     maya_cmds.file(str(scene), open=True, force=True)
     assert _bounds(maya_om, name) == pytest.approx(expected)
-    assert maya_cmds.getAttr(f"{name}.shapeTranslate")[0] == (2, -1, 0.5)
+    assert maya_cmds.getAttr(f"{name}.geoOffset")[0] == (2, -1, 0.5)
     assert maya_cmds.getAttr(f"{name}.part")
     assert maya_cmds.getAttr(f"{name}.fin")
     assert maya_cmds.getAttr(f"{name}.guideLine")

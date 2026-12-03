@@ -14,7 +14,7 @@ from test_controller_shape_viewport import (
 pytestmark = pytest.mark.maya
 
 DISPLAY_VALUES = (
-    ("lineWidth", 1.0, 6.0, 2.5),
+    ("drawWidth", 1.0, 6.0, 2.5),
     ("lineTransparency", 0.0, 0.75, 0.35),
     ("fillTransparency", 0.85, 0.15, 0.5),
     ("drawOnTop", False, True, False),
@@ -469,7 +469,7 @@ def test_display_cache_hidden_playback_direct_set_is_visible_after_stop(
         for flag in flags
     }
     try:
-        with _display_scene(maya_cmds, tmp_path, "lineWidth", 1.0, 6.0) as (
+        with _display_scene(maya_cmds, tmp_path, "drawWidth", 1.0, 6.0) as (
             transform,
             _,
             target,
@@ -545,7 +545,7 @@ def test_display_cache_time_changed_direct_set_during_programmatic_scrub(
 
     previous_time = maya_cmds.currentTime(query=True)
     try:
-        with _display_scene(maya_cmds, tmp_path, "lineWidth", 1.0, 6.0) as (
+        with _display_scene(maya_cmds, tmp_path, "drawWidth", 1.0, 6.0) as (
             _,
             _,
             target,

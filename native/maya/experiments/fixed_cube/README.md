@@ -139,8 +139,8 @@ Selection Highlighting OFF は表示と選択操作を検証しました。上�
 これらの形状属性はキーと接続を禁止し、今後追加する形状設定にも同じ制約を適用します。
 リグの移動・回転・スケールや再生では、Maya が計算する親 transform の変換を使います。
 フォーカス範囲は Box で指定し、`showShape` でプレビュー表示を切り替えます。
-フォーカス用 Box は Cube と共通の `axis1`、`axis2` と6つの `faceOffset` で基本空間を指定します。
-プレビューとフレーミングは同じ境界を参照します。平面を囲む場合は、平面に垂直な基準軸の `faceOffset` 2属性を 0 に設定します。
+フォーカス用 Box は Cube と共通の `axis1`、`axis2` と、`offset1P` から `offset3N` までの6属性で基本空間を指定します。
+プレビューとフレーミングは同じ境界を参照します。平面を囲む場合は、その平面に垂直な基準軸の両側面の距離を 0 に設定します。
 
 描画は Geometry を基準とします。Maya 2025 の1,000個の比較では、行列未実装と実装済み未接続の Geometry はどちらも単体ドラッグ約2.9 ms／入力、共通親再生約3.2 ms／描画フレーム（Evaluation Cache 充填済み）でした。
 単位行列を接続して共通親を動かすと、同じ再生で33.81〜35.01 msに増えました。
@@ -166,12 +166,12 @@ Selection Highlighting OFF は表示と選択操作を検証しました。上�
 | --- | --- | --- | --- |
 | `axis1` | `a1` | enum | `+X`（0） |
 | `axis2` | `a2` | enum | `+Y`（2） |
-| `faceOffset1P` | `fo1p` | doubleLinear | 0.5 cm |
-| `faceOffset1N` | `fo1n` | doubleLinear | 0.5 cm |
-| `faceOffset2P` | `fo2p` | doubleLinear | 0.5 cm |
-| `faceOffset2N` | `fo2n` | doubleLinear | 0.5 cm |
-| `faceOffset3P` | `fo3p` | doubleLinear | 0.5 cm |
-| `faceOffset3N` | `fo3n` | doubleLinear | 0.5 cm |
+| `offset1P` | `o1p` | doubleLinear | 0.5 cm |
+| `offset1N` | `o1n` | doubleLinear | 0.5 cm |
+| `offset2P` | `o2p` | doubleLinear | 0.5 cm |
+| `offset2N` | `o2n` | doubleLinear | 0.5 cm |
+| `offset3P` | `o3p` | doubleLinear | 0.5 cm |
+| `offset3N` | `o3n` | doubleLinear | 0.5 cm |
 
 軸 enum は `+X / -X / +Y / -Y / +Z / -Z` の順に `0..5` です。
 第3軸は第1軸と第2軸の外積です。同じ軸を指定した場合、第1軸が `±Y` なら
@@ -188,7 +188,7 @@ NodeOperator では各属性の長い名前・短縮名と enum 定数を補完�
 
 ### 標準 Cube の透明度
 
-標準2種の `transparency`（`tp`）は `drawLineWidth` の直後にある、キー・接続に対応する
+標準2種の `transparency`（`tp`）は `drawWidth` の直後にある、キー・接続に対応する
 表示属性です。本体と全付属線の透明度を `0`（不透明）から `1`（完全透明）まで指定します。
 `1` では選択ハイライトを含む線を描画・クリック選択から外します。Outliner での選択と形状の境界は保ちます。
 
@@ -269,10 +269,10 @@ Maya 2025 / OpenGL、1,000個、Channel Box は閉じ、Selection Highlighting �
 
 ### 標準 Cube の描画線幅
 
-`bdCtrlShpL_Cube` と `bdCtrlShpL_DeformableCube` の `drawLineWidth`（`dlw`）は
+`bdCtrlShpL_Cube` と `bdCtrlShpL_DeformableCube` の `drawWidth`（`dw`）は
 本体、Wide、Part、Fin、GuideLine、OffsetLine の描画線幅を画面上のピクセル数で指定します。
 `1.0` を既定値・最小値とする float で、小数を受け付けます。`wideWidth` は Cube 上での
-Wide の幅を距離で指定し、`drawLineWidth` はそれを描く個々の線の太さを指定します。
+Wide の幅を距離で指定し、`drawWidth` はそれを描く個々の線の太さを指定します。
 
 既定値では従来の `k3dSolidShader` を使い、太線には VP2 の `k3dThickLineShader` を使います。
 線幅だけを変更しても形状の頂点、インデックス、境界は再計算しません。
@@ -600,7 +600,7 @@ DeformableCube は本体と線の両端に `deformMatrix` を適用します。�
 #### 本体への描画統合による速度差
 
 Maya 2025 / OpenGL で Channel Box を閉じ、変形行列を接続した DeformableCube 1,000個を比較しました。
-全個体で `shapeTranslateX=0.75` に設定し、`shapeDeformMatrix` は原点まわりのスケールだけをアニメーションさせました。
+全個体で当時の `shapeTranslateX`（現在の `geoOffsetX`）を 0.75 に設定し、`shapeDeformMatrix` は原点まわりのスケールだけをアニメーションさせました。
 線を別項目で描画する旧実装と、本体に統合した実装で、ON 同士と OFF 同士の比較用描画画像がそれぞれ一致しました。
 各状態で旧版・新版を2回ずつ起動し、前後関係を反転して計8起動・160試行を集計しました。
 
@@ -650,7 +650,7 @@ Channel Box を閉じ、GuideLine と Fin も OFF にして、各シーンに1,0
 
 #### 初回実装で OffsetLine を表示したときの速度
 
-同じ DLL の両条件で `shapeTranslateX=0.75` とし、全1,000個の `shapeOffsetLine` だけを切り替えました。
+同じ DLL の両条件で当時の `shapeTranslateX`（現在の `geoOffsetX`）を 0.75 に設定し、全1,000個の `shapeOffsetLine` だけを切り替えました。
 Channel Box を閉じたまま、固定 Cube と全個体の変形行列を接続した DeformableCube を
 OFF、ON、ON、OFF の順に各4起動し、計8起動・160試行を比較しました。
 

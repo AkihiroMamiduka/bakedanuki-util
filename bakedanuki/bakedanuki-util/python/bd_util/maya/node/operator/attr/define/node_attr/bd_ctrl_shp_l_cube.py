@@ -288,480 +288,478 @@ class LocalScaleField(
     lsz = localScaleZ
 
 
-class FaceScale1PPlugOperator(
-    Double2CompoundBasePlugOperator["FaceScale1PAttrOperator"]
+class Scale1PPlugOperator(
+    Double2CompoundBasePlugOperator["Scale1PAttrOperator"]
 ):
     __slots__ = ()
     CHILD_ATTR_NAMES = (
-        ("faceScale1P2", "fs1p2"),
-        ("faceScale1P3", "fs1p3"),
+        ("scale1P2", "s1p2"),
+        ("scale1P3", "s1p3"),
     )
 
-    faceScale1P2 = DoubleField(default_value=1.0)
-    fs1p2 = faceScale1P2
+    scale1P2 = DoubleField(default_value=1.0)
+    s1p2 = scale1P2
 
-    faceScale1P3 = DoubleField(default_value=1.0)
-    fs1p3 = faceScale1P3
+    scale1P3 = DoubleField(default_value=1.0)
+    s1p3 = scale1P3
 
 
-class FaceScale1PAttrOperator(
-    Double2CompoundBaseAttrOperator[FaceScale1PPlugOperator]
+class Scale1PAttrOperator(
+    Double2CompoundBaseAttrOperator[Scale1PPlugOperator]
 ):
     __slots__ = ()
 
-    faceScale1P2 = DoubleField(default_value=1.0)
-    fs1p2 = faceScale1P2
+    scale1P2 = DoubleField(default_value=1.0)
+    s1p2 = scale1P2
 
-    faceScale1P3 = DoubleField(default_value=1.0)
-    fs1p3 = faceScale1P3
+    scale1P3 = DoubleField(default_value=1.0)
+    s1p3 = scale1P3
 
 
-class FaceScale1PField(
-    Double2CompoundBaseField[FaceScale1PAttrOperator, FaceScale1PPlugOperator]
+class Scale1PField(
+    Double2CompoundBaseField[Scale1PAttrOperator, Scale1PPlugOperator]
 ):
     __slots__ = ()
 
-    ATTR_CLS = FaceScale1PAttrOperator
-    PLUG_CLS = FaceScale1PPlugOperator
+    ATTR_CLS = Scale1PAttrOperator
+    PLUG_CLS = Scale1PPlugOperator
 
-    faceScale1P2 = DoubleField(default_value=1.0)
-    fs1p2 = faceScale1P2
+    scale1P2 = DoubleField(default_value=1.0)
+    s1p2 = scale1P2
 
-    faceScale1P3 = DoubleField(default_value=1.0)
-    fs1p3 = faceScale1P3
+    scale1P3 = DoubleField(default_value=1.0)
+    s1p3 = scale1P3
 
 
-class FaceScale1NPlugOperator(
-    Double2CompoundBasePlugOperator["FaceScale1NAttrOperator"]
+class Scale1NPlugOperator(
+    Double2CompoundBasePlugOperator["Scale1NAttrOperator"]
 ):
     __slots__ = ()
     CHILD_ATTR_NAMES = (
-        ("faceScale1N2", "fs1n2"),
-        ("faceScale1N3", "fs1n3"),
+        ("scale1N2", "s1n2"),
+        ("scale1N3", "s1n3"),
     )
 
-    faceScale1N2 = DoubleField(default_value=1.0)
-    fs1n2 = faceScale1N2
+    scale1N2 = DoubleField(default_value=1.0)
+    s1n2 = scale1N2
 
-    faceScale1N3 = DoubleField(default_value=1.0)
-    fs1n3 = faceScale1N3
+    scale1N3 = DoubleField(default_value=1.0)
+    s1n3 = scale1N3
 
 
-class FaceScale1NAttrOperator(
-    Double2CompoundBaseAttrOperator[FaceScale1NPlugOperator]
+class Scale1NAttrOperator(
+    Double2CompoundBaseAttrOperator[Scale1NPlugOperator]
 ):
     __slots__ = ()
 
-    faceScale1N2 = DoubleField(default_value=1.0)
-    fs1n2 = faceScale1N2
+    scale1N2 = DoubleField(default_value=1.0)
+    s1n2 = scale1N2
 
-    faceScale1N3 = DoubleField(default_value=1.0)
-    fs1n3 = faceScale1N3
+    scale1N3 = DoubleField(default_value=1.0)
+    s1n3 = scale1N3
 
 
-class FaceScale1NField(
-    Double2CompoundBaseField[FaceScale1NAttrOperator, FaceScale1NPlugOperator]
+class Scale1NField(
+    Double2CompoundBaseField[Scale1NAttrOperator, Scale1NPlugOperator]
 ):
     __slots__ = ()
 
-    ATTR_CLS = FaceScale1NAttrOperator
-    PLUG_CLS = FaceScale1NPlugOperator
+    ATTR_CLS = Scale1NAttrOperator
+    PLUG_CLS = Scale1NPlugOperator
 
-    faceScale1N2 = DoubleField(default_value=1.0)
-    fs1n2 = faceScale1N2
+    scale1N2 = DoubleField(default_value=1.0)
+    s1n2 = scale1N2
 
-    faceScale1N3 = DoubleField(default_value=1.0)
-    fs1n3 = faceScale1N3
+    scale1N3 = DoubleField(default_value=1.0)
+    s1n3 = scale1N3
 
 
-class FaceScale2PPlugOperator(
-    Double2CompoundBasePlugOperator["FaceScale2PAttrOperator"]
+class Scale2PPlugOperator(
+    Double2CompoundBasePlugOperator["Scale2PAttrOperator"]
 ):
     __slots__ = ()
     CHILD_ATTR_NAMES = (
-        ("faceScale2P1", "fs2p1"),
-        ("faceScale2P3", "fs2p3"),
+        ("scale2P1", "s2p1"),
+        ("scale2P3", "s2p3"),
     )
 
-    faceScale2P1 = DoubleField(default_value=1.0)
-    fs2p1 = faceScale2P1
+    scale2P1 = DoubleField(default_value=1.0)
+    s2p1 = scale2P1
 
-    faceScale2P3 = DoubleField(default_value=1.0)
-    fs2p3 = faceScale2P3
+    scale2P3 = DoubleField(default_value=1.0)
+    s2p3 = scale2P3
 
 
-class FaceScale2PAttrOperator(
-    Double2CompoundBaseAttrOperator[FaceScale2PPlugOperator]
+class Scale2PAttrOperator(
+    Double2CompoundBaseAttrOperator[Scale2PPlugOperator]
 ):
     __slots__ = ()
 
-    faceScale2P1 = DoubleField(default_value=1.0)
-    fs2p1 = faceScale2P1
+    scale2P1 = DoubleField(default_value=1.0)
+    s2p1 = scale2P1
 
-    faceScale2P3 = DoubleField(default_value=1.0)
-    fs2p3 = faceScale2P3
+    scale2P3 = DoubleField(default_value=1.0)
+    s2p3 = scale2P3
 
 
-class FaceScale2PField(
-    Double2CompoundBaseField[FaceScale2PAttrOperator, FaceScale2PPlugOperator]
+class Scale2PField(
+    Double2CompoundBaseField[Scale2PAttrOperator, Scale2PPlugOperator]
 ):
     __slots__ = ()
 
-    ATTR_CLS = FaceScale2PAttrOperator
-    PLUG_CLS = FaceScale2PPlugOperator
+    ATTR_CLS = Scale2PAttrOperator
+    PLUG_CLS = Scale2PPlugOperator
 
-    faceScale2P1 = DoubleField(default_value=1.0)
-    fs2p1 = faceScale2P1
+    scale2P1 = DoubleField(default_value=1.0)
+    s2p1 = scale2P1
 
-    faceScale2P3 = DoubleField(default_value=1.0)
-    fs2p3 = faceScale2P3
+    scale2P3 = DoubleField(default_value=1.0)
+    s2p3 = scale2P3
 
 
-class FaceScale2NPlugOperator(
-    Double2CompoundBasePlugOperator["FaceScale2NAttrOperator"]
+class Scale2NPlugOperator(
+    Double2CompoundBasePlugOperator["Scale2NAttrOperator"]
 ):
     __slots__ = ()
     CHILD_ATTR_NAMES = (
-        ("faceScale2N1", "fs2n1"),
-        ("faceScale2N3", "fs2n3"),
+        ("scale2N1", "s2n1"),
+        ("scale2N3", "s2n3"),
     )
 
-    faceScale2N1 = DoubleField(default_value=1.0)
-    fs2n1 = faceScale2N1
+    scale2N1 = DoubleField(default_value=1.0)
+    s2n1 = scale2N1
 
-    faceScale2N3 = DoubleField(default_value=1.0)
-    fs2n3 = faceScale2N3
+    scale2N3 = DoubleField(default_value=1.0)
+    s2n3 = scale2N3
 
 
-class FaceScale2NAttrOperator(
-    Double2CompoundBaseAttrOperator[FaceScale2NPlugOperator]
+class Scale2NAttrOperator(
+    Double2CompoundBaseAttrOperator[Scale2NPlugOperator]
 ):
     __slots__ = ()
 
-    faceScale2N1 = DoubleField(default_value=1.0)
-    fs2n1 = faceScale2N1
+    scale2N1 = DoubleField(default_value=1.0)
+    s2n1 = scale2N1
 
-    faceScale2N3 = DoubleField(default_value=1.0)
-    fs2n3 = faceScale2N3
+    scale2N3 = DoubleField(default_value=1.0)
+    s2n3 = scale2N3
 
 
-class FaceScale2NField(
-    Double2CompoundBaseField[FaceScale2NAttrOperator, FaceScale2NPlugOperator]
+class Scale2NField(
+    Double2CompoundBaseField[Scale2NAttrOperator, Scale2NPlugOperator]
 ):
     __slots__ = ()
 
-    ATTR_CLS = FaceScale2NAttrOperator
-    PLUG_CLS = FaceScale2NPlugOperator
+    ATTR_CLS = Scale2NAttrOperator
+    PLUG_CLS = Scale2NPlugOperator
 
-    faceScale2N1 = DoubleField(default_value=1.0)
-    fs2n1 = faceScale2N1
+    scale2N1 = DoubleField(default_value=1.0)
+    s2n1 = scale2N1
 
-    faceScale2N3 = DoubleField(default_value=1.0)
-    fs2n3 = faceScale2N3
+    scale2N3 = DoubleField(default_value=1.0)
+    s2n3 = scale2N3
 
 
-class FaceScale3PPlugOperator(
-    Double2CompoundBasePlugOperator["FaceScale3PAttrOperator"]
+class Scale3PPlugOperator(
+    Double2CompoundBasePlugOperator["Scale3PAttrOperator"]
 ):
     __slots__ = ()
     CHILD_ATTR_NAMES = (
-        ("faceScale3P1", "fs3p1"),
-        ("faceScale3P2", "fs3p2"),
+        ("scale3P1", "s3p1"),
+        ("scale3P2", "s3p2"),
     )
 
-    faceScale3P1 = DoubleField(default_value=1.0)
-    fs3p1 = faceScale3P1
+    scale3P1 = DoubleField(default_value=1.0)
+    s3p1 = scale3P1
 
-    faceScale3P2 = DoubleField(default_value=1.0)
-    fs3p2 = faceScale3P2
+    scale3P2 = DoubleField(default_value=1.0)
+    s3p2 = scale3P2
 
 
-class FaceScale3PAttrOperator(
-    Double2CompoundBaseAttrOperator[FaceScale3PPlugOperator]
+class Scale3PAttrOperator(
+    Double2CompoundBaseAttrOperator[Scale3PPlugOperator]
 ):
     __slots__ = ()
 
-    faceScale3P1 = DoubleField(default_value=1.0)
-    fs3p1 = faceScale3P1
+    scale3P1 = DoubleField(default_value=1.0)
+    s3p1 = scale3P1
 
-    faceScale3P2 = DoubleField(default_value=1.0)
-    fs3p2 = faceScale3P2
+    scale3P2 = DoubleField(default_value=1.0)
+    s3p2 = scale3P2
 
 
-class FaceScale3PField(
-    Double2CompoundBaseField[FaceScale3PAttrOperator, FaceScale3PPlugOperator]
+class Scale3PField(
+    Double2CompoundBaseField[Scale3PAttrOperator, Scale3PPlugOperator]
 ):
     __slots__ = ()
 
-    ATTR_CLS = FaceScale3PAttrOperator
-    PLUG_CLS = FaceScale3PPlugOperator
+    ATTR_CLS = Scale3PAttrOperator
+    PLUG_CLS = Scale3PPlugOperator
 
-    faceScale3P1 = DoubleField(default_value=1.0)
-    fs3p1 = faceScale3P1
+    scale3P1 = DoubleField(default_value=1.0)
+    s3p1 = scale3P1
 
-    faceScale3P2 = DoubleField(default_value=1.0)
-    fs3p2 = faceScale3P2
+    scale3P2 = DoubleField(default_value=1.0)
+    s3p2 = scale3P2
 
 
-class FaceScale3NPlugOperator(
-    Double2CompoundBasePlugOperator["FaceScale3NAttrOperator"]
+class Scale3NPlugOperator(
+    Double2CompoundBasePlugOperator["Scale3NAttrOperator"]
 ):
     __slots__ = ()
     CHILD_ATTR_NAMES = (
-        ("faceScale3N1", "fs3n1"),
-        ("faceScale3N2", "fs3n2"),
+        ("scale3N1", "s3n1"),
+        ("scale3N2", "s3n2"),
     )
 
-    faceScale3N1 = DoubleField(default_value=1.0)
-    fs3n1 = faceScale3N1
+    scale3N1 = DoubleField(default_value=1.0)
+    s3n1 = scale3N1
 
-    faceScale3N2 = DoubleField(default_value=1.0)
-    fs3n2 = faceScale3N2
+    scale3N2 = DoubleField(default_value=1.0)
+    s3n2 = scale3N2
 
 
-class FaceScale3NAttrOperator(
-    Double2CompoundBaseAttrOperator[FaceScale3NPlugOperator]
+class Scale3NAttrOperator(
+    Double2CompoundBaseAttrOperator[Scale3NPlugOperator]
 ):
     __slots__ = ()
 
-    faceScale3N1 = DoubleField(default_value=1.0)
-    fs3n1 = faceScale3N1
+    scale3N1 = DoubleField(default_value=1.0)
+    s3n1 = scale3N1
 
-    faceScale3N2 = DoubleField(default_value=1.0)
-    fs3n2 = faceScale3N2
+    scale3N2 = DoubleField(default_value=1.0)
+    s3n2 = scale3N2
 
 
-class FaceScale3NField(
-    Double2CompoundBaseField[FaceScale3NAttrOperator, FaceScale3NPlugOperator]
+class Scale3NField(
+    Double2CompoundBaseField[Scale3NAttrOperator, Scale3NPlugOperator]
 ):
     __slots__ = ()
 
-    ATTR_CLS = FaceScale3NAttrOperator
-    PLUG_CLS = FaceScale3NPlugOperator
+    ATTR_CLS = Scale3NAttrOperator
+    PLUG_CLS = Scale3NPlugOperator
 
-    faceScale3N1 = DoubleField(default_value=1.0)
-    fs3n1 = faceScale3N1
+    scale3N1 = DoubleField(default_value=1.0)
+    s3n1 = scale3N1
 
-    faceScale3N2 = DoubleField(default_value=1.0)
-    fs3n2 = faceScale3N2
+    scale3N2 = DoubleField(default_value=1.0)
+    s3n2 = scale3N2
 
 
-class ShapeTranslatePlugOperator(
-    DoubleLinear3CompoundBasePlugOperator["ShapeTranslateAttrOperator"]
+class GeoOffsetPlugOperator(
+    DoubleLinear3CompoundBasePlugOperator["GeoOffsetAttrOperator"]
 ):
     __slots__ = ()
     CHILD_ATTR_NAMES = (
-        ("shapeTranslateX", "stx"),
-        ("shapeTranslateY", "sty"),
-        ("shapeTranslateZ", "stz"),
+        ("geoOffsetX", "gox"),
+        ("geoOffsetY", "goy"),
+        ("geoOffsetZ", "goz"),
     )
 
-    shapeTranslateX = DoubleLinearField(default_value=0.0)
-    stx = shapeTranslateX
+    geoOffsetX = DoubleLinearField(default_value=0.0)
+    gox = geoOffsetX
 
-    shapeTranslateY = DoubleLinearField(default_value=0.0)
-    sty = shapeTranslateY
+    geoOffsetY = DoubleLinearField(default_value=0.0)
+    goy = geoOffsetY
 
-    shapeTranslateZ = DoubleLinearField(default_value=0.0)
-    stz = shapeTranslateZ
+    geoOffsetZ = DoubleLinearField(default_value=0.0)
+    goz = geoOffsetZ
 
 
-class ShapeTranslateAttrOperator(
-    DoubleLinear3CompoundBaseAttrOperator[ShapeTranslatePlugOperator]
+class GeoOffsetAttrOperator(
+    DoubleLinear3CompoundBaseAttrOperator[GeoOffsetPlugOperator]
 ):
     __slots__ = ()
 
-    shapeTranslateX = DoubleLinearField(default_value=0.0)
-    stx = shapeTranslateX
+    geoOffsetX = DoubleLinearField(default_value=0.0)
+    gox = geoOffsetX
 
-    shapeTranslateY = DoubleLinearField(default_value=0.0)
-    sty = shapeTranslateY
+    geoOffsetY = DoubleLinearField(default_value=0.0)
+    goy = geoOffsetY
 
-    shapeTranslateZ = DoubleLinearField(default_value=0.0)
-    stz = shapeTranslateZ
+    geoOffsetZ = DoubleLinearField(default_value=0.0)
+    goz = geoOffsetZ
 
 
-class ShapeTranslateField(
+class GeoOffsetField(
     DoubleLinear3CompoundBaseField[
-        ShapeTranslateAttrOperator, ShapeTranslatePlugOperator
+        GeoOffsetAttrOperator, GeoOffsetPlugOperator
     ]
 ):
     __slots__ = ()
 
-    ATTR_CLS = ShapeTranslateAttrOperator
-    PLUG_CLS = ShapeTranslatePlugOperator
+    ATTR_CLS = GeoOffsetAttrOperator
+    PLUG_CLS = GeoOffsetPlugOperator
 
-    shapeTranslateX = DoubleLinearField(default_value=0.0)
-    stx = shapeTranslateX
+    geoOffsetX = DoubleLinearField(default_value=0.0)
+    gox = geoOffsetX
 
-    shapeTranslateY = DoubleLinearField(default_value=0.0)
-    sty = shapeTranslateY
+    geoOffsetY = DoubleLinearField(default_value=0.0)
+    goy = geoOffsetY
 
-    shapeTranslateZ = DoubleLinearField(default_value=0.0)
-    stz = shapeTranslateZ
+    geoOffsetZ = DoubleLinearField(default_value=0.0)
+    goz = geoOffsetZ
 
 
-class ShapeRotatePlugOperator(
-    DoubleAngle3CompoundBasePlugOperator["ShapeRotateAttrOperator"]
+class GeoRotatePlugOperator(
+    DoubleAngle3CompoundBasePlugOperator["GeoRotateAttrOperator"]
 ):
     __slots__ = ()
     CHILD_ATTR_NAMES = (
-        ("shapeRotateX", "srx"),
-        ("shapeRotateY", "sry"),
-        ("shapeRotateZ", "srz"),
+        ("geoRotateX", "grx"),
+        ("geoRotateY", "gry"),
+        ("geoRotateZ", "grz"),
     )
 
-    shapeRotateX = DoubleAngleField(default_value=0.0)
-    srx = shapeRotateX
+    geoRotateX = DoubleAngleField(default_value=0.0)
+    grx = geoRotateX
 
-    shapeRotateY = DoubleAngleField(default_value=0.0)
-    sry = shapeRotateY
+    geoRotateY = DoubleAngleField(default_value=0.0)
+    gry = geoRotateY
 
-    shapeRotateZ = DoubleAngleField(default_value=0.0)
-    srz = shapeRotateZ
+    geoRotateZ = DoubleAngleField(default_value=0.0)
+    grz = geoRotateZ
 
 
-class ShapeRotateAttrOperator(
-    DoubleAngle3CompoundBaseAttrOperator[ShapeRotatePlugOperator]
+class GeoRotateAttrOperator(
+    DoubleAngle3CompoundBaseAttrOperator[GeoRotatePlugOperator]
 ):
     __slots__ = ()
 
-    shapeRotateX = DoubleAngleField(default_value=0.0)
-    srx = shapeRotateX
+    geoRotateX = DoubleAngleField(default_value=0.0)
+    grx = geoRotateX
 
-    shapeRotateY = DoubleAngleField(default_value=0.0)
-    sry = shapeRotateY
+    geoRotateY = DoubleAngleField(default_value=0.0)
+    gry = geoRotateY
 
-    shapeRotateZ = DoubleAngleField(default_value=0.0)
-    srz = shapeRotateZ
+    geoRotateZ = DoubleAngleField(default_value=0.0)
+    grz = geoRotateZ
 
 
-class ShapeRotateField(
-    DoubleAngle3CompoundBaseField[
-        ShapeRotateAttrOperator, ShapeRotatePlugOperator
-    ]
+class GeoRotateField(
+    DoubleAngle3CompoundBaseField[GeoRotateAttrOperator, GeoRotatePlugOperator]
 ):
     __slots__ = ()
 
-    ATTR_CLS = ShapeRotateAttrOperator
-    PLUG_CLS = ShapeRotatePlugOperator
+    ATTR_CLS = GeoRotateAttrOperator
+    PLUG_CLS = GeoRotatePlugOperator
 
-    shapeRotateX = DoubleAngleField(default_value=0.0)
-    srx = shapeRotateX
+    geoRotateX = DoubleAngleField(default_value=0.0)
+    grx = geoRotateX
 
-    shapeRotateY = DoubleAngleField(default_value=0.0)
-    sry = shapeRotateY
+    geoRotateY = DoubleAngleField(default_value=0.0)
+    gry = geoRotateY
 
-    shapeRotateZ = DoubleAngleField(default_value=0.0)
-    srz = shapeRotateZ
+    geoRotateZ = DoubleAngleField(default_value=0.0)
+    grz = geoRotateZ
 
 
-class ShapeScalePlugOperator(
-    Double3CompoundBasePlugOperator["ShapeScaleAttrOperator"]
+class GeoScalePlugOperator(
+    Double3CompoundBasePlugOperator["GeoScaleAttrOperator"]
 ):
     __slots__ = ()
     CHILD_ATTR_NAMES = (
-        ("shapeScaleX", "sscx"),
-        ("shapeScaleY", "sscy"),
-        ("shapeScaleZ", "sscz"),
+        ("geoScaleX", "gsx"),
+        ("geoScaleY", "gsy"),
+        ("geoScaleZ", "gsz"),
     )
 
-    shapeScaleX = DoubleField(default_value=1.0)
-    sscx = shapeScaleX
+    geoScaleX = DoubleField(default_value=1.0)
+    gsx = geoScaleX
 
-    shapeScaleY = DoubleField(default_value=1.0)
-    sscy = shapeScaleY
+    geoScaleY = DoubleField(default_value=1.0)
+    gsy = geoScaleY
 
-    shapeScaleZ = DoubleField(default_value=1.0)
-    sscz = shapeScaleZ
+    geoScaleZ = DoubleField(default_value=1.0)
+    gsz = geoScaleZ
 
 
-class ShapeScaleAttrOperator(
-    Double3CompoundBaseAttrOperator[ShapeScalePlugOperator]
+class GeoScaleAttrOperator(
+    Double3CompoundBaseAttrOperator[GeoScalePlugOperator]
 ):
     __slots__ = ()
 
-    shapeScaleX = DoubleField(default_value=1.0)
-    sscx = shapeScaleX
+    geoScaleX = DoubleField(default_value=1.0)
+    gsx = geoScaleX
 
-    shapeScaleY = DoubleField(default_value=1.0)
-    sscy = shapeScaleY
+    geoScaleY = DoubleField(default_value=1.0)
+    gsy = geoScaleY
 
-    shapeScaleZ = DoubleField(default_value=1.0)
-    sscz = shapeScaleZ
+    geoScaleZ = DoubleField(default_value=1.0)
+    gsz = geoScaleZ
 
 
-class ShapeScaleField(
-    Double3CompoundBaseField[ShapeScaleAttrOperator, ShapeScalePlugOperator]
+class GeoScaleField(
+    Double3CompoundBaseField[GeoScaleAttrOperator, GeoScalePlugOperator]
 ):
     __slots__ = ()
 
-    ATTR_CLS = ShapeScaleAttrOperator
-    PLUG_CLS = ShapeScalePlugOperator
+    ATTR_CLS = GeoScaleAttrOperator
+    PLUG_CLS = GeoScalePlugOperator
 
-    shapeScaleX = DoubleField(default_value=1.0)
-    sscx = shapeScaleX
+    geoScaleX = DoubleField(default_value=1.0)
+    gsx = geoScaleX
 
-    shapeScaleY = DoubleField(default_value=1.0)
-    sscy = shapeScaleY
+    geoScaleY = DoubleField(default_value=1.0)
+    gsy = geoScaleY
 
-    shapeScaleZ = DoubleField(default_value=1.0)
-    sscz = shapeScaleZ
+    geoScaleZ = DoubleField(default_value=1.0)
+    gsz = geoScaleZ
 
 
-class AxisTranslatePlugOperator(
-    DoubleLinear3CompoundBasePlugOperator["AxisTranslateAttrOperator"]
+class AxisOffsetPlugOperator(
+    DoubleLinear3CompoundBasePlugOperator["AxisOffsetAttrOperator"]
 ):
     __slots__ = ()
     CHILD_ATTR_NAMES = (
-        ("axisTranslateX", "atx"),
-        ("axisTranslateY", "aty"),
-        ("axisTranslateZ", "atz"),
+        ("axisOffsetX", "aox"),
+        ("axisOffsetY", "aoy"),
+        ("axisOffsetZ", "aoz"),
     )
 
-    axisTranslateX = DoubleLinearField(default_value=0.0)
-    atx = axisTranslateX
+    axisOffsetX = DoubleLinearField(default_value=0.0)
+    aox = axisOffsetX
 
-    axisTranslateY = DoubleLinearField(default_value=0.0)
-    aty = axisTranslateY
+    axisOffsetY = DoubleLinearField(default_value=0.0)
+    aoy = axisOffsetY
 
-    axisTranslateZ = DoubleLinearField(default_value=0.0)
-    atz = axisTranslateZ
+    axisOffsetZ = DoubleLinearField(default_value=0.0)
+    aoz = axisOffsetZ
 
 
-class AxisTranslateAttrOperator(
-    DoubleLinear3CompoundBaseAttrOperator[AxisTranslatePlugOperator]
+class AxisOffsetAttrOperator(
+    DoubleLinear3CompoundBaseAttrOperator[AxisOffsetPlugOperator]
 ):
     __slots__ = ()
 
-    axisTranslateX = DoubleLinearField(default_value=0.0)
-    atx = axisTranslateX
+    axisOffsetX = DoubleLinearField(default_value=0.0)
+    aox = axisOffsetX
 
-    axisTranslateY = DoubleLinearField(default_value=0.0)
-    aty = axisTranslateY
+    axisOffsetY = DoubleLinearField(default_value=0.0)
+    aoy = axisOffsetY
 
-    axisTranslateZ = DoubleLinearField(default_value=0.0)
-    atz = axisTranslateZ
+    axisOffsetZ = DoubleLinearField(default_value=0.0)
+    aoz = axisOffsetZ
 
 
-class AxisTranslateField(
+class AxisOffsetField(
     DoubleLinear3CompoundBaseField[
-        AxisTranslateAttrOperator, AxisTranslatePlugOperator
+        AxisOffsetAttrOperator, AxisOffsetPlugOperator
     ]
 ):
     __slots__ = ()
 
-    ATTR_CLS = AxisTranslateAttrOperator
-    PLUG_CLS = AxisTranslatePlugOperator
+    ATTR_CLS = AxisOffsetAttrOperator
+    PLUG_CLS = AxisOffsetPlugOperator
 
-    axisTranslateX = DoubleLinearField(default_value=0.0)
-    atx = axisTranslateX
+    axisOffsetX = DoubleLinearField(default_value=0.0)
+    aox = axisOffsetX
 
-    axisTranslateY = DoubleLinearField(default_value=0.0)
-    aty = axisTranslateY
+    axisOffsetY = DoubleLinearField(default_value=0.0)
+    aoy = axisOffsetY
 
-    axisTranslateZ = DoubleLinearField(default_value=0.0)
-    atz = axisTranslateZ
+    axisOffsetZ = DoubleLinearField(default_value=0.0)
+    aoz = axisOffsetZ
 
 
 class AxisRotatePlugOperator(

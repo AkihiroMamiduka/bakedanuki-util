@@ -85,10 +85,10 @@ def test_color_corner_common_transforms_and_animation_keep_the_cube_envelope(
     for index, shape in enumerate(shapes):
         _set_base_space(maya_cmds, shape, ((3, 1), (-0.05, 0.05), (7, 4)))
         sign = -1 if index == 0 else 1
-        maya_cmds.setAttr(f"{shape}.shapeScale", sign * 1.2, 0.7, sign * 1.5)
+        maya_cmds.setAttr(f"{shape}.geoScale", sign * 1.2, 0.7, sign * 1.5)
         maya_cmds.setAttr(f"{shape}.axisScale", sign * 0.8, 1.3, 0.6)
-        maya_cmds.setAttr(f"{shape}.axisTranslate", 0.3, -0.2, 0.4)
-        maya_cmds.setAttr(f"{shape}.shapeTranslate", -0.7, 0.9, -0.5)
+        maya_cmds.setAttr(f"{shape}.axisOffset", 0.3, -0.2, 0.4)
+        maya_cmds.setAttr(f"{shape}.geoOffset", -0.7, 0.9, -0.5)
         maya_cmds.setAttr(
             f"{shape}.transformMatrix",
             *list(animation.asMatrix()),
@@ -122,7 +122,7 @@ def test_color_corner_keeps_fixed_xyz_body_and_fin_placement_after_clipping(
         for shape in (corner, reference):
             maya_cmds.setAttr(f"{shape}.axis1", first)
             maya_cmds.setAttr(f"{shape}.axis2", second)
-        maya_cmds.setAttr(f"{corner}.shapeRotate", 17, -29, 43)
+        maya_cmds.setAttr(f"{corner}.geoRotate", 17, -29, 43)
         maya_cmds.setAttr(f"{corner}.axisRotate", -31, 13, 23)
         assert _bounds(maya_om, corner) == pytest.approx(
             _bounds(maya_om, reference), abs=1e-9

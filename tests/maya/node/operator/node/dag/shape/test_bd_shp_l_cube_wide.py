@@ -61,9 +61,9 @@ def test_wide_preserves_outer_corners_under_signed_axes_and_affine(node_type):
     cmds.setAttr(f"{shape}.a2", 4)
     limits = ((-1, 3), (-0.25, 1.25), (-2.5, 0.5))
     for axis, (minus, plus) in enumerate(limits, 1):
-        cmds.setAttr(f"{shape}.fo{axis}n", -minus)
-        cmds.setAttr(f"{shape}.fo{axis}p", plus)
-    cmds.setAttr(f"{shape}.shapeTranslate", 2.0, 0.5, -1.0, type="double3")
+        cmds.setAttr(f"{shape}.o{axis}n", -minus)
+        cmds.setAttr(f"{shape}.o{axis}p", plus)
+    cmds.setAttr(f"{shape}.geoOffset", 2.0, 0.5, -1.0, type="double3")
     matrix = AFFINE if node_type == NODE_TYPES[1] else om.MMatrix()
     if node_type == NODE_TYPES[1]:
         cmds.setAttr(f"{shape}.dm", *matrix, type="matrix")
@@ -100,7 +100,7 @@ def test_wide_with_part_fin_and_offset_updates_after_reload(
         ("fn", True),
         ("gl", True),
         ("ol", True),
-        ("stx", 2.0),
+        ("gox", 2.0),
     ):
         cmds.setAttr(f"{shape}.{name}", value)
     # OffsetLine 始点は原点、Part の先は 2 + 0.5 + 0.5 + 0.05、Fin の先は y=1。
@@ -127,13 +127,13 @@ def test_folded_and_collapsed_wide_faces_have_finite_bounds(node_type):
         ("wd", True),
         ("ww", 0.2),
         ("pt", True),
-        ("fs1p2", 0),
-        ("fs3n1", -1),
+        ("s1p2", 0),
+        ("s3n1", -1),
     ):
         cmds.setAttr(f"{shape}.{name}", value)
     for side in (1.0, 0.0, -1.0):
-        cmds.setAttr(f"{shape}.fo2p", side)
-        cmds.setAttr(f"{shape}.fo2n", side)
+        cmds.setAttr(f"{shape}.o2p", side)
+        cmds.setAttr(f"{shape}.o2n", side)
         box = _bounds(shape)
         assert all(math.isfinite(value) for value in box)
         assert all(low <= high for low, high in zip(box[:3], box[3:]))

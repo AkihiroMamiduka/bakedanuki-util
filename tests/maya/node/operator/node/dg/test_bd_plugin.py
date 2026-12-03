@@ -170,7 +170,7 @@ def test_deformable_cube_public_type_and_matrix_input(
             "deformMatrix", node=shape.full_path, **{flag: True}
         )
     assert not maya_cmds.attributeQuery(
-        "faceOffset1P", node=shape.full_path, connectable=True
+        "offset1P", node=shape.full_path, connectable=True
     )
     assert shape.guideLine.get() is False
     assert shape.gl.get() is False
@@ -272,11 +272,11 @@ def test_deformable_cube_guide_toggle_preserves_bounds(
     maya_cmds.setAttr(f"{shape}.axis2", 1)
     for axis, (minus, plus) in zip(("1", "2", "3"), limits):
         maya_cmds.setAttr(
-            f"{shape}.faceOffset{axis}N",
+            f"{shape}.offset{axis}N",
             maya_om.MDistance.internalToUI(-minus),
         )
         maya_cmds.setAttr(
-            f"{shape}.faceOffset{axis}P",
+            f"{shape}.offset{axis}P",
             maya_om.MDistance.internalToUI(plus),
         )
     matrix = maya_om.MMatrix()
@@ -320,7 +320,7 @@ def test_deformable_cube_affine_bounds_duplicate_and_save(
     maya_cmds.setAttr(f"{shape}.axis1", 4)
     maya_cmds.setAttr(f"{shape}.axis2", 1)
     maya_cmds.setAttr(
-        f"{shape}.faceOffset1P",
+        f"{shape}.offset1P",
         maya_om.MDistance.internalToUI(1.25),
     )
     matrix = maya_om.MMatrix(
@@ -427,8 +427,8 @@ def test_focus_shape_public_type_and_static_attributes(
     half_unit = maya_om.MDistance.internalToUI(0.5)
     attrs.extend(
         (
-            f"faceOffset{axis}{side}",
-            f"fo{axis}{side.lower()}",
+            f"offset{axis}{side}",
+            f"o{axis}{side.lower()}",
             "doubleLinear",
             half_unit,
         )
@@ -489,7 +489,7 @@ def test_focus_shape_static_bounds_survive_scene_round_trip(
     (focus,) = maya_cmds.ls(focus, long=True)
     expected = (-0.5, -0.5, -2.25, 0.5, 0.5, 0.5)
     maya_cmds.setAttr(f"{focus}.a1", 5)
-    maya_cmds.setAttr(f"{focus}.fo1p", maya_om.MDistance.internalToUI(2.25))
+    maya_cmds.setAttr(f"{focus}.o1p", maya_om.MDistance.internalToUI(2.25))
     maya_cmds.setAttr(f"{focus}.showShape", True)
     assert _local_bounds(maya_om, focus) == pytest.approx(expected)
 
@@ -510,8 +510,8 @@ def test_focus_shape_frames_follow_keyed_parent_at_current_time(
     ctrl = maya_cmds.createNode("transform")
     focus = maya_cmds.createNode(_FOCUS_BOX_TYPE, parent=ctrl)
     to_ui = maya_om.MDistance.internalToUI
-    maya_cmds.setAttr(f"{focus}.faceOffset1N", to_ui(-1.25))
-    maya_cmds.setAttr(f"{focus}.faceOffset1P", to_ui(2.25))
+    maya_cmds.setAttr(f"{focus}.offset1N", to_ui(-1.25))
+    maya_cmds.setAttr(f"{focus}.offset1P", to_ui(2.25))
     original = _local_bounds(maya_om, focus)
     maya_cmds.createNode("bdCtrlShpL_Cube", parent=ctrl)
     frames_and_offsets = ((1, 3.0), (10, 13.0))
@@ -555,7 +555,7 @@ def test_focus_shape_hidden_edits_update_framing_through_undo_redo(
 
     assert_bounds_and_framing(_CUBE_BOUNDS, 0.0)
     maya_cmds.setAttr(
-        f"{focus}.faceOffset1P",
+        f"{focus}.offset1P",
         maya_om.MDistance.internalToUI(3.5),
     )
     adjusted = (-0.5, -0.5, -0.5, 3.5, 0.5, 0.5)
@@ -606,20 +606,20 @@ def test_focus_shape_bounds_stay_independent_of_preview_and_sibling(
     maya_cmds.setAttr(f"{focus}.axis1", first)
     maya_cmds.setAttr(f"{focus}.axis2", second)
     distances = {
-        "faceOffset1P": 7.0,
-        "faceOffset1N": -9.0,
-        "faceOffset2P": 0.0,
-        "faceOffset2N": 0.0,
-        "faceOffset3P": 2.75,
-        "faceOffset3N": 1.25,
+        "offset1P": 7.0,
+        "offset1N": -9.0,
+        "offset2P": 0.0,
+        "offset2N": 0.0,
+        "offset3P": 2.75,
+        "offset3N": 1.25,
     }
     for attr, value in distances.items():
         maya_cmds.setAttr(f"{focus}.{attr}", to_ui(value))
     assert _local_bounds(maya_om, focus) == pytest.approx(flat)
 
-    distances["faceOffset2N"] = -2.0
-    distances["faceOffset2P"] = 5.0
-    for attr in ("faceOffset2N", "faceOffset2P"):
+    distances["offset2N"] = -2.0
+    distances["offset2P"] = 5.0
+    for attr in ("offset2N", "offset2P"):
         maya_cmds.setAttr(f"{focus}.{attr}", to_ui(distances[attr]))
     assert _local_bounds(maya_om, focus) == pytest.approx(expected)
     maya_cmds.setAttr(f"{focus}.showShape", True)
@@ -648,7 +648,7 @@ def test_focus_shape_rejects_incoming_connections_and_keys(
     source = maya_cmds.createNode("network")
     for attribute, kind in (
         ("showShape", "bool"),
-        ("faceOffset1N", "doubleLinear"),
+        ("offset1N", "doubleLinear"),
     ):
         maya_cmds.addAttr(source, longName=attribute, attributeType=kind)
         destination = f"{focus}.{attribute}"
@@ -698,8 +698,8 @@ def test_focus_shape_frames_first_visible_sibling(
     body = maya_cmds.createNode("bdCtrlShpL_Cube", parent=ctrl)
     to_ui = maya_om.MDistance.internalToUI
     maya_cmds.setAttr(f"{ctrl}.translateX", to_ui(3.0))
-    maya_cmds.setAttr(f"{focus}.faceOffset1N", to_ui(-9.5))
-    maya_cmds.setAttr(f"{focus}.faceOffset1P", to_ui(10.5))
+    maya_cmds.setAttr(f"{focus}.offset1N", to_ui(-9.5))
+    maya_cmds.setAttr(f"{focus}.offset1P", to_ui(10.5))
     maya_cmds.select(ctrl)
 
     assert _framed_x(maya_cmds, maya_om) == pytest.approx(13.0)

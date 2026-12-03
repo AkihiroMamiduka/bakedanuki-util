@@ -59,9 +59,9 @@ def test_collapsed_base_keeps_every_part_at_the_mapped_pivot(
         partShape=part,
         partOffset=1.0,
         partSize=1.7,
-        partLengthScale=1.3,
-        partWidthScale=1.5,
-        partHeightScale=0.8,
+        partScaleL=1.3,
+        partScaleW=1.5,
+        partScaleH=0.8,
         fill=filled,
     )
     original = _bounds(maya_om, shape)
@@ -118,8 +118,8 @@ def test_reversed_base_coordinates_keep_color_effective_width_positive(
         else (1, -2.7, 4, 3, 4, 7)
     )
     assert box == pytest.approx(expected, abs=1e-9)
-    assert maya_cmds.getAttr(f"{shape}.faceOffset1N") == -3
-    assert maya_cmds.getAttr(f"{shape}.faceOffset1P") == 1
+    assert maya_cmds.getAttr(f"{shape}.offset1N") == -3
+    assert maya_cmds.getAttr(f"{shape}.offset1P") == 1
 
 
 @pytest.mark.parametrize(

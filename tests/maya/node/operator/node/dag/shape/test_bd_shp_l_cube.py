@@ -29,8 +29,8 @@ ATTRIBUTE_SPECS = (
     ("axis2", "a2", "enum", 2),
     *(
         (
-            f"faceOffset{axis}{side}",
-            f"fo{axis}{side.lower()}",
+            f"offset{axis}{side}",
+            f"o{axis}{side.lower()}",
             "doubleLinear",
             0.5,
         )
@@ -151,8 +151,8 @@ def _bounds(shape):
 def _set_base_space(shape, limits):
     """各軸の端座標を符号付き方向距離へ変換して直接設定する。"""
     for axis, (minus, plus) in zip(AXES, limits):
-        cmds.setAttr(f"{shape}.faceOffset{axis}N", -minus)
-        cmds.setAttr(f"{shape}.faceOffset{axis}P", plus)
+        cmds.setAttr(f"{shape}.offset{axis}N", -minus)
+        cmds.setAttr(f"{shape}.offset{axis}P", plus)
 
 
 def _expected_points(first, second, limits):
@@ -189,7 +189,7 @@ def test_identity_and_attributes():
         attributes.update(
             (
                 "drawOnTop",
-                "drawLineWidth",
+                "drawWidth",
                 "transparency",
                 "wide",
                 "wideWidth",
@@ -325,8 +325,8 @@ def test_signed_base_space_endpoints(limits):
     _set_base_space(shape, limits)
     assert _bounds(shape) == pytest.approx(_expected_bounds(0, 2, limits))
     for axis, (minus, plus) in zip(AXES, limits):
-        assert cmds.getAttr(f"{shape}.faceOffset{axis}N") == -minus
-        assert cmds.getAttr(f"{shape}.faceOffset{axis}P") == plus
+        assert cmds.getAttr(f"{shape}.offset{axis}N") == -minus
+        assert cmds.getAttr(f"{shape}.offset{axis}P") == plus
 
 
 @pytest.mark.parametrize("first,second", [(0, 2), (4, 1)])
@@ -367,11 +367,11 @@ def test_base_space_uses_distance_units(unit, centimeters):
             assert cmds.getAttr(f"{shape}.{name}") == pytest.approx(
                 0.5 / centimeters
             )
-    cmds.setAttr(shape + ".faceOffset1P", 2.0)
+    cmds.setAttr(shape + ".offset1P", 2.0)
     expected = (-0.5, -0.5, -0.5, 2.0 * centimeters, 0.5, 0.5)
     assert _bounds(shape) == pytest.approx(expected)
     cmds.currentUnit(linear="cm")
-    assert cmds.getAttr(shape + ".faceOffset1P") == pytest.approx(
+    assert cmds.getAttr(shape + ".offset1P") == pytest.approx(
         2.0 * centimeters
     )
     assert _bounds(shape) == pytest.approx(expected)
@@ -416,7 +416,7 @@ def test_animation_matrix_moves_both_offset_line_endpoints():
     cmds.setAttr(f"{shape}.ol", True)
     assert _bounds(shape) == pytest.approx((2.5, 0.5, -0.5, 3.5, 1.5, 0.5))
 
-    cmds.setAttr(f"{shape}.stx", 2)
+    cmds.setAttr(f"{shape}.gox", 2)
     assert _bounds(shape) == pytest.approx((3, 0.5, -0.5, 5.5, 1.5, 0.5))
 
 
@@ -506,7 +506,7 @@ def test_shape_settings_reject_incoming_connections_and_keys(attribute):
     "attribute",
     [
         "axis1",
-        "faceOffset3N",
+        "offset3N",
         "guideLine",
         "fin",
         "finType",
@@ -643,7 +643,7 @@ def test_duplicate_delete_undo(uses_matrix):
     cmds.setAttr(duplicate_shape + ".gl", False)
     assert cmds.getAttr(shape + ".guideLine") is True
     assert _bounds(duplicate_shape) == pytest.approx(original)
-    cmds.setAttr(duplicate_shape + ".faceOffset1P", 8)
+    cmds.setAttr(duplicate_shape + ".offset1P", 8)
     assert _bounds(duplicate_shape) != pytest.approx(original)
     assert _bounds(shape) == pytest.approx(original)
     cmds.delete(parent)
@@ -739,12 +739,12 @@ def test_node_operator_edits_use_modifier_history(monkeypatch):
     assert not hasattr(type(shape), "tm")
     shape.axis1.set(4)
     shape.a2.set(1)
-    shape.faceOffset1N.set(-1)
-    shape.fo1p.set(3)
-    shape.faceOffset2N.set(2)
-    shape.fo2p.set(4)
-    shape.faceOffset3N.set(-5)
-    shape.fo3p.set(7)
+    shape.offset1N.set(-1)
+    shape.o1p.set(3)
+    shape.offset2N.set(2)
+    shape.o2p.set(4)
+    shape.offset3N.set(-5)
+    shape.o3p.set(7)
     shape.guideLine.set(True)
     assert _bounds(name) == pytest.approx(original)
     assert shape.gl.get() is False
@@ -753,7 +753,7 @@ def test_node_operator_edits_use_modifier_history(monkeypatch):
     assert _bounds(name) == pytest.approx(adjusted)
     assert shape.a1.get() == 4
     assert shape.axis2.get() == 1
-    assert shape.faceOffset1P.get() == pytest.approx(3)
+    assert shape.offset1P.get() == pytest.approx(3)
     assert shape.gl.get() is True
     mod.undo_it()
     assert _bounds(name) == pytest.approx(original)

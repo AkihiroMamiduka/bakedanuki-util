@@ -96,7 +96,7 @@ def test_arrow_body_keeps_its_rear_section_and_uses_exact_endpoint_coordinates(
     )
     # 断面の位置も確認できる姿勢へ回し、単なる端点のAABB一致にしない。
     angles = (17, -29, 37)
-    maya_cmds.setAttr(f"{shape}.shapeRotate", *angles)
+    maya_cmds.setAttr(f"{shape}.geoRotate", *angles)
     rotation = maya_om.MEulerRotation(
         *(math.radians(value) for value in angles)
     ).asMatrix()
@@ -126,18 +126,18 @@ def test_disabled_part_controls_are_retained_without_deforming_arrow_bodies_or_f
         part=False,
     )
     _set_base_space(maya_cmds, shape, ((1, 3), (-0.5, 0.5), (-1.5, 1.5)))
-    maya_cmds.setAttr(f"{shape}.shapeRotate", 17, -29, 37)
+    maya_cmds.setAttr(f"{shape}.geoRotate", 17, -29, 37)
     expected = _bounds(maya_om, shape)
     values = {
         "partShape": 10,
         "partType": 2,
         "partOffset": -4.0,
         "partSize": -7.0,
-        "partPrimarySize": 3.0,
-        "partOtherSize": -2.0,
-        "partLengthScale": 0.0,
-        "partWidthScale": 0.0,
-        "partHeightScale": 0.0,
+        "partMainSize": 3.0,
+        "partSubSize": -2.0,
+        "partScaleL": 0.0,
+        "partScaleW": 0.0,
+        "partScaleH": 0.0,
         "partTemplate": True,
     }
     for attribute, value in values.items():
@@ -150,9 +150,9 @@ def test_disabled_part_controls_are_retained_without_deforming_arrow_bodies_or_f
     # 有効な寸法でPartを表示してから戻しても、本体の固定長とFinは変えない。
     active_sizes = {
         "partSize": 1.7,
-        "partLengthScale": 1.3,
-        "partWidthScale": 0.8,
-        "partHeightScale": 1.2,
+        "partScaleL": 1.3,
+        "partScaleW": 0.8,
+        "partScaleH": 1.2,
     }
     for attribute, value in active_sizes.items():
         maya_cmds.setAttr(f"{shape}.{attribute}", value)
@@ -203,8 +203,8 @@ def test_fixed_rear_length_is_a_scene_distance_in_centimeters(
     try:
         maya_cmds.currentUnit(linear="mm")
         shape = _controller(maya_cmds, "millimeterRear", preset)
-        maya_cmds.setAttr(f"{shape}.faceOffset1N", -10)
-        maya_cmds.setAttr(f"{shape}.faceOffset1P", 11)
+        maya_cmds.setAttr(f"{shape}.offset1N", -10)
+        maya_cmds.setAttr(f"{shape}.offset1P", 11)
         expected = _point_bounds(
             _body_points(preset, False, ((1, 1.1), (-0.5, 0.5), (-0.5, 0.5)))
         )
@@ -372,9 +372,9 @@ def test_sharp_wide_arrow_tip_still_ignores_part_controls(
     expected = _bounds(maya_om, shape)
     for attribute, value in (
         ("partOffset", -100),
-        ("partLengthScale", 0),
-        ("partWidthScale", 0),
-        ("partHeightScale", -8),
+        ("partScaleL", 0),
+        ("partScaleW", 0),
+        ("partScaleH", -8),
         ("partSize", 0),
     ):
         maya_cmds.setAttr(f"{shape}.{attribute}", value)

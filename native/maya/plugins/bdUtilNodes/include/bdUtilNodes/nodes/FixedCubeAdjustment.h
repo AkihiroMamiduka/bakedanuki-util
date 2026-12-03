@@ -210,8 +210,8 @@ struct AdjustmentAttributes {
         const char axisNumbers[] = "123";
         for (unsigned int normal = 0; normal < 3; ++normal) for (unsigned int side = 0; side < 2; ++side) {
             const auto index = normal * 2 + side;
-            const auto name = std::string("faceScale") + axisNumbers[normal] + (side == 0 ? 'P' : 'N');
-            const auto shortName = std::string("fs") + axisNumbers[normal] + (side == 0 ? 'p' : 'n');
+            const auto name = std::string("scale") + axisNumbers[normal] + (side == 0 ? 'P' : 'N');
+            const auto shortName = std::string("s") + axisNumbers[normal] + (side == 0 ? 'p' : 'n');
             unsigned int child = 0;
             for (unsigned int axis = 0; axis < 3; ++axis) {
                 if (axis == normal) continue;
@@ -231,8 +231,8 @@ struct AdjustmentAttributes {
         size = numeric.create("size", "s", MFnNumericData::kDouble, 1.0, &status);
         if (!status) return status;
         for (const auto result : {
-            translate.create("shapeTranslate", "st", Kind::distance), rotate.create("shapeRotate", "sr", Kind::angle),
-            scale.create("shapeScale", "ssc", Kind::number), axisTranslate.create("axisTranslate", "at", Kind::distance),
+            translate.create("geoOffset", "go", Kind::distance), rotate.create("geoRotate", "gr", Kind::angle),
+            scale.create("geoScale", "gs", Kind::number), axisTranslate.create("axisOffset", "ao", Kind::distance),
             axisRotate.create("axisRotate", "ar", Kind::angle), axisScale.create("axisScale", "asc", Kind::number),
         }) if (!result) return result;
         return MS::kSuccess;

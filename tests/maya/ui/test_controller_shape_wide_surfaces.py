@@ -432,7 +432,7 @@ def test_fully_transparent_lines_do_not_cut_wide_fill(
     ) as (_, shape, camera, _, panel):
         _aim_at_origin(maya_cmds, camera, (4, 4, 4))
         normal = _capture_view(panel, tmp_path / "transparent_lines.png")
-        maya_cmds.setAttr(f"{shape}.lineWidth", 5)
+        maya_cmds.setAttr(f"{shape}.drawWidth", 5)
         assert normal == _capture_view(
             panel, tmp_path / "wide_transparent_lines.png"
         )

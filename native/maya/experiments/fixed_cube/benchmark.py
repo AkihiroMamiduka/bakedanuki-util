@@ -233,7 +233,7 @@ class CubeBenchmark:
                     ("rootSize", 1),
                     ("fill", False),
                     ("drawOnTop", False),
-                    ("lineWidth", 1),
+                    ("drawWidth", 1),
                     ("lineTransparency", 0),
                 ):
                     c.setAttr(shape + "." + attr, value)

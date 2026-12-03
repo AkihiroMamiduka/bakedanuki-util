@@ -15,7 +15,7 @@ from test_bd_shp_l_cube_fin import _bounds, _create, _fn, fin_scene
 pytestmark = pytest.mark.maya
 NODE_TYPES = ("bdCtrlShpL_SimpleCube", "bdCtrlShpL_DeformableSimpleCube")
 ATTRIBUTES = tuple(
-    (f"faceOffset{axis}{side}", f"fo{axis}{side.lower()}")
+    (f"offset{axis}{side}", f"o{axis}{side.lower()}")
     for axis in ("1", "2", "3")
     for side in ("P", "N")
 )
@@ -57,11 +57,11 @@ def _set_limits(shape, limits):
     """内部単位の面位置を、符号付き方向距離へ変換して設定する。"""
     for axis, (minus, plus) in zip(("1", "2", "3"), limits):
         cmds.setAttr(
-            f"{shape}.faceOffset{axis}N",
+            f"{shape}.offset{axis}N",
             om.MDistance.internalToUI(-minus),
         )
         cmds.setAttr(
-            f"{shape}.faceOffset{axis}P",
+            f"{shape}.offset{axis}P",
             om.MDistance.internalToUI(plus),
         )
 
@@ -193,7 +193,7 @@ def test_simple_cube_distance_units(node_type, unit):
     """表示単位を変えても既定サイズと内部距離が変わらない。"""
     cmds.currentUnit(linear=unit)
     _, shape = _create(node_type)
-    assert cmds.getAttr(shape + ".fo1p") == pytest.approx(
+    assert cmds.getAttr(shape + ".o1p") == pytest.approx(
         om.MDistance.internalToUI(0.5)
     )
     assert _bounds(shape) == pytest.approx(_expected(DEFAULT))
@@ -315,7 +315,7 @@ def test_simple_cube_undo_duplicate_and_scene_persistence(
     parent, shape = _create(node_type)
     cmds.setAttr(parent + ".visibility", False)
     original = _bounds(shape)
-    cmds.setAttr(shape + ".fo1p", 2)
+    cmds.setAttr(shape + ".o1p", 2)
     edited = _bounds(shape)
     assert edited != original
     cmds.undo()
@@ -336,7 +336,7 @@ def test_simple_cube_undo_duplicate_and_scene_persistence(
     )[0]
     assert cmds.nodeType(duplicate_shape) == node_type
     assert _bounds(duplicate_shape) == pytest.approx(expected)
-    cmds.setAttr(duplicate_shape + ".fo1p", 8)
+    cmds.setAttr(duplicate_shape + ".o1p", 8)
     assert _bounds(shape) == pytest.approx(expected)
     values = {
         name: cmds.getAttr(shape + "." + name)
@@ -382,8 +382,8 @@ def test_simple_cube_public_node_operator_and_modifier_history(
     assert existing.m_obj == shape.m_obj
     assert type(existing) is type(shape)
     assert type(bd_nodes.existing(shape.full_path)) is type(shape)
-    shape.faceOffset1P.set(2)
-    shape.fo1n.set(-1)
+    shape.offset1P.set(2)
+    shape.o1n.set(-1)
     assert _bounds(shape.full_path) == pytest.approx(_expected(DEFAULT))
     mod.do_it_dg()
     expected = (1, -0.5, -0.5, 2, 0.5, 0.5)

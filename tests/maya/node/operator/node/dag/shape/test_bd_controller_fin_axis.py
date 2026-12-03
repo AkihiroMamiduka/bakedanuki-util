@@ -28,7 +28,7 @@ def test_fin_defaults_keep_the_cube_appearance_without_a_size_attribute(
         assert not hasattr(type(operator), removed)
     maya_cmds.setAttr(f"{shape}.fin", True)
     maya_cmds.setAttr(f"{shape}.finType", fin_type)
-    maya_cmds.setAttr(f"{shape}.shapeTranslate", 2, 3, 4)
+    maya_cmds.setAttr(f"{shape}.geoOffset", 2, 3, 4)
     assert _bounds(maya_om, shape) == pytest.approx(
         (1.5, 2.5, 3.5, 2.5, 4.0, 4.5), abs=2e-8
     )
@@ -155,7 +155,7 @@ def test_standard_fin_uses_one_tip_side_height_and_keeps_existing_height_origins
     for attribute, value in (
         ("partSize", 7),
         ("partOffset", -3),
-        ("partLengthScale", 0),
+        ("partScaleL", 0),
     ):
         maya_cmds.setAttr(f"{shape}.{attribute}", value)
     assert _bounds(maya_om, shape) == pytest.approx(expected, abs=2e-8)
@@ -182,7 +182,7 @@ def test_tapered_fin_keeps_the_physical_normal_offset_on_a_sloping_body(
         finType=1,
         finHeight=height,
     )
-    attribute = "faceScale2P1" if swapped else "faceScale1P2"
+    attribute = "scale2P1" if swapped else "scale1P2"
     _set_cage(maya_cmds, shape, attribute, 2)
     offset = height / math.sqrt(5)
     expected = (
@@ -212,7 +212,7 @@ def test_all_standard_fins_keep_their_main_axis_footprint_after_cage_deformation
         fill=True,
         finHeight=1.7,
     )
-    attribute = "faceScale2P1" if swapped else "faceScale1P2"
+    attribute = "scale2P1" if swapped else "scale1P2"
     _set_cage(maya_cmds, shape, attribute, 2)
     body = _bounds(maya_om, shape)
     maya_cmds.setAttr(f"{shape}.fin", True)
@@ -243,7 +243,7 @@ def test_wide_three_axis_standard_fin_measures_height_from_the_center_axis(
         fin=True,
         finHeight=1.7,
     )
-    attribute = "faceScale2P1" if swapped else "faceScale1P2"
+    attribute = "scale2P1" if swapped else "scale1P2"
     _set_cage(maya_cmds, shape, attribute, 2)
     assert _bounds(maya_om, shape)[4 - int(swapped)] == pytest.approx(
         1.7, abs=2e-8

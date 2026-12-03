@@ -134,15 +134,15 @@ def test_zero_width_arc_matches_thin_arc_for_every_part_and_placement(
             ("arcAngle", 120),
             ("part", True),
             ("partSize", 1.7),
-            ("partLengthScale", 0.8),
-            ("partWidthScale", 1.3),
-            ("partHeightScale", -0.7),
+            ("partScaleL", 0.8),
+            ("partScaleW", 1.3),
+            ("partScaleH", -0.7),
             ("partOffset", 0.13),
         ):
             maya_cmds.setAttr(f"{shape}.{attribute}", value)
         # 斜め方向の範囲でも幅方向と追加面の向きを比較する。
-        maya_cmds.setAttr(f"{shape}.shapeRotate", 17, -31, 23, type="double3")
-        maya_cmds.setAttr(f"{shape}.shapeScale", 1.3, -0.7, 2, type="double3")
+        maya_cmds.setAttr(f"{shape}.geoRotate", 17, -31, 23, type="double3")
+        maya_cmds.setAttr(f"{shape}.geoScale", 1.3, -0.7, 2, type="double3")
     for filled in (False, True):
         for part in range(11):
             for placement in range(3):
@@ -211,8 +211,8 @@ def test_arc_swapped_exchanges_the_complete_body_and_parts(
         maya_cmds.setAttr(f"{shape}.wideWidth", 0.13)
         maya_cmds.setAttr(f"{shape}.partOffset", 0.11)
         maya_cmds.setAttr(f"{shape}.partSize", 2)
-        maya_cmds.setAttr(f"{shape}.partWidthScale", 1.4)
-        maya_cmds.setAttr(f"{shape}.partHeightScale", -0.8)
+        maya_cmds.setAttr(f"{shape}.partScaleW", 1.4)
+        maya_cmds.setAttr(f"{shape}.partScaleH", -0.8)
     for part, placement in ((1, 0), (3, 1), (6, 0), (10, 2)):
         for filled in (False, True):
             for shape in (standard, swapped):

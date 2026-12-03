@@ -290,8 +290,8 @@ multi.input[3].set((5.0, 6.0, 7.0))
 
 第1・第2軸と6面の位置を指定する8属性は4種で共通です。Simple 版で設定した属性値を、対応する標準版の同名属性へそのまま設定できます。
 
-形状・描画属性の長名は `faceScale1P2` や `drawOnTop` のように用途から始まります。
-標準 Cube 2種と `bdControllerShape` では、輪郭全体の変換に `shapeTranslate`・`shapeRotate`・`shapeScale` とその XYZ 子属性を使い、親 transform の変換と区別します。
+形状・描画属性の長名は `scale1P2` や `drawOnTop` のように用途から始まります。
+標準 Cube 2種と `bdControllerShape` では、輪郭全体の変換に `geoOffset`・`geoRotate`・`geoScale` とその XYZ 子属性を使い、親 transform の変換と区別します。
 
 ### 固定 Cube
 
@@ -313,17 +313,17 @@ cmds.select(ctrl)
 | --- | --- | --- | --- |
 | `axis1` | `a1` | enum | `+X`（0） |
 | `axis2` | `a2` | enum | `+Y`（2） |
-| `faceOffset1P` | `fo1p` | doubleLinear | 0.5 cm |
-| `faceOffset1N` | `fo1n` | doubleLinear | 0.5 cm |
-| `faceOffset2P` | `fo2p` | doubleLinear | 0.5 cm |
-| `faceOffset2N` | `fo2n` | doubleLinear | 0.5 cm |
-| `faceOffset3P` | `fo3p` | doubleLinear | 0.5 cm |
-| `faceOffset3N` | `fo3n` | doubleLinear | 0.5 cm |
+| `offset1P` | `o1p` | doubleLinear | 0.5 cm |
+| `offset1N` | `o1n` | doubleLinear | 0.5 cm |
+| `offset2P` | `o2p` | doubleLinear | 0.5 cm |
+| `offset2N` | `o2n` | doubleLinear | 0.5 cm |
+| `offset3P` | `o3p` | doubleLinear | 0.5 cm |
+| `offset3N` | `o3n` | doubleLinear | 0.5 cm |
 
 軸 enum は `+X / -X / +Y / -Y / +Z / -Z` の順に `0..5` です。
 第3軸は第1軸と第2軸の外積で求めます。第1軸と第2軸が同じ軸を指す場合は、
 第1軸が `±Y` なら第2軸を `+Z`、それ以外なら `+Y` として形状を計算します。
-`faceOffset` に続く数字は基準軸、`P` と `N` は正側面と負側面を表します。
+`offset` に続く数字は基準軸、`P` と `N` は正側面と負側面を表します。
 基準原点からの端座標は、正側が設定値、負側が設定値の符号を反転した値です。
 距離は負値・ゼロ・面の反転を許容し、自動的には補正しません。
 4種の形状調整属性は、Channel Box や NodeOperator で直接編集する静的な設定です。
@@ -331,7 +331,7 @@ cmds.select(ctrl)
 
 標準2種の Channel Box では、独自属性を `axis1` から並べ、設定グループの間に区切り線を置きます。
 付属線の設定は Fin、Part、Wide、GuideLine、OffsetLine の順です。
-`size` の次に区切り線があり、末尾に `drawOnTop`、`drawLineWidth`、`transparency` が並びます。
+`size` の次に区切り線があり、末尾に `drawOnTop`、`drawWidth`、`transparency` が並びます。
 
 表示設定の `drawOnTop`（`dot`、bool、既定 `False`）を ON にすると、不透明なモデルの後ろにある
 Cube の線もビューポートの前面に表示します。Wide・Part・Fin・GuideLine・OffsetLine にも適用します。
@@ -339,7 +339,7 @@ Cube の線もビューポートの前面に表示します。Wide・Part・Fin�
 クリック選択は Maya の奥行きと選択設定に従います。検証した通常のオブジェクト選択では、
 手前のメッシュと重なる線をクリックするとメッシュが選ばれ、遮蔽物のない線では Cube が選ばれます。
 
-`drawLineWidth`（`dlw`）は標準版の全描画線の幅を画面上のピクセル数で指定します。
+`drawWidth`（`dw`）は標準版の全描画線の幅を画面上のピクセル数で指定します。
 既定値と最小値は `1.0` で、`2.5` などの小数も指定できます。拡大表示や変形行列の適用後も
 同じピクセル幅で描き、形状の頂点とバウンディングボックスは線幅に依存しません。
 
@@ -352,12 +352,12 @@ Cube の線もビューポートの前面に表示します。Wide・Part・Fin�
 標準版の `axisSwap`（`asw`、bool、既定 `False`）は `axis2` の直後にあります。
 ON は原型の基準座標を `(1st, 2nd, 3rd) → (2nd, 1st, -3rd)` に対応させます。
 面位置と面スケール、および Axis 系 TRS は指定した軸に適用されるため、たとえば
-`faceOffset1P` は ON でも第1軸の正側面の位置を決めます。
+`offset1P` は ON でも第1軸の正側面の位置を決めます。
 外周12辺は同じ位置を通り、Part と Fin は交換後の面へ移ります。ねじれた面では、
 交換後の角順で三角分割し、Wide の内枠と Part の接合に使います。
 
-標準版の面スケールは、`faceScale1P` など各面に1個ずつある `double2` です。
-子属性は面に続けてスケール方向の軸番号を付けます。`faceScale1P2` は第1軸の正側面を第2軸方向に拡縮します。
+標準版の面スケールは、`scale1P` など各面に1個ずつある `double2` です。
+子属性は面に続けてスケール方向の軸番号を付けます。`scale1P2` は第1軸の正側面を第2軸方向に拡縮します。
 子の並びは、1st面が 2nd・3rd、2nd面が 1st・3rd、3rd面が 1st・2nd です。
 各成分の既定値は `1` で、0と負値も使えます。隣接面から同じ頂点の同じ成分に作用する倍率は乗算します。
 たとえば正の1st面の2nd倍率を2、正の3rd面の2nd倍率を3にすると、両面が接する頂点の2nd成分は本体中心から6倍の距離になります。
@@ -366,13 +366,13 @@ ON は原型の基準座標を `(1st, 2nd, 3rd) → (2nd, 1st, -3rd)` に対応�
 | 全体変換の属性 | 型 | 既定値 | 適用先 |
 | --- | --- | --- | --- |
 | `rootSize` | double | 1 | 平行移動を含む全体の一律拡縮 |
-| `shapeTranslate`／`shapeRotate`／`shapeScale` | doubleLinear3／doubleAngle3／double3 | (0, 0, 0)／(0, 0, 0)／(1, 1, 1) | 親 transform のローカル XYZ |
-| `axisTranslate`／`axisRotate`／`axisScale` | doubleLinear3／doubleAngle3／double3 | (0, 0, 0)／(0, 0, 0)／(1, 1, 1) | 指定した1st・2nd・3rd軸 |
+| `geoOffset`／`geoRotate`／`geoScale` | doubleLinear3／doubleAngle3／double3 | (0, 0, 0)／(0, 0, 0)／(1, 1, 1) | 親 transform のローカル XYZ |
+| `axisOffset`／`axisRotate`／`axisScale` | doubleLinear3／doubleAngle3／double3 | (0, 0, 0)／(0, 0, 0)／(1, 1, 1) | 指定した1st・2nd・3rd軸 |
 | `size` | double | 1 | 移動や回転を適用する前の形状の一律拡縮。短縮名 `s` はシェイプに指定する（親 transform の `s` は `scale`） |
 
 面位置と面スケールで組み立てた頂点へ、`size`、Axis 系の Scale・Rotate・Translate、軸指定、
 外側の Scale・Rotate・Translate、`rootSize` の順で適用します。回転順はどちらも XYZ 固定です。
-たとえば `shapeTranslateX=1 cm` に `rootSize=2` を適用すると、平行移動も2 cmになります。
+たとえば `geoOffsetX=1 cm` に `rootSize=2` を適用すると、平行移動も2 cmになります。
 面スケールの各成分や XYZ の子属性も個別に編集できます。調整値のアニメーションには親 transform または変形対応 Cube の行列入力を使用します。
 
 `guideLine`（`gl`、bool、既定 `False`）を ON にすると、対向面の中央を結ぶ3本のガイド線を追加します。
@@ -408,13 +408,13 @@ Part を併用すると、Part に入る内枠の線を接合部で切り詰め�
 | `partType` | `ptp` | enum・`AtEnd` | `AtEnd` (0) と `AtApex` (2) は代表面、`AtEnds` (1) は6面に配置する。代表面は `axisSwap` が OFF なら +1st、ON なら +2nd |
 | `partOffset` | `po` | doubleLinear・0 cm | 取り付け方向に沿って移動する |
 | `partSize` | `ps` | double・1 | Part の長さ・幅・高さへ共通の倍率を掛ける |
-| `partPrimarySize` | `pps` | double・1 | `AtEnds` で代表面の Part に使う追加倍率 |
-| `partOtherSize` | `pos` | double・0.5 | `AtEnds` で残り5面の Part に使う追加倍率 |
-| `partLengthScale` | `pls` | double・1 | Part の長手方向の倍率 |
-| `partWidthScale` | `pws` | double・1 | Part の局所幅の倍率 |
-| `partHeightScale` | `phs` | double・1 | Part の局所高さの倍率。`Arrow3D` では0で `Arrow2D` と同じ輪郭になる |
+| `partMainSize` | `pms` | double・1 | `AtEnds` で代表面の Part に使う追加倍率 |
+| `partSubSize` | `pss` | double・0.5 | `AtEnds` で残り5面の Part に使う追加倍率 |
+| `partScaleL` | `pscl` | double・1 | Part の長手方向の倍率 |
+| `partScaleW` | `pscw` | double・1 | Part の局所幅の倍率 |
+| `partScaleH` | `psch` | double・1 | Part の局所高さの倍率。`Arrow3D` では0で `Arrow2D` と同じ輪郭になる |
 
-`AtEnds` では `partSize` に、代表面の `partPrimarySize` または残り5面の `partOtherSize` を掛けます。
+`AtEnds` では `partSize` に、代表面の `partMainSize` または残り5面の `partSubSize` を掛けます。
 `partSize=0` や `AtEnds` の配置倍率が0の Part は省きます。
 Part の種類と寸法は [bdControllerShape の小形状](../../native/maya/docs/controller-shape.md#小形状の種類と配置) を参照してください。
 
@@ -494,16 +494,16 @@ cmds.select(ctrl)
 | --- | --- | --- | --- |
 | `showShape` | `ss` | bool | OFF |
 | `axis1` / `axis2` | `a1` / `a2` | enum | `+X` / `+Y` |
-| `faceOffset1P` / `faceOffset1N` | `fo1p` / `fo1n` | doubleLinear | 0.5 cm |
-| `faceOffset2P` / `faceOffset2N` | `fo2p` / `fo2n` | doubleLinear | 0.5 cm |
-| `faceOffset3P` / `faceOffset3N` | `fo3p` / `fo3n` | doubleLinear | 0.5 cm |
+| `offset1P` / `offset1N` | `o1p` / `o1n` | doubleLinear | 0.5 cm |
+| `offset2P` / `offset2N` | `o2p` / `o2n` | doubleLinear | 0.5 cm |
+| `offset3P` / `offset3N` | `o3p` / `o3n` | doubleLinear | 0.5 cm |
 
 軸の正負、第3軸を求める外積、同じ軸を指定したときの処理は、上記の Cube と共通です。
 Cube と同じ方法で端座標を求め、ローカル XYZ へ割り当てた端点の最小値・最大値をフォーカス範囲とします。
 負値で箱を片側に寄せることもできます。軸、各面の距離、`showShape` は Channel Box で直接編集します。
 `showShape` を ON にすると調整用の線が表示され、クリック選択は本体で行えます。
 
-平面の範囲をフレームするには、その平面に垂直な基準軸の `faceOffset` 2属性を 0 に設定します。
+平面の範囲をフレームするには、その平面に垂直な基準軸の両側面の距離を 0 に設定します。第1軸に垂直な平面なら `offset1P` と `offset1N` を使います。
 `F` キーは、設定したローカル範囲に親 transform の変換を反映してフレームします。
 軸、寸法、`showShape` は直接編集する設定で、キー設定と接続を禁止します。
 通常は `showShape` を OFF にしてプレビューの描画データを省きます。
@@ -630,7 +630,7 @@ plug-ins: plug-ins/maya2025
 ```
 
 Node Editor の Custom Mode（`4` キー）では、`bdControllerShape` に `transformMatrix` を表示します。
-標準 Cube 2種には `drawOnTop`、`drawLineWidth`、`transparency` の接続ポートを表示します。
+標準 Cube 2種には `drawOnTop`、`drawWidth`、`transparency` の接続ポートを表示します。
 `bdCtrlShpL_DeformableCube` はその先頭に `deformMatrix` を表示し、
 `bdCtrlShpL_DeformableSimpleCube` は `deformMatrix` を表示します。
 `bdCtrlShpL_SimpleCube` と `bdShpL_FocusBoundingBox` はノード名だけを表示します。

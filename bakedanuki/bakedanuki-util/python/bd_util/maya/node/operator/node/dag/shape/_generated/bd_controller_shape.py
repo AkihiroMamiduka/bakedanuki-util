@@ -1,22 +1,22 @@
 # coding: utf-8
 from .._core import Shape
 from .....attr.define.node_attr.bd_controller_shape import (
+    AxisOffsetField,
     AxisRotateField,
     AxisScaleField,
-    AxisTranslateField,
     CompInstObjGroupsField,
     ComponentTagsField,
-    FaceScale1NField,
-    FaceScale1PField,
-    FaceScale2NField,
-    FaceScale2PField,
-    FaceScale3NField,
-    FaceScale3PField,
+    GeoOffsetField,
+    GeoRotateField,
+    GeoScaleField,
     LocalPositionField,
     LocalScaleField,
-    ShapeRotateField,
-    ShapeScaleField,
-    ShapeTranslateField,
+    Scale1NField,
+    Scale1PField,
+    Scale2NField,
+    Scale2PField,
+    Scale3NField,
+    Scale3PField,
     WorldPositionField,
 )
 from .....attr.define.std.at.scalar.enum import (
@@ -513,71 +513,71 @@ class GeneratedBdControllerShape(Shape):
     shape = ShapeEnumField(default_value=16)
     sh = shape
 
-    faceOffset1P = DoubleLinearField(default_value=0.5)
-    fo1p = faceOffset1P
+    offset1P = DoubleLinearField(default_value=0.5)
+    o1p = offset1P
 
-    faceOffset1N = DoubleLinearField(default_value=0.5)
-    fo1n = faceOffset1N
+    offset1N = DoubleLinearField(default_value=0.5)
+    o1n = offset1N
 
-    faceOffset2P = DoubleLinearField(default_value=0.5)
-    fo2p = faceOffset2P
+    offset2P = DoubleLinearField(default_value=0.5)
+    o2p = offset2P
 
-    faceOffset2N = DoubleLinearField(default_value=0.5)
-    fo2n = faceOffset2N
+    offset2N = DoubleLinearField(default_value=0.5)
+    o2n = offset2N
 
-    faceOffset3P = DoubleLinearField(default_value=0.5)
-    fo3p = faceOffset3P
+    offset3P = DoubleLinearField(default_value=0.5)
+    o3p = offset3P
 
-    faceOffset3N = DoubleLinearField(default_value=0.5)
-    fo3n = faceOffset3N
+    offset3N = DoubleLinearField(default_value=0.5)
+    o3n = offset3N
 
-    faceScale1P = FaceScale1PField(default_value=(1.0, 1.0))
-    fs1p = faceScale1P
-    faceScale1P2 = faceScale1P.faceScale1P2
-    fs1p2 = faceScale1P2
-    faceScale1P3 = faceScale1P.faceScale1P3
-    fs1p3 = faceScale1P3
+    scale1P = Scale1PField(default_value=(1.0, 1.0))
+    s1p = scale1P
+    scale1P2 = scale1P.scale1P2
+    s1p2 = scale1P2
+    scale1P3 = scale1P.scale1P3
+    s1p3 = scale1P3
 
-    faceScale1N = FaceScale1NField(default_value=(1.0, 1.0))
-    fs1n = faceScale1N
-    faceScale1N2 = faceScale1N.faceScale1N2
-    fs1n2 = faceScale1N2
-    faceScale1N3 = faceScale1N.faceScale1N3
-    fs1n3 = faceScale1N3
+    scale1N = Scale1NField(default_value=(1.0, 1.0))
+    s1n = scale1N
+    scale1N2 = scale1N.scale1N2
+    s1n2 = scale1N2
+    scale1N3 = scale1N.scale1N3
+    s1n3 = scale1N3
 
-    faceScale2P = FaceScale2PField(default_value=(1.0, 1.0))
-    fs2p = faceScale2P
-    faceScale2P1 = faceScale2P.faceScale2P1
-    fs2p1 = faceScale2P1
-    faceScale2P3 = faceScale2P.faceScale2P3
-    fs2p3 = faceScale2P3
+    scale2P = Scale2PField(default_value=(1.0, 1.0))
+    s2p = scale2P
+    scale2P1 = scale2P.scale2P1
+    s2p1 = scale2P1
+    scale2P3 = scale2P.scale2P3
+    s2p3 = scale2P3
 
-    faceScale2N = FaceScale2NField(default_value=(1.0, 1.0))
-    fs2n = faceScale2N
-    faceScale2N1 = faceScale2N.faceScale2N1
-    fs2n1 = faceScale2N1
-    faceScale2N3 = faceScale2N.faceScale2N3
-    fs2n3 = faceScale2N3
+    scale2N = Scale2NField(default_value=(1.0, 1.0))
+    s2n = scale2N
+    scale2N1 = scale2N.scale2N1
+    s2n1 = scale2N1
+    scale2N3 = scale2N.scale2N3
+    s2n3 = scale2N3
 
-    faceScale3P = FaceScale3PField(default_value=(1.0, 1.0))
-    fs3p = faceScale3P
-    faceScale3P1 = faceScale3P.faceScale3P1
-    fs3p1 = faceScale3P1
-    faceScale3P2 = faceScale3P.faceScale3P2
-    fs3p2 = faceScale3P2
+    scale3P = Scale3PField(default_value=(1.0, 1.0))
+    s3p = scale3P
+    scale3P1 = scale3P.scale3P1
+    s3p1 = scale3P1
+    scale3P2 = scale3P.scale3P2
+    s3p2 = scale3P2
 
-    faceScale3N = FaceScale3NField(default_value=(1.0, 1.0))
-    fs3n = faceScale3N
-    faceScale3N1 = faceScale3N.faceScale3N1
-    fs3n1 = faceScale3N1
-    faceScale3N2 = faceScale3N.faceScale3N2
-    fs3n2 = faceScale3N2
+    scale3N = Scale3NField(default_value=(1.0, 1.0))
+    s3n = scale3N
+    scale3N1 = scale3N.scale3N1
+    s3n1 = scale3N1
+    scale3N2 = scale3N.scale3N2
+    s3n2 = scale3N2
 
     drawOnTop = BoolField(default_value=False)
     dot = drawOnTop
 
-    lineWidth = FloatField(default_value=1.0, min_value=1.0)
-    lw = lineWidth
+    drawWidth = FloatField(default_value=1.0, min_value=1.0)
+    dw = drawWidth
 
     lineTransparency = FloatField(
         default_value=0.0, min_value=0.0, max_value=1.0
@@ -644,20 +644,20 @@ class GeneratedBdControllerShape(Shape):
     partSize = DoubleField(default_value=1.0)
     ps = partSize
 
-    partPrimarySize = DoubleField(default_value=1.0)
-    pps = partPrimarySize
+    partMainSize = DoubleField(default_value=1.0)
+    pms = partMainSize
 
-    partOtherSize = DoubleField(default_value=0.5)
-    pos = partOtherSize
+    partSubSize = DoubleField(default_value=0.5)
+    pss = partSubSize
 
-    partLengthScale = DoubleField(default_value=1.0)
-    pls = partLengthScale
+    partScaleL = DoubleField(default_value=1.0)
+    pscl = partScaleL
 
-    partWidthScale = DoubleField(default_value=1.0)
-    pws = partWidthScale
+    partScaleW = DoubleField(default_value=1.0)
+    pscw = partScaleW
 
-    partHeightScale = DoubleField(default_value=1.0)
-    phs = partHeightScale
+    partScaleH = DoubleField(default_value=1.0)
+    psch = partScaleH
 
     fin = BoolField(default_value=False)
     fn = fin
@@ -680,41 +680,41 @@ class GeneratedBdControllerShape(Shape):
     rootSize = DoubleField(default_value=1.0)
     rs = rootSize
 
-    shapeTranslate = ShapeTranslateField(default_value=(0.0, 0.0, 0.0))
-    st = shapeTranslate
-    shapeTranslateX = shapeTranslate.shapeTranslateX
-    stx = shapeTranslateX
-    shapeTranslateY = shapeTranslate.shapeTranslateY
-    sty = shapeTranslateY
-    shapeTranslateZ = shapeTranslate.shapeTranslateZ
-    stz = shapeTranslateZ
+    geoOffset = GeoOffsetField(default_value=(0.0, 0.0, 0.0))
+    go = geoOffset
+    geoOffsetX = geoOffset.geoOffsetX
+    gox = geoOffsetX
+    geoOffsetY = geoOffset.geoOffsetY
+    goy = geoOffsetY
+    geoOffsetZ = geoOffset.geoOffsetZ
+    goz = geoOffsetZ
 
-    shapeRotate = ShapeRotateField(default_value=(0.0, 0.0, 0.0))
-    sr = shapeRotate
-    shapeRotateX = shapeRotate.shapeRotateX
-    srx = shapeRotateX
-    shapeRotateY = shapeRotate.shapeRotateY
-    sry = shapeRotateY
-    shapeRotateZ = shapeRotate.shapeRotateZ
-    srz = shapeRotateZ
+    geoRotate = GeoRotateField(default_value=(0.0, 0.0, 0.0))
+    gr = geoRotate
+    geoRotateX = geoRotate.geoRotateX
+    grx = geoRotateX
+    geoRotateY = geoRotate.geoRotateY
+    gry = geoRotateY
+    geoRotateZ = geoRotate.geoRotateZ
+    grz = geoRotateZ
 
-    shapeScale = ShapeScaleField(default_value=(1.0, 1.0, 1.0))
-    ssc = shapeScale
-    shapeScaleX = shapeScale.shapeScaleX
-    sscx = shapeScaleX
-    shapeScaleY = shapeScale.shapeScaleY
-    sscy = shapeScaleY
-    shapeScaleZ = shapeScale.shapeScaleZ
-    sscz = shapeScaleZ
+    geoScale = GeoScaleField(default_value=(1.0, 1.0, 1.0))
+    gs = geoScale
+    geoScaleX = geoScale.geoScaleX
+    gsx = geoScaleX
+    geoScaleY = geoScale.geoScaleY
+    gsy = geoScaleY
+    geoScaleZ = geoScale.geoScaleZ
+    gsz = geoScaleZ
 
-    axisTranslate = AxisTranslateField(default_value=(0.0, 0.0, 0.0))
-    at = axisTranslate
-    axisTranslateX = axisTranslate.axisTranslateX
-    atx = axisTranslateX
-    axisTranslateY = axisTranslate.axisTranslateY
-    aty = axisTranslateY
-    axisTranslateZ = axisTranslate.axisTranslateZ
-    atz = axisTranslateZ
+    axisOffset = AxisOffsetField(default_value=(0.0, 0.0, 0.0))
+    ao = axisOffset
+    axisOffsetX = axisOffset.axisOffsetX
+    aox = axisOffsetX
+    axisOffsetY = axisOffset.axisOffsetY
+    aoy = axisOffsetY
+    axisOffsetZ = axisOffset.axisOffsetZ
+    aoz = axisOffsetZ
 
     axisRotate = AxisRotateField(default_value=(0.0, 0.0, 0.0))
     ar = axisRotate

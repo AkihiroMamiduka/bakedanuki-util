@@ -185,8 +185,8 @@ def _set_case(shape, case):
     """基準空間と Fin の設定値を直接編集する。"""
     _, kind, height, width, limits, _ = case
     for axis, endpoints in zip(("1", "2", "3"), limits):
-        cmds.setAttr(f"{shape}.faceOffset{axis}N", -endpoints[0])
-        cmds.setAttr(f"{shape}.faceOffset{axis}P", endpoints[1])
+        cmds.setAttr(f"{shape}.offset{axis}N", -endpoints[0])
+        cmds.setAttr(f"{shape}.offset{axis}P", endpoints[1])
     for name, value in (("fnt", kind), ("fnh", height), ("fnws", width)):
         cmds.setAttr(f"{shape}.{name}", value)
 

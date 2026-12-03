@@ -194,7 +194,7 @@ def test_line_wide_tracks_body_length_and_keeps_its_width(
     _load_bd_util_nodes(maya_cmds)
     shape = _controller(
         maya_cmds,
-        "lineWidth",
+        "drawWidth",
         "Line",
         wide=True,
         wideWidth=0.2,

@@ -74,13 +74,13 @@ def test_color_body_keeps_fixed_axes_without_attachments(
 ):
     _load_bd_util_nodes(maya_cmds)
     shape = _controller(maya_cmds, "colorBody", preset, fill=filled)
-    maya_cmds.setAttr(f"{shape}.shapeScale", 1.3, 0.7, 1.1)
+    maya_cmds.setAttr(f"{shape}.geoScale", 1.3, 0.7, 1.1)
     maya_cmds.setAttr(f"{shape}.axisScale", 0.8, 1.2, 1.5)
-    maya_cmds.setAttr(f"{shape}.axisTranslate", 0.13, -0.21, 0.09)
+    maya_cmds.setAttr(f"{shape}.axisOffset", 0.13, -0.21, 0.09)
     expected = _bounds(maya_om, shape)
     for first, second in AXIS_PAIRS:
         _set_axes(maya_cmds, shape, first, second)
-        maya_cmds.setAttr(f"{shape}.shapeRotate", 17, -29, 43)
+        maya_cmds.setAttr(f"{shape}.geoRotate", 17, -29, 43)
         maya_cmds.setAttr(f"{shape}.axisRotate", -31, 13, 23)
         assert _bounds(maya_om, shape) == pytest.approx(expected, abs=1e-9)
         assert maya_cmds.getAttr(f"{shape}.axis1") == first
@@ -99,18 +99,18 @@ def test_color_parts_follow_selected_axes_like_the_plain_body(
         part=True,
         partShape=part,
         partSize=2.1,
-        partLengthScale=1.3,
-        partWidthScale=1.7,
-        partHeightScale=-0.8,
+        partScaleL=1.3,
+        partScaleW=1.7,
+        partScaleH=-0.8,
         partOffset=0.13,
     )
     color = _controller(maya_cmds, "colorPart", preset, **options)
     reference = _controller(maya_cmds, "plainPart", plain, **options)
     for shape in (color, reference):
-        maya_cmds.setAttr(f"{shape}.shapeScale", 1.2, 0.7, 1.5)
-        maya_cmds.setAttr(f"{shape}.shapeTranslate", 0.1, -0.2, 0.3)
+        maya_cmds.setAttr(f"{shape}.geoScale", 1.2, 0.7, 1.5)
+        maya_cmds.setAttr(f"{shape}.geoOffset", 0.1, -0.2, 0.3)
     # Colorの回転制約は、付属形状にも従来どおり適用する。
-    maya_cmds.setAttr(f"{color}.shapeRotate", 19, -13, 31)
+    maya_cmds.setAttr(f"{color}.geoRotate", 19, -13, 31)
     maya_cmds.setAttr(f"{color}.axisRotate", -17, 29, 11)
     for first, second in PART_AXIS_PAIRS:
         for placement in range(3):
@@ -175,16 +175,16 @@ def test_color_attachments_keep_fixed_xyz_transform_meanings(
     translate = (0.1, 0.2, -0.3)
     maya_cmds.setAttr(f"{shape}.size", -size)
     maya_cmds.setAttr(f"{shape}.rootSize", -root)
-    maya_cmds.setAttr(f"{shape}.shapeScale", -scale[0], scale[1], -scale[2])
+    maya_cmds.setAttr(f"{shape}.geoScale", -scale[0], scale[1], -scale[2])
     maya_cmds.setAttr(
         f"{shape}.axisScale",
         -axis_scale[0],
         axis_scale[1],
         -axis_scale[2],
     )
-    maya_cmds.setAttr(f"{shape}.axisTranslate", *axis_translate)
-    maya_cmds.setAttr(f"{shape}.shapeTranslate", *translate)
-    maya_cmds.setAttr(f"{shape}.shapeRotate", 17, -29, 43)
+    maya_cmds.setAttr(f"{shape}.axisOffset", *axis_translate)
+    maya_cmds.setAttr(f"{shape}.geoOffset", *translate)
+    maya_cmds.setAttr(f"{shape}.geoRotate", 17, -29, 43)
     maya_cmds.setAttr(f"{shape}.axisRotate", -31, 13, 23)
     expected = []
     for index in range(6):
@@ -224,9 +224,9 @@ def test_at_ends_matches_one_standard_and_other_half_size_at_end_parts(
         part=True,
         partShape=part,
         partSize=1.7,
-        partLengthScale=1.3,
-        partWidthScale=1.8,
-        partHeightScale=1.8,
+        partScaleL=1.3,
+        partScaleW=1.8,
+        partScaleH=1.8,
         partOffset=0.13,
     )
     actual = _controller(maya_cmds, "allEnds", preset, **options)

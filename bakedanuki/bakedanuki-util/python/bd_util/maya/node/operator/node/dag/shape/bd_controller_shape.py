@@ -15,12 +15,12 @@ class BdControllerShape(GeneratedBdControllerShape):
     全被覆時のFill OFFでは通常の3大円へ戻る。
     `axisSwap` は基準形状の主軸と補助軸を交換し、第3軸を反転する。
     軸属性値やAxis系TRSの意味を変えず、形状・Part・Fin・GuideLineの基準配置へ作用する。
-    `faceOffset1P` / `faceOffset1N` は基準空間の原点から各面の方向への距離を指定する。
-    `faceOffset2P` / `faceOffset2N` と `faceOffset3P` / `faceOffset3N` も各軸を同様に調整する。
+    `offset1P` / `offset1N` は基準空間の原点から各面の方向への距離を指定する。
+    `offset2P` / `offset2N` と `offset3P` / `offset3N` も各軸を同様に調整する。
     全軸の既定値は両方 `+0.5 cm`。負側面の座標は入力値の符号を反転し、負値と0も許容する。
     通常の端座標写像では、両方を同じ正値にすると基準中心を保って広がる。
-    `faceScale1P2` など12個の面内倍率は、6面の各2軸を独立して拡縮する。
-    `faceScale1P` など6個の `double2` 親へ各面の2軸をまとめ、既定値は `(1, 1)`。
+    `scale1P2` など12個の面内倍率は、6面の各2軸を独立して拡縮する。
+    `scale1P` など6個の `double2` 親へ各面の2軸をまとめ、既定値は `(1, 1)`。
     親の `.set(0.5, 1.5)` で一括設定でき、`.get()` は `Double2` を返す。子への直接アクセスも維持する。
     面内倍率の既定値は1で、隣接面の影響を乗算し、8頂点から補間した基準空間で本体の元頂点を変形する。
     元の直線辺は変形後の両端を直線で結び、曲線は既存サンプル頂点を維持する。
@@ -57,16 +57,16 @@ class BdControllerShape(GeneratedBdControllerShape):
     標準は主軸と第3軸の平面、`axisSwap=True` は補助軸と第3軸の平面を基準にする。
     円弧端の平面 Part は `Radial` では円の平面内、`Axial` では円筒面へ沿わせる。
     `wide=False` の Arc 系では `fill` は Part にだけ作用し、幅を保持して無視する。
-    Arc 系以外の `AtEnds` では、代表の Part の `partSize` に `partPrimarySize`、
-    その他の Part の `partSize` に `partOtherSize` を掛ける。既定値はそれぞれ1と0.5。
+    Arc 系以外の `AtEnds` では、代表の Part の `partSize` に `partMainSize`、
+    それ以外の各 Part の `partSize` に `partSubSize` を掛ける。既定値はそれぞれ1と0.5。
     0の Part は省略し、両方0なら Part OFF と同じになる。負値は符号付き倍率として扱う。
     `AtEnd`・`AtApex` と Arc 系では両倍率の設定を保持して無視する。
     配置ピボットと `partOffset` の距離は変えない。
-    `partLengthScale`・`partWidthScale`・`partHeightScale` は局所3軸の独立した倍率。
+    `partScaleL`・`partScaleW`・`partScaleH` は長さ・幅・高さ方向の独立した倍率。
     Heightは符号を保ち、Arrow3DのHeight 0では追加面を省いてArrow2Dと一致する。
     Color 系は本体の向きと軸色を固定し、`axisSwap` と
     `axis1` / `axis2` を Part・Fin の配置姿勢にだけ適用する。
-    Color 系の `shapeRotate` / `axisRotate` は引き続き無視する。
+    Color 系の `geoRotate` / `axisRotate` は引き続き無視する。
     Color 系の面内倍率は、属性の符号を保持したまま描画時だけ絶対値を使う。
     """
 

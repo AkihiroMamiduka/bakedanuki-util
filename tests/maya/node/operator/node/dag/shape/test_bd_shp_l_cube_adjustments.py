@@ -24,10 +24,10 @@ FACE_PARENTS = tuple(
     (
         normal,
         side,
-        f"faceScale{axis}{side}",
-        f"fs{axis}{side.lower()}",
+        f"scale{axis}{side}",
+        f"s{axis}{side.lower()}",
         tuple(
-            (component, f"faceScale{axis}{side}{other}")
+            (component, f"scale{axis}{side}{other}")
             for component, other in enumerate(AXES)
             if component != normal
         ),
@@ -41,10 +41,10 @@ FACE_CHILDREN = tuple(
     for component, child in children
 )
 TRIPLES = (
-    ("shapeTranslate", "st", "doubleLinear", 0.0),
-    ("shapeRotate", "sr", "doubleAngle", 0.0),
-    ("shapeScale", "ssc", "double", 1.0),
-    ("axisTranslate", "at", "doubleLinear", 0.0),
+    ("geoOffset", "go", "doubleLinear", 0.0),
+    ("geoRotate", "gr", "doubleAngle", 0.0),
+    ("geoScale", "gs", "double", 1.0),
+    ("axisOffset", "ao", "doubleLinear", 0.0),
     ("axisRotate", "ar", "doubleAngle", 0.0),
     ("axisScale", "asc", "double", 1.0),
 )
@@ -60,10 +60,10 @@ STATIC_SETTINGS = {
     "size": -1.25,
     "axisScale": (0.7, -1.3, 1.1),
     "axisRotate": (17.0, -29.0, 41.0),
-    "axisTranslate": (0.3, -0.7, 1.1),
-    "shapeScale": (-0.8, 1.4, 0.6),
-    "shapeRotate": (-31.0, 23.0, 11.0),
-    "shapeTranslate": (2.0, -3.0, 0.4),
+    "axisOffset": (0.3, -0.7, 1.1),
+    "geoScale": (-0.8, 1.4, 0.6),
+    "geoRotate": (-31.0, 23.0, 11.0),
+    "geoOffset": (2.0, -3.0, 0.4),
     "rootSize": 1.7,
 }
 MIXED_FACES = {
@@ -101,8 +101,8 @@ def adjustment_scene(fin_scene):
 def _set_limits(shape, limits):
     """端座標を公開されている符号付き距離へ変換して設定する。"""
     for axis, (minus, plus) in zip(AXES, limits):
-        cmds.setAttr(f"{shape}.faceOffset{axis}N", -minus)
-        cmds.setAttr(f"{shape}.faceOffset{axis}P", plus)
+        cmds.setAttr(f"{shape}.offset{axis}N", -minus)
+        cmds.setAttr(f"{shape}.offset{axis}P", plus)
 
 
 def _set_faces(shape, faces):
@@ -181,22 +181,22 @@ def _static_points(points, settings, axes=(0, 2)):
         inner = tuple(
             value + offset
             for value, offset in zip(
-                rotated, settings.get("axisTranslate", (0, 0, 0))
+                rotated, settings.get("axisOffset", (0, 0, 0))
             )
         )
         oriented = first * inner[0] + second * inner[1] + third * inner[2]
         scaled = tuple(
             value * scale
             for value, scale in zip(
-                oriented, settings.get("shapeScale", (1, 1, 1))
+                oriented, settings.get("geoScale", (1, 1, 1))
             )
         )
-        rotated = _rotate_xyz(scaled, settings.get("shapeRotate", (0, 0, 0)))
+        rotated = _rotate_xyz(scaled, settings.get("geoRotate", (0, 0, 0)))
         result.append(
             tuple(
                 (value + offset) * settings.get("rootSize", 1)
                 for value, offset in zip(
-                    rotated, settings.get("shapeTranslate", (0, 0, 0))
+                    rotated, settings.get("geoOffset", (0, 0, 0))
                 )
             )
         )
@@ -282,9 +282,7 @@ def test_channel_groups_and_locked_separators(node_type):
     """軸から始まる10区画と、間に置く9本の区切りの制約を確認する。"""
     _, shape = _create(node_type)
     ordered = ["axis1", "axis2", "axisSwap", "_"]
-    ordered += [
-        f"faceOffset{axis}{side}" for axis in AXES for side in ("P", "N")
-    ]
+    ordered += [f"offset{axis}{side}" for axis in AXES for side in ("P", "N")]
     ordered += ["__"]
     for _, _, parent, _, children in FACE_PARENTS:
         ordered += [parent, *(child for _, child in children)]
@@ -312,7 +310,7 @@ def test_channel_groups_and_locked_separators(node_type):
         "size",
         "_________",
         "drawOnTop",
-        "drawLineWidth",
+        "drawWidth",
         "transparency",
     ]
     assert [
@@ -344,7 +342,7 @@ def test_channel_groups_and_locked_separators(node_type):
     "name, short, kind, default, edited",
     [
         ("drawOnTop", "dot", "bool", False, True),
-        ("drawLineWidth", "dlw", "float", 1.0, 2.5),
+        ("drawWidth", "dw", "float", 1.0, 2.5),
         ("transparency", "tp", "float", 0.0, 0.375),
     ],
 )
@@ -361,7 +359,7 @@ def test_animatable_display_setting(
     assert not cmds.getAttr(plug, keyable=True)
     for flag in ("readable", "writable", "connectable", "storable"):
         assert cmds.attributeQuery(short, node=shape, **{flag: True})
-    if name == "drawLineWidth":
+    if name == "drawWidth":
         assert cmds.attributeQuery(short, node=shape, minimum=True) == [1.0]
         assert not cmds.attributeQuery(short, node=shape, maxExists=True)
         assert not cmds.attributeQuery("lineWidth", node=shape, exists=True)
@@ -404,7 +402,7 @@ def test_each_face_child_updates_signed_rotated_bounds(
 ):
     """全12倍率の負値・ゼロ・復帰を、符号を区別できる回転後の境界で確認する。"""
     _, shape = _create(node_type)
-    settings = {"shapeRotate": (23, -37, 19)}
+    settings = {"geoRotate": (23, -37, 19)}
     _set_static(shape, settings)
     for value in (2.0, -2.0, 0.0, 1.0):
         cmds.setAttr(f"{shape}.{short}", value)
@@ -499,9 +497,9 @@ def test_axis_swap_moves_attachments_before_static_and_deform_transforms(
     limits = ((-1.5, 1.25), (-2, 0.75), (0.25, 1.25))
     axes = (1, 4)
     settings = {
-        "axisTranslate": (1.1, -0.55, 0.21),
+        "axisOffset": (1.1, -0.55, 0.21),
         "axisScale": (1.2, 1.5, 0.82),
-        "shapeTranslate": (0.2, 0.3, 0.4),
+        "geoOffset": (0.2, 0.3, 0.4),
         "rootSize": 1.1,
     }
     _set_limits(shape, limits)
@@ -576,11 +574,11 @@ def test_collapsed_normal_averages_opposing_face_scales(node_type):
     """潰れたX軸ではX両面の倍率を平均し、Y幅を1.5倍にする。"""
     _, shape = _create(node_type)
     _set_limits(shape, ((2, 2), (-1, 3), (-0.5, 0.5)))
-    cmds.setAttr(shape + ".fs1p2", 2)
+    cmds.setAttr(shape + ".s1p2", 2)
     assert _bounds(shape) == pytest.approx((2, -2, -0.5, 2, 4, 0.5))
-    cmds.setAttr(shape + ".fs1n2", -2)
+    cmds.setAttr(shape + ".s1n2", -2)
     assert _bounds(shape) == pytest.approx((2, 1, -0.5, 2, 1, 0.5))
-    cmds.setAttr(shape + ".fs1p2", -2)
+    cmds.setAttr(shape + ".s1p2", -2)
     assert _bounds(shape) == pytest.approx((2, -3, -0.5, 2, 5, 0.5))
 
 
@@ -741,16 +739,16 @@ def test_adjustment_units_are_distances_angles_and_unitless_scales(node_type):
     """移動は距離、回転は角度、面倍率とSizeは無次元として扱う。"""
     _, shape = _create(node_type)
     cmds.currentUnit(linear="mm", angle="rad")
-    cmds.setAttr(shape + ".st", 10, -20, 30, type="double3")
-    cmds.setAttr(shape + ".at", -5, 15, 20, type="double3")
-    cmds.setAttr(shape + ".sr", 0.2, -0.4, 0.6, type="double3")
+    cmds.setAttr(shape + ".go", 10, -20, 30, type="double3")
+    cmds.setAttr(shape + ".ao", -5, 15, 20, type="double3")
+    cmds.setAttr(shape + ".gr", 0.2, -0.4, 0.6, type="double3")
     cmds.setAttr(shape + ".ar", -0.3, 0.5, 0.7, type="double3")
-    cmds.setAttr(shape + ".fs1p", -2, 3, type="double2")
+    cmds.setAttr(shape + ".s1p", -2, 3, type="double2")
     cmds.setAttr(shape + ".s", -1.5)
     settings = {
-        "shapeTranslate": (1, -2, 3),
-        "axisTranslate": (-0.5, 1.5, 2),
-        "shapeRotate": tuple(map(math.degrees, (0.2, -0.4, 0.6))),
+        "geoOffset": (1, -2, 3),
+        "axisOffset": (-0.5, 1.5, 2),
+        "geoRotate": tuple(map(math.degrees, (0.2, -0.4, 0.6))),
         "axisRotate": tuple(map(math.degrees, (-0.3, 0.5, 0.7))),
         "size": -1.5,
     }
@@ -763,7 +761,7 @@ def test_adjustment_units_are_distances_angles_and_unitless_scales(node_type):
         assert (
             actual[0] if isinstance(value, tuple) else actual
         ) == pytest.approx(value)
-    assert cmds.getAttr(shape + ".fs1p")[0] == (-2, 3)
+    assert cmds.getAttr(shape + ".s1p")[0] == (-2, 3)
     assert _bounds(shape) == pytest.approx(expected, abs=1e-7)
 
 
@@ -783,10 +781,10 @@ def test_adjustments_reject_incoming_connections_and_keys(node_type):
         assert not cmds.listConnections(plug, source=True, destination=False)
     for name in (
         "axisSwap",
-        "faceScale1P",
-        "faceScale1P2",
+        "scale1P",
+        "scale1P2",
         "axisRotate",
-        "shapeTranslateX",
+        "geoOffsetX",
         "rootSize",
     ):
         modifier = om.MDGModifier()

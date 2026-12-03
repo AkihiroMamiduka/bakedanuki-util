@@ -179,7 +179,7 @@ def test_new_arrow_family_rotated_bounds_use_independent_vertices_or_circle_supp
     limits = _limits(main, swapped)
     _set_base_space(maya_cmds, shape, limits)
     angles = (17, -29, 37)
-    maya_cmds.setAttr(f"{shape}.shapeRotate", *angles)
+    maya_cmds.setAttr(f"{shape}.geoRotate", *angles)
     rotation = maya_om.MEulerRotation(
         *(math.radians(value) for value in angles)
     ).asMatrix()
@@ -238,8 +238,8 @@ def test_new_arrow_family_parts_use_four_one_or_five_independent_sites(
         partShape=6,
         partType=placement,
         partOffset=3,
-        partPrimarySize=1.4,
-        partOtherSize=0.6,
+        partMainSize=1.4,
+        partSubSize=0.6,
     )
     limits = _limits(main, swapped)
     _set_base_space(maya_cmds, shape, limits)

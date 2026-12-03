@@ -16,8 +16,8 @@ FACE_SCALES = tuple(
         normal,
         side,
         component,
-        f"faceScale{axis}{side}{other}",
-        f"fs{axis}{side.lower()}{other}",
+        f"scale{axis}{side}{other}",
+        f"s{axis}{side.lower()}{other}",
     )
     for normal, axis in enumerate(AXES)
     for side in ("P", "N")
@@ -28,8 +28,8 @@ FACE_SCALE_PARENTS = tuple(
     (
         normal,
         side,
-        f"faceScale{axis}{side}",
-        f"fs{axis}{side.lower()}",
+        f"scale{axis}{side}",
+        f"s{axis}{side.lower()}",
         tuple(component for component in range(3) if component != normal),
         tuple(item[3] for item in FACE_SCALES if item[:2] == (normal, side)),
     )
@@ -53,7 +53,7 @@ def test_face_scale_children_keep_schema_and_belong_to_the_face_parent(
     maya_cmds, new_scene, normal, side, component, attribute, short_name
 ):
     _load_bd_util_nodes(maya_cmds)
-    shape = _controller(maya_cmds, "faceScaleSchema", "Cube")
+    shape = _controller(maya_cmds, "scaleSchema", "Cube")
     assert maya_cmds.getAttr(f"{shape}.{attribute}", type=True) == "double"
     assert maya_cmds.getAttr(f"{shape}.{attribute}") == 1.0
     assert maya_cmds.attributeQuery(
@@ -72,7 +72,7 @@ def test_face_scale_children_keep_schema_and_belong_to_the_face_parent(
     )
     assert not maya_cmds.getAttr(f"{shape}.{attribute}", keyable=True)
     assert maya_cmds.getAttr(f"{shape}.{attribute}", channelBox=True)
-    parent = f"faceScale{normal + 1}{side}"
+    parent = f"scale{normal + 1}{side}"
     assert maya_cmds.attributeQuery(
         attribute, node=shape, listParent=True
     ) == [parent]
@@ -159,7 +159,7 @@ def test_face_scale_parent_bulk_set_updates_both_children_and_invalidates_bounds
     filled,
 ):
     _load_bd_util_nodes(maya_cmds)
-    shape = _controller(maya_cmds, "bulkFaceScale", "Cube", fill=filled)
+    shape = _controller(maya_cmds, "bulkScale", "Cube", fill=filled)
     assert _bounds(maya_om, shape) == (-0.5,) * 3 + (0.5,) * 3
     for pair in ((2, 3), (-2, 0.25), (0, 0), (1, 1)):
         maya_cmds.setAttr(f"{shape}.{short_name}", *pair, type="double2")
@@ -334,7 +334,7 @@ def test_every_face_scale_invalidates_cached_body_and_keeps_signed_values(
     filled,
 ):
     _load_bd_util_nodes(maya_cmds)
-    shape = _controller(maya_cmds, "dirtyFaceScale", "Cube", fill=filled)
+    shape = _controller(maya_cmds, "dirtyScale", "Cube", fill=filled)
     assert _bounds(maya_om, shape) == pytest.approx((-0.5,) * 3 + (0.5,) * 3)
     for value in (2.0, 3.0, 0.0, -2.0, 1.0):
         maya_cmds.setAttr(f"{shape}.{attribute}", value)
@@ -352,10 +352,10 @@ def test_signed_face_scale_changes_plain_shape_but_color_uses_absolute_value(
     _load_bd_util_nodes(maya_cmds)
     shape = _controller(
         maya_cmds,
-        "signedFaceScale",
+        "signedScale",
         "ColorCrossLine3Axis" if color else "CrossLine3Axis",
     )
-    attribute = "faceScale2P1"
+    attribute = "scale2P1"
     maya_cmds.setAttr(f"{shape}.{attribute}", -1)
     expected = (
         (-0.5,) * 3 + (0.5,) * 3 if color else (0, -0.5, -0.5, 0, 0.5, 0.5)

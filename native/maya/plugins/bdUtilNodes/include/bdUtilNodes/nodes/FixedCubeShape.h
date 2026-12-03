@@ -82,11 +82,11 @@ struct PartAttributes {
         };
         const DoubleInput values[] = {
             {size, "partSize", "ps", 1.0},
-            {primarySizeScale, "partPrimarySize", "pps", 1.0},
-            {otherSizeScale, "partOtherSize", "pos", 0.5},
-            {lengthScale, "partLengthScale", "pls", 1.0},
-            {widthScale, "partWidthScale", "pws", 1.0},
-            {heightScale, "partHeightScale", "phs", 1.0},
+            {primarySizeScale, "partMainSize", "pms", 1.0},
+            {otherSizeScale, "partSubSize", "pss", 0.5},
+            {lengthScale, "partScaleL", "pscl", 1.0},
+            {widthScale, "partScaleW", "pscw", 1.0},
+            {heightScale, "partScaleH", "psch", 1.0},
         };
         for (const auto& value : values) {
             value.attribute = numeric.create(value.name, value.shortName, MFnNumericData::kDouble,
@@ -167,7 +167,7 @@ struct ShapeAttributes {
         if (!status) return status;
         drawOnTop = numeric.create("drawOnTop", "dot", MFnNumericData::kBoolean, false, &status);
         if (!status) return status;
-        lineWidth = numeric.create("drawLineWidth", "dlw", MFnNumericData::kFloat, 1.0f, &status);
+        lineWidth = numeric.create("drawWidth", "dw", MFnNumericData::kFloat, 1.0f, &status);
         if (!status) return status;
         status = numeric.setMin(1.0f);
         if (!status) return status;

@@ -132,8 +132,8 @@ def test_new_part_sites_match_body_vertices_and_cap_centers(
         partShape=6,
         partType=placement,
         partOffset=2.0,
-        partPrimarySize=1.0,
-        partOtherSize=1.0,
+        partMainSize=1.0,
+        partSubSize=1.0,
     )
     sites = _sites(preset)
     if placement != 1:
@@ -152,17 +152,17 @@ def test_new_part_sites_match_body_vertices_and_cap_centers(
     (
         (
             {
-                "faceOffset1N": 1.0,
-                "faceOffset1P": 2.0,
-                "faceOffset3N": 0.25,
-                "faceOffset3P": 0.75,
+                "offset1N": 1.0,
+                "offset1P": 2.0,
+                "offset3N": 0.25,
+                "offset3P": 0.75,
             },
             ((2.0, 0, 0.25), (-0.61, 0, 0.75), (-0.61, 0, -0.25)),
         ),
         (
             {
-                "faceScale1P3": 1.8,
-                "faceScale3P1": 1.5,
+                "scale1P3": 1.8,
+                "scale3P1": 1.5,
             },
             ((0.625, 0, 0), (-0.555, 0, 0.552), (-0.37, 0, -0.552)),
         ),
@@ -184,8 +184,8 @@ def test_triangle_parts_bisect_the_adjusted_vertex_angles(
         partShape=6,
         partType=placement,
         partOffset=2.0,
-        partPrimarySize=1.0,
-        partOtherSize=1.0,
+        partMainSize=1.0,
+        partSubSize=1.0,
         **values,
     )
     sites = _triangle_sites(points)
@@ -217,8 +217,8 @@ def test_new_bodies_generate_every_part_and_preserve_template_bounds(
         partShape=part,
         partType=1,
         partOffset=3.0,
-        partPrimarySize=1.0,
-        partOtherSize=1.0,
+        partMainSize=1.0,
+        partSubSize=1.0,
     )
     for filled in (False, True):
         maya_cmds.setAttr(f"{shape}.fill", filled)
@@ -260,9 +260,9 @@ def test_single_tip_at_ends_applies_only_the_primary_multiplier(
         part=True,
         partShape=part,
         partOffset=0.7,
-        partLengthScale=1.3,
-        partWidthScale=1.8,
-        partHeightScale=0.8,
+        partScaleL=1.3,
+        partScaleW=1.8,
+        partScaleH=0.8,
     )
     actual = _controller(maya_cmds, "singleTipEnds", preset, **options)
     reference = _controller(maya_cmds, "singleTipEnd", preset, **options)
@@ -271,16 +271,16 @@ def test_single_tip_at_ends_applies_only_the_primary_multiplier(
     maya_cmds.setAttr(f"{reference}.part", False)
     body = _bounds(maya_om, reference)
     for primary in (0.0, 0.4, 2.0, -1.0):
-        maya_cmds.setAttr(f"{actual}.partPrimarySize", primary)
+        maya_cmds.setAttr(f"{actual}.partMainSize", primary)
         maya_cmds.setAttr(f"{reference}.part", primary != 0)
         maya_cmds.setAttr(f"{reference}.partSize", size * primary)
         expected = _bounds(maya_om, reference) if primary != 0 else body
         for other in (0.0, 3.0, -2.0):
-            maya_cmds.setAttr(f"{actual}.partOtherSize", other)
+            maya_cmds.setAttr(f"{actual}.partSubSize", other)
             assert _bounds(maya_om, actual) == pytest.approx(
                 expected, abs=1e-9
             )
-            assert maya_cmds.getAttr(f"{actual}.partOtherSize") == other
+            assert maya_cmds.getAttr(f"{actual}.partSubSize") == other
 
 
 @pytest.mark.parametrize("preset", NEW_PART_BODIES)
@@ -304,8 +304,8 @@ def test_zero_part_multipliers_preserve_new_wide_body_geometry(
         "zeroPartWideBody",
         preset,
         part=True,
-        partPrimarySize=0.0,
-        partOtherSize=0.0,
+        partMainSize=0.0,
+        partSubSize=0.0,
         **options,
     )
     reference = _controller(
@@ -315,7 +315,7 @@ def test_zero_part_multipliers_preserve_new_wide_body_geometry(
         for angles in ((0, 0, 0), (17, -29, 37)):
             for shape in (actual, reference):
                 maya_cmds.setAttr(f"{shape}.fill", filled)
-                maya_cmds.setAttr(f"{shape}.shapeRotate", *angles)
+                maya_cmds.setAttr(f"{shape}.geoRotate", *angles)
             assert _bounds(maya_om, actual) == pytest.approx(
                 _bounds(maya_om, reference), abs=1e-9
             ), (preset, swapped, filled, angles)
@@ -368,14 +368,14 @@ def test_arrow_part_vertices_follow_the_fixed_rear_section(
         part=True,
         partShape=6,
         partType=1,
-        partWidthScale=20.0,
-        partHeightScale=20.0 if preset == "DiamondArrowSpatial" else 1.0,
-        partPrimarySize=(0.0 if preset == "DiamondArrowSpatial" else 1.0),
-        partOtherSize=1.0,
+        partScaleW=20.0,
+        partScaleH=20.0 if preset == "DiamondArrowSpatial" else 1.0,
+        partMainSize=(0.0 if preset == "DiamondArrowSpatial" else 1.0),
+        partSubSize=1.0,
     )
     axis = "2" if swapped else "1"
-    maya_cmds.setAttr(f"{shape}.faceOffset{axis}N", 2.0)
-    maya_cmds.setAttr(f"{shape}.faceOffset{axis}P", 6.0)
+    maya_cmds.setAttr(f"{shape}.offset{axis}N", 2.0)
+    maya_cmds.setAttr(f"{shape}.offset{axis}P", 6.0)
     expected = (
         (-3.0, -1.0, -1.0, 6.0, 1.0, 1.0)
         if preset == "DiamondArrowSpatial"

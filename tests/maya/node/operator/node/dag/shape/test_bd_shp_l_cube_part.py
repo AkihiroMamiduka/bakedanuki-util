@@ -39,11 +39,11 @@ PART_SPECS = (
     ("partType", "ptp", "enum", 0),
     ("partOffset", "po", "doubleLinear", 0.0),
     ("partSize", "ps", "double", 1.0),
-    ("partPrimarySize", "pps", "double", 1.0),
-    ("partOtherSize", "pos", "double", 0.5),
-    ("partLengthScale", "pls", "double", 1.0),
-    ("partWidthScale", "pws", "double", 1.0),
-    ("partHeightScale", "phs", "double", 1.0),
+    ("partMainSize", "pms", "double", 1.0),
+    ("partSubSize", "pss", "double", 0.5),
+    ("partScaleL", "pscl", "double", 1.0),
+    ("partScaleW", "pscw", "double", 1.0),
+    ("partScaleH", "psch", "double", 1.0),
 )
 
 
@@ -86,15 +86,15 @@ def test_part_dimensions_are_independent_of_face_positions(node_type, part):
     _, shape = _create(node_type)
     _set_settings(
         shape,
-        fo1n=-1.0,
-        fo1p=3.0,
-        fo2n=-0.99,
-        fo2p=1.01,
-        fo3n=-5.485,
-        fo3p=5.515,
+        o1n=-1.0,
+        o1p=3.0,
+        o2n=-0.99,
+        o2p=1.01,
+        o3n=-5.485,
+        o3p=5.515,
     )
     body = _bounds(shape)
-    _set_settings(shape, psh=part, ps=1.3, pls=1.7, pws=1.8, phs=0.8, po=4)
+    _set_settings(shape, psh=part, ps=1.3, pscl=1.7, pscw=1.8, psch=0.8, po=4)
     assert _bounds(shape) == body
     _set_settings(shape, pt=True)
 
@@ -130,30 +130,30 @@ def test_part_modes_and_zero_multipliers(node_type):
     _set_settings(shape, pt=True, psh=6, ps=2, po=0.5)
     at_end = _bounds(shape)
     assert at_end == pytest.approx((-0.5, -0.5, -0.5, 1.1, 0.5, 0.5))
-    _set_settings(shape, ptp=2, pps=0.0, pos=0.5)
+    _set_settings(shape, ptp=2, pms=0.0, pss=0.5)
     assert _bounds(shape) == at_end
-    _set_settings(shape, ptp=1, pps=1.0)
+    _set_settings(shape, ptp=1, pms=1.0)
     assert _bounds(shape) == pytest.approx(
         (-1.05, -1.05, -1.05, 1.1, 1.05, 1.05)
     )
-    _set_settings(shape, pps=0.0)
+    _set_settings(shape, pms=0.0)
     assert _bounds(shape) == pytest.approx(
         (-1.05, -1.05, -1.05, 0.5, 1.05, 1.05)
     )
-    _set_settings(shape, pos=0.0)
+    _set_settings(shape, pss=0.0)
     assert _bounds(shape) == body
     _set_settings(shape, ptp=0, ps=0)
     assert _bounds(shape) == body
-    _set_settings(shape, asw=True, ps=2, ptp=1, pps=1)
+    _set_settings(shape, asw=True, ps=2, ptp=1, pms=1)
     swapped_primary = _bounds(shape)
     assert swapped_primary == pytest.approx((-0.5, -0.5, -0.5, 0.5, 1.1, 0.5))
-    _set_settings(shape, ptp=2, pps=0)
+    _set_settings(shape, ptp=2, pms=0)
     assert _bounds(shape) == swapped_primary
 
 
 def test_part_uses_the_same_static_and_deform_transforms_as_the_body():
     _, shape = _create(NODE_TYPES[1])
-    _set_settings(shape, pt=True, psh=6, po=0.5, stx=2)
+    _set_settings(shape, pt=True, psh=6, po=0.5, gox=2)
     cmds.setAttr(f"{shape}.dm", *AFFINE, type="matrix")
     part_extents = ((0.95, 1.05), (-0.05, 0.05), (-0.05, 0.05))
     expected = om.MBoundingBox()

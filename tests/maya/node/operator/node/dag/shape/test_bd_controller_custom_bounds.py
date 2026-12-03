@@ -47,7 +47,7 @@ def test_custom_box_uses_shared_matrix_and_parent_transform_with_fixed_local_axe
     shape = _controller(maya_cmds, "customMatrix", "ColorCube", boundsMode=2)
     transform = maya_cmds.listRelatives(shape, parent=True, fullPath=True)[0]
     _set_custom_bounds(maya_cmds, shape, (1, -2, 5, 3, 4, 7))
-    maya_cmds.setAttr(f"{shape}.shapeTranslate", 100, 200, 300)
+    maya_cmds.setAttr(f"{shape}.geoOffset", 100, 200, 300)
     maya_cmds.setAttr(f"{shape}.axis1", 5)
     maya_cmds.setAttr(f"{shape}.axis2", 0)
     maya_cmds.setAttr(f"{shape}.size", 5)

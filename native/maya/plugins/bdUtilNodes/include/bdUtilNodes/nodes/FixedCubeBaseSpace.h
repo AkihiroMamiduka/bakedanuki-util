@@ -23,12 +23,12 @@ struct BaseSpaceAttributes {
         if (!status) return status;
 
         const char* names[3][2] = {
-            {"faceOffset1N", "faceOffset1P"},
-            {"faceOffset2N", "faceOffset2P"},
-            {"faceOffset3N", "faceOffset3P"},
+            {"offset1N", "offset1P"},
+            {"offset2N", "offset2P"},
+            {"offset3N", "offset3P"},
         };
         const char* shortNames[3][2] = {
-            {"fo1n", "fo1p"}, {"fo2n", "fo2p"}, {"fo3n", "fo3p"},
+            {"o1n", "o1p"}, {"o2n", "o2p"}, {"o3n", "o3p"},
         };
         MFnUnitAttribute unit;
         for (unsigned int axis = 0; axis < 3; ++axis) {

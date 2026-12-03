@@ -282,7 +282,7 @@ def test_diamond_arrow_keeps_four_vertices_and_the_declared_shoulder_center(
     )
     # 斜め姿勢では肩中心と横径由来の後端もboundsに現れる。
     angles = (17, -29, 37)
-    maya_cmds.setAttr(f"{shape}.shapeRotate", *angles)
+    maya_cmds.setAttr(f"{shape}.geoRotate", *angles)
     rotation = _rotation(maya_om, angles)
     posed = [maya_om.MPoint(*point) * rotation for point in points]
     assert _bounds(maya_om, shape) == pytest.approx(
@@ -330,7 +330,7 @@ def test_solid_arrow_rotated_support_is_the_convex_hull_of_body_and_tip(
     limits = _limits(main, swapped, transverse)
     _set_base_space(maya_cmds, shape, limits)
     angles = (17, -29, 37)
-    maya_cmds.setAttr(f"{shape}.shapeRotate", *angles)
+    maya_cmds.setAttr(f"{shape}.geoRotate", *angles)
     expected = _solid_support_bounds(maya_om, preset, limits, swapped, angles)
     assert _bounds(maya_om, shape) == pytest.approx(
         expected, abs=1e-9 if preset == "SquareArrowSpatial" else 0.008
@@ -396,8 +396,8 @@ def test_new_arrow_part_sites_follow_fixed_body_and_front_tip_with_common_size_r
         partShape=6,
         partType=placement,
         partOffset=2,
-        partPrimarySize=1.4,
-        partOtherSize=0.6,
+        partMainSize=1.4,
+        partSubSize=0.6,
     )
     limits = _limits(main, swapped, (1.4, 0.6))
     _set_base_space(maya_cmds, shape, limits)
@@ -436,9 +436,9 @@ def test_new_arrows_generate_every_part_profile_and_restore_the_body(
         partType=1,
         partOffset=3,
         partSize=1.3,
-        partLengthScale=1.7,
-        partWidthScale=1.8,
-        partHeightScale=0.7,
+        partScaleL=1.7,
+        partScaleW=1.8,
+        partScaleH=0.7,
     )
     _set_base_space(maya_cmds, shape, _limits((-1, 3), swapped))
     for filled in (False, True):
@@ -462,12 +462,12 @@ def test_new_arrows_generate_every_part_profile_and_restore_the_body(
             )
         for attribute in attributes:
             maya_cmds.setAttr(f"{shape}.{attribute}", False)
-        maya_cmds.setAttr(f"{shape}.partPrimarySize", 0)
-        maya_cmds.setAttr(f"{shape}.partOtherSize", 0)
+        maya_cmds.setAttr(f"{shape}.partMainSize", 0)
+        maya_cmds.setAttr(f"{shape}.partSubSize", 0)
         assert _bounds(maya_om, shape) == pytest.approx(body, abs=1e-9)
         maya_cmds.setAttr(f"{shape}.part", False)
-        maya_cmds.setAttr(f"{shape}.partPrimarySize", 1)
-        maya_cmds.setAttr(f"{shape}.partOtherSize", 0.5)
+        maya_cmds.setAttr(f"{shape}.partMainSize", 1)
+        maya_cmds.setAttr(f"{shape}.partSubSize", 0.5)
         assert _bounds(maya_om, shape) == pytest.approx(body, abs=1e-9)
 
 
@@ -496,7 +496,7 @@ def test_solid_arrow_face_scale_applies_after_mean_radius_and_head_construction(
         {(1 - axis, side, axis): main_scale for side in ("N", "P")},
     )
     angles = (17, -29, 37)
-    maya_cmds.setAttr(f"{shape}.shapeRotate", *angles)
+    maya_cmds.setAttr(f"{shape}.geoRotate", *angles)
     expected = _solid_support_bounds(
         maya_om, preset, limits, swapped, angles, main_scale
     )
@@ -528,7 +528,7 @@ def test_new_arrow_nonaffine_cage_fin_and_degenerate_inputs_remain_finite(
         partShape=1,
         partType=1,
         partOffset=-0.3,
-        partLengthScale=-1.2,
+        partScaleL=-1.2,
     )
     _set_faces(maya_cmds, shape, {(0, "P", 1): 1.7, (2, "N", 0): -0.6})
     for main, transverse in (((-1, 3), (2, 0.5)), ((0.2, 0.2), (0, 0))):
@@ -630,7 +630,7 @@ def test_new_arrow_public_enum_direct_edits_history_and_reload(
     node = bdu.Nodes(modifier_manager=mod).existing(name)
     assert getattr(node.shape, preset.upper()) == enum
     before = _bounds(maya_om, name)
-    node.faceOffset1P.set(3)
+    node.offset1P.set(3)
     mod.do_it_dg()
     assert _bounds(maya_om, name)[3] == pytest.approx(3)
     mod.undo_it()
@@ -639,7 +639,7 @@ def test_new_arrow_public_enum_direct_edits_history_and_reload(
     values = ((1, 3), (5, 0.2), (10, -2))
     expected = []
     for frame, end in values:
-        maya_cmds.setAttr(f"{name}.faceOffset1P", end)
+        maya_cmds.setAttr(f"{name}.offset1P", end)
         limits = ((-0.5, end), (-0.5, 0.5), (-0.5, 0.5))
         box = _body_bounds(preset, limits, False)
         assert _bounds(maya_om, name) == pytest.approx(box, abs=1e-9)
@@ -649,8 +649,8 @@ def test_new_arrow_public_enum_direct_edits_history_and_reload(
     maya_cmds.file(save=True, type="mayaAscii", force=True)
     maya_cmds.file(new=True, force=True)
     maya_cmds.file(str(scene), open=True, force=True)
-    assert maya_cmds.getAttr(f"{name}.faceOffset1P") == values[-1][1]
+    assert maya_cmds.getAttr(f"{name}.offset1P") == values[-1][1]
     assert _bounds(maya_om, name) == pytest.approx(expected[-1], abs=1e-9)
     for (_, end), box in zip(values, expected):
-        maya_cmds.setAttr(f"{name}.faceOffset1P", end)
+        maya_cmds.setAttr(f"{name}.offset1P", end)
         assert _bounds(maya_om, name) == pytest.approx(box, abs=1e-9)

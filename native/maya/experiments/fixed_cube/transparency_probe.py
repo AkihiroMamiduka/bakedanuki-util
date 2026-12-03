@@ -135,10 +135,10 @@ def make_probe(wire_probe, base):
             shape = self.shapes[0]
             rows = self.report["accessories"] = {}
             c.setAttr(self.width, 4)
-            c.setAttr(shape + ".shapeTranslateX", 0.8)
+            c.setAttr(shape + ".geoOffsetX", 0.8)
             c.setAttr(shape + ".wideWidth", 0.12)
-            c.setAttr(shape + ".shapeRotateX", 17)
-            c.setAttr(shape + ".shapeRotateZ", 9)
+            c.setAttr(shape + ".geoRotateX", 17)
+            c.setAttr(shape + ".geoRotateZ", 9)
             try:
                 for name in (
                     "guideLine",
@@ -173,9 +173,9 @@ def make_probe(wire_probe, base):
                     )
                     assert np.all(np.ptp(hidden, axis=2) <= 2), name
             finally:
-                c.setAttr(shape + ".shapeTranslateX", 0)
-                c.setAttr(shape + ".shapeRotateX", 0)
-                c.setAttr(shape + ".shapeRotateZ", 0)
+                c.setAttr(shape + ".geoOffsetX", 0)
+                c.setAttr(shape + ".geoRotateX", 0)
+                c.setAttr(shape + ".geoRotateZ", 0)
 
         def _instances(self):
             c = self.cmds
@@ -339,11 +339,9 @@ def make_probe(wire_probe, base):
                     if legacy
                     else ".transparency"
                 )
-                self.width = shape + (
-                    ".lineWidth" if legacy else ".drawLineWidth"
-                )
+                self.width = shape + ".drawWidth"
                 assert c.getAttr(self.plug) == 0
-                c.setAttr(shape + ".shapeRotateY", 30)
+                c.setAttr(shape + ".geoRotateY", 30)
                 c.setAttr(shape + ".overrideEnabled", True)
                 c.setAttr(shape + ".overrideRGBColors", True)
                 c.setAttr(shape + ".overrideColorRGB", 0.88, 0.13, 0.07)

@@ -37,7 +37,7 @@ def test_wire_child_and_parent_motion_restore(
         fixed_viewport=True,
         fill=False,
         drawOnTop=False,
-        lineWidth=1.0,
+        drawWidth=1.0,
         lineTransparency=0.0,
     ) as (transform, _, camera, _, panel):
         parent = maya_cmds.group(transform, name="wireShapeParent")
@@ -98,7 +98,7 @@ def test_wire_selection_color_restores(maya_cmds, new_scene, tmp_path, preset):
         fixed_viewport=True,
         fill=False,
         drawOnTop=False,
-        lineWidth=1.0,
+        drawWidth=1.0,
         lineTransparency=0.0,
     ) as (transform, shape, camera, _, panel):
         _aim_at_origin(maya_cmds, camera, (3, 2, 4))
@@ -176,7 +176,7 @@ def test_wire_connected_animation_matrix_updates_during_playback(
             fixed_viewport=True,
             fill=False,
             drawOnTop=False,
-            lineWidth=1.0,
+            drawWidth=1.0,
             lineTransparency=0.0,
         ) as (_, shape, camera, _, panel):
             _aim_at_origin(maya_cmds, camera, (3, 2, 4))
@@ -334,7 +334,7 @@ def test_wire_plugin_filter_is_independent_between_visible_views(
         fixed_viewport=True,
         fill=False,
         drawOnTop=False,
-        lineWidth=1.0,
+        drawWidth=1.0,
         lineTransparency=0.0,
     ) as (_, _, camera, _, panel):
         maya_cmds.modelEditor(panel, edit=True, selectionHiliteDisplay=True)
@@ -500,7 +500,7 @@ def test_wire_shape_switch_restores(maya_cmds, new_scene, tmp_path):
             fixed_viewport=True,
             fill=False,
             drawOnTop=False,
-            lineWidth=1.0,
+            drawWidth=1.0,
             lineTransparency=0.0,
         ) as (transform, _, camera, _, panel):
             _aim_at_origin(maya_cmds, camera, (3, 2, 4))
@@ -530,7 +530,7 @@ def test_wire_shape_switch_restores(maya_cmds, new_scene, tmp_path):
         fixed_viewport=True,
         fill=False,
         drawOnTop=False,
-        lineWidth=1.0,
+        drawWidth=1.0,
         lineTransparency=0.0,
     ) as (_, shape, camera, _, panel):
         _aim_at_origin(maya_cmds, camera, (3, 2, 4))
@@ -565,7 +565,7 @@ def test_wire_shape_switch_restores(maya_cmds, new_scene, tmp_path):
     "attribute,value",
     (
         ("fill", True),
-        ("lineWidth", 4.0),
+        ("drawWidth", 4.0),
         ("lineTransparency", 0.5),
         ("drawOnTop", True),
         ("templateLine", True),
@@ -583,7 +583,7 @@ def test_wire_fallback_roundtrip_restores(
         fixed_viewport=True,
         fill=False,
         drawOnTop=False,
-        lineWidth=1.0,
+        drawWidth=1.0,
         lineTransparency=0.0,
     ) as (_, shape, camera, _, panel):
         maya_cmds.modelEditor(panel, edit=True, selectionHiliteDisplay=True)

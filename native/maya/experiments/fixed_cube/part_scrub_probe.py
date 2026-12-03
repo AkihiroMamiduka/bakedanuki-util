@@ -82,7 +82,7 @@ def main():
                     name=f"partScrubShape{index}",
                 )
                 cmds.setAttr(f"{shape}.pt", True)
-                cmds.setAttr(f"{shape}.pls", 3.0)
+                cmds.setAttr(f"{shape}.pscl", 3.0)
                 if driver:
                     cmds.connectAttr(
                         f"{driver}.outputMatrix", f"{shape}.deformMatrix"
@@ -181,7 +181,7 @@ def main():
             cmds = self.cmds
             if any(
                 cmds.getAttr(f"{shape}.pt") != enabled
-                or cmds.getAttr(f"{shape}.pls") != length
+                or cmds.getAttr(f"{shape}.pscl") != length
                 for shape in self.shapes
             ):
                 raise RuntimeError(
@@ -353,9 +353,9 @@ def main():
                     for shape in self.shapes:
                         for attribute, value in (
                             ("psh", 6),
-                            ("pls", 2),
-                            ("phs", height),
-                            ("pws", width),
+                            ("pscl", 2),
+                            ("psch", height),
+                            ("pscw", width),
                             ("po", offset),
                         ):
                             self.cmds.setAttr(f"{shape}.{attribute}", value)
@@ -406,7 +406,7 @@ def main():
                 ):
                     for shape in self.shapes:
                         self.cmds.setAttr(f"{shape}.pt", enabled)
-                        self.cmds.setAttr(f"{shape}.pls", length)
+                        self.cmds.setAttr(f"{shape}.pscl", length)
                     self._refresh()
                     tip = self._verify_part(enabled, length)
                     label = (

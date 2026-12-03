@@ -39,6 +39,10 @@
 
 ### Changed
 
+- Cube 4種、`bdShpL_FocusBoundingBox`、`bdControllerShape` の面位置を `offset1P` の形式に短縮。
+  標準 Cube 2種と `bdControllerShape` は面スケールを `scale1P2` の形式、Part 設定を
+  `partMainSize`・`partSubSize`・`partScaleL`・`partScaleW`・`partScaleH`、変換属性を
+  `geoOffset`・`geoRotate`・`geoScale`・`axisOffset`、描画線幅を `drawWidth` に揃える。
 - Cube 4種、`bdShpL_FocusBoundingBox`、`bdControllerShape` の形状・描画属性を `axis1`（`a1`）、
   `axis2`（`a2`）、`faceScale1P2`（`fs1p2`）などの長名・短縮名に統一。
   本体の種類は `shape`、輪郭全体の変換は `shapeTranslate`・`shapeRotate`・`shapeScale` で指定する。

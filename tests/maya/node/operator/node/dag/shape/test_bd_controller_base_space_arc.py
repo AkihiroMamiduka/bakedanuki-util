@@ -61,9 +61,9 @@ def test_uniform_base_space_matches_inverse_part_size_and_global_scale(
         partShape=part,
         partType=placement,
         partSize=1.3,
-        partLengthScale=1.7,
-        partWidthScale=1.4,
-        partHeightScale=0.8,
+        partScaleL=1.7,
+        partScaleW=1.4,
+        partScaleH=0.8,
         partOffset=0.11,
         arcAngle=120,
         wideWidth=0.08,
@@ -95,7 +95,7 @@ def test_axial_wrap_length_uses_the_physical_ellipse_arc_length(
         "ArcAxial",
         part=True,
         partShape=3,
-        partLengthScale=4,
+        partScaleL=4,
         axisSwap=swapped,
     )
     _set_base_space(maya_cmds, shape, ((-1, 1), (-1, 1), (-2, 2)))
@@ -130,9 +130,9 @@ def test_small_solid_finds_a_short_contact_interval_on_a_large_arc(
         preset,
         part=True,
         partShape=6,
-        partLengthScale=2,
-        partWidthScale=1.4,
-        partHeightScale=0.8,
+        partScaleL=2,
+        partScaleW=1.4,
+        partScaleH=0.8,
         partOffset=-5,
         arcAngle=120,
         fill=True,
@@ -144,9 +144,9 @@ def test_small_solid_finds_a_short_contact_interval_on_a_large_arc(
         part=True,
         partShape=6,
         partSize=0.001,
-        partLengthScale=2,
-        partWidthScale=1.4,
-        partHeightScale=0.8,
+        partScaleL=2,
+        partScaleW=1.4,
+        partScaleH=0.8,
         partOffset=-0.005,
         arcAngle=120,
         size=1000,
@@ -154,7 +154,7 @@ def test_small_solid_finds_a_short_contact_interval_on_a_large_arc(
     )
     _set_base_space(maya_cmds, actual, ((-500, 500),) * 3)
     for shape in (actual, reference):
-        maya_cmds.setAttr(f"{shape}.shapeRotateY", 30)
+        maya_cmds.setAttr(f"{shape}.geoRotateY", 30)
     assert _bounds(maya_om, actual) == pytest.approx(
         _bounds(maya_om, reference), abs=1e-7
     )
@@ -169,9 +169,9 @@ def test_zero_base_normal_keeps_the_wide_body_and_wrapped_part_width_intact(
     options = dict(
         part=True,
         partShape=part,
-        partLengthScale=4,
-        partWidthScale=1.4,
-        partHeightScale=1.3,
+        partScaleL=4,
+        partScaleW=1.4,
+        partScaleH=1.3,
         partOffset=0 if part >= 6 else 0.7,
         axisSwap=swapped,
     )
@@ -205,7 +205,7 @@ def test_cross_arc_keeps_wrap_on_the_plane_that_survives_a_zero_axis(
         "WideCrossArcAxial",
         part=True,
         partShape=3,
-        partLengthScale=4,
+        partScaleL=4,
         partOffset=0.7,
         wideWidth=0.08,
         axisSwap=swapped,
@@ -249,9 +249,9 @@ def test_solid_part_keeps_orthogonal_dimensions_at_an_oblique_ellipse_endpoint(
         part=True,
         partShape=6,
         partSize=1.4,
-        partLengthScale=1.3,
-        partWidthScale=1.7,
-        partHeightScale=0.8,
+        partScaleL=1.3,
+        partScaleW=1.7,
+        partScaleH=0.8,
         partOffset=2,
         arcAngle=120,
         axisSwap=swapped,
