@@ -112,6 +112,48 @@ Finとフォーカスの変更を切り分ける例です。
 GUIの結果は検証したDLLの絶対path・buildと対応付け、配布先へ置くDLLが同じ内容であることも確認します。
 一時的なhelperやテスト件数の固定値を再実行手順の前提にせず、以下のGUI実行例と終了コード・JUnit XMLを使います。
 
+## 線描画コントローラーの開発と検証
+
+固定形状と行列変形の使い分け、静的形状の再利用、ドラッグ・再生の比較条件は
+[Cube を基にしたシェイプ開発](../experiments/fixed_cube/README.md#cube-extension-guide) を参照します。
+
+### 属性名と編集する場所
+
+- スクリプトと Channel Box の Long Names 表示で、同じ属性名を使えるようにします。Cube では
+  `scale1N2` のように面番号・正負・調整方向をまとめ、指定軸基準の `axisOffset1` と親の
+  ローカル XYZ 基準の `geoOffsetX` を区別しています。`finOffsetH` は距離、`finScaleW` は倍率です。
+  短い名前でも、座標系と値の意味が読めるかを確かめます。
+- 名称変更時は、長名と短縮名を継承属性も含めて照合します。Channel Box を最小幅にして見切れと
+  グループ順を確認し、新しい名前での Python の補完・値設定と Node Editor の接続ポートも照合します。
+  Cube では静的な形状属性を Channel Box から直接編集でき、描画属性は `size` の後ろにまとめています。
+  接続できる描画属性と `deformMatrix` は、該当する型の Node Editor から接続できます。
+  [Cube の属性表](../../../bakedanuki/bakedanuki-util/README.md#固定-cube)
+
+### 接合する線と描画データ
+
+- 外面上に残す線と内部で切る線を決め、接触する値とその両側で描画を比較します。
+  Cube の `Arrow3D` では `partOffset` のゼロ・正・負、`partScaleH = 0`、面スケール、
+  符号付きの軸指定と軸交換を固定版・変形版で確認しました。ねじれた本体を分割する場合は、
+  クリップ用の内部の分割面と実際の外面を区別します。
+  [Arrow3D の描画回帰スクリプト](../experiments/fixed_cube/arrow_part_probe.py)
+- 境界値に加え、対象の線が実際の Viewport 2.0 に描画されることを確かめます。
+  `Arrow3D` の根元線は、欠けても境界値に現れない場合があります。軸を変えた確認で本体の辺と
+  対象線が同じ画素に投影されるときは、カメラの仰角を変え、本体だけの画像と比較します。
+- 頂点位置と辺の接続は別々に更新し、接続の変更はインデックス列の内容で判定します。
+  Geometry では、要求された位置ストリームとインデックスを関連付ける描画項目を個別に扱います。
+  頂点数・インデックス数が同じまま接続先だけが変わる場合も、属性編集の直後にスクラブや再生を行い、
+  Cached Playback の有無で線のつながりを照合します。
+  [Part 編集時のバッファ更新と検証](../experiments/fixed_cube/README.md#頂点とインデックスの個別更新)
+
+### 追加機能の速度比較
+
+変更直前の Release DLL を比較元にし、比較するコミットと Maya のバージョンを記録します。
+同じノード型・シーンで機能の既定・未使用時と使用時を確認します。通常の性能比較は Channel Box を閉じます。
+属性表示の影響を調べる場合は選択と操作を揃えて開閉を比較します。
+小さな差が残る場合は実行順を反転し、同じ DLL を続けて測る対照を加えて起動間の揺れと照合します。
+[Channel Box 開閉比較](../experiments/fixed_cube/README.md#channel-box-performance)・
+[同一 DLL を使った対照](../experiments/fixed_cube/README.md#wide-off-の単体ドラッグの追加調査)
+
 ## Viewport 2.0描画テスト
 
 `bdControllerShape` の描画比較は次のファイルに分かれています。
