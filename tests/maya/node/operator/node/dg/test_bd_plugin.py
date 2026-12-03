@@ -71,7 +71,7 @@ def test_node_type_ids_are_unique_and_in_registered_block(maya_cmds, maya_om):
     plugin_name = _load_bd_util_nodes(maya_cmds)
     node_types = maya_cmds.pluginInfo(plugin_name, query=True, dependNode=True)
 
-    assert len(node_types) == 163
+    assert len(node_types) == 161
     assert {
         "bdShpL_FocusBoundingCrossLine3Axis",
         "bdShpL_FocusBoundingCrossLine",
@@ -80,6 +80,8 @@ def test_node_type_ids_are_unique_and_in_registered_block(maya_cmds, maya_om):
         "bdShpL_DeformableCube",
         "bdCtrlShpL_CustomCube",
         "bdCtrlShpL_DeformableCustomCube",
+        "bdCtrlShpL_SimpleCube",
+        "bdCtrlShpL_DeformableSimpleCube",
     }.isdisjoint(node_types)
 
     type_ids = [

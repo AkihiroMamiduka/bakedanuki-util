@@ -1,4 +1,4 @@
-"""Cube 4型の選択ハイライトと非選択色をビューポートで照合する。"""
+"""標準 Cube 2型の選択ハイライトと非選択色をビューポートで照合する。"""
 
 from __future__ import annotations
 
@@ -11,16 +11,14 @@ from pathlib import Path
 
 _NODE_TYPES = (
     "bdCtrlShpL_Cube",
-    "bdCtrlShpL_SimpleCube",
     "bdCtrlShpL_DeformableCube",
-    "bdCtrlShpL_DeformableSimpleCube",
 )
 _RGB = (0.83, 0.20, 0.07)
 _EDITED_RGB = (0.13, 0.69, 0.44)
 
 
 def main():
-    """`launch.ps1 -Mode geometry -Counts 4 -BenchmarkScript` で起動する。"""
+    """`launch.ps1 -Mode geometry -Counts 2 -BenchmarkScript` で起動する。"""
     from PySide6 import QtCore
 
     config = json.loads(

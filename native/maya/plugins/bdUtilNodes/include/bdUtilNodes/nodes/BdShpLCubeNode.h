@@ -24,7 +24,7 @@ namespace bdUtilNodes::fixedCube {
 struct ShapeAttributes;
 }
 
-class BdShpLCubeNode : public MPxLocatorNode {
+class BdShpLCubeNode final : public MPxLocatorNode {
 public:
     using Geometry = bdUtilNodes::fixedCube::Geometry;
 
@@ -74,9 +74,6 @@ public:
     static MObject shapeTransformMatrix;
 #endif
 
-protected:
-    explicit BdShpLCubeNode(const bdUtilNodes::fixedCube::ShapeAttributes& attributes);
-
 private:
 #ifdef BD_CUBE_RESEARCH_SHAPE_MATRIX
     static constexpr std::uint64_t kAnimationUsed = std::uint64_t{1} << 62;
@@ -90,7 +87,7 @@ private:
     };
 #endif
 
-    static bdUtilNodes::fixedCube::ShapeAttributes shapeAttributes_;
+    static bdUtilNodes::fixedCube::ShapeAttributes attributes_;
     static constexpr unsigned kDrawOnTopInput = 1;
     static constexpr unsigned kLineWidthInput = 2;
     static constexpr unsigned kTransparencyInput = 4;
@@ -112,22 +109,4 @@ private:
 #ifdef BD_CUBE_RESEARCH_SHAPE_MATRIX
     mutable std::unique_ptr<AnimationGeometry> animation_;
 #endif
-    const bdUtilNodes::fixedCube::ShapeAttributes& attributes_;
 };
-
-#ifndef BD_CUBE_RESEARCH_LEGACY_NAMES
-class BdCtrlShpLSimpleCubeNode final : public BdShpLCubeNode {
-public:
-    BdCtrlShpLSimpleCubeNode();
-    static void* creator();
-    static MStatus initialize();
-
-    static const MString typeName;
-    static const MTypeId typeId;
-    static const MString drawClassification;
-    static const MString drawRegistrantId;
-
-private:
-    static bdUtilNodes::fixedCube::ShapeAttributes shapeAttributes_;
-};
-#endif

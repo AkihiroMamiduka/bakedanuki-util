@@ -18,9 +18,9 @@ _EXPECTED_PROFILE_COUNTS = {
 }
 
 _EXPECTED_INVENTORY_COUNTS = {
-    2025: {"registered": 1418, "generated": 1298, "skipped": 120},
-    2026: {"registered": 1477, "generated": 1357, "skipped": 120},
-    2027: {"registered": 1486, "generated": 1366, "skipped": 120},
+    2025: {"registered": 1416, "generated": 1296, "skipped": 120},
+    2026: {"registered": 1475, "generated": 1355, "skipped": 120},
+    2027: {"registered": 1484, "generated": 1364, "skipped": 120},
 }
 
 _EXPECTED_SELECTION_COUNTS = {
@@ -28,7 +28,7 @@ _EXPECTED_SELECTION_COUNTS = {
         "introduced": 0,
         "removed": 0,
         "changed": 0,
-        "generation": 15,
+        "generation": 13,
     },
     2026: {
         "introduced": 64,

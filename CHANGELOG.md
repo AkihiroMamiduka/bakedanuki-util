@@ -708,6 +708,8 @@
 
 ### Removed
 
+- 比較検証用の `bdCtrlShpL_SimpleCube` と `bdCtrlShpL_DeformableSimpleCube` を削除。
+  開発中に割り当てた `0x00142726` と `0x00142727` を未使用 ID に戻す。
 - `bdShpL_Cube` と `bdShpL_FocusBoundingBox` の
   `shapeTransformMatrix` を削除。ローカル形状は軸と寸法で設定し、アニメーションには親 transform を使う。
 - `bdShpL_FocusBoundingSquare` を削除。フォーカス範囲の指定は `bdShpL_FocusBoundingBox` に統一。

@@ -29,14 +29,8 @@ from ..operator.node.dag.shape.bd_ctrl_shp_l_cube import BdCtrlShpLCube
 from ..operator.node.dag.shape.bd_ctrl_shp_l_deformable_cube import (
     BdCtrlShpLDeformableCube,
 )
-from ..operator.node.dag.shape.bd_ctrl_shp_l_deformable_simple_cube import (
-    BdCtrlShpLDeformableSimpleCube,
-)
 from ..operator.node.dag.shape.bd_ctrl_shp_l_focus_bounding_box import (
     BdCtrlShpLFocusBoundingBox,
-)
-from ..operator.node.dag.shape.bd_ctrl_shp_l_simple_cube import (
-    BdCtrlShpLSimpleCube,
 )
 from ..operator.node.dag.shape.bezier_curve import BezierCurve
 from ..operator.node.dag.shape.camera import Camera
@@ -297,15 +291,6 @@ class ShapeWithTransformCreator:
         parent: DAG | None = None,
         namespace: str | None = None,
     ) -> tuple[Transform, BdCtrlShpLDeformableCube]: ...
-    def bdCtrlShpL_DeformableSimpleCube(
-        self,
-        name: str | None = None,
-        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
-        *,
-        shape_name: str | None = None,
-        parent: DAG | None = None,
-        namespace: str | None = None,
-    ) -> tuple[Transform, BdCtrlShpLDeformableSimpleCube]: ...
     def bdCtrlShpL_FocusBoundingBox(
         self,
         name: str | None = None,
@@ -315,15 +300,6 @@ class ShapeWithTransformCreator:
         parent: DAG | None = None,
         namespace: str | None = None,
     ) -> tuple[Transform, BdCtrlShpLFocusBoundingBox]: ...
-    def bdCtrlShpL_SimpleCube(
-        self,
-        name: str | None = None,
-        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
-        *,
-        shape_name: str | None = None,
-        parent: DAG | None = None,
-        namespace: str | None = None,
-    ) -> tuple[Transform, BdCtrlShpLSimpleCube]: ...
     def bezierCurve(
         self,
         name: str | None = None,

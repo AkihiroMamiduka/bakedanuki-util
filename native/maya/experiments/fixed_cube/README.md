@@ -1,7 +1,6 @@
 # 固定 Cube の描画速度研究
 
-コントローラー用の Cube は、各軸の既定のローカル座標が `±0.5 cm` の線描画です。
-`bdCtrlShpL_SimpleCube` と `bdCtrlShpL_DeformableSimpleCube` は、第1・第2軸と6面の位置を指定して8頂点・12辺を作ります。
+コントローラー用の Cube は、各軸の既定のローカル座標が `±0.5 cm` の8頂点・12辺を線で描きます。
 `bdCtrlShpL_Cube` と `bdCtrlShpL_DeformableCube` は、軸、面位置・面スケール、静的変換、
 Wide、Part、Fin、GuideLine、OffsetLine で形状を調整できます。
 親 DAG 階層の最終行列を反映し、pivot、rotateAxis、shear、jointOrient、
@@ -17,12 +16,11 @@ offsetParentMatrix を Maya 標準の計算へ委譲します。
 
 | リグで実現したい動作 | 実装を参照する型 | 拡張時に引き継ぐ点 |
 | --- | --- | --- |
-| 軸と6面を指定して箱を作り、親階層に追従する | `bdCtrlShpL_SimpleCube`（Geometry） | 軸や面位置の編集時にローカル形状と境界を更新する。 |
-| 作成時に本体の軸や輪郭を調整し、親階層に追従する | `bdCtrlShpL_Cube`（Geometry） | 設定を変えた個体のローカル形状を更新し、親の操作ではその形状を再利用する。 |
-| シェイプ自体を行列で変形する | `bdCtrlShpL_DeformableCube`、`bdCtrlShpL_DeformableSimpleCube`（SubScene） | 固定版と同じ静的属性で形状を作る。行列だけの変更では頂点を再利用し、`deformMatrix * 親のワールド行列` で描画する。 |
+| 作成時に本体の軸や輪郭を調整し、親階層に追従する | `bdCtrlShpL_Cube`（Geometry） | 設定を変えた個体のローカル形状と境界を更新し、親の操作ではその形状を再利用する。 |
+| シェイプ自体を行列で変形する | `bdCtrlShpL_DeformableCube`（SubScene） | 固定版と同じ静的属性で形状を作る。行列だけの変更では頂点を再利用し、`deformMatrix * 親のワールド行列` で描画する。 |
 | 本体と独立した範囲にフォーカスする | `bdCtrlShpL_FocusBoundingBox`（Geometry） | 同じ transform の先頭に Box、その次に本体を置く。`showShape` で Box のプレビューを切り替える。 |
 
-4種の Cube は頂点・辺・境界の定義を共有し、固定版は同じ Geometry 描画、Deformable 版は同じ SubScene 描画を使います。[基準頂点・辺・境界](../../plugins/bdUtilNodes/include/bdUtilNodes/draw/FixedCubeGeometry.h)・[静的属性と形状構築](../../plugins/bdUtilNodes/include/bdUtilNodes/nodes/FixedCubeShape.h)
+固定版と変形版は頂点・辺・境界の定義を共有し、固定版は Geometry、変形版は SubScene で描画します。[基準頂点・辺・境界](../../plugins/bdUtilNodes/include/bdUtilNodes/draw/FixedCubeGeometry.h)・[静的属性と形状構築](../../plugins/bdUtilNodes/include/bdUtilNodes/nodes/FixedCubeShape.h)
 
 形状設定と変形行列は別々に失効させます。変形 Cube は通常の評価コンテキストで、時刻と変形入力の世代が合う評価済み行列を描画に利用します。再生中にその値を使えるときは、親行列と表示状態を適用時に確認します。DAG の付け替え、表示変更、描画アイテムの再作成などで前提が崩れた場合は通常の更新に戻ります。[dirty と独自キャッシュ](../../docs/evaluation.md#dirty-propagation)・[再生時の配布実装](#再生時の取得をまとめる処理を配布版に取り込み)
 
@@ -43,8 +41,8 @@ offsetParentMatrix を Maya 標準の計算へ委譲します。
 
 ## Simple 版と標準版の速度比較
 
-Maya 2025 / OpenGL で、同じ `bdUtilNodes.mll` から Simple 版と標準版を作成して比較しました。
-計測は改名前に行っており、原記録の `Custom` は現在の標準版、`Simple` は現在の Simple 版に相当します。
+開発中に Maya 2025 / OpenGL で、同じ `bdUtilNodes.mll` から Simple 版と標準版を作成して比較しました。
+原記録の `Custom` は現在の標準版、`Simple` は検証用として実装し、その後削除した Simple 版2種に相当します。
 各シーンは1,000個で、Channel Box を閉じ、軸・面位置を既定値にしました。標準版の追加の形状調整も既定値です。
 各構成で Simple 版、標準版、標準版、Simple 版の順に起動し、計12起動・240試行を集計しました。
 比較用画像は各構成で一致し、選択、入力、ビューポート、実描画数、Cached Playback の充填条件も照合しました。
@@ -153,14 +151,14 @@ Selection Highlighting OFF は表示と選択操作を検証しました。上�
 以前の診断で計った頂点変換と境界の再生成は1,000個合計で約0.12〜0.29 ms／描画フレームでした。
 回転用や拡縮用の属性へ分ける場合も、速度の検討は Viewport 2.0 の描画更新とバッファの再利用を優先します。
 
-`bdShpL_Cube` やフォーカス用シェイプに `shapeTransformMatrix` を追加した計測は、仕様変更前の研究記録です。固定 Cube に行列入力を持たせた試作を再検証するときは、研究 DLL のビルドに `-ShapeMatrix` を指定します。配布版の Deformable 2型の行列属性は `deformMatrix` です。
+`bdShpL_Cube` やフォーカス用シェイプに `shapeTransformMatrix` を追加した計測は、仕様変更前の研究記録です。固定 Cube に行列入力を持たせた試作を再検証するときは、研究 DLL のビルドに `-ShapeMatrix` を指定します。配布版 `bdCtrlShpL_DeformableCube` の行列属性は `deformMatrix` です。
 
 静的版は Maya 2025 の GUI で、Cube に立体または平面の Box を組み合わせ、フォーカス、プレビュー切替、Cube の辺の選択を確認しました。
 共通親を移動・回転させて再生し、キャッシュ OFF・充填中・復元時に採取した描画を3姿勢の参照画像と照合しました。
 
 ## 静的な形状設定（2026-11-18）
 
-配布版の4種と研究用 Geometry / SubScene 版の軸・寸法設定は次の8属性です。
+配布版の Cube 2種と研究用 Geometry / SubScene 版の軸・寸法設定は次の8属性です。
 
 | 属性 | 短縮名 | 型 | 既定値 |
 | --- | --- | --- | --- |
@@ -901,7 +899,7 @@ cmds.select(ctrl)
 既に別配置の同プラグインをロードしている場合、`loadPlugin()` だけでは切り替わりません。
 既存シーンを保存して Maya を再起動し、
 `cmds.pluginInfo("bdUtilNodes", query=True, path=True)` で配布先を確認します。
-配布版の4種は NodeOperator の API と型補完からも使用できます。
+配布版の Cube 2種は NodeOperator の API と型補完からも使用できます。
 
 通常の細線、不透明、標準 depth、オブジェクト選択、選択色、visibility、
 Template / Reference を初期対象とします。独立した transform / shape を使用し、

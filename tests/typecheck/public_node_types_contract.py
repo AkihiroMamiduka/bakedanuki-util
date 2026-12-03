@@ -51,14 +51,6 @@ from bd_util.maya.node.operator.node.dag.shape._generated.bd_ctrl_shp_l_deformab
     PartShapeEnumPlugOperator as DeformableCubePartShapeEnumPlugOperator,
     PartTypeEnumPlugOperator as DeformableCubePartTypeEnumPlugOperator,
 )
-from bd_util.maya.node.operator.node.dag.shape._generated.bd_ctrl_shp_l_simple_cube import (
-    Axis1EnumPlugOperator as SimpleCubeAxis1EnumPlugOperator,
-    Axis2EnumPlugOperator as SimpleCubeAxis2EnumPlugOperator,
-)
-from bd_util.maya.node.operator.node.dag.shape._generated.bd_ctrl_shp_l_deformable_simple_cube import (
-    Axis1EnumPlugOperator as SimpleDeformableCubeAxis1EnumPlugOperator,
-    Axis2EnumPlugOperator as SimpleDeformableCubeAxis2EnumPlugOperator,
-)
 from bd_util.maya.node.operator.node.dag.shape._generated.bd_ctrl_shp_l_focus_bounding_box import (
     Axis1EnumPlugOperator as FocusAxis1EnumPlugOperator,
     Axis2EnumPlugOperator as FocusAxis2EnumPlugOperator,
@@ -247,100 +239,6 @@ def deformable_custom_cube_public_node_contract() -> None:
     assert_type(shape, bdu.node_types.maya2026.BdCtrlShpLDeformableCube)
     assert_type(shape, bdu.node_types.maya2027.BdCtrlShpLDeformableCube)
     assert_type(shape, bdu.node_types.maya2025_plus.BdCtrlShpLDeformableCube)
-
-
-def simple_cube_public_node_contract() -> None:
-    bd_nodes = bdu.Nodes()
-    transform, paired_shape = (
-        bd_nodes.create.with_transform.bdCtrlShpL_SimpleCube()
-    )
-    assert_type(transform, bdu.node_types.Transform)
-    assert_type(paired_shape, bdu.node_types.BdCtrlShpLSimpleCube)
-    shape = bd_nodes.create.bdCtrlShpL_SimpleCube(parent=transform)
-    assert_type(shape, bdu.node_types.BdCtrlShpLSimpleCube)
-    assert_type(shape.axis1, SimpleCubeAxis1EnumPlugOperator)
-    assert_type(shape.a1, SimpleCubeAxis1EnumPlugOperator)
-    assert_type(shape.axis2, SimpleCubeAxis2EnumPlugOperator)
-    assert_type(shape.a2, SimpleCubeAxis2EnumPlugOperator)
-    shape.axis1.set(shape.a1.MINUS_Z)
-    shape.axis2.set(shape.a2.PLUS_Y)
-    assert_type(shape.offset1P, DoubleLinearPlugOperator)
-    assert_type(shape.o1p, DoubleLinearPlugOperator)
-    assert_type(shape.offset1N, DoubleLinearPlugOperator)
-    assert_type(shape.o1n, DoubleLinearPlugOperator)
-    assert_type(shape.offset2P, DoubleLinearPlugOperator)
-    assert_type(shape.o2p, DoubleLinearPlugOperator)
-    assert_type(shape.offset2N, DoubleLinearPlugOperator)
-    assert_type(shape.o2n, DoubleLinearPlugOperator)
-    assert_type(shape.offset3P, DoubleLinearPlugOperator)
-    assert_type(shape.o3p, DoubleLinearPlugOperator)
-    assert_type(shape.offset3N, DoubleLinearPlugOperator)
-    assert_type(shape.o3n, DoubleLinearPlugOperator)
-    assert_type(shape.offset1P.get(), float)
-    shape.offset1P.set(2.0)
-    shape.o1n.set(-1.0)
-    assert_type(
-        bd_nodes.existing.bdCtrlShpL_SimpleCube("cubeShape"),
-        bdu.node_types.BdCtrlShpLSimpleCube,
-    )
-    assert_type(shape, bdu.node_types.maya2025.BdCtrlShpLSimpleCube)
-    assert_type(shape, bdu.node_types.maya2026.BdCtrlShpLSimpleCube)
-    assert_type(shape, bdu.node_types.maya2027.BdCtrlShpLSimpleCube)
-    assert_type(shape, bdu.node_types.maya2025_plus.BdCtrlShpLSimpleCube)
-    assert_type(shape, bdu.node_types.maya2026_plus.BdCtrlShpLSimpleCube)
-    assert_type(shape, bdu.node_types.maya2027_plus.BdCtrlShpLSimpleCube)
-
-
-def simple_deformable_cube_public_node_contract() -> None:
-    bd_nodes = bdu.Nodes()
-    transform, paired_shape = (
-        bd_nodes.create.with_transform.bdCtrlShpL_DeformableSimpleCube()
-    )
-    assert_type(transform, bdu.node_types.Transform)
-    assert_type(paired_shape, bdu.node_types.BdCtrlShpLDeformableSimpleCube)
-    shape = bd_nodes.create.bdCtrlShpL_DeformableSimpleCube(parent=transform)
-    assert_type(shape, bdu.node_types.BdCtrlShpLDeformableSimpleCube)
-    assert_type(shape.axis1, SimpleDeformableCubeAxis1EnumPlugOperator)
-    assert_type(shape.a1, SimpleDeformableCubeAxis1EnumPlugOperator)
-    assert_type(shape.axis2, SimpleDeformableCubeAxis2EnumPlugOperator)
-    assert_type(shape.a2, SimpleDeformableCubeAxis2EnumPlugOperator)
-    shape.axis1.set(shape.a1.MINUS_Z)
-    shape.axis2.set(shape.a2.PLUS_Y)
-    assert_type(shape.deformMatrix, DataMatrixPlugOperator)
-    assert_type(shape.dm, DataMatrixPlugOperator)
-    assert_type(shape.offset1P, DoubleLinearPlugOperator)
-    assert_type(shape.o1p, DoubleLinearPlugOperator)
-    assert_type(shape.offset1N, DoubleLinearPlugOperator)
-    assert_type(shape.o1n, DoubleLinearPlugOperator)
-    assert_type(shape.offset2P, DoubleLinearPlugOperator)
-    assert_type(shape.o2p, DoubleLinearPlugOperator)
-    assert_type(shape.offset2N, DoubleLinearPlugOperator)
-    assert_type(shape.o2n, DoubleLinearPlugOperator)
-    assert_type(shape.offset3P, DoubleLinearPlugOperator)
-    assert_type(shape.o3p, DoubleLinearPlugOperator)
-    assert_type(shape.offset3N, DoubleLinearPlugOperator)
-    assert_type(shape.o3n, DoubleLinearPlugOperator)
-    assert_type(shape.offset1P.get(), float)
-    shape.offset1P.set(2.0)
-    shape.o1n.set(-1.0)
-    assert_type(
-        bd_nodes.existing.bdCtrlShpL_DeformableSimpleCube(
-            "deformableCubeShape"
-        ),
-        bdu.node_types.BdCtrlShpLDeformableSimpleCube,
-    )
-    assert_type(shape, bdu.node_types.maya2025.BdCtrlShpLDeformableSimpleCube)
-    assert_type(shape, bdu.node_types.maya2026.BdCtrlShpLDeformableSimpleCube)
-    assert_type(shape, bdu.node_types.maya2027.BdCtrlShpLDeformableSimpleCube)
-    assert_type(
-        shape, bdu.node_types.maya2025_plus.BdCtrlShpLDeformableSimpleCube
-    )
-    assert_type(
-        shape, bdu.node_types.maya2026_plus.BdCtrlShpLDeformableSimpleCube
-    )
-    assert_type(
-        shape, bdu.node_types.maya2027_plus.BdCtrlShpLDeformableSimpleCube
-    )
 
 
 def focus_bounding_box_public_node_contract() -> None:

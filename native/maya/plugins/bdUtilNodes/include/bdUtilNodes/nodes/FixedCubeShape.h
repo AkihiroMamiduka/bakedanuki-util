@@ -119,7 +119,6 @@ struct PartAttributes {
 #endif
 
 struct ShapeAttributes {
-    bool simple = false;
     BaseSpaceAttributes baseSpace;
     MObject guideLine;
     MObject offsetLine;
@@ -143,23 +142,12 @@ struct ShapeAttributes {
     FinAttributes finAttributes;
 #endif
 
-    MStatus initializeSimple() {
-        simple = true;
-        return initialize();
-    }
-
     MStatus initialize() {
 #ifdef BD_CUBE_RESEARCH_FIXED_BASE
         return MS::kSuccess;
 #else
         auto status = baseSpace.create();
         if (!status) return status;
-
-        if (simple) {
-            status = addAxisAttributes();
-            if (!status) return status;
-            return addLimitAttributes();
-        }
 
         MFnNumericAttribute numeric;
 #ifndef BD_CUBE_RESEARCH_LEGACY_NAMES
@@ -309,7 +297,6 @@ struct ShapeAttributes {
     }
 
     bool contains(const MObject& attribute) const {
-        if (simple) return baseSpace.contains(attribute);
 #ifdef BD_CUBE_RESEARCH_FIXED_BASE
         (void)attribute;
         return false;
@@ -357,7 +344,7 @@ struct ShapeAttributes {
         short second;
         double endpoints[3][2];
         if (!readBaseSettings(object, first, second, endpoints, drawGuideLine, drawFin)) return false;
-        if (!simple && !adjustments.read(object, adjustment)) return false;
+        if (!adjustments.read(object, adjustment)) return false;
 #endif
         const auto axes = resolveSignedShapeAxes(first, second);
         const auto firstVector = axes.first.vector();
@@ -379,13 +366,12 @@ struct ShapeAttributes {
         writeWarpedFinPositions(positions + bodyVertexCount, fin, warp, endpoints);
         for (unsigned int i = bodyVertexCount; i < vertexCount; ++i) positions[i] = transform.point(positions[i]);
 #elif !defined(BD_CUBE_RESEARCH_FIXED_BASE)
-        bool swapAxes = false;
 #ifndef BD_CUBE_RESEARCH_LEGACY_NAMES
-        if (!simple) {
-            MStatus status;
-            swapAxes = MPlug(object, axisSwap).asBool(&status);
-            if (!status) return false;
-        }
+        MStatus axisStatus;
+        const bool swapAxes = MPlug(object, axisSwap).asBool(&axisStatus);
+        if (!axisStatus) return false;
+#else
+        constexpr bool swapAxes = false;
 #endif
         if (drawFin) {
             FinSettings settings;
@@ -394,7 +380,7 @@ struct ShapeAttributes {
             if (drawFin) writeWarpedFinPositions(finPositions, settings, warp, endpoints, swapAxes);
         }
 #ifndef BD_CUBE_RESEARCH_LEGACY_NAMES
-        if (indexedLines && !simple && !readIndexedLines(
+        if (indexedLines && !readIndexedLines(
             object, warp, endpoints, transform, drawGuideLine, drawFin ? finPositions : nullptr, swapAxes,
             *indexedLines)) {
             return false;
@@ -403,7 +389,7 @@ struct ShapeAttributes {
         if (drawFin) for (auto& point : finPositions) point = transform.point(point);
 #endif
 #ifndef BD_CUBE_RESEARCH_FIXED_BASE
-        if (drawOffsetLine && !simple) {
+        if (drawOffsetLine) {
             MStatus status;
             const bool enabled = MPlug(object, offsetLine).asBool(&status);
             if (!status) return false;
@@ -478,11 +464,6 @@ private:
 #endif
         if (!baseSpace.read(object, first, second, endpoints)) return false;
         MStatus status;
-        if (simple) {
-            drawGuideLine = false;
-            drawFin = false;
-            return true;
-        }
         drawGuideLine = MPlug(object, guideLine).asBool(&status);
         if (!status) return false;
 #ifndef BD_CUBE_RESEARCH_FIN

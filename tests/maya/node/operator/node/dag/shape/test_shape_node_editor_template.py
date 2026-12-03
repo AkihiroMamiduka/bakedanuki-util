@@ -23,8 +23,6 @@ _FOCUS_BOX_TYPE = "bdCtrlShpL_FocusBoundingBox"
 _SHAPE_PORTS = {
     "bdCtrlShpL_Cube": _DRAW_PORTS,
     "bdCtrlShpL_DeformableCube": (_DEFORM_MATRIX, *_DRAW_PORTS),
-    "bdCtrlShpL_SimpleCube": (),
-    "bdCtrlShpL_DeformableSimpleCube": (_DEFORM_MATRIX,),
     _FOCUS_BOX_TYPE: (),
 }
 

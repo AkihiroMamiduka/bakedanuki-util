@@ -32,15 +32,12 @@ const MString BdShpLCubeNode::drawClassification("drawdb/geometry/bdCtrlShpL_Cub
 const MString BdShpLCubeNode::drawRegistrantId("bdCtrlShpLCubeGeometryOverride");
 #endif
 
-bdUtilNodes::fixedCube::ShapeAttributes BdShpLCubeNode::shapeAttributes_;
+bdUtilNodes::fixedCube::ShapeAttributes BdShpLCubeNode::attributes_;
 #ifdef BD_CUBE_RESEARCH_SHAPE_MATRIX
 MObject BdShpLCubeNode::shapeTransformMatrix;
 #endif
 
-BdShpLCubeNode::BdShpLCubeNode() : BdShpLCubeNode(shapeAttributes_) {}
-
-BdShpLCubeNode::BdShpLCubeNode(const bdUtilNodes::fixedCube::ShapeAttributes& attributes)
-    : attributes_(attributes) {
+BdShpLCubeNode::BdShpLCubeNode() {
 #ifdef BD_CUBE_RESEARCH_FIN
     geometry_ = bdUtilNodes::fixedCube::initialGeometry();
 #else
@@ -75,7 +72,7 @@ void BdShpLCubeNode::copyInternalData(MPxNode* source) {
 }
 
 MStatus BdShpLCubeNode::initialize() {
-    MStatus status = shapeAttributes_.initialize();
+    MStatus status = attributes_.initialize();
 #ifndef BD_CUBE_RESEARCH_SHAPE_MATRIX
     return status;
 #else
@@ -141,7 +138,7 @@ void BdShpLCubeNode::dirtyGeometry() {
     MHWRender::MRenderer::setGeometryDrawDirty(thisMObject(), false);
 #else
     // 標準版では、Wide の開口や Part の接合で辺の接続も変わり得る。
-    MHWRender::MRenderer::setGeometryDrawDirty(thisMObject(), !attributes_.simple);
+    MHWRender::MRenderer::setGeometryDrawDirty(thisMObject(), true);
 #endif
 }
 
@@ -411,23 +408,5 @@ bool BdShpLCubeNode::excludeAsLocator() const {
 #ifdef BD_CUBE_NODE_PARALLEL
 MPxNode::SchedulingType BdShpLCubeNode::schedulingType() const {
     return MPxNode::kParallel;
-}
-#endif
-
-#ifndef BD_CUBE_RESEARCH_LEGACY_NAMES
-const MString BdCtrlShpLSimpleCubeNode::typeName("bdCtrlShpL_SimpleCube");
-const MTypeId BdCtrlShpLSimpleCubeNode::typeId(0x00142726);
-const MString BdCtrlShpLSimpleCubeNode::drawClassification("drawdb/geometry/bdCtrlShpL_SimpleCube");
-const MString BdCtrlShpLSimpleCubeNode::drawRegistrantId("bdCtrlShpLSimpleCubeGeometryOverride");
-bdUtilNodes::fixedCube::ShapeAttributes BdCtrlShpLSimpleCubeNode::shapeAttributes_;
-
-BdCtrlShpLSimpleCubeNode::BdCtrlShpLSimpleCubeNode() : BdShpLCubeNode(shapeAttributes_) {}
-
-void* BdCtrlShpLSimpleCubeNode::creator() {
-    return new BdCtrlShpLSimpleCubeNode;
-}
-
-MStatus BdCtrlShpLSimpleCubeNode::initialize() {
-    return shapeAttributes_.initializeSimple();
 }
 #endif

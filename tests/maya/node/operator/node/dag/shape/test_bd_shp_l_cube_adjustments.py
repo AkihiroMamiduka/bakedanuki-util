@@ -492,6 +492,75 @@ def test_cage_static_trs_deform_order_and_exact_bounds(node_type, limits):
 
 
 @pytest.mark.parametrize("node_type", NODE_TYPES)
+@pytest.mark.parametrize("axes", tuple(product(range(6), repeat=2)))
+def test_base_settings_follow_signed_axes_with_invalid_pair_fallback(
+    node_type, axes
+):
+    """符号付き各軸と重複時の補正を使用して、面位置と境界を求める。"""
+    _, shape = _create(node_type)
+    first, second = axes
+    cmds.setAttr(shape + ".axis1", first)
+    cmds.setAttr(shape + ".axis2", second)
+    limits = ((3, 1), (-2, 4), (5, -7))
+    _set_limits(shape, limits)
+    matrix = DEFORM if node_type == NODE_TYPES[1] else None
+    if matrix is not None:
+        cmds.setAttr(shape + ".deformMatrix", *list(matrix), type="matrix")
+
+    resolved_second = (
+        (2, 2, 4, 4, 2, 2)[first] if first // 2 == second // 2 else second
+    )
+    points = _static_points(product(*limits), {}, (first, resolved_second))
+    assert _bounds(shape) == pytest.approx(_point_bounds(points, matrix))
+    assert cmds.getAttr(shape + ".axis2") == second
+
+
+def test_cube_types_keep_bounds_independent_after_duplicate_and_reload(
+    tmp_path,
+):
+    """固定版と変形版に異なる面位置を設定し、複製と再読込後の境界を確認する。"""
+    records = []
+    for index, node_type in enumerate(NODE_TYPES, start=1):
+        parent, shape = _create(node_type)
+        assert _bounds(shape) == pytest.approx(
+            _point_bounds(product(*DEFAULT_LIMITS))
+        )
+        limits = ((index, index + 2), (-2, 4), (5, 7))
+        _set_limits(shape, limits)
+        matrix = None
+        if node_type == NODE_TYPES[1]:
+            driver = cmds.createNode("composeMatrix")
+            cmds.setAttr(driver + ".inputTranslate", 9, -3, 5)
+            cmds.setAttr(driver + ".inputScale", -3, 0.5, 2)
+            cmds.connectAttr(driver + ".outputMatrix", shape + ".deformMatrix")
+            matrix = om.MMatrix(cmds.getAttr(driver + ".outputMatrix"))
+        records.append(
+            (parent, shape, node_type, _point_bounds(product(*limits), matrix))
+        )
+
+    saved_shapes = []
+    for parent, shape, node_type, expected in records:
+        saved_shapes.append((shape, node_type, expected))
+        assert _bounds(shape) == pytest.approx(expected)
+        duplicate = cmds.duplicate(parent, inputConnections=True)[0]
+        duplicate_shape = cmds.listRelatives(
+            duplicate, shapes=True, fullPath=True
+        )[0]
+        assert cmds.nodeType(duplicate_shape) == node_type
+        assert _bounds(duplicate_shape) == pytest.approx(expected)
+        saved_shapes.append((duplicate_shape, node_type, expected))
+
+    path = tmp_path / "cube_types.ma"
+    cmds.file(rename=str(path))
+    cmds.file(save=True, type="mayaAscii", force=True)
+    cmds.file(new=True, force=True)
+    cmds.file(str(path), open=True, force=True)
+    for shape, node_type, expected in saved_shapes:
+        assert cmds.nodeType(shape) == node_type
+        assert _bounds(shape) == pytest.approx(expected)
+
+
+@pytest.mark.parametrize("node_type", NODE_TYPES)
 def test_axis_swap_moves_attachments_before_static_and_deform_transforms(
     node_type, tmp_path
 ):

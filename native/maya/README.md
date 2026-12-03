@@ -71,7 +71,7 @@ Debug build は配布用バイナリを上書きせず、
 Visual Studio から `maya.exe` へアタッチし、この `.mll` を絶対パスでロードします。
 Maya 2026 / 2027を対象にする場合は、対応するbuild scriptへ読み替えてください。
 
-固定 Cube `bdCtrlShpL_Cube` と `bdCtrlShpL_SimpleCube` は `bdUtilNodes` に含まれ、上記の通常 build で更新します。
+固定 Cube `bdCtrlShpL_Cube` は `bdUtilNodes` に含まれ、上記の通常 build で更新します。
 既存 `.mod` を利用し、Maya から `cmds.loadPlugin("bdUtilNodes")` でロードできます。
 研究用 Geometry DLL は本体と同じノード・描画ソースをコンパイルする比較用です。
 研究用 DLL は配布先へ配置せず、本体と同じ Maya process に同時ロードしません。
@@ -80,9 +80,8 @@ Maya 2026 / 2027を対象にする場合は、対応するbuild scriptへ読み�
 
 ### 変形対応 Cube
 
-`bdCtrlShpL_DeformableCube` と `bdCtrlShpL_DeformableSimpleCube` は、線の Cube を行列で変形する SubScene ノードです。
-各ノードは対応する固定版と同じ設定で形状を組み立て、`deformMatrix`（`dm`）を適用してから親の DAG 階層の変換を反映します。
-第1・第2軸と6面の位置を決める属性は4種で共通です。[4種の属性](../../bakedanuki/bakedanuki-util/README.md#コントローラー用-cube)
+`bdCtrlShpL_DeformableCube` は、線の Cube を行列で変形する SubScene ノードです。
+固定版と同じ設定で形状を組み立て、`deformMatrix`（`dm`）を適用してから親の DAG 階層の変換を反映します。[共通の形状調整属性](../../bakedanuki/bakedanuki-util/README.md#コントローラー用-cube)
 既定の基本形状は各軸 `±0.5 cm`、入力行列は単位行列です。行列は直接設定でき、毎フレーム変化する上流ノードにも接続できます。
 標準版の `wide` で各面に内枠を追加できます。`wideWidth` の既定値は0.05 cmで、本体と内枠を同じ線の描画項目にまとめます。[Wide の属性と寸法](../../bakedanuki/bakedanuki-util/README.md#wide)
 標準版の `part`（`pt`、既定 `False`）で面中央に小形状を追加できます。Part は本体と同じ線の描画項目にまとまります。[Part の属性と配置](../../bakedanuki/bakedanuki-util/README.md#part)

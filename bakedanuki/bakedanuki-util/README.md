@@ -279,16 +279,12 @@ multi.input[3].set((5.0, 6.0, 7.0))
 
 ### コントローラー用 Cube
 
-線描画の Cube 4種を、Windows版 Maya 2025 / 2026 / 2027 向けの `bdUtilNodes.mll` に収録しています。
+線描画の Cube 2種を、Windows版 Maya 2025 / 2026 / 2027 向けの `bdUtilNodes.mll` に収録しています。
 
 | ノード | 形状調整 | `deformMatrix` |
 | --- | --- | --- |
 | `bdCtrlShpL_Cube` | 軸・軸交換、面位置・面スケール、静的変換、Wide、Part、Fin、GuideLine、OffsetLine | — |
-| `bdCtrlShpL_SimpleCube` | 第1・第2軸と6面の位置 | — |
 | `bdCtrlShpL_DeformableCube` | 軸・軸交換、面位置・面スケール、静的変換、Wide、Part、Fin、GuideLine、OffsetLine | 対応 |
-| `bdCtrlShpL_DeformableSimpleCube` | 第1・第2軸と6面の位置 | 対応 |
-
-第1・第2軸と6面の位置を指定する8属性は4種で共通です。Simple 版で設定した属性値を、対応する標準版の同名属性へそのまま設定できます。
 
 形状・描画属性の長名は `scale1P2` や `drawOnTop` のように用途から始まります。
 標準 Cube 2種と `bdControllerShape` では、輪郭全体の変換に `geoOffset`・`geoRotate`・`geoScale` とその XYZ 子属性を使い、親 transform の変換と区別します。
@@ -307,7 +303,7 @@ cmds.select(ctrl)
 ```
 
 既定値では各軸のローカル座標 `±0.5 cm` に置いた8頂点・12辺を、標準の細線・不透明で描きます。
-4種とも次の8属性で軸と各面の位置を調整します。
+両方の Cube で、次の8属性により軸と各面の位置を調整できます。
 
 | 属性 | 短縮名 | 型 | 既定値 |
 | --- | --- | --- | --- |
@@ -326,7 +322,7 @@ cmds.select(ctrl)
 `offset` に続く数字は基準軸、`P` と `N` は正側面と負側面を表します。
 基準原点からの端座標は、正側が設定値、負側が設定値の符号を反転した値です。
 距離は負値・ゼロ・面の反転を許容し、自動的には補正しません。
-4種の形状調整属性は、Channel Box や NodeOperator で直接編集する静的な設定です。
+形状調整属性は、Channel Box や NodeOperator で直接編集する静的な設定です。
 親属性・子属性ともに `keyable=False`、`connectable=False` です。
 
 標準2種の Channel Box では、独自属性を `axis1` から並べ、設定グループの間に区切り線を置きます。
@@ -449,7 +445,7 @@ Fin とガイドは同時に表示できます。ガイドは本体の面中央�
 形状へ適用しません。チャンネルボックスでは `localPositionX/Y/Z` と `localScaleX/Y/Z` を非表示にします。
 DAG instance と component 編集は対象外です。
 
-Cube 4種は、ビューポートごとの **Show > Selection Highlighting** に従って線の色を決めます。
+Cube 2種は、ビューポートごとの **Show > Selection Highlighting** に従って線の色を決めます。
 OFF にしたパネルでは選択中も非選択時と同じ線色で描き、有効なシェイプ・親階層・Display Layer の
 `drawOverride` で設定した RGB 色やインデックス色を反映します。線は引き続きクリックして選択できます。
 形状調整後の表示と選択、既定形状の速度は Maya 2025 / OpenGL で確認しています。
@@ -461,7 +457,7 @@ OFF にしたパネルでは選択中も非選択時と同じ線色で描き、�
 
 ### 変形対応 Cube
 
-`bdCtrlShpL_DeformableCube` と `bdCtrlShpL_DeformableSimpleCube` は、対応する固定版と同じ形状調整と、
+`bdCtrlShpL_DeformableCube` は、固定版と同じ形状調整と、
 アフィン変換用の `deformMatrix`（`dm`）を持ちます。
 既定値は単位行列です。直接設定するか、変形を制御する行列出力を接続します。
 静的に組み立てた本体・Part・Fin・GuideLine・OffsetLine に入力行列を適用し、その結果を親の DAG 階層で変換します。
@@ -636,9 +632,8 @@ plug-ins: plug-ins/maya2025
 
 Node Editor の Custom Mode（`4` キー）では、`bdControllerShape` に `transformMatrix` を表示します。
 標準 Cube 2種には `drawOnTop`、`drawWidth`、`transparency` の接続ポートを表示します。
-`bdCtrlShpL_DeformableCube` はその先頭に `deformMatrix` を表示し、
-`bdCtrlShpL_DeformableSimpleCube` は `deformMatrix` を表示します。
-`bdCtrlShpL_SimpleCube` と `bdCtrlShpL_FocusBoundingBox` はノード名だけを表示します。
+`bdCtrlShpL_DeformableCube` はその先頭に `deformMatrix` を表示します。
+`bdCtrlShpL_FocusBoundingBox` はノード名だけを表示します。
 ユーザーの `prefs` に同名のテンプレートがある場合はそちらを優先し、
 テンプレート保存先と既定表示モードのpreferenceは変更しません。
 

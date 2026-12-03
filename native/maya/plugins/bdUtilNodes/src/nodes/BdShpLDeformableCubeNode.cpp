@@ -49,15 +49,10 @@ const MString BdShpLDeformableCubeNode::drawClassification("drawdb/subscene/bdCt
 const MString BdShpLDeformableCubeNode::drawRegistrantId("bdCtrlShpLDeformableCubeSubSceneOverride");
 #endif
 
-bdUtilNodes::fixedCube::ShapeAttributes BdShpLDeformableCubeNode::shapeAttributes_;
-MObject BdShpLDeformableCubeNode::shapeDeformMatrix;
+bdUtilNodes::fixedCube::ShapeAttributes BdShpLDeformableCubeNode::attributes_;
+MObject BdShpLDeformableCubeNode::matrixAttribute_;
 
-BdShpLDeformableCubeNode::BdShpLDeformableCubeNode()
-    : BdShpLDeformableCubeNode(shapeAttributes_, shapeDeformMatrix) {}
-
-BdShpLDeformableCubeNode::BdShpLDeformableCubeNode(
-    const bdUtilNodes::fixedCube::ShapeAttributes& attributes, const MObject& matrixAttribute)
-    : attributes_(attributes), matrixAttribute_(matrixAttribute) {
+BdShpLDeformableCubeNode::BdShpLDeformableCubeNode() {
 #ifdef BD_CUBE_RESEARCH_FIN
     baseGeometry_ = bdUtilNodes::fixedCube::initialGeometry();
 #else
@@ -72,18 +67,14 @@ void* BdShpLDeformableCubeNode::creator() {
 }
 
 MStatus BdShpLDeformableCubeNode::initialize() {
-    MStatus status = shapeAttributes_.initialize();
+    MStatus status = attributes_.initialize();
     if (!status) return status;
-    return initializeMatrixAttribute(shapeDeformMatrix);
-}
 
-MStatus BdShpLDeformableCubeNode::initializeMatrixAttribute(MObject& matrixAttribute) {
-    MStatus status;
     MFnMatrixData matrixData;
     const auto identity = matrixData.create(MMatrix::identity, &status);
     if (!status) return status;
     MFnTypedAttribute attribute;
-    matrixAttribute = attribute.create("deformMatrix", "dm", MFnData::kMatrix, identity, &status);
+    matrixAttribute_ = attribute.create("deformMatrix", "dm", MFnData::kMatrix, identity, &status);
     if (!status) return status;
     status = attribute.setKeyable(false);
     if (!status) return status;
@@ -95,7 +86,7 @@ MStatus BdShpLDeformableCubeNode::initializeMatrixAttribute(MObject& matrixAttri
     if (!status) return status;
     status = attribute.setAffectsWorldSpace(true);
     if (!status) return status;
-    return addAttribute(matrixAttribute);
+    return addAttribute(matrixAttribute_);
 }
 
 void BdShpLDeformableCubeNode::postConstructor() {
@@ -496,25 +487,3 @@ BdShpLDeformableCubeNode::EvaluationMatrixCache::lookup(std::uint64_t revision, 
         || current.load(std::memory_order_acquire) != revision || time != published_.time) return {};
     return published_;
 }
-
-#ifndef BD_CUBE_RESEARCH_LEGACY_NAMES
-const MString BdCtrlShpLDeformableSimpleCubeNode::typeName("bdCtrlShpL_DeformableSimpleCube");
-const MTypeId BdCtrlShpLDeformableSimpleCubeNode::typeId(0x00142727);
-const MString BdCtrlShpLDeformableSimpleCubeNode::drawClassification("drawdb/subscene/bdCtrlShpL_DeformableSimpleCube");
-const MString BdCtrlShpLDeformableSimpleCubeNode::drawRegistrantId("bdCtrlShpLDeformableSimpleCubeSubSceneOverride");
-bdUtilNodes::fixedCube::ShapeAttributes BdCtrlShpLDeformableSimpleCubeNode::shapeAttributes_;
-MObject BdCtrlShpLDeformableSimpleCubeNode::shapeDeformMatrix;
-
-BdCtrlShpLDeformableSimpleCubeNode::BdCtrlShpLDeformableSimpleCubeNode()
-    : BdShpLDeformableCubeNode(shapeAttributes_, shapeDeformMatrix) {}
-
-void* BdCtrlShpLDeformableSimpleCubeNode::creator() {
-    return new BdCtrlShpLDeformableSimpleCubeNode;
-}
-
-MStatus BdCtrlShpLDeformableSimpleCubeNode::initialize() {
-    const auto status = shapeAttributes_.initializeSimple();
-    if (!status) return status;
-    return initializeMatrixAttribute(shapeDeformMatrix);
-}
-#endif

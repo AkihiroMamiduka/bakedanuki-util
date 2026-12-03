@@ -648,14 +648,8 @@ from .operator.node.dag.shape.bd_ctrl_shp_l_cube import (
 from .operator.node.dag.shape.bd_ctrl_shp_l_deformable_cube import (
     BdCtrlShpLDeformableCube as _BdCtrlShpLDeformableCube,
 )
-from .operator.node.dag.shape.bd_ctrl_shp_l_deformable_simple_cube import (
-    BdCtrlShpLDeformableSimpleCube as _BdCtrlShpLDeformableSimpleCube,
-)
 from .operator.node.dag.shape.bd_ctrl_shp_l_focus_bounding_box import (
     BdCtrlShpLFocusBoundingBox as _BdCtrlShpLFocusBoundingBox,
-)
-from .operator.node.dag.shape.bd_ctrl_shp_l_simple_cube import (
-    BdCtrlShpLSimpleCube as _BdCtrlShpLSimpleCube,
 )
 from .operator.node.dg.bd_dbl3_abs import BdDbl3Abs as _BdDbl3Abs
 from .operator.node.dg.bd_dbl3_add import BdDbl3Add as _BdDbl3Add
@@ -3294,15 +3288,6 @@ class _ShapeWithTransformCreatorCommon:
         parent: DAG | None = None,
         namespace: str | None = None,
     ) -> tuple[Transform, _BdCtrlShpLDeformableCube]: ...
-    def bdCtrlShpL_DeformableSimpleCube(
-        self,
-        name: str | None = None,
-        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
-        *,
-        shape_name: str | None = None,
-        parent: DAG | None = None,
-        namespace: str | None = None,
-    ) -> tuple[Transform, _BdCtrlShpLDeformableSimpleCube]: ...
     def bdCtrlShpL_FocusBoundingBox(
         self,
         name: str | None = None,
@@ -3312,15 +3297,6 @@ class _ShapeWithTransformCreatorCommon:
         parent: DAG | None = None,
         namespace: str | None = None,
     ) -> tuple[Transform, _BdCtrlShpLFocusBoundingBox]: ...
-    def bdCtrlShpL_SimpleCube(
-        self,
-        name: str | None = None,
-        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
-        *,
-        shape_name: str | None = None,
-        parent: DAG | None = None,
-        namespace: str | None = None,
-    ) -> tuple[Transform, _BdCtrlShpLSimpleCube]: ...
     def bezierCurve(
         self,
         name: str | None = None,
@@ -7142,14 +7118,6 @@ class _NodeCreatorCommon:
         parent: Transform,
         namespace: str | None = None,
     ) -> _BdCtrlShpLDeformableCube: ...
-    def bdCtrlShpL_DeformableSimpleCube(
-        self,
-        name: str | None = None,
-        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
-        *,
-        parent: Transform,
-        namespace: str | None = None,
-    ) -> _BdCtrlShpLDeformableSimpleCube: ...
     def bdCtrlShpL_FocusBoundingBox(
         self,
         name: str | None = None,
@@ -7158,14 +7126,6 @@ class _NodeCreatorCommon:
         parent: Transform,
         namespace: str | None = None,
     ) -> _BdCtrlShpLFocusBoundingBox: ...
-    def bdCtrlShpL_SimpleCube(
-        self,
-        name: str | None = None,
-        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
-        *,
-        parent: Transform,
-        namespace: str | None = None,
-    ) -> _BdCtrlShpLSimpleCube: ...
     def bdDbl3_Abs(
         self,
         name: str | None = None,
@@ -21430,21 +21390,11 @@ class _ExistingNodeAccessorCommon:
         node: str | om.MObject,
         auto_add_attr: bool = False,
     ) -> _BdCtrlShpLDeformableCube: ...
-    def bdCtrlShpL_DeformableSimpleCube(
-        self,
-        node: str | om.MObject,
-        auto_add_attr: bool = False,
-    ) -> _BdCtrlShpLDeformableSimpleCube: ...
     def bdCtrlShpL_FocusBoundingBox(
         self,
         node: str | om.MObject,
         auto_add_attr: bool = False,
     ) -> _BdCtrlShpLFocusBoundingBox: ...
-    def bdCtrlShpL_SimpleCube(
-        self,
-        node: str | om.MObject,
-        auto_add_attr: bool = False,
-    ) -> _BdCtrlShpLSimpleCube: ...
     def bdDbl3_Abs(
         self,
         node: str | om.MObject,
