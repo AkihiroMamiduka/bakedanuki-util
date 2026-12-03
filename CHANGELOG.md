@@ -39,6 +39,10 @@
 
 ### Changed
 
+- 標準 Cube 2種と `bdControllerShape` の Fin 調整属性を `finOffsetH`、`finScaleW` に改名し、この順に表示。
+  `axisOffset`・`axisRotate`・`axisScale` の子属性には、主軸・補助軸・第3軸に対応する番号 1～3 を付ける。
+- フォーカス範囲を指定するノード型を `bdShpL_FocusBoundingBox` から
+  `bdCtrlShpL_FocusBoundingBox` に改名。登録済みの `MTypeId` は `0x00142721`。
 - Cube 4種、`bdShpL_FocusBoundingBox`、`bdControllerShape` の面位置を `offset1P` の形式に短縮。
   標準 Cube 2種と `bdControllerShape` は面スケールを `scale1P2` の形式、Part 設定を
   `partMainSize`・`partSubSize`・`partScaleL`・`partScaleW`・`partScaleH`、変換属性を

@@ -148,8 +148,8 @@ def test_offset_fin_and_guide_toggle_union(node_type):
     settings = {"geoOffset": (7, 2, -5), "geoRotate": (17, 29, -31)}
     _set_static(shape, settings)
     cmds.setAttr(shape + ".fnt", kind)
-    cmds.setAttr(shape + ".fnh", height)
-    cmds.setAttr(shape + ".fnws", width)
+    cmds.setAttr(shape + ".foh", height)
+    cmds.setAttr(shape + ".fsw", width)
     for fin, guide, offset in product((False, True), repeat=3):
         cmds.setAttr(shape + ".fn", fin)
         cmds.setAttr(shape + ".gl", guide)

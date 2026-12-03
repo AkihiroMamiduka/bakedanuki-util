@@ -651,6 +651,9 @@ from .operator.node.dag.shape.bd_ctrl_shp_l_deformable_cube import (
 from .operator.node.dag.shape.bd_ctrl_shp_l_deformable_simple_cube import (
     BdCtrlShpLDeformableSimpleCube as _BdCtrlShpLDeformableSimpleCube,
 )
+from .operator.node.dag.shape.bd_ctrl_shp_l_focus_bounding_box import (
+    BdCtrlShpLFocusBoundingBox as _BdCtrlShpLFocusBoundingBox,
+)
 from .operator.node.dag.shape.bd_ctrl_shp_l_simple_cube import (
     BdCtrlShpLSimpleCube as _BdCtrlShpLSimpleCube,
 )
@@ -968,9 +971,6 @@ from .operator.node.dg.bd_rbf_position_falloff_weight import (
 )
 from .operator.node.dg.bd_rbf_position_weight import (
     BdRbfPositionWeight as _BdRbfPositionWeight,
-)
-from .operator.node.dag.shape.bd_shp_l_focus_bounding_box import (
-    BdShpLFocusBoundingBox as _BdShpLFocusBoundingBox,
 )
 from .operator.node.dg.bevel import Bevel as _Bevel
 from .operator.node.dg.bevel_plus import BevelPlus as _BevelPlus
@@ -3303,6 +3303,15 @@ class _ShapeWithTransformCreatorCommon:
         parent: DAG | None = None,
         namespace: str | None = None,
     ) -> tuple[Transform, _BdCtrlShpLDeformableSimpleCube]: ...
+    def bdCtrlShpL_FocusBoundingBox(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        shape_name: str | None = None,
+        parent: DAG | None = None,
+        namespace: str | None = None,
+    ) -> tuple[Transform, _BdCtrlShpLFocusBoundingBox]: ...
     def bdCtrlShpL_SimpleCube(
         self,
         name: str | None = None,
@@ -3312,15 +3321,6 @@ class _ShapeWithTransformCreatorCommon:
         parent: DAG | None = None,
         namespace: str | None = None,
     ) -> tuple[Transform, _BdCtrlShpLSimpleCube]: ...
-    def bdShpL_FocusBoundingBox(
-        self,
-        name: str | None = None,
-        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
-        *,
-        shape_name: str | None = None,
-        parent: DAG | None = None,
-        namespace: str | None = None,
-    ) -> tuple[Transform, _BdShpLFocusBoundingBox]: ...
     def bezierCurve(
         self,
         name: str | None = None,
@@ -7150,6 +7150,14 @@ class _NodeCreatorCommon:
         parent: Transform,
         namespace: str | None = None,
     ) -> _BdCtrlShpLDeformableSimpleCube: ...
+    def bdCtrlShpL_FocusBoundingBox(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        parent: Transform,
+        namespace: str | None = None,
+    ) -> _BdCtrlShpLFocusBoundingBox: ...
     def bdCtrlShpL_SimpleCube(
         self,
         name: str | None = None,
@@ -8173,14 +8181,6 @@ class _NodeCreatorCommon:
         *,
         namespace: str | None = None,
     ) -> _BdRbfPositionWeight: ...
-    def bdShpL_FocusBoundingBox(
-        self,
-        name: str | None = None,
-        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
-        *,
-        parent: Transform,
-        namespace: str | None = None,
-    ) -> _BdShpLFocusBoundingBox: ...
     def bevel(
         self,
         name: str | None = None,
@@ -21435,6 +21435,11 @@ class _ExistingNodeAccessorCommon:
         node: str | om.MObject,
         auto_add_attr: bool = False,
     ) -> _BdCtrlShpLDeformableSimpleCube: ...
+    def bdCtrlShpL_FocusBoundingBox(
+        self,
+        node: str | om.MObject,
+        auto_add_attr: bool = False,
+    ) -> _BdCtrlShpLFocusBoundingBox: ...
     def bdCtrlShpL_SimpleCube(
         self,
         node: str | om.MObject,
@@ -22165,11 +22170,6 @@ class _ExistingNodeAccessorCommon:
         node: str | om.MObject,
         auto_add_attr: bool = False,
     ) -> _BdRbfPositionWeight: ...
-    def bdShpL_FocusBoundingBox(
-        self,
-        node: str | om.MObject,
-        auto_add_attr: bool = False,
-    ) -> _BdShpLFocusBoundingBox: ...
     def bevel(
         self,
         node: str | om.MObject,

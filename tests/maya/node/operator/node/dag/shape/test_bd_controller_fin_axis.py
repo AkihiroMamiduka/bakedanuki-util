@@ -21,8 +21,8 @@ def test_fin_defaults_keep_the_cube_appearance_without_a_size_attribute(
     shape = maya_cmds.createNode("bdControllerShape")
     operator = bdu.Nodes().existing(shape)
     assert maya_cmds.getAttr(f"{shape}.boundsMode") == 0
-    assert operator.finHeight.get() == pytest.approx(0.5)
-    assert operator.finWidthScale.get() == pytest.approx(1.0)
+    assert operator.finOffsetH.get() == pytest.approx(0.5)
+    assert operator.finScaleW.get() == pytest.approx(1.0)
     for removed in ("shapeFinSize", "sfns"):
         assert not maya_cmds.attributeQuery(removed, node=shape, exists=True)
         assert not hasattr(type(operator), removed)
@@ -55,15 +55,15 @@ def test_fin_height_and_width_are_independent_signed_controls(
     )
     driver = maya_cmds.createNode("network") if connected else shape
     for name, kind in (
-        ("finHeight", "doubleLinear"),
-        ("finWidthScale", "double"),
+        ("finOffsetH", "doubleLinear"),
+        ("finScaleW", "double"),
     ):
         if connected:
             maya_cmds.addAttr(driver, longName=name, attributeType=kind)
             with pytest.raises(RuntimeError):
                 maya_cmds.connectAttr(f"{driver}.{name}", f"{shape}.{name}")
-    maya_cmds.setAttr(f"{shape}.finHeight", height)
-    maya_cmds.setAttr(f"{shape}.finWidthScale", width)
+    maya_cmds.setAttr(f"{shape}.finOffsetH", height)
+    maya_cmds.setAttr(f"{shape}.finScaleW", width)
     half_width = max(0.5, abs(width) * 0.5) if height else 0.5
     expected = (
         -half_width,
@@ -74,18 +74,18 @@ def test_fin_height_and_width_are_independent_signed_controls(
         0.5,
     )
     assert _bounds(maya_om, shape) == pytest.approx(expected, abs=2e-8)
-    assert maya_cmds.getAttr(f"{shape}.finHeight") == height
-    assert maya_cmds.getAttr(f"{shape}.finWidthScale") == width
+    assert maya_cmds.getAttr(f"{shape}.finOffsetH") == height
+    assert maya_cmds.getAttr(f"{shape}.finScaleW") == width
     if connected:
-        for name in ("finHeight", "finWidthScale"):
+        for name in ("finOffsetH", "finScaleW"):
             assert not maya_cmds.isConnected(
                 f"{driver}.{name}", f"{shape}.{name}"
             )
-    maya_cmds.setAttr(f"{shape}.finHeight", 0)
+    maya_cmds.setAttr(f"{shape}.finOffsetH", 0)
     assert _bounds(maya_om, shape) == pytest.approx(
         (-0.5, -0.5, -0.5, 0.5, 0.5, 0.5), abs=2e-8
     )
-    assert maya_cmds.getAttr(f"{shape}.finWidthScale") == width
+    assert maya_cmds.getAttr(f"{shape}.finScaleW") == width
 
 
 def test_fin_dimension_history_and_reload_keep_both_controls(
@@ -96,15 +96,15 @@ def test_fin_dimension_history_and_reload_keep_both_controls(
     before = _bounds(maya_om, name)
     mod = bdu.ModifierManager()
     shape = bdu.Nodes(modifier_manager=mod).existing(name)
-    shape.finHeight.set(-2)
-    shape.finWidthScale.set(-3)
+    shape.finOffsetH.set(-2)
+    shape.finScaleW.set(-3)
     mod.do_it_dg()
     expected = (-1.5, -1.5, -0.5, 1.5, 0.5, 0.5)
     assert _bounds(maya_om, name) == pytest.approx(expected)
     mod.undo_it()
     assert _bounds(maya_om, name) == pytest.approx(before)
-    assert shape.finHeight.get() == pytest.approx(0.5)
-    assert shape.finWidthScale.get() == pytest.approx(1.0)
+    assert shape.finOffsetH.get() == pytest.approx(0.5)
+    assert shape.finScaleW.get() == pytest.approx(1.0)
     mod.redo_it()
     assert _bounds(maya_om, name) == pytest.approx(expected)
     scene = tmp_path / "fin_dimensions.ma"
@@ -112,8 +112,8 @@ def test_fin_dimension_history_and_reload_keep_both_controls(
     maya_cmds.file(save=True, type="mayaAscii", force=True)
     maya_cmds.file(new=True, force=True)
     maya_cmds.file(str(scene), open=True, force=True)
-    assert maya_cmds.getAttr(f"{name}.finHeight") == -2
-    assert maya_cmds.getAttr(f"{name}.finWidthScale") == -3
+    assert maya_cmds.getAttr(f"{name}.finOffsetH") == -2
+    assert maya_cmds.getAttr(f"{name}.finScaleW") == -3
     assert _bounds(maya_om, name) == pytest.approx(expected)
 
 
@@ -143,7 +143,7 @@ def test_standard_fin_uses_one_tip_side_height_and_keeps_existing_height_origins
         preset,
         axisSwap=swapped,
         fill=filled,
-        finHeight=height,
+        finOffsetH=height,
     )
     body = _bounds(maya_om, shape)
     expected = list(body)
@@ -161,7 +161,7 @@ def test_standard_fin_uses_one_tip_side_height_and_keeps_existing_height_origins
     assert _bounds(maya_om, shape) == pytest.approx(expected, abs=2e-8)
     maya_cmds.setAttr(f"{shape}.finTemplate", True)
     assert _bounds(maya_om, shape) == pytest.approx(expected, abs=2e-8)
-    maya_cmds.setAttr(f"{shape}.finHeight", 0)
+    maya_cmds.setAttr(f"{shape}.finOffsetH", 0)
     assert _bounds(maya_om, shape) == pytest.approx(body, abs=2e-8)
 
 
@@ -180,7 +180,7 @@ def test_tapered_fin_keeps_the_physical_normal_offset_on_a_sloping_body(
         fill=filled,
         fin=True,
         finType=1,
-        finHeight=height,
+        finOffsetH=height,
     )
     attribute = "scale2P1" if swapped else "scale1P2"
     _set_cage(maya_cmds, shape, attribute, 2)
@@ -210,7 +210,7 @@ def test_all_standard_fins_keep_their_main_axis_footprint_after_cage_deformation
         wide=wide,
         axisSwap=swapped,
         fill=True,
-        finHeight=1.7,
+        finOffsetH=1.7,
     )
     attribute = "scale2P1" if swapped else "scale1P2"
     _set_cage(maya_cmds, shape, attribute, 2)
@@ -241,7 +241,7 @@ def test_wide_three_axis_standard_fin_measures_height_from_the_center_axis(
         axisSwap=swapped,
         fill=filled,
         fin=True,
-        finHeight=1.7,
+        finOffsetH=1.7,
     )
     attribute = "scale2P1" if swapped else "scale1P2"
     _set_cage(maya_cmds, shape, attribute, 2)

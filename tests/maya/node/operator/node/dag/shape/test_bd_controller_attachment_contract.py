@@ -133,8 +133,8 @@ def test_color_fin_follows_selected_axes_with_its_body_fixed(
         fill=filled,
         fin=True,
         finType=fin_type,
-        finHeight=1.17,
-        finWidthScale=1.56,
+        finOffsetH=1.17,
+        finScaleW=1.56,
     )
     color = _controller(maya_cmds, "colorFin", preset, **options)
     reference = _controller(maya_cmds, "plainFin", plain, **options)
@@ -164,7 +164,7 @@ def test_color_attachments_keep_fixed_xyz_transform_meanings(
         partOffset=0.17,
         fin=True,
         finType=1,
-        finHeight=0.9,
+        finOffsetH=0.9,
     )
     _set_axes(maya_cmds, shape, 2, 4)
     baseline = _bounds(maya_om, shape)
@@ -262,7 +262,7 @@ def test_color_attachment_axis_direct_edits_update_and_survive_reload(
         partOffset=0.11,
         fin=True,
         finType=1,
-        finHeight=0.9,
+        finOffsetH=0.9,
     )
     color = _controller(maya_cmds, "colorAnimated", "ColorSphere", **options)
     reference = _controller(maya_cmds, "plainAnimated", "Sphere", **options)

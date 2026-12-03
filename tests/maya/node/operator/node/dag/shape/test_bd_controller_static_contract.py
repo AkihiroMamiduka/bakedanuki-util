@@ -31,7 +31,7 @@ STATIC_ATTRIBUTES = (
     "partType",
     "fin",
     "finType",
-    "finWidthScale",
+    "finScaleW",
     "guideLine",
     "guideLineTemplate",
     "axis1",
@@ -39,7 +39,7 @@ STATIC_ATTRIBUTES = (
     "rootSize",
     "size",
     "partOffset",
-    "finHeight",
+    "finOffsetH",
     "partScaleL",
     "partScaleW",
     "partScaleH",
@@ -50,15 +50,13 @@ STATIC_ATTRIBUTES = (
     "offsetLineTemplate",
     *(
         f"{transform}{component}"
+        for prefix, components in (("geo", "XYZ"), ("axis", "123"))
         for transform in (
-            "geoOffset",
-            "geoRotate",
-            "geoScale",
-            "axisOffset",
-            "axisRotate",
-            "axisScale",
+            f"{prefix}Offset",
+            f"{prefix}Rotate",
+            f"{prefix}Scale",
         )
-        for component in ("", "X", "Y", "Z")
+        for component in ("", *components)
     ),
     *(
         f"offset{axis}{side}"

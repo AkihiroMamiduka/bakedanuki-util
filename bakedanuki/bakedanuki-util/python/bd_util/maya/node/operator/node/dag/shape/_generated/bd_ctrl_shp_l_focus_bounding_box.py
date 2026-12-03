@@ -1,6 +1,6 @@
 # coding: utf-8
 from .._core import Shape
-from .....attr.define.node_attr.bd_shp_l_focus_bounding_box import (
+from .....attr.define.node_attr.bd_ctrl_shp_l_focus_bounding_box import (
     CompInstObjGroupsField,
     ComponentTagsField,
     LocalPositionField,
@@ -98,10 +98,10 @@ class Axis2EnumField(EnumField[Axis2EnumAttrOperator, Axis2EnumPlugOperator]):
     PLUG_CLS = Axis2EnumPlugOperator
 
 
-class GeneratedBdShpLFocusBoundingBox(Shape):
+class GeneratedBdCtrlShpLFocusBoundingBox(Shape):
     __slots__ = ()
 
-    NODE_TYPE = "bdShpL_FocusBoundingBox"
+    NODE_TYPE = "bdCtrlShpL_FocusBoundingBox"
 
     renderType = ShortField(default_value=0)
     rt = renderType

@@ -41,19 +41,23 @@ FACE_CHILDREN = tuple(
     for component, child in children
 )
 TRIPLES = (
-    ("geoOffset", "go", "doubleLinear", 0.0),
-    ("geoRotate", "gr", "doubleAngle", 0.0),
-    ("geoScale", "gs", "double", 1.0),
-    ("axisOffset", "ao", "doubleLinear", 0.0),
-    ("axisRotate", "ar", "doubleAngle", 0.0),
-    ("axisScale", "asc", "double", 1.0),
+    ("geoOffset", "go", "doubleLinear", 0.0, "XYZ"),
+    ("geoRotate", "gr", "doubleAngle", 0.0, "XYZ"),
+    ("geoScale", "gs", "double", 1.0, "XYZ"),
+    ("axisOffset", "ao", "doubleLinear", 0.0, "123"),
+    ("axisRotate", "ar", "doubleAngle", 0.0, "123"),
+    ("axisScale", "asc", "double", 1.0, "123"),
 )
 SCALARS = (("rootSize", "rs", 1.0), ("size", "s", 1.0))
 ADJUSTMENT_ATTRIBUTES = {
     *(parent for _, _, parent, _, _ in FACE_PARENTS),
     *(child for _, _, _, child, _ in FACE_CHILDREN),
     *(name for name, *_ in SCALARS),
-    *(name + suffix for name, *_ in TRIPLES for suffix in ("", "X", "Y", "Z")),
+    *(
+        name + suffix
+        for name, _, _, _, axes in TRIPLES
+        for suffix in ("", *axes)
+    ),
     *("_" * index for index in range(1, 8)),
 }
 STATIC_SETTINGS = {
@@ -227,18 +231,17 @@ def test_adjustment_schema_contract(node_type):
     specs += [
         (name, short, "double", 1.0) for _, _, _, name, short in FACE_CHILDREN
     ]
-    for name, short, kind, default in TRIPLES:
+    for name, short, kind, default, axes in TRIPLES:
         specs += [
-            (name + axis, short + axis.lower(), kind, default)
-            for axis in "XYZ"
+            (name + axis, short + axis.lower(), kind, default) for axis in axes
         ]
     parents = [
         (parent, short, tuple(child for _, child in children), 1.0)
         for _, _, parent, short, children in FACE_PARENTS
     ]
     parents += [
-        (name, short, tuple(name + axis for axis in "XYZ"), default)
-        for name, short, _, default in TRIPLES
+        (name, short, tuple(name + axis for axis in axes), default)
+        for name, short, _, default, axes in TRIPLES
     ]
     for name, short, kind, default in specs:
         plug = f"{shape}.{name}"
@@ -290,8 +293,8 @@ def test_channel_groups_and_locked_separators(node_type):
         "___",
         "fin",
         "finType",
-        "finHeight",
-        "finWidthScale",
+        "finOffsetH",
+        "finScaleW",
         "____",
         *(name for name, *_ in PART_SPECS),
         "_____",
@@ -304,8 +307,8 @@ def test_channel_groups_and_locked_separators(node_type):
         "________",
         "rootSize",
     ]
-    for name, *_ in TRIPLES:
-        ordered += [name, *(name + axis for axis in "XYZ")]
+    for name, _, _, _, axes in TRIPLES:
+        ordered += [name, *(name + axis for axis in axes)]
     ordered += [
         "size",
         "_________",
@@ -513,7 +516,7 @@ def test_axis_swap_moves_attachments_before_static_and_deform_transforms(
             psh=6,
             po=0.5,
             fn=True,
-            fnh=0.6,
+            foh=0.6,
             gl=True,
             ol=True,
         ),
@@ -619,8 +622,8 @@ def test_default_face_fin_receives_static_trs_before_deform(node_type, case):
     _set_limits(shape, limits)
     _set_static(shape, STATIC_SETTINGS)
     cmds.setAttr(shape + ".fnt", kind)
-    cmds.setAttr(shape + ".fnh", height)
-    cmds.setAttr(shape + ".fnws", width)
+    cmds.setAttr(shape + ".foh", height)
+    cmds.setAttr(shape + ".fsw", width)
     cmds.setAttr(shape + ".a1", 3)
     cmds.setAttr(shape + ".a2", 5)
     matrix = DEFORM if node_type == NODE_TYPES[1] else None
@@ -721,8 +724,8 @@ def test_face_warp_fin_attachment_points(
     _set_faces(shape, faces)
     _set_static(shape, STATIC_SETTINGS)
     cmds.setAttr(shape + ".fnt", kind)
-    cmds.setAttr(shape + ".fnh", height)
-    cmds.setAttr(shape + ".fnws", width)
+    cmds.setAttr(shape + ".foh", height)
+    cmds.setAttr(shape + ".fsw", width)
     cmds.setAttr(shape + ".fn", True)
     matrix = DEFORM if node_type == NODE_TYPES[1] else None
     if matrix is not None:

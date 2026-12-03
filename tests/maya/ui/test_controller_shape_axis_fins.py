@@ -155,7 +155,7 @@ def test_arrow_planar_fin_rises_from_the_minus_notch(
         "ArrowPlanar",
         axisSwap=swapped,
         fin=True,
-        finHeight=0.6,
+        finOffsetH=0.6,
         **{
             f"offset{axis}N": 0.5,
             f"offset{axis}P": 1.5,
@@ -205,7 +205,7 @@ def test_standard_arrow_fin_top_remains_parallel_to_the_main_axis(
         maya_cmds,
         preset,
         axisSwap=swapped,
-        finHeight=0.25,
+        finOffsetH=0.25,
         drawOnTop=True,
         **options,
     ) as (_, shape, camera, camera_shape, panel):
@@ -229,7 +229,7 @@ def test_arrow_spatial_keeps_the_downward_standard_fin_edge(
         maya_cmds,
         "ArrowSpatial",
         axisSwap=swapped,
-        finHeight=0.1,
+        finOffsetH=0.1,
         **{
             f"offset{axis}N": 0.5,
             f"offset{axis}P": 1.5,
@@ -290,7 +290,7 @@ def test_wide_three_axis_standard_fin_keeps_its_center_height_and_parallel_top(
         wide=True,
         wideWidth=0.2,
         axisSwap=swapped,
-        finHeight=1.2,
+        finOffsetH=1.2,
         **{f"scale{axis}P{lateral}": 2},
     ) as (_, shape, camera, camera_shape, panel):
         _camera(maya_cmds, camera, camera_shape, swapped)
@@ -313,9 +313,13 @@ def test_fin_height_and_width_control_the_visible_geometry_independently(
     maya_cmds, new_scene, tmp_path
 ):
     _require_viewport(maya_cmds)
-    with _drawing_view(
-        maya_cmds, "Cube", finHeight=0.4, finWidthScale=0.7
-    ) as (_, shape, camera, camera_shape, panel):
+    with _drawing_view(maya_cmds, "Cube", finOffsetH=0.4, finScaleW=0.7) as (
+        _,
+        shape,
+        camera,
+        camera_shape,
+        panel,
+    ):
         assert not maya_cmds.attributeQuery(
             "shapeFinSize", node=shape, exists=True
         )
@@ -328,16 +332,16 @@ def test_fin_height_and_width_control_the_visible_geometry_independently(
         initial = _capture_view(panel, tmp_path / "fin_controls_initial.png")
         for point in ((0.1, 0.9, 0), (-0.35, 0.7, 0)):
             assert _brightness_near_world(panel, initial, point) > 600
-        maya_cmds.setAttr(f"{shape}.finHeight", 0.8)
+        maya_cmds.setAttr(f"{shape}.finOffsetH", 0.8)
         taller = _capture_view(panel, tmp_path / "fin_controls_taller.png")
         for point in ((0.1, 1.3, 0), (-0.35, 0.7, 0)):
             assert _brightness_near_world(panel, taller, point) > 600
         assert _brightness_near_world(panel, taller, (0.1, 0.9, 0)) < 120
-        maya_cmds.setAttr(f"{shape}.finWidthScale", 1.4)
+        maya_cmds.setAttr(f"{shape}.finScaleW", 1.4)
         wider = _capture_view(panel, tmp_path / "fin_controls_wider.png")
         for point in ((0.55, 1.3, 0), (0.7, 0.9, 0)):
             assert _brightness_near_world(panel, wider, point) > 600
-        maya_cmds.setAttr(f"{shape}.finHeight", 0)
+        maya_cmds.setAttr(f"{shape}.finOffsetH", 0)
         assert _capture_view(panel, tmp_path / "fin_controls_zero.png") == body
 
 

@@ -145,7 +145,7 @@ def test_constant_opposing_face_scales_match_the_existing_base_space_path(
         partType=1,
         partOffset=0.1,
         fin=True,
-        finHeight=0.7,
+        finOffsetH=0.7,
         guideLine=True,
         templateLine=True,
         templateFill=True,

@@ -16,8 +16,8 @@ NODE_TYPES = (
 )
 FIN_ATTRIBUTES = (
     ("finType", "fnt", "enum", 0),
-    ("finHeight", "fnh", "doubleLinear", 0.5),
-    ("finWidthScale", "fnws", "double", 1.0),
+    ("finOffsetH", "foh", "doubleLinear", 0.5),
+    ("finScaleW", "fsw", "double", 1.0),
 )
 
 
@@ -74,19 +74,19 @@ def check_shape(node_type, type_id, renderer, editable, dummy_bools):
 
     if editable:
         cmds.setAttr(f"{shape}.fnt", 1)
-        cmds.setAttr(f"{shape}.fnh", 1.25)
-        cmds.setAttr(f"{shape}.fnws", -2.0)
+        cmds.setAttr(f"{shape}.foh", 1.25)
+        cmds.setAttr(f"{shape}.fsw", -2.0)
         assert_bounds(shape, (-1.0, -0.5, -0.5, 1.0, 1.75, 0.5))
-        cmds.setAttr(f"{shape}.fnh", 0.0)
+        cmds.setAttr(f"{shape}.foh", 0.0)
         assert_bounds(shape, (-0.5, -0.5, -0.5, 0.5, 0.5, 0.5))
         cmds.setAttr(f"{shape}.fnt", 0)
-        cmds.setAttr(f"{shape}.fnh", 0.5)
-        cmds.setAttr(f"{shape}.fnws", 1.0)
+        cmds.setAttr(f"{shape}.foh", 0.5)
+        cmds.setAttr(f"{shape}.fsw", 1.0)
         assert_bounds(shape, default_bounds)
 
     cmds.setAttr(f"{shape}.a1", 4)
     cmds.setAttr(f"{shape}.a2", 1)
-    cmds.setAttr(f"{shape}.fo1p", 1.25)
+    cmds.setAttr(f"{shape}.o1p", 1.25)
     assert_bounds(shape, (-1.0, -0.5, -0.5, 0.5, 0.5, 1.25))
     if deformable:
         matrix = om.MMatrix((

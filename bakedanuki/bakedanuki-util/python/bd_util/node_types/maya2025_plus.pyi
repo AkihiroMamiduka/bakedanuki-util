@@ -1114,6 +1114,10 @@ from ..maya.node._versioned_accessors import _BdCtrlShpLDeformableSimpleCube
 
 BdCtrlShpLDeformableSimpleCube: TypeAlias = _BdCtrlShpLDeformableSimpleCube
 
+from ..maya.node._versioned_accessors import _BdCtrlShpLFocusBoundingBox
+
+BdCtrlShpLFocusBoundingBox: TypeAlias = _BdCtrlShpLFocusBoundingBox
+
 from ..maya.node._versioned_accessors import _BdCtrlShpLSimpleCube
 
 BdCtrlShpLSimpleCube: TypeAlias = _BdCtrlShpLSimpleCube
@@ -1701,10 +1705,6 @@ BdRbfPositionFalloffWeight: TypeAlias = _BdRbfPositionFalloffWeight
 from ..maya.node._versioned_accessors import _BdRbfPositionWeight
 
 BdRbfPositionWeight: TypeAlias = _BdRbfPositionWeight
-
-from ..maya.node._versioned_accessors import _BdShpLFocusBoundingBox
-
-BdShpLFocusBoundingBox: TypeAlias = _BdShpLFocusBoundingBox
 
 from ..maya.node._versioned_accessors import _Bevel
 

@@ -1,4 +1,4 @@
-#include "bdUtilNodes/nodes/BdShpLFocusBoundingBoxNode.h"
+#include "bdUtilNodes/nodes/BdCtrlShpLFocusBoundingBoxNode.h"
 #include "bdUtilNodes/draw/FixedCubeGeometry.h"
 #include "bdUtilNodes/nodes/FixedCubeBaseSpace.h"
 #include "bdUtilNodes/nodes/LocatorChannelBox.h"
@@ -11,24 +11,24 @@
 #include <maya/MPlug.h>
 #include <maya/MViewport2Renderer.h>
 
-const MString BdShpLFocusBoundingBoxNode::typeName("bdShpL_FocusBoundingBox");
-const MTypeId BdShpLFocusBoundingBoxNode::typeId(0x00142721);
-const MString BdShpLFocusBoundingBoxNode::drawClassification("drawdb/geometry/bdShpL_FocusBoundingBox");
-const MString BdShpLFocusBoundingBoxNode::drawRegistrantId("bdShpLFocusBoundingBoxGeometryOverride");
+const MString BdCtrlShpLFocusBoundingBoxNode::typeName("bdCtrlShpL_FocusBoundingBox");
+const MTypeId BdCtrlShpLFocusBoundingBoxNode::typeId(0x00142721);
+const MString BdCtrlShpLFocusBoundingBoxNode::drawClassification("drawdb/geometry/bdCtrlShpL_FocusBoundingBox");
+const MString BdCtrlShpLFocusBoundingBoxNode::drawRegistrantId("bdCtrlShpLFocusBoundingBoxGeometryOverride");
 
-MObject BdShpLFocusBoundingBoxNode::showShape;
-bdUtilNodes::fixedCube::BaseSpaceAttributes BdShpLFocusBoundingBoxNode::baseSpace;
+MObject BdCtrlShpLFocusBoundingBoxNode::showShape;
+bdUtilNodes::fixedCube::BaseSpaceAttributes BdCtrlShpLFocusBoundingBoxNode::baseSpace;
 
-BdShpLFocusBoundingBoxNode::BdShpLFocusBoundingBoxNode() {
+BdCtrlShpLFocusBoundingBoxNode::BdCtrlShpLFocusBoundingBoxNode() {
     preview_.bounds = bdUtilNodes::fixedCube::bounds();
     preview_.revision = previewRevision_.load(std::memory_order_relaxed);
 }
 
-void* BdShpLFocusBoundingBoxNode::creator() {
-    return new BdShpLFocusBoundingBoxNode;
+void* BdCtrlShpLFocusBoundingBoxNode::creator() {
+    return new BdCtrlShpLFocusBoundingBoxNode;
 }
 
-void BdShpLFocusBoundingBoxNode::postConstructor() {
+void BdCtrlShpLFocusBoundingBoxNode::postConstructor() {
     MPxLocatorNode::postConstructor();
     const auto node = thisMObject();
     bdUtilNodes::hideLocatorPositionAndScale(node);
@@ -40,13 +40,13 @@ void BdShpLFocusBoundingBoxNode::postConstructor() {
     if (!status) status.perror("Failed to set the focus bounding shape drawing override default");
 }
 
-void BdShpLFocusBoundingBoxNode::copyInternalData(MPxNode* source) {
+void BdCtrlShpLFocusBoundingBoxNode::copyInternalData(MPxNode* source) {
     MPxLocatorNode::copyInternalData(source);
     // Maya がコピーした入力値で、初期化済みの境界を作り直す。
     previewRevision_.fetch_add(1, std::memory_order_release);
 }
 
-MStatus BdShpLFocusBoundingBoxNode::initialize() {
+MStatus BdCtrlShpLFocusBoundingBoxNode::initialize() {
     MStatus status;
     MFnNumericAttribute numericFn;
     showShape = numericFn.create("showShape", "ss", MFnNumericData::kBoolean, false, &status);
@@ -87,11 +87,11 @@ MStatus BdShpLFocusBoundingBoxNode::initialize() {
     return MS::kSuccess;
 }
 
-bool BdShpLFocusBoundingBoxNode::isPreviewAttribute(const MObject& attribute) {
+bool BdCtrlShpLFocusBoundingBoxNode::isPreviewAttribute(const MObject& attribute) {
     return attribute == showShape || baseSpace.contains(attribute);
 }
 
-bool BdShpLFocusBoundingBoxNode::setInternalValue(const MPlug& plug, const MDataHandle& data) {
+bool BdCtrlShpLFocusBoundingBoxNode::setInternalValue(const MPlug& plug, const MDataHandle& data) {
     const auto attribute = plug.attribute();
     if (isPreviewAttribute(attribute)) {
         dirtyPreview(attribute == showShape);
@@ -101,7 +101,7 @@ bool BdShpLFocusBoundingBoxNode::setInternalValue(const MPlug& plug, const MData
     return MPxLocatorNode::setInternalValue(plug, data);
 }
 
-MStatus BdShpLFocusBoundingBoxNode::legalConnection(
+MStatus BdCtrlShpLFocusBoundingBoxNode::legalConnection(
     const MPlug& plug, const MPlug& otherPlug, bool asSrc, bool& isLegal
 ) const {
     if (!asSrc && isPreviewAttribute(plug.attribute())) {
@@ -111,12 +111,12 @@ MStatus BdShpLFocusBoundingBoxNode::legalConnection(
     return MPxLocatorNode::legalConnection(plug, otherPlug, asSrc, isLegal);
 }
 
-void BdShpLFocusBoundingBoxNode::dirtyPreview(bool topologyChanged) {
+void BdCtrlShpLFocusBoundingBoxNode::dirtyPreview(bool topologyChanged) {
     previewRevision_.fetch_add(1, std::memory_order_release);
     MHWRender::MRenderer::setGeometryDrawDirty(thisMObject(), topologyChanged);
 }
 
-BdShpLFocusBoundingBoxNode::Preview BdShpLFocusBoundingBoxNode::preview() const {
+BdCtrlShpLFocusBoundingBoxNode::Preview BdCtrlShpLFocusBoundingBoxNode::preview() const {
     std::unique_lock<std::mutex> lock(previewMutex_);
     const auto revision = previewRevision_.load(std::memory_order_acquire);
     if (preview_.revision == revision) return preview_;
@@ -149,7 +149,7 @@ BdShpLFocusBoundingBoxNode::Preview BdShpLFocusBoundingBoxNode::preview() const 
     return preview_;
 }
 
-BdShpLFocusBoundingBoxNode::Geometry BdShpLFocusBoundingBoxNode::previewGeometry() const {
+BdCtrlShpLFocusBoundingBoxNode::Geometry BdCtrlShpLFocusBoundingBoxNode::previewGeometry() const {
     const auto base = preview();
     Geometry geometry;
     geometry.visible = base.visible;
@@ -170,19 +170,19 @@ BdShpLFocusBoundingBoxNode::Geometry BdShpLFocusBoundingBoxNode::previewGeometry
     return geometry;
 }
 
-bool BdShpLFocusBoundingBoxNode::isBounded() const {
+bool BdCtrlShpLFocusBoundingBoxNode::isBounded() const {
     return true;
 }
 
-MBoundingBox BdShpLFocusBoundingBoxNode::boundingBox() const {
+MBoundingBox BdCtrlShpLFocusBoundingBoxNode::boundingBox() const {
     return preview().bounds;
 }
 
-bool BdShpLFocusBoundingBoxNode::excludeAsLocator() const {
+bool BdCtrlShpLFocusBoundingBoxNode::excludeAsLocator() const {
     return false;
 }
 
-void BdShpLFocusBoundingBoxNode::getCacheSetup(
+void BdCtrlShpLFocusBoundingBoxNode::getCacheSetup(
     const MEvaluationNode& evalNode,
     MNodeCacheDisablingInfo& disablingInfo,
     MNodeCacheSetupInfo& cacheSetupInfo,

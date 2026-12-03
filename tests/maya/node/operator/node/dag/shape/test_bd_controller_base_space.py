@@ -262,7 +262,7 @@ def test_guide_lines_follow_the_moved_body_center_and_keep_part_fin_bounds(
         partSubSize=0.6,
         partOffset=0.13,
         fin=True,
-        finHeight=0.7,
+        finOffsetH=0.7,
         fill=filled,
     )
     _set_base_space(maya_cmds, shape, ((1, 3), (2, 4), (5, 7)))
@@ -287,7 +287,7 @@ def test_fin_uses_mapped_body_roots_and_width_but_preserves_its_height(
         preset,
         fin=True,
         finType=fin_type,
-        finHeight=0.7,
+        finOffsetH=0.7,
         fill=filled,
     )
     _set_base_space(maya_cmds, shape)

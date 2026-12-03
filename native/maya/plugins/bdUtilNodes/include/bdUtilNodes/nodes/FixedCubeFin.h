@@ -67,10 +67,10 @@ struct FinAttributes {
         status = enumAttribute.addField("Tapered", 1);
         if (!status) return status;
         MFnUnitAttribute unit;
-        height = unit.create("finHeight", "fnh", MDistance(defaultFinHeight, MDistance::kCentimeters), &status);
+        height = unit.create("finOffsetH", "foh", MDistance(defaultFinHeight, MDistance::kCentimeters), &status);
         if (!status) return status;
         MFnNumericAttribute numeric;
-        widthScale = numeric.create("finWidthScale", "fnws", MFnNumericData::kDouble, defaultFinWidthScale, &status);
+        widthScale = numeric.create("finScaleW", "fsw", MFnNumericData::kDouble, defaultFinWidthScale, &status);
         return status;
     }
 

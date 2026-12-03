@@ -421,11 +421,11 @@ class GeneratedBdCtrlShpLDeformableCube(Shape):
     finType = FinTypeEnumField(default_value=0)
     fnt = finType
 
-    finHeight = DoubleLinearField(default_value=0.5)
-    fnh = finHeight
+    finOffsetH = DoubleLinearField(default_value=0.5)
+    foh = finOffsetH
 
-    finWidthScale = DoubleField(default_value=1.0)
-    fnws = finWidthScale
+    finScaleW = DoubleField(default_value=1.0)
+    fsw = finScaleW
 
     part = BoolField(default_value=False)
     pt = part
@@ -501,30 +501,30 @@ class GeneratedBdCtrlShpLDeformableCube(Shape):
 
     axisOffset = AxisOffsetField(default_value=(0.0, 0.0, 0.0))
     ao = axisOffset
-    axisOffsetX = axisOffset.axisOffsetX
-    aox = axisOffsetX
-    axisOffsetY = axisOffset.axisOffsetY
-    aoy = axisOffsetY
-    axisOffsetZ = axisOffset.axisOffsetZ
-    aoz = axisOffsetZ
+    axisOffset1 = axisOffset.axisOffset1
+    ao1 = axisOffset1
+    axisOffset2 = axisOffset.axisOffset2
+    ao2 = axisOffset2
+    axisOffset3 = axisOffset.axisOffset3
+    ao3 = axisOffset3
 
     axisRotate = AxisRotateField(default_value=(0.0, 0.0, 0.0))
     ar = axisRotate
-    axisRotateX = axisRotate.axisRotateX
-    arx = axisRotateX
-    axisRotateY = axisRotate.axisRotateY
-    ary = axisRotateY
-    axisRotateZ = axisRotate.axisRotateZ
-    arz = axisRotateZ
+    axisRotate1 = axisRotate.axisRotate1
+    ar1 = axisRotate1
+    axisRotate2 = axisRotate.axisRotate2
+    ar2 = axisRotate2
+    axisRotate3 = axisRotate.axisRotate3
+    ar3 = axisRotate3
 
     axisScale = AxisScaleField(default_value=(1.0, 1.0, 1.0))
     asc = axisScale
-    axisScaleX = axisScale.axisScaleX
-    ascx = axisScaleX
-    axisScaleY = axisScale.axisScaleY
-    ascy = axisScaleY
-    axisScaleZ = axisScale.axisScaleZ
-    ascz = axisScaleZ
+    axisScale1 = axisScale.axisScale1
+    asc1 = axisScale1
+    axisScale2 = axisScale.axisScale2
+    asc2 = axisScale2
+    axisScale3 = axisScale.axisScale3
+    asc3 = axisScale3
 
     size = DoubleField(default_value=1.0)
     s = size

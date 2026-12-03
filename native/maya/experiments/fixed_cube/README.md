@@ -20,7 +20,7 @@ offsetParentMatrix を Maya 標準の計算へ委譲します。
 | 軸と6面を指定して箱を作り、親階層に追従する | `bdCtrlShpL_SimpleCube`（Geometry） | 軸や面位置の編集時にローカル形状と境界を更新する。 |
 | 作成時に本体の軸や輪郭を調整し、親階層に追従する | `bdCtrlShpL_Cube`（Geometry） | 設定を変えた個体のローカル形状を更新し、親の操作ではその形状を再利用する。 |
 | シェイプ自体を行列で変形する | `bdCtrlShpL_DeformableCube`、`bdCtrlShpL_DeformableSimpleCube`（SubScene） | 固定版と同じ静的属性で形状を作る。行列だけの変更では頂点を再利用し、`deformMatrix * 親のワールド行列` で描画する。 |
-| 本体と独立した範囲にフォーカスする | `bdShpL_FocusBoundingBox`（Geometry） | 同じ transform の先頭に Box、その次に本体を置く。`showShape` で Box のプレビューを切り替える。 |
+| 本体と独立した範囲にフォーカスする | `bdCtrlShpL_FocusBoundingBox`（Geometry） | 同じ transform の先頭に Box、その次に本体を置く。`showShape` で Box のプレビューを切り替える。 |
 
 4種の Cube は頂点・辺・境界の定義を共有し、固定版は同じ Geometry 描画、Deformable 版は同じ SubScene 描画を使います。[基準頂点・辺・境界](../../plugins/bdUtilNodes/include/bdUtilNodes/draw/FixedCubeGeometry.h)・[静的属性と形状構築](../../plugins/bdUtilNodes/include/bdUtilNodes/nodes/FixedCubeShape.h)
 
@@ -135,7 +135,7 @@ Selection Highlighting OFF は表示と選択操作を検証しました。上�
 
 ## 静的シェイプの設計方針
 
-固定版の Cube と `bdShpL_FocusBoundingBox` は、形状属性を直接編集してローカル形状とフォーカス範囲を定義します。
+固定版の Cube と `bdCtrlShpL_FocusBoundingBox` は、形状属性を直接編集してローカル形状とフォーカス範囲を定義します。
 これらの形状属性はキーと接続を禁止し、今後追加する形状設定にも同じ制約を適用します。
 リグの移動・回転・スケールや再生では、Maya が計算する親 transform の変換を使います。
 フォーカス範囲は Box で指定し、`showShape` でプレビュー表示を切り替えます。
@@ -1456,7 +1456,7 @@ Evaluation Cache を有効にしたまま接続を切断・再接続し、再充
 Maya 2025.3.3 / OpenGL で、共通親の下にコントローラーを1,000組配置しました。
 各コントローラーは、先頭に非表示のフォーカス用シェイプ、2番目に同形状の Cube 本体を持ちます。
 `nurbsCurve` 2枚構成では先頭を `overrideVisibility` で隠し、
-プラグイン構成では `bdShpL_FocusBoundingBox.showShape` を OFF にしました。
+プラグイン構成ではフォーカス用シェイプ（当時の型名は `bdShpL_FocusBoundingBox`）の `showShape` を OFF にしました。
 配布版はプレビュー表示中だけフォーカス用ノードを Evaluation Cache の既定対象にします。
 
 各構成を独立した2回の起動で測定し、各起動5試行の中央値を集計しました。
@@ -2276,7 +2276,8 @@ dirty 研究版は、通常の評価コンテキストで接続済み行列の�
 
 単位は再生が ms／実描画、Move は ms／イベントです。1個だけの変形、固定入力の再生と Move が両順で短縮しました。未接続の共通親 Move と全入力変形の ON では、起動順によって差の符号が変わりました。
 
-Maya 2025／2026／2027 の実描画では、充填済み ON の順再生16フレーム、逆再生15フレームとスクラブ8回で、各バージョンの OFF の参照と一致しました。同一フレームでの値設定、Undo／Redo、接続の差し替えとその Undo、切断、再接続も確認しました。Maya 2025 では、研究用基準版との画像47枚も一致しました。固定の `bdShpL_Cube` と `bdShpL_FocusBoundingBox` は既存の静的属性によるキャッシュ無効化を使用し、3バージョンで寸法編集と Undo／Redo 後の描画・境界を確認しました。フォーカス用 Box は `showShape=OFF` で寸法を編集した後もフレーミングが追従する回帰テストを追加しました。
+Maya 2025／2026／2027 の実描画では、充填済み ON の順再生16フレーム、逆再生15フレームとスクラブ8回で、各バージョンの OFF の参照と一致しました。同一フレームでの値設定、Undo／Redo、接続の差し替えとその Undo、切断、再接続も確認しました。Maya 2025 では、研究用基準版との画像47枚も一致しました。
+固定 Cube とフォーカス用 Box（当時の型名は `bdShpL_Cube` と `bdShpL_FocusBoundingBox`）は既存の静的属性によるキャッシュ無効化を使用し、3バージョンで寸法編集と Undo／Redo 後の描画・境界を確認しました。フォーカス用 Box は `showShape=OFF` で寸法を編集した後もフレーミングが追従する回帰テストを追加しました。
 
 配布 DLL のハッシュ、画像、各試行と集計 `summary.json` は `build/fixed_cube/production_matrix_dirty/` に保存しました（Git 管理外）。
 

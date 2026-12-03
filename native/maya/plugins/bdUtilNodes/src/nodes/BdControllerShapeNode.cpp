@@ -3459,7 +3459,7 @@ MStatus BdControllerShapeNode::initialize() {
     status = enumAttributeFn.addField("Tapered", 1);
     if (!status) return status;
     status = bd_util_nodes::createDoubleAttribute(
-        numericAttributeFn, shapeFinWidthScale, "finWidthScale", "fnws", 1.0
+        numericAttributeFn, shapeFinWidthScale, "finScaleW", "fsw", 1.0
     );
     if (!status) return status;
     status = bd_util_nodes::configureInputNumericAttribute(numericAttributeFn);
@@ -3623,12 +3623,12 @@ MStatus BdControllerShapeNode::initialize() {
         shapeAxisTranslateZ,
         "axisOffset",
         "ao",
-        "axisOffsetX",
-        "aox",
-        "axisOffsetY",
-        "aoy",
-        "axisOffsetZ",
-        "aoz",
+        "axisOffset1",
+        "ao1",
+        "axisOffset2",
+        "ao2",
+        "axisOffset3",
+        "ao3",
         0.0
     );
     if (!status) {
@@ -3648,12 +3648,12 @@ MStatus BdControllerShapeNode::initialize() {
         shapeAxisRotateZ,
         "axisRotate",
         "ar",
-        "axisRotateX",
-        "arx",
-        "axisRotateY",
-        "ary",
-        "axisRotateZ",
-        "arz"
+        "axisRotate1",
+        "ar1",
+        "axisRotate2",
+        "ar2",
+        "axisRotate3",
+        "ar3"
     );
     if (!status) {
         return status;
@@ -3671,12 +3671,12 @@ MStatus BdControllerShapeNode::initialize() {
         shapeAxisScaleZ,
         "axisScale",
         "asc",
-        "axisScaleX",
-        "ascx",
-        "axisScaleY",
-        "ascy",
-        "axisScaleZ",
-        "ascz",
+        "axisScale1",
+        "asc1",
+        "axisScale2",
+        "asc2",
+        "axisScale3",
+        "asc3",
         1.0
     );
     if (!status) {
@@ -3785,7 +3785,7 @@ MStatus BdControllerShapeNode::initialize() {
     if (!status) return status;
 
     status = bd_util_nodes::createDoubleLinearAttribute(
-        unitAttributeFn, shapeFinHeight, "finHeight", "fnh", 0.5
+        unitAttributeFn, shapeFinHeight, "finOffsetH", "foh", 0.5
     );
     if (!status) return status;
     status = bd_util_nodes::configureInputUnitAttribute(unitAttributeFn);

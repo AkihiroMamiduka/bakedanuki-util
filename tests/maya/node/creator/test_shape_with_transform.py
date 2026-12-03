@@ -105,7 +105,7 @@ def test_shape_with_transform_exposes_only_creatable_shapes(new_scene):
     assert {"bdShpL_Cube", "bdShpL_DeformableCube"}.isdisjoint(
         creator.available_node_names()
     )
-    assert "bdShpL_FocusBoundingBox" in creator.available_node_names()
+    assert "bdCtrlShpL_FocusBoundingBox" in creator.available_node_names()
     assert "bdShpL_FocusBoundingSquare" not in creator.available_node_names()
     assert "nurbsSurface" in dir(creator)
     assert "plusMinusAverage" not in dir(creator)

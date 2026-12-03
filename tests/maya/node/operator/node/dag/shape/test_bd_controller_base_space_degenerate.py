@@ -89,7 +89,7 @@ def test_fin_height_survives_a_collapsed_height_axis(
         "collapsedFin",
         preset,
         fin=True,
-        finHeight=0.7,
+        finOffsetH=0.7,
         finType=fin_type,
         fill=filled,
     )
@@ -110,7 +110,7 @@ def test_reversed_base_coordinates_keep_color_effective_width_positive(
     shape = _controller(maya_cmds, "reversedSpace", preset)
     _set_base_space(maya_cmds, shape, ((3, 1), (4, -2), (7, 4)))
     maya_cmds.setAttr(f"{shape}.fin", True)
-    maya_cmds.setAttr(f"{shape}.finHeight", 0.7)
+    maya_cmds.setAttr(f"{shape}.finOffsetH", 0.7)
     box = _bounds(maya_om, shape)
     expected = (
         (1, -2, 4, 3, 4.7, 7)

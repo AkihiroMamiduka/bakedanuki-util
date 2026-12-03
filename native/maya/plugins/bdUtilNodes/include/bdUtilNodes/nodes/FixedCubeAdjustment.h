@@ -165,14 +165,15 @@ struct AdjustmentAttributes {
         MObject children[3];
         Kind kind;
 
-        MStatus create(const char* longName, const char* shortName, Kind valueKind) {
+        MStatus create(const char* longName, const char* shortName, Kind valueKind,
+                       const char* longSuffixes = "XYZ", const char* shortSuffixes = "xyz") {
             kind = valueKind;
             MStatus status;
             MFnNumericAttribute numeric;
             MFnUnitAttribute unit;
             for (unsigned int axis = 0; axis < 3; ++axis) {
-                const auto name = std::string(longName) + "XYZ"[axis];
-                const auto shortChild = std::string(shortName) + "xyz"[axis];
+                const auto name = std::string(longName) + longSuffixes[axis];
+                const auto shortChild = std::string(shortName) + shortSuffixes[axis];
                 children[axis] = kind == Kind::number
                     ? numeric.create(name.c_str(), shortChild.c_str(), MFnNumericData::kDouble, 1.0, &status)
                     : unit.create(name.c_str(), shortChild.c_str(),
@@ -232,8 +233,10 @@ struct AdjustmentAttributes {
         if (!status) return status;
         for (const auto result : {
             translate.create("geoOffset", "go", Kind::distance), rotate.create("geoRotate", "gr", Kind::angle),
-            scale.create("geoScale", "gs", Kind::number), axisTranslate.create("axisOffset", "ao", Kind::distance),
-            axisRotate.create("axisRotate", "ar", Kind::angle), axisScale.create("axisScale", "asc", Kind::number),
+            scale.create("geoScale", "gs", Kind::number),
+            axisTranslate.create("axisOffset", "ao", Kind::distance, axisNumbers, axisNumbers),
+            axisRotate.create("axisRotate", "ar", Kind::angle, axisNumbers, axisNumbers),
+            axisScale.create("axisScale", "asc", Kind::number, axisNumbers, axisNumbers),
         }) if (!result) return result;
         return MS::kSuccess;
     }

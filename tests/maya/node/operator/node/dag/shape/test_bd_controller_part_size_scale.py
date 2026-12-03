@@ -128,8 +128,8 @@ def test_zero_directional_scales_restore_the_body_fin_and_guide_bounds(
         partOffset=0.22,
         fin=True,
         finType=1,
-        finHeight=0.7,
-        finWidthScale=1.3,
+        finOffsetH=0.7,
+        finScaleW=1.3,
         guideLine=True,
     )
     maya_cmds.setAttr(f"{shape}.axis1", 5)
@@ -175,7 +175,7 @@ def test_directional_scales_are_ignored_outside_non_arc_at_ends(
         partOffset=0.13,
         fin=True,
         finType=1,
-        finHeight=0.8,
+        finOffsetH=0.8,
     )
     for part in (1, 6):
         maya_cmds.setAttr(f"{shape}.partShape", part)
@@ -209,7 +209,7 @@ def test_size_scale_api_direct_edits_undo_and_scene_reload(
         partOffset=0.11,
         fin=True,
         finType=1,
-        finHeight=0.7,
+        finOffsetH=0.7,
     )
     maya_cmds.setAttr(f"{shape}.axis1", 5)
     maya_cmds.setAttr(f"{shape}.axis2", 0)

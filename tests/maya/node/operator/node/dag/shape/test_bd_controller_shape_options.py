@@ -31,7 +31,7 @@ def test_axis_swap_matches_exchanging_the_selected_basis(
         partOffset=0.17,
         fin=True,
         finType=1,
-        finHeight=0.9,
+        finOffsetH=0.9,
     )
     swapped = _controller(maya_cmds, "swapped", preset, **options)
     reference = _controller(maya_cmds, "reference", preset, **options)
@@ -63,7 +63,7 @@ def test_template_options_preserve_geometry_bounds(
         partShape=6,
         partSize=2.3,
         fin=True,
-        finHeight=0.9,
+        finOffsetH=0.9,
     )
     expected = _bounds(maya_om, shape)
     for rate in (0.0, 0.35, 0.7, 1.0):
@@ -270,7 +270,7 @@ def test_arrow_body_ignores_part_height_with_its_fin_independent(
         fill=filled,
         partScaleL=1.7,
         partScaleW=2.1,
-        finHeight=0.8,
+        finOffsetH=0.8,
     )
     for fin in (False, True):
         maya_cmds.setAttr(f"{shape}.fin", fin)
@@ -319,7 +319,7 @@ def test_solid_part_length_width_and_height_have_independent_local_axes(
             partScaleW=2.1,
             partScaleH=-height,
         )
-        maya_cmds.setAttr(f"{reference}.axisScaleY", -1)
+        maya_cmds.setAttr(f"{reference}.axisScale2", -1)
         for node in (shape, reference):
             maya_cmds.setAttr(f"{node}.geoRotate", 17, -29, 23)
         assert _bounds(maya_om, shape) == pytest.approx(
@@ -453,13 +453,13 @@ def test_octahedron_arrow_ignores_part_height_and_uses_independent_fin_height(
         partScaleW=2.1,
         partScaleH=height,
         guideLine=True,
-        finHeight=0.6,
+        finOffsetH=0.6,
     )
     expected = (-1.0, -0.5, -0.5, 0.5, 0.5, 0.5)
     assert _bounds(maya_om, shape) == pytest.approx(expected, abs=1e-9)
     maya_cmds.setAttr(f"{shape}.fin", True)
     for fin_height in (0.6, 1.2, 0):
-        maya_cmds.setAttr(f"{shape}.finHeight", fin_height)
+        maya_cmds.setAttr(f"{shape}.finOffsetH", fin_height)
         with_fin = (*expected[:4], max(0.5, fin_height), expected[5])
         assert _bounds(maya_om, shape) == pytest.approx(with_fin, abs=1e-9)
         assert maya_cmds.getAttr(f"{shape}.partScaleH") == height

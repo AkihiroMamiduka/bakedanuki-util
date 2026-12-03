@@ -8,7 +8,7 @@
 #include "bdUtilNodes/nodes/BdControllerShapeNode.h"
 #include "bdUtilNodes/nodes/BdShpLCubeNode.h"
 #include "bdUtilNodes/nodes/BdShpLDeformableCubeNode.h"
-#include "bdUtilNodes/nodes/BdShpLFocusBoundingBoxNode.h"
+#include "bdUtilNodes/nodes/BdCtrlShpLFocusBoundingBoxNode.h"
 #include "bdUtilNodes/nodes/BdDeleteWithOwnerNode.h"
 #include "bdUtilNodes/nodes/BdAnyConditionDblLNode.h"
 #include "bdUtilNodes/nodes/BdAnyConditionDblLMultiNode.h"
@@ -227,9 +227,9 @@ const std::array<DrawOverrideRegistration, 6>& drawOverrides() {
             BdShpLCubeNode::createGeometryOverride,
         },
         {
-            BdShpLFocusBoundingBoxNode::drawClassification,
-            BdShpLFocusBoundingBoxNode::drawRegistrantId,
-            BdShpLFocusBoundingBoxNode::createGeometryOverride,
+            BdCtrlShpLFocusBoundingBoxNode::drawClassification,
+            BdCtrlShpLFocusBoundingBoxNode::drawRegistrantId,
+            BdCtrlShpLFocusBoundingBoxNode::createGeometryOverride,
         },
         {
             BdShpLDeformableCubeNode::drawClassification,
@@ -287,12 +287,12 @@ const std::array<NodeRegistration, 163>& nodeRegistrations() {
             &BdShpLDeformableCubeNode::drawClassification,
         },
         {
-            BdShpLFocusBoundingBoxNode::typeName,
-            BdShpLFocusBoundingBoxNode::typeId,
-            BdShpLFocusBoundingBoxNode::creator,
-            BdShpLFocusBoundingBoxNode::initialize,
+            BdCtrlShpLFocusBoundingBoxNode::typeName,
+            BdCtrlShpLFocusBoundingBoxNode::typeId,
+            BdCtrlShpLFocusBoundingBoxNode::creator,
+            BdCtrlShpLFocusBoundingBoxNode::initialize,
             MPxNode::kLocatorNode,
-            &BdShpLFocusBoundingBoxNode::drawClassification,
+            &BdCtrlShpLFocusBoundingBoxNode::drawClassification,
         },
         {
             BdControllerShapeNode::typeName,

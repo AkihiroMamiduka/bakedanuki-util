@@ -41,8 +41,8 @@ ATTRIBUTE_SPECS = (
     ("offsetLine", "ol", "bool", False),
     ("fin", "fn", "bool", False),
     ("finType", "fnt", "enum", 0),
-    ("finHeight", "fnh", "doubleLinear", 0.5),
-    ("finWidthScale", "fnws", "double", 1.0),
+    ("finOffsetH", "foh", "doubleLinear", 0.5),
+    ("finScaleW", "fsw", "double", 1.0),
 )
 ASYMMETRIC_LIMITS = ((1.0, 3.0), (-2.0, 4.0), (5.0, 7.0))
 DEFAULT_LIMITS = ((-0.5, 0.5),) * 3
@@ -510,8 +510,8 @@ def test_shape_settings_reject_incoming_connections_and_keys(attribute):
         "guideLine",
         "fin",
         "finType",
-        "finHeight",
-        "finWidthScale",
+        "finOffsetH",
+        "finScaleW",
     ],
 )
 def test_modifier_cannot_bypass_incoming_connection_restriction(attribute):

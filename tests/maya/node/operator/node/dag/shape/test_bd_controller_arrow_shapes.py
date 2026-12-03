@@ -522,8 +522,8 @@ def test_new_arrow_nonaffine_cage_fin_and_degenerate_inputs_remain_finite(
         fill=True,
         fin=True,
         finType=1,
-        finHeight=-1.3,
-        finWidthScale=1.4,
+        finOffsetH=-1.3,
+        finScaleW=1.4,
         part=True,
         partShape=1,
         partType=1,
@@ -592,7 +592,7 @@ def test_new_arrow_zero_spans_keep_the_physical_part_dimensions_and_fin_height(
         axisSwap=swapped,
         partShape=6,
         partOffset=2,
-        finHeight=-1.3,
+        finOffsetH=-1.3,
     )
     # Finは幅のある主軸区間を使い、横方向の退化で局所高さまで失われないことを確認する。
     limits = _limits((0.2, 1.2), swapped, (0, 0))
@@ -600,7 +600,7 @@ def test_new_arrow_zero_spans_keep_the_physical_part_dimensions_and_fin_height(
     body = _bounds(maya_om, shape)
     maya_cmds.setAttr(f"{shape}.fin", True)
     assert _bounds(maya_om, shape)[side] == pytest.approx(-1, abs=1e-9)
-    maya_cmds.setAttr(f"{shape}.finHeight", 0)
+    maya_cmds.setAttr(f"{shape}.finOffsetH", 0)
     assert _bounds(maya_om, shape) == pytest.approx(body, abs=1e-9)
     maya_cmds.setAttr(f"{shape}.fin", False)
     _set_base_space(maya_cmds, shape, _limits((0.2, 0.2), swapped, (0, 0)))

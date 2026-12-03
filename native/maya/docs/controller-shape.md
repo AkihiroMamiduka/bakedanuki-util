@@ -202,17 +202,17 @@ Part の Template 表示には `partTemplate`（`ptpl`）を使います。輪�
 | `partScaleH` | `double` | `1` | Partの局所高さの独立した符号付き倍率。平面Partでは保持して無視し、Arrow3Dの追加面と立体Partへ適用する。0ではArrow3Dの追加面を省略しArrow2Dと一致する。`psch` |
 | `fin` | `bool` | `false` | Arc系4基本形状を除く28本体へ通常色のFinを1枚追加。対象外では値を保持して無視。`fn` |
 | `finType` | enum | `Standard` (0) | `Standard` (0)、`Tapered` (1)。`fnt` |
-| `finHeight` | `doubleLinear` | `0.5 cm` | Finの張り出す高さ。0ならFinのみ省略。`fnh` |
-| `finWidthScale` | `double` | `1` | Finの付け根に沿った幅の倍率。`fnws` |
+| `finOffsetH` | `doubleLinear` | `0.5 cm` | Finの張り出す高さ。0ならFinのみ省略。`foh` |
+| `finScaleW` | `double` | `1` | Finの付け根に沿った幅の倍率。`fsw` |
 | `guideLine` | `bool` | `false` | 本体中心から表面までガイド線を追加。対象外では設定を保持して無視。`gl` |
 | `offsetLine` | `bool` | `false` | 親transformのローカル原点から、共通変形後の基準中心へ補助線を描画。`ol` |
 | `rootSize` | `double` | `1` | 平行移動を含む全体の一律スケール |
 | `geoOffset` | `doubleLinear3` | `(0, 0, 0)` | 軸指定の外側で平行移動。`go` |
 | `geoRotate` | `doubleAngle3` | `(0, 0, 0)` | 軸指定の外側でXYZ固定順に回転。`gr` |
 | `geoScale` | `double3` | `(1, 1, 1)` | 軸指定の外側、`geoRotate` の内側で拡縮。`gs` |
-| `axisOffset` | `doubleLinear3` | `(0, 0, 0)` | 指定軸を基準に平行移動。`ao` |
-| `axisRotate` | `doubleAngle3` | `(0, 0, 0)` | 指定軸を基準にXYZ固定順に回転 |
-| `axisScale` | `double3` | `(1, 1, 1)` | 指定軸を基準に、axisRotateの内側で拡縮 |
+| `axisOffset` | `doubleLinear3` | `(0, 0, 0)` | 指定軸を基準に平行移動。子は `axisOffset1`～`axisOffset3`（`ao1`～`ao3`） |
+| `axisRotate` | `doubleAngle3` | `(0, 0, 0)` | 指定軸を基準に第1軸、第2軸、第3軸の順に回転。子は `axisRotate1`～`axisRotate3`（`ar1`～`ar3`） |
+| `axisScale` | `double3` | `(1, 1, 1)` | 指定軸を基準に、`axisRotate` の内側で拡縮。子は `axisScale1`～`axisScale3`（`asc1`～`asc3`） |
 | `size` | `double` | `1` | 組み立てた形状の頂点を一律スケール。短縮名 `s` はシェイプに指定する（親 transform の `s` は `scale`） |
 | `transformMatrix` | matrix data | 単位行列 | 基準形状完成後、親transformの変換前に適用。Channel Boxには非表示 |
 | `boundsMode` | enum | `Shape` (0) | `Shape` (0)、`ShapeCentered` (1)、`Custom` (2) |
@@ -279,7 +279,7 @@ DiamondはSquare各辺の中点を結び、縦横の対角線が1となります
 基準座標へ `(x, y, z) → (y, x, -z)` を一括適用します。
 主軸と補助軸の交換に合わせて第3軸も反転し、右手系を維持します。
 その後に適用する `axis1` / `axis2` とAxis系TRSの
-指定軸の意味や保持値は交換しません。Swappedでも `axisOffsetX` は指定した主軸方向への移動です。
+指定軸の意味や保持値は交換しません。Swappedでも `axisOffset1` は指定した主軸方向への移動です。
 立体や3軸線で本体の外形が対称な場合も、代表PartやFinの配置は交換します。
 Color系は基準配置の交換をPart・Finへ適用してから選択軸のフレームへ向け、固定本体・軸色・GuideLineを交換しません。
 OffsetLineとCustom Boundsはこの交換から独立しています。
@@ -376,7 +376,7 @@ Arcの円周へ沿わせるPartは、変形後の曲線上で長さを弧長と�
 曲線面が退化する場合は円周変形と立体の接合姿勢補正を行わず、元の局所姿勢からPartを作ります。
 配置点だけを退化後の本体へ写し、消えた方向には元の軸を使って長さ・幅・高さとOffsetの距離を保ちます。
 曲線面の2軸が残り、法線側の軸だけが潰れた場合は円周変形を保ちます。CrossArcは円ごとに判定します。
-Finは付け根と幅を本体へ追従させ、`finHeight` の張り出し量を保ちます。
+Finは付け根と幅を本体へ追従させ、`finOffsetH` の張り出し量を保ちます。
 Standardは面内Scale後も立ち上がりを補助軸、上辺を主軸へ平行に保ちます。
 GuideLineの中心は変形後の基準中心へ移り、Part先端へ延長する規則も完成したPartへ追従します。
 `DiamondArrowPlanar` / `DiamondArrowSpatial` のGuideLineは、内部主軸Minus座標に置く肩中心から各頂点へ伸びます。
@@ -840,7 +840,7 @@ WideCrossLine3AxisとColorWideCrossLine3Axisは、3軸の線を四角断面の�
 幅0では元の3軸の線へ戻り、本体のFillを省略します。
 PartのAtEndは+1st、AtEndsは6方向、AtApexはAtEndとして扱い、Finも3軸本体の規約を使います。
 本体の断面幅はPartのSize・Widthから独立します。
-Finの高さは本体中心軸から `finHeight` で測り、断面の半幅を加算しません。
+Finの高さは本体中心軸から `finOffsetH` で測り、断面の半幅を加算しません。
 本体の内側へ入るFinの根元を切り取り、幅を変えても指定した到達高さを保ちます。
 
 ColorWideCrossLine3Axisは正側のX・Y・Zの腕を赤・緑・青にし、各腕の輪郭とFillへ同じ軸色を使います。
@@ -1088,12 +1088,12 @@ Cube・CylinderのTaperedは負側の高い位置から正側の本体上端へ�
 TriangleにTapered Finを追加すると、本体のXZ面から+Yへ立つ薄い面になります。
 
 ```text
-height = finHeight
-width = finWidthScale
+height = finOffsetH
+width = finScaleW
 ```
 
 PartのSize・Width・Offset・LengthをFinの寸法へ掛けません。
-面位置と面スケールでは付け根と幅を本体へ追従させ、高さには `finHeight` を使います。
+面位置と面スケールでは付け根と幅を本体へ追従させ、高さには `finOffsetH` を使います。
 Standardの上辺は先端側の既存高さを基準に両端の高さを揃え、Cubeなど既に水平な本体の高さ基準を保ちます。
 本体の両根元の高さが異なる場合は、片側の立ち上がりが下向きになる形も許容し、その線を残します。
 面内Scaleの局所法線へStandardを傾けず、全体の軸指定・AxisSwap・共通TRSで方向を変えます。
@@ -1231,8 +1231,8 @@ Color系4基本本体は、シェイプ編集を適用する段階で軸色と�
 | --- | --- |
 | `axis1` / `axis2` | 本体の基準は `+X` / `+Y` に固定し、Part・Finの配置姿勢へ選択軸を適用 |
 | `axisSwap` | Part・Finの基準配置へ交換を適用してから選択軸へ向ける。本体・軸色・GuideLineは交換しない |
-| `geoRotate` / `axisRotate` | 各XYZ成分を0として扱う。`gr` |
-| `geoScale` / `axisScale` | 各XYZ成分の絶対値を適用。`gs` |
+| `geoRotate` / `axisRotate` | 各成分を0として扱う |
+| `geoScale` / `axisScale` | 各成分の絶対値を適用 |
 | `scale1P2` などの面スケールの子 | 12属性それぞれの絶対値を描画用の面内倍率へ適用 |
 | `size` / `rootSize` | 絶対値を適用 |
 
@@ -1266,7 +1266,7 @@ Custom Boundsの専用XYZ両端座標には、本体の軸指定やColorの特�
 指定した箱の8角へ共有の `transformMatrix` を適用してから、最終の軸平行範囲を求めます。
 親transformの変換も従来どおり反映します。Custom以外のモードでは6値を保持して無視します。
 
-表示する調整属性は、形状側の複合属性のX/Y/Z子属性も含めて非keyable・Channel Box表示です。
+表示する調整属性は、形状側の複合属性の子も含めて非keyable・Channel Box表示です。
 形状調整は直接編集専用とし、入力接続と明示的なキー設定も受け付けません。
 線幅・透明度・DrawOnTopとBounds設定は、DG接続と明示的なキー設定に対応します。
 `transformMatrix` はChannel Boxに表示せず、接続と `ModifierManager` 経由の設定に対応します。
@@ -1283,7 +1283,7 @@ Channel Boxの表示順は次の14区画です。区切りは `_` から `______
 6. `arcAngle`
 7. `templateLine`、`templateLineRate`、`templateLineInvert`、`templateFill`、`partTemplate`、`finTemplate`、`guideLineTemplate`、`offsetLineTemplate`
 8. `part`、`partShape`、`partType`、`partOffset`、`partSize`、`partMainSize`、`partSubSize`、`partScaleL`、`partScaleW`、`partScaleH`
-9. `fin`、`finType`、`finHeight`、`finWidthScale`
+9. `fin`、`finType`、`finOffsetH`、`finScaleW`
 10. `guideLine`
 11. `offsetLine`
 12. `rootSize`、外側の移動・回転・スケール、内側の移動・回転・スケール、`size`
@@ -1303,7 +1303,7 @@ Swappedの入替を反映して組み立てた頂点です。軸指定から作�
 p_out = rootSize * (
     geoOffset + R_XYZ(
         geoScale ⊙ A(
-            axisOffset + R_axis_XYZ(
+            axisOffset + R_axis_123(
                 axisScale ⊙ (size * p)
             )
         )
@@ -1396,7 +1396,7 @@ F / Ctrl+F によるフレームへ反映されます。Ctrl+F は子 transform 
 `axis1=+X`・`axis2=+Y` では `A` は恒等回転です。
 `axis1` は基準の `+X`、`axis2` は基準の `+Y` の行先です。
 残る `+Z` は「主軸 × 補助軸」で決め、右手系を維持します。
-したがって Axis 系の X/Y/Z 成分は、それぞれ主軸／補助軸／第３軸に対応します。
+したがって Axis 系の子属性の末尾の 1、2、3 は、それぞれ主軸、補助軸、第3軸に対応します。
 `axis1=+Z`・`axis2=+Y` なら基準の `+X/+Y/+Z` は
 表示上の `+Z/+Y/-X` へ向き、通常2DとArc系通常版の基準円はXZ面、Swappedの基準円はXY面になります。
 通常の2D本体をXY面へ向ける場合は、たとえば `axis1=+X`・`axis2=+Z` とします。
@@ -1502,7 +1502,7 @@ Python の公開 enum は下記の生成手順で更新し、生成ファイル�
 
 `BdControllerShapeNode::initialize()` の `addAttribute()` の順序が Channel Box の
 14区画の表示順になります。新しい調整属性は該当区画へ登録し、非 keyable・
-Channel Box 表示を設定します。複合属性では、TRSのX/Y/Z子と面内Scaleの各2子にも
+Channel Box 表示を設定します。複合属性では、変換の XYZ・1～3 の子と面内スケールの各2子にも
 同じ設定が必要です。親への `setKeyable()` / `setChannelBox()` が子へ伝播する前提にせず、
 親と各子へ明示的に設定します。`addAttribute()` は親へ行い、子は親に含めて登録します。
 `transformMatrix` は表示しない例外です。区画を増やす場合は
@@ -1770,7 +1770,7 @@ Crossの平面接合はWideCrossArcAxialとそのSwappedの仕様で、薄線Axi
 
 ### Finの保守と拡張
 
-寸法入力は距離の `finHeight` と倍率の `finWidthScale` です。
+寸法入力は距離の `finOffsetH` と倍率の `finScaleW` です。
 高さ0ではFinを省略し、幅0では立ち上がり線が残る場合もあるため、両者を同じ省略条件にまとめません。
 
 Standardは、根元・上辺両端・根元の4点frameを保持してから、変形後の本体へ根元を合わせます。
@@ -2394,7 +2394,7 @@ Selection Highlightingがオフの選択中も同じ軸色を使います。
 45. Square系のGuideLineで通常十字とtemplate十字を切り替え、本体の色と選択可否を保つ。SquareTemplateの四隅template線・辺中央通常線・template面はGuideLineとは独立し、Part OFFでも本体の通常線を残す。
 46. SquareTemplateのPartは線・面とも通常色で選択でき、本体のtemplate線・面だけでは選択できない。Arrow2D/3D・AtEndsで4方向を確認する。
 47. Fin対応28基本本体を2種類・塗りON/OFF・Wide・Swapで確認する。OFF・高さ0ではFinだけが消え、設定値を保持する。
-48. Finの高さ・幅はfinHeightとfinWidthScaleで独立して調整し、PartのSize・Widthから独立する。Arrow系の付け根は本体変形へ追従する。
+48. Finの高さ・幅は `finOffsetH` と `finScaleW` で独立して調整し、PartのSize・Widthから独立する。Arrow系の付け根は本体変形へ追従する。
 49. FinはAxisSwap OFFで+2nd、ONで+1stへ立ち、根元を閉じる線を追加しない。Arc系4基本形状ではFinをONにしても描画・選択・範囲を変えず、値を保持する。
 50. 正の寸法倍率ではTaperedの細い側が通常本体の+1st、Swappedの+2ndを示す。ArrowPlanarのStandard FinはMinusのくぼみから先端まで、ArrowSpatialは同じFin平面の本体外周を根元にする。Standardは面Scale後も上辺が主軸、立ち上がりが補助軸へ平行で、下向きの辺も残す。Taperedの傾斜、Cube・CylinderのTaperedとDiamondArrowSpatialの面の重複も確認する。
 51. ColorCrossLine3Axis・ColorWideCrossLine3AxisとColorSphereの軸色を保ち、追加Part・Finは通常色となる。ColorSphereのGuideLineをONにしても円とガイドの間に橋渡し線がない。

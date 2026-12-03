@@ -111,8 +111,8 @@ def test_color_corner_keeps_fixed_xyz_body_and_fin_placement_after_clipping(
         wideWidth=0.12,
         fin=True,
         finType=fin_type,
-        finHeight=0.84,
-        finWidthScale=0.96,
+        finOffsetH=0.84,
+        finScaleW=0.96,
     )
     corner = _controller(maya_cmds, "cornerFin", "ColorCornerCube", **options)
     reference = _controller(maya_cmds, "cubeFin", "ColorCube", **options)

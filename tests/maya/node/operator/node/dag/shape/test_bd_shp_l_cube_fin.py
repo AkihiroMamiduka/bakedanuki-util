@@ -17,8 +17,8 @@ NODE_TYPES = ("bdCtrlShpL_Cube", "bdCtrlShpL_DeformableCube")
 SPECS = (
     ("fin", "fn", "bool", False),
     ("finType", "fnt", "enum", 0),
-    ("finHeight", "fnh", "doubleLinear", 0.5),
-    ("finWidthScale", "fnws", "double", 1.0),
+    ("finOffsetH", "foh", "doubleLinear", 0.5),
+    ("finScaleW", "fsw", "double", 1.0),
 )
 DEFAULT = ((-0.5, 0.5),) * 3
 AFFINE = om.MMatrix(
@@ -187,7 +187,7 @@ def _set_case(shape, case):
     for axis, endpoints in zip(("1", "2", "3"), limits):
         cmds.setAttr(f"{shape}.offset{axis}N", -endpoints[0])
         cmds.setAttr(f"{shape}.offset{axis}P", endpoints[1])
-    for name, value in (("fnt", kind), ("fnh", height), ("fnws", width)):
+    for name, value in (("fnt", kind), ("foh", height), ("fsw", width)):
         cmds.setAttr(f"{shape}.{name}", value)
 
 
@@ -267,8 +267,8 @@ def test_fin_vertices_bounds_and_guide_combinations(case, node_type, deformed):
             _expected(case[4], case[5] if fin else (), axes, matrix), abs=1e-7
         )
     assert cmds.getAttr(shape + ".fnt") == case[1]
-    assert cmds.getAttr(shape + ".fnh") == pytest.approx(case[2])
-    assert cmds.getAttr(shape + ".fnws") == pytest.approx(case[3])
+    assert cmds.getAttr(shape + ".foh") == pytest.approx(case[2])
+    assert cmds.getAttr(shape + ".fsw") == pytest.approx(case[3])
 
 
 @pytest.mark.parametrize("node_type", NODE_TYPES)
@@ -291,10 +291,10 @@ def test_fin_height_uses_scene_distance_units(node_type):
     """高さだけが距離単位へ追従し、幅倍率は単位から独立する。"""
     _, shape = _create(node_type)
     cmds.currentUnit(linear="mm")
-    assert cmds.getAttr(shape + ".fnh") == pytest.approx(5)
+    assert cmds.getAttr(shape + ".foh") == pytest.approx(5)
     cmds.setAttr(shape + ".fn", True)
-    cmds.setAttr(shape + ".fnh", 10)
-    assert cmds.getAttr(shape + ".fnws") == 1
+    cmds.setAttr(shape + ".foh", 10)
+    assert cmds.getAttr(shape + ".fsw") == 1
     assert _bounds(shape) == pytest.approx((-0.5, -0.5, -0.5, 0.5, 1.5, 0.5))
 
 
@@ -341,7 +341,7 @@ def test_fin_hidden_edit_undo_duplicate_save(
     assert _bounds(shape) == pytest.approx(expected)
     assert cmds.getAttr(shape + ".fn") is True
     assert cmds.getAttr(shape + ".fnt") == 1
-    assert cmds.getAttr(shape + ".fnws") == -2
+    assert cmds.getAttr(shape + ".fsw") == -2
     assert cmds.getAttr(shape + ".gl") is True
     assert _bounds(copied) == pytest.approx(original)
     assert cmds.getAttr(copied + ".fn") is False
@@ -361,14 +361,14 @@ def test_fin_node_operator_modifiers(node_type):
         assert isinstance(shape, bdu.node_types.BdCtrlShpLDeformableCube)
     shape.fn.set(True)
     shape.fnt.set(shape.fnt.TAPERED)
-    shape.fnh.set(0.75)
-    shape.fnws.set(-2)
+    shape.foh.set(0.75)
+    shape.fsw.set(-2)
     assert shape.fin.get() is False
     mod.do_it_dg()
     assert shape.fin.get() is True
     assert shape.finType.get() == shape.fnt.TAPERED
-    assert shape.finHeight.get() == pytest.approx(0.75)
-    assert shape.finWidthScale.get() == -2
+    assert shape.finOffsetH.get() == pytest.approx(0.75)
+    assert shape.finScaleW.get() == -2
     expected = (-1, -0.5, -0.5, 1, 1.25, 0.5)
     assert _bounds(shape.full_path) == pytest.approx(expected)
     mod.undo_it()
@@ -386,16 +386,16 @@ def test_fin_disabled_parameter_edits_take_effect_on_enable(node_type):
     for kind, height, width in ((0, 2, 3), (1, -2, -3), (1, 0.75, 0)):
         for name, value in (
             ("fnt", kind),
-            ("fnh", height),
-            ("fnws", width),
+            ("foh", height),
+            ("fsw", width),
         ):
             cmds.setAttr(shape + "." + name, value)
             assert _bounds(shape) == pytest.approx(original)
     cmds.setAttr(shape + ".fn", True)
     assert _bounds(shape) == pytest.approx((-0.5, -0.5, -0.5, 0.5, 1.25, 0.5))
     cmds.setAttr(shape + ".fn", False)
-    cmds.setAttr(shape + ".fnh", 0)
-    cmds.setAttr(shape + ".fnws", 100)
+    cmds.setAttr(shape + ".foh", 0)
+    cmds.setAttr(shape + ".fsw", 100)
     cmds.setAttr(shape + ".fn", True)
     assert _bounds(shape) == pytest.approx(original)
 

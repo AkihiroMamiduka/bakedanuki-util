@@ -565,7 +565,7 @@ def test_diamond_arrow_axial_keeps_body_guides_and_fin_without_part_tip_extensio
         assert _pick_world(maya_cmds, panel, visible[0]) == (not template)
         maya_cmds.select(clear=True)
         maya_cmds.setAttr(f"{shape}.fin", True)
-        maya_cmds.setAttr(f"{shape}.finHeight", 0.3)
+        maya_cmds.setAttr(f"{shape}.finOffsetH", 0.3)
         with_fin = _capture_view(
             panel, tmp_path / "diamond_axial_with_fin.png"
         )
@@ -734,7 +734,7 @@ def test_arrow_guides_use_the_body_center_with_wide_cage_template_and_fin(
         assert _pick_world(maya_cmds, panel, sample) == (not template)
         maya_cmds.select(clear=True)
         maya_cmds.setAttr(f"{shape}.fin", True)
-        maya_cmds.setAttr(f"{shape}.finHeight", 0.3)
+        maya_cmds.setAttr(f"{shape}.finOffsetH", 0.3)
         with_fin = _capture_view(panel, tmp_path / "arrow_with_fin.png")
         assert with_fin != after
         maya_cmds.setAttr(f"{shape}.fin", False)

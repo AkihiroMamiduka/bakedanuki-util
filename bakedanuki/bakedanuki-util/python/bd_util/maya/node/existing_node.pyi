@@ -415,6 +415,9 @@ from .operator.node.dag.shape.bd_ctrl_shp_l_deformable_cube import (
 from .operator.node.dag.shape.bd_ctrl_shp_l_deformable_simple_cube import (
     BdCtrlShpLDeformableSimpleCube,
 )
+from .operator.node.dag.shape.bd_ctrl_shp_l_focus_bounding_box import (
+    BdCtrlShpLFocusBoundingBox,
+)
 from .operator.node.dag.shape.bd_ctrl_shp_l_simple_cube import (
     BdCtrlShpLSimpleCube,
 )
@@ -601,9 +604,6 @@ from .operator.node.dg.bd_rbf_position_falloff_weight import (
     BdRbfPositionFalloffWeight,
 )
 from .operator.node.dg.bd_rbf_position_weight import BdRbfPositionWeight
-from .operator.node.dag.shape.bd_shp_l_focus_bounding_box import (
-    BdShpLFocusBoundingBox,
-)
 from .operator.node.dg.bevel import Bevel
 from .operator.node.dg.bevel_plus import BevelPlus
 from .operator.node.dag.shape.bezier_curve import BezierCurve
@@ -3624,6 +3624,12 @@ class ExistingNode:
         auto_add_attr: bool = False,
     ) -> BdCtrlShpLDeformableSimpleCube: ...
     @staticmethod
+    def bdCtrlShpL_FocusBoundingBox(
+        node: str | om.MObject,
+        modifier_manager: ModifierManager | None = None,
+        auto_add_attr: bool = False,
+    ) -> BdCtrlShpLFocusBoundingBox: ...
+    @staticmethod
     def bdCtrlShpL_SimpleCube(
         node: str | om.MObject,
         modifier_manager: ModifierManager | None = None,
@@ -4499,12 +4505,6 @@ class ExistingNode:
         modifier_manager: ModifierManager | None = None,
         auto_add_attr: bool = False,
     ) -> BdRbfPositionWeight: ...
-    @staticmethod
-    def bdShpL_FocusBoundingBox(
-        node: str | om.MObject,
-        modifier_manager: ModifierManager | None = None,
-        auto_add_attr: bool = False,
-    ) -> BdShpLFocusBoundingBox: ...
     @staticmethod
     def bevel(
         node: str | om.MObject,

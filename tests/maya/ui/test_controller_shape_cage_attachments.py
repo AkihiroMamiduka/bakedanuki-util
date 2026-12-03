@@ -141,7 +141,7 @@ def test_cage_standard_fin_keeps_its_top_parallel_to_the_main_axis(
         lineTransparency=1,
         fillTransparency=0,
         fin=True,
-        finHeight=0.4,
+        finOffsetH=0.4,
     ) as (_, shape, camera, camera_shape, panel):
         maya_cmds.setAttr(f"{shape}.scale1P2", 2)
         maya_cmds.setAttr(f"{camera_shape}.orthographicWidth", 3.2)

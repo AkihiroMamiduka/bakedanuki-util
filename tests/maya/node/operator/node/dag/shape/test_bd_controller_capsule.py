@@ -571,8 +571,8 @@ def test_capsule_fin_is_independent_and_zero_height_restores_the_body(
         wide=wide,
         fill=True,
         finType=fin_type,
-        finHeight=1.3,
-        finWidthScale=1.4,
+        finOffsetH=1.3,
+        finScaleW=1.4,
     )
     _set_base_space(maya_cmds, shape, _limits((-1, 2), swapped))
     body = _bounds(maya_om, shape)
@@ -590,7 +590,7 @@ def test_capsule_fin_is_independent_and_zero_height_restores_the_body(
     ):
         maya_cmds.setAttr(f"{shape}.{attribute}", True)
         assert _bounds(maya_om, shape) == pytest.approx(decorated, abs=1e-9)
-    maya_cmds.setAttr(f"{shape}.finHeight", 0)
+    maya_cmds.setAttr(f"{shape}.finOffsetH", 0)
     assert _bounds(maya_om, shape) == pytest.approx(body, abs=1e-9)
 
 

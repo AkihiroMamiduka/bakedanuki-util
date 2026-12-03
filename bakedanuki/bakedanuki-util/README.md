@@ -370,10 +370,13 @@ ON は原型の基準座標を `(1st, 2nd, 3rd) → (2nd, 1st, -3rd)` に対応�
 | `axisOffset`／`axisRotate`／`axisScale` | doubleLinear3／doubleAngle3／double3 | (0, 0, 0)／(0, 0, 0)／(1, 1, 1) | 指定した1st・2nd・3rd軸 |
 | `size` | double | 1 | 移動や回転を適用する前の形状の一律拡縮。短縮名 `s` はシェイプに指定する（親 transform の `s` は `scale`） |
 
-面位置と面スケールで組み立てた頂点へ、`size`、Axis 系の Scale・Rotate・Translate、軸指定、
-外側の Scale・Rotate・Translate、`rootSize` の順で適用します。回転順はどちらも XYZ 固定です。
+面位置と面スケールで組み立てた頂点へ、`size`、`axisScale`・`axisRotate`・`axisOffset`、軸指定、
+`geoScale`・`geoRotate`・`geoOffset`、`rootSize` の順で適用します。`axisRotate` の回転順は第1軸、第2軸、第3軸、
+`geoRotate` の回転順は XYZ です。
 たとえば `geoOffsetX=1 cm` に `rootSize=2` を適用すると、平行移動も2 cmになります。
-面スケールの各成分や XYZ の子属性も個別に編集できます。調整値のアニメーションには親 transform または変形対応 Cube の行列入力を使用します。
+面スケールの各成分、`axisOffset`・`axisRotate`・`axisScale` の 1～3 の子属性、
+`geoOffset`・`geoRotate`・`geoScale` の XYZ 子属性は個別に編集できます。
+調整値のアニメーションには親 transform または変形対応 Cube の行列入力を使用します。
 
 `guideLine`（`gl`、bool、既定 `False`）を ON にすると、対向面の中央を結ぶ3本のガイド線を追加します。
 本体の色・選択可否に従い、各面の中央はその面の4頂点の平均です。
@@ -426,8 +429,8 @@ Part の種類と寸法は [bdControllerShape の小形状](../../native/maya/do
 | --- | --- | --- | --- |
 | `fin` | `fn` | bool・`False` | `axisSwap` が OFF なら +2nd 面、ON なら +1st 面に Fin を表示する |
 | `finType` | `fnt` | enum・`Standard` (0) | `Standard` は両端が張り出し、`Tapered` (1) は既定の幅倍率で幅方向の Plus 側へ低くなる |
-| `finHeight` | `fnh` | doubleLinear・0.5 cm | 面からの張り出し量。負値で伸び方向が反転し、0で Fin を省略する |
-| `finWidthScale` | `fnws` | double・1.0 | 本体の幅に対する倍率。幅方向は軸交換が OFF なら第1軸、ON なら第2軸。負値で傾きが反転し、0では高さ方向の線になる |
+| `finOffsetH` | `foh` | doubleLinear・0.5 cm | 面からの張り出し量。負値で伸び方向が反転し、0で Fin を省略する |
+| `finScaleW` | `fsw` | double・1.0 | 本体の幅に対する倍率。幅方向は軸交換が OFF なら第1軸、ON なら第2軸。負値で傾きが反転し、0では高さ方向の線になる |
 
 Fin は第3軸の中央に置き、付け根と幅が面位置・面スケールに追従します。
 面スケールを使うと、Standard は取り付け面の軸方向、Tapered は取り付け位置での面法線方向へ伸びます。
@@ -473,7 +476,7 @@ mod.do_it_dg()
 
 ### フォーカス用バウンディングボックス
 
-`bdShpL_FocusBoundingBox` は、選択したコントローラーを `F` キーでフレームする範囲を指定する shape です。
+`bdCtrlShpL_FocusBoundingBox` は、選択したコントローラーを `F` キーでフレームする範囲を指定する shape です。
 コントローラーの transform 直下に最初の shape として配置し、標準の `visibility` は ON のまま使用します。
 本体には `bdCtrlShpL_Cube` や `nurbsCurve` などを配置できます。
 
@@ -482,7 +485,7 @@ from maya import cmds
 
 cmds.loadPlugin("bdUtilNodes", quiet=True)
 ctrl = cmds.createNode("transform", name="cube_ctrl")
-focus = cmds.createNode("bdShpL_FocusBoundingBox", parent=ctrl, name="cube_focusShape")
+focus = cmds.createNode("bdCtrlShpL_FocusBoundingBox", parent=ctrl, name="cube_focusShape")
 cmds.createNode("bdCtrlShpL_Cube", parent=ctrl, name="cube_ctrlShape")
 cmds.select(ctrl)
 ```
@@ -633,7 +636,7 @@ Node Editor の Custom Mode（`4` キー）では、`bdControllerShape` に `tra
 標準 Cube 2種には `drawOnTop`、`drawWidth`、`transparency` の接続ポートを表示します。
 `bdCtrlShpL_DeformableCube` はその先頭に `deformMatrix` を表示し、
 `bdCtrlShpL_DeformableSimpleCube` は `deformMatrix` を表示します。
-`bdCtrlShpL_SimpleCube` と `bdShpL_FocusBoundingBox` はノード名だけを表示します。
+`bdCtrlShpL_SimpleCube` と `bdCtrlShpL_FocusBoundingBox` はノード名だけを表示します。
 ユーザーの `prefs` に同名のテンプレートがある場合はそちらを優先し、
 テンプレート保存先と既定表示モードのpreferenceは変更しません。
 

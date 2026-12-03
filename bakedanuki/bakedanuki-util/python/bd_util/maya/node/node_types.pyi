@@ -523,6 +523,9 @@ from .operator.node.dag.shape.bd_ctrl_shp_l_deformable_cube import (
 from .operator.node.dag.shape.bd_ctrl_shp_l_deformable_simple_cube import (
     BdCtrlShpLDeformableSimpleCube as _BdCtrlShpLDeformableSimpleCube,
 )
+from .operator.node.dag.shape.bd_ctrl_shp_l_focus_bounding_box import (
+    BdCtrlShpLFocusBoundingBox as _BdCtrlShpLFocusBoundingBox,
+)
 from .operator.node.dag.shape.bd_ctrl_shp_l_simple_cube import (
     BdCtrlShpLSimpleCube as _BdCtrlShpLSimpleCube,
 )
@@ -840,9 +843,6 @@ from .operator.node.dg.bd_rbf_position_falloff_weight import (
 )
 from .operator.node.dg.bd_rbf_position_weight import (
     BdRbfPositionWeight as _BdRbfPositionWeight,
-)
-from .operator.node.dag.shape.bd_shp_l_focus_bounding_box import (
-    BdShpLFocusBoundingBox as _BdShpLFocusBoundingBox,
 )
 from .operator.node.dg.bevel import Bevel as _Bevel
 from .operator.node.dg.bevel_plus import BevelPlus as _BevelPlus
@@ -3039,6 +3039,10 @@ class NodeTypes:
         self,
     ) -> type[_BdCtrlShpLDeformableSimpleCube]: ...
     @property
+    def BdCtrlShpLFocusBoundingBox(
+        self,
+    ) -> type[_BdCtrlShpLFocusBoundingBox]: ...
+    @property
     def BdCtrlShpLSimpleCube(self) -> type[_BdCtrlShpLSimpleCube]: ...
     @property
     def BdDbl3Abs(self) -> type[_BdDbl3Abs]: ...
@@ -3356,8 +3360,6 @@ class NodeTypes:
     ) -> type[_BdRbfPositionFalloffWeight]: ...
     @property
     def BdRbfPositionWeight(self) -> type[_BdRbfPositionWeight]: ...
-    @property
-    def BdShpLFocusBoundingBox(self) -> type[_BdShpLFocusBoundingBox]: ...
     @property
     def Bevel(self) -> type[_Bevel]: ...
     @property

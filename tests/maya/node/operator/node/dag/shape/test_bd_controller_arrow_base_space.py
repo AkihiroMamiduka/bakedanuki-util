@@ -182,7 +182,7 @@ def test_arrow_fins_follow_new_body_coordinates_and_keep_their_height(
         axisSwap=swapped,
         fin=True,
         finType=fin_type,
-        finHeight=1.7,
+        finOffsetH=1.7,
     )
     limits = [(-1, 1), (-1, 1), (-2, 2)]
     limits[int(swapped)] = (1, 3)

@@ -241,7 +241,7 @@ def _scene(cmds, preset: str, count: int, label: str | None = None):
         cmds.setAttr(shape + ".shape", enum.index(base))
         cmds.setAttr(shape + ".rootSize", 0.8)
         if preset == "Circle":
-            cmds.setAttr(shape + ".axisRotateX", 90)
+            cmds.setAttr(shape + ".axisRotate1", 90)
         if preset == "WideSphereFill":
             cmds.setAttr(shape + ".wide", True)
             cmds.setAttr(shape + ".wideWidth", 0.14)

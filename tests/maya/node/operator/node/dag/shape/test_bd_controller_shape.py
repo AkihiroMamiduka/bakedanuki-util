@@ -506,8 +506,8 @@ def test_node_type_defaults_and_single_shape(maya_cmds, maya_om, new_scene):
     assert maya_cmds.getAttr(f"{shape}.size") == pytest.approx(1.0)
     for attribute, short_name, kind, default in (
         ("partOffset", "po", "doubleLinear", 0.0),
-        ("finHeight", "fnh", "doubleLinear", 0.5),
-        ("finWidthScale", "fnws", "double", 1.0),
+        ("finOffsetH", "foh", "doubleLinear", 0.5),
+        ("finScaleW", "fsw", "double", 1.0),
         ("partSize", "ps", "double", 1.0),
         ("partMainSize", "pms", "double", 1.0),
         ("partSubSize", "pss", "double", 0.5),
@@ -679,13 +679,22 @@ def test_node_type_defaults_and_single_shape(maya_cmds, maya_om, new_scene):
     assert maya_cmds.getAttr(f"{shape}.geoScaleX", type=True) == "double"
     assert not maya_cmds.getAttr(f"{shape}.transformMatrix", keyable=True)
     assert not maya_cmds.getAttr(f"{shape}.transformMatrix", channelBox=True)
-    assert (
-        maya_cmds.getAttr(f"{shape}.axisOffsetX", type=True) == "doubleLinear"
-    )
-    assert (
-        maya_cmds.getAttr(f"{shape}.axisRotateX", type=True) == "doubleAngle"
-    )
-    assert maya_cmds.getAttr(f"{shape}.axisScaleX", type=True) == "double"
+    for attribute, short_name, kind in (
+        ("axisOffset", "ao", "doubleLinear"),
+        ("axisRotate", "ar", "doubleAngle"),
+        ("axisScale", "asc", "double"),
+    ):
+        children = [attribute + axis for axis in "123"]
+        assert (
+            maya_cmds.attributeQuery(attribute, node=shape, listChildren=True)
+            == children
+        )
+        for axis, child in zip("123", children):
+            assert maya_cmds.getAttr(f"{shape}.{child}", type=True) == kind
+            assert (
+                maya_cmds.attributeQuery(child, node=shape, shortName=True)
+                == short_name + axis
+            )
     for attribute in (
         "shape",
         "axis1",
@@ -704,17 +713,17 @@ def test_node_type_defaults_and_single_shape(maya_cmds, maya_om, new_scene):
         "geoScaleY",
         "geoScaleZ",
         "axisOffset",
-        "axisOffsetX",
-        "axisOffsetY",
-        "axisOffsetZ",
+        "axisOffset1",
+        "axisOffset2",
+        "axisOffset3",
         "axisRotate",
-        "axisRotateX",
-        "axisRotateY",
-        "axisRotateZ",
+        "axisRotate1",
+        "axisRotate2",
+        "axisRotate3",
         "axisScale",
-        "axisScaleX",
-        "axisScaleY",
-        "axisScaleZ",
+        "axisScale1",
+        "axisScale2",
+        "axisScale3",
         "size",
         "offset1N",
         "offset1P",
@@ -730,7 +739,7 @@ def test_node_type_defaults_and_single_shape(maya_cmds, maya_om, new_scene):
         "scale3N",
         "partOffset",
         "arcAngle",
-        "finHeight",
+        "finOffsetH",
         "partSize",
         "partMainSize",
         "partSubSize",
@@ -755,7 +764,7 @@ def test_node_type_defaults_and_single_shape(maya_cmds, maya_om, new_scene):
         "wideWidth",
         "fin",
         "finType",
-        "finWidthScale",
+        "finScaleW",
     ):
         assert not maya_cmds.getAttr(f"{shape}.{attribute}", keyable=True)
         assert maya_cmds.getAttr(f"{shape}.{attribute}", channelBox=True)
@@ -830,8 +839,8 @@ def test_node_type_defaults_and_single_shape(maya_cmds, maya_om, new_scene):
         "_________",
         "fin",
         "finType",
-        "finHeight",
-        "finWidthScale",
+        "finOffsetH",
+        "finScaleW",
         "__________",
         "guideLine",
         "___________",
@@ -841,9 +850,15 @@ def test_node_type_defaults_and_single_shape(maya_cmds, maya_om, new_scene):
         "geoOffsetX",
         "geoRotateX",
         "geoScaleX",
-        "axisOffsetX",
-        "axisRotateX",
-        "axisScaleX",
+        "axisOffset1",
+        "axisOffset2",
+        "axisOffset3",
+        "axisRotate1",
+        "axisRotate2",
+        "axisRotate3",
+        "axisScale1",
+        "axisScale2",
+        "axisScale3",
         "size",
         "_____________",
         "boundsMode",
@@ -1029,7 +1044,7 @@ def test_swapped_geometry_follows_right_handed_axis_exchange(
             ("partScaleW", 1.7),
             ("fin", part is not None),
             ("finType", fin_type),
-            ("finHeight", 0.8),
+            ("finOffsetH", 0.8),
         ):
             maya_cmds.setAttr(f"{shape}.{name}", value)
         maya_cmds.setAttr(f"{shape}.geoScale", -2, 0.7, 1.3)
@@ -1080,7 +1095,7 @@ def test_tapered_fin_narrows_toward_positive_first_axis(
         maya_cmds, shape_name=base, shape_fill=filled
     )
     maya_cmds.setAttr(f"{shape}.fin", True)
-    maya_cmds.setAttr(f"{shape}.finHeight", 1)
+    maya_cmds.setAttr(f"{shape}.finOffsetH", 1)
     # YへXを加え、Finの高い端が-1st側にあることを範囲から区別する。
     maya_cmds.setAttr(
         f"{shape}.transformMatrix",
@@ -1641,7 +1656,7 @@ def test_shape_centered_keeps_size_without_position_offsets(
     maya_cmds.setAttr(f"{shape}.offset1N", 0)
     maya_cmds.setAttr(f"{shape}.offset1P", 5)
     maya_cmds.setAttr(f"{shape}.geoOffsetX", 10)
-    maya_cmds.setAttr(f"{shape}.axisOffsetY", 7)
+    maya_cmds.setAttr(f"{shape}.axisOffset2", 7)
     maya_cmds.setAttr(f"{shape}.offsetLine", True)
     maya_cmds.setAttr(f"{shape}.boundsMode", 1)
     assert _bounds(maya_om, shape) == pytest.approx(
@@ -2050,7 +2065,7 @@ def test_part_transform_history_and_scene_reload(
     shape = bdu.Nodes(modifier_manager=mod).existing(name)
     _set_shape_operator(shape, "ColorCrossLine3AxisEndConeFilled")
     shape.partOffset.set(0.1)
-    shape.finHeight.set(0.75)
+    shape.finOffsetH.set(0.75)
     shape.partScaleL.set(2.0)
     shape.partScaleW.set(3.0)
     shape.partScaleH.set(3.0)
@@ -2075,7 +2090,7 @@ def test_part_transform_history_and_scene_reload(
     assert _bounds(maya_om, name) == pytest.approx(expected)
     for attribute, value in (
         ("partOffset", 0.1),
-        ("finHeight", 0.75),
+        ("finOffsetH", 0.75),
         ("partScaleL", 2),
         ("partScaleW", 3),
         ("partScaleH", 3),
@@ -2188,8 +2203,8 @@ def test_arrow_and_fin_part_size_bounds(
     name = shape_name + ("Filled" if filled else "")
     _, shape = _create_controller(maya_cmds, shape_name=name)
     # Partの各倍率を同じ積に変えても、Finの高さと幅を独立して保つ。
-    maya_cmds.setAttr(f"{shape}.finHeight", 1.0)
-    maya_cmds.setAttr(f"{shape}.finWidthScale", 1.5)
+    maya_cmds.setAttr(f"{shape}.finOffsetH", 1.0)
+    maya_cmds.setAttr(f"{shape}.finScaleW", 1.5)
     for attribute, value in (
         ("partOffset", 0.1),
         ("partScaleL", 1.5),
@@ -2203,8 +2218,8 @@ def test_arrow_and_fin_part_size_bounds(
     maya_cmds.setAttr(f"{shape}.partScaleL", 3.0)
     maya_cmds.setAttr(f"{shape}.partScaleW", 1.5)
     maya_cmds.setAttr(f"{shape}.partScaleH", 1.5)
-    maya_cmds.setAttr(f"{shape}.finWidthScale", 1.5)
-    maya_cmds.setAttr(f"{shape}.finHeight", 1.0)
+    maya_cmds.setAttr(f"{shape}.finScaleW", 1.5)
+    maya_cmds.setAttr(f"{shape}.finOffsetH", 1.0)
     assert _bounds(maya_om, shape) == pytest.approx(expected, abs=1e-9)
 
 
@@ -2242,7 +2257,7 @@ def test_octahedron_arrow_retains_part_controls_without_deforming_body(
     )
     _, shape = _create_controller(maya_cmds, shape_name=name)
     if fin:
-        maya_cmds.setAttr(f"{shape}.finHeight", 0)
+        maya_cmds.setAttr(f"{shape}.finOffsetH", 0)
     for attribute, value in (
         ("partOffset", offset),
         ("partScaleL", length),
@@ -2299,7 +2314,7 @@ def test_fin_height_is_independent_and_zero_keeps_body(
     _load_bd_util_nodes(maya_cmds)
     suffix = "Filled" if filled else ""
     _, shape = _create_controller(maya_cmds, shape_name=fin_name + suffix)
-    maya_cmds.setAttr(f"{shape}.finHeight", 1.25)
+    maya_cmds.setAttr(f"{shape}.finOffsetH", 1.25)
     assert _bounds(maya_om, shape)[4] == pytest.approx(max_y)
     for attribute, value in (
         ("partOffset", 0.3),
@@ -2308,7 +2323,7 @@ def test_fin_height_is_independent_and_zero_keeps_body(
     ):
         maya_cmds.setAttr(f"{shape}.{attribute}", value)
     assert _bounds(maya_om, shape)[4] == pytest.approx(max_y)
-    maya_cmds.setAttr(f"{shape}.finHeight", 0)
+    maya_cmds.setAttr(f"{shape}.finOffsetH", 0)
     actual = _bounds(maya_om, shape)
     _set_shape(maya_cmds, shape, body_name + suffix)
     assert actual == pytest.approx(_bounds(maya_om, shape))
@@ -2320,7 +2335,7 @@ def test_fin_height_invalidates_cached_geometry(
 ):
     _load_bd_util_nodes(maya_cmds)
     _, shape = _create_controller(maya_cmds, shape_name="CubeFinFilled")
-    target = f"{shape}.finHeight"
+    target = f"{shape}.finOffsetH"
     if connected:
         source = maya_cmds.createNode("addDoubleLinear")
         with pytest.raises(RuntimeError):
@@ -2335,8 +2350,8 @@ def test_fin_height_and_width_survive_part_scale_cancellation(
 ):
     _load_bd_util_nodes(maya_cmds)
     _, shape = _create_controller(maya_cmds, shape_name="CubeFinFilled")
-    maya_cmds.setAttr(f"{shape}.finHeight", 1.0)
-    maya_cmds.setAttr(f"{shape}.finWidthScale", 1.0)
+    maya_cmds.setAttr(f"{shape}.finOffsetH", 1.0)
+    maya_cmds.setAttr(f"{shape}.finScaleW", 1.0)
     maya_cmds.setAttr(f"{shape}.partScaleL", 0.5)
     maya_cmds.setAttr(f"{shape}.partScaleW", 0.5)
     assert _bounds(maya_om, shape) == pytest.approx(
@@ -2350,8 +2365,8 @@ def test_fin_height_uses_distance_units(maya_cmds, maya_om, new_scene):
     previous = maya_cmds.currentUnit(query=True, linear=True)
     try:
         maya_cmds.currentUnit(linear="mm")
-        assert maya_cmds.getAttr(f"{shape}.finHeight") == 5
-        maya_cmds.setAttr(f"{shape}.finHeight", 10)
+        assert maya_cmds.getAttr(f"{shape}.finOffsetH") == 5
+        maya_cmds.setAttr(f"{shape}.finOffsetH", 10)
         assert _bounds(maya_om, shape)[4] == pytest.approx(1.5)
     finally:
         maya_cmds.currentUnit(linear=previous)
@@ -2361,7 +2376,7 @@ def test_fin_height_direct_edits_update_bounds(maya_cmds, maya_om, new_scene):
     _load_bd_util_nodes(maya_cmds)
     _, shape = _create_controller(maya_cmds, shape_name="CubeFinFilled")
     for height, max_y in ((1, 1.5), (0, 0.5), (1, 1.5)):
-        maya_cmds.setAttr(f"{shape}.finHeight", height)
+        maya_cmds.setAttr(f"{shape}.finOffsetH", height)
         assert _bounds(maya_om, shape)[4] == pytest.approx(max_y)
 
 
@@ -2370,8 +2385,8 @@ def test_fin_height_and_width_direct_edits_and_bounds_modes(
 ):
     _load_bd_util_nodes(maya_cmds)
     _, shape = _create_controller(maya_cmds, shape_name="CubeFinFilled")
-    maya_cmds.setAttr(f"{shape}.finHeight", 1)
-    maya_cmds.setAttr(f"{shape}.finWidthScale", 2)
+    maya_cmds.setAttr(f"{shape}.finOffsetH", 1)
+    maya_cmds.setAttr(f"{shape}.finScaleW", 2)
     maya_cmds.setAttr(f"{shape}.geoOffsetX", 2)
     assert _bounds(maya_om, shape) == pytest.approx(
         (1, -0.5, -0.5, 3, 1.5, 0.5)
@@ -2383,8 +2398,8 @@ def test_fin_height_and_width_direct_edits_and_bounds_modes(
         (-0.5, -0.5, -0.5, 0.5, 0.5, 0.5)
     )
     maya_cmds.setAttr(f"{shape}.boundsMode", 0)
-    maya_cmds.setAttr(f"{shape}.finHeight", 0.5)
-    maya_cmds.setAttr(f"{shape}.finWidthScale", 1)
+    maya_cmds.setAttr(f"{shape}.finOffsetH", 0.5)
+    maya_cmds.setAttr(f"{shape}.finScaleW", 1)
     assert _bounds(maya_om, shape) == pytest.approx(
         (1.5, -0.5, -0.5, 2.5, 1, 0.5)
     )
@@ -2685,7 +2700,7 @@ def test_axis_orientation_and_invalid_pair_fallback(
     _, shape = _create_controller(maya_cmds)
     maya_cmds.setAttr(f"{shape}.axis1", first_axis)
     maya_cmds.setAttr(f"{shape}.axis2", second_axis)
-    maya_cmds.setAttr(f"{shape}.axisOffsetX", 1.0)
+    maya_cmds.setAttr(f"{shape}.axisOffset1", 1.0)
     maya_cmds.setAttr(f"{shape}.size", 0.0)
 
     assert _bounds(maya_om, shape) == pytest.approx(
@@ -2700,14 +2715,13 @@ def test_axis_orientation_and_invalid_pair_fallback(
         (4, ((0.0, 0.0, 1.0), (0.0, 1.0, 0.0), (-1.0, 0.0, 0.0))),
     ),
 )
-@pytest.mark.parametrize("component, index", (("X", 0), ("Y", 1), ("Z", 2)))
+@pytest.mark.parametrize("index", range(3))
 def test_axis_translation_components_follow_selected_basis(
     maya_cmds,
     maya_om,
     new_scene,
     first_axis,
     expected_axes,
-    component,
     index,
 ):
     _load_bd_util_nodes(maya_cmds)
@@ -2715,7 +2729,7 @@ def test_axis_translation_components_follow_selected_basis(
     maya_cmds.setAttr(f"{shape}.boundsMode", 0)
     maya_cmds.setAttr(f"{shape}.size", 0.0)
     maya_cmds.setAttr(f"{shape}.axis1", first_axis)
-    maya_cmds.setAttr(f"{shape}.axisOffset{component}", 1.0)
+    maya_cmds.setAttr(f"{shape}.axisOffset{index + 1}", 1.0)
 
     position = expected_axes[index]
     assert _bounds(maya_om, shape) == pytest.approx(
@@ -2723,7 +2737,7 @@ def test_axis_translation_components_follow_selected_basis(
     )
 
 
-def test_axis_rotate_x_turns_circle_arrow_around_first_axis(
+def test_axis_rotate1_turns_circle_arrow_around_first_axis(
     maya_cmds, maya_om, new_scene
 ):
     _load_bd_util_nodes(maya_cmds)
@@ -2731,20 +2745,20 @@ def test_axis_rotate_x_turns_circle_arrow_around_first_axis(
     _set_shape(maya_cmds, shape, "ArcArrow2D")
     maya_cmds.setAttr(f"{shape}.axis1", 0)
     maya_cmds.setAttr(f"{shape}.axis2", 2)
-    maya_cmds.setAttr(f"{shape}.axisRotateX", 90.0)
+    maya_cmds.setAttr(f"{shape}.axisRotate1", 90.0)
 
     assert _bounds(maya_om, shape) == pytest.approx(
         (-0.5, -0.5, 0.0, 0.625, 0.5, 0.0), abs=1.0e-9
     )
 
 
-def test_axis_scale_x_follows_first_axis(maya_cmds, maya_om, new_scene):
+def test_axis_scale1_follows_first_axis(maya_cmds, maya_om, new_scene):
     _load_bd_util_nodes(maya_cmds)
     _, shape = _create_controller(maya_cmds)
     maya_cmds.setAttr(f"{shape}.boundsMode", 0)
     _set_shape(maya_cmds, shape, "Cube")
     maya_cmds.setAttr(f"{shape}.axis1", 4)  # +Z
-    maya_cmds.setAttr(f"{shape}.axisScaleX", 3.0)
+    maya_cmds.setAttr(f"{shape}.axisScale1", 3.0)
 
     assert _bounds(maya_om, shape) == pytest.approx(
         (-0.5, -0.5, -1.5, 0.5, 0.5, 1.5), abs=1.0e-9
@@ -2762,8 +2776,8 @@ def test_axis_transform_is_between_outer_and_inner_transform(
     maya_cmds.setAttr(f"{shape}.geoOffset", 1.0, 2.0, 3.0, type="double3")
     maya_cmds.setAttr(f"{shape}.geoRotateZ", 90.0)
     maya_cmds.setAttr(f"{shape}.geoScale", 2.0, 3.0, 4.0, type="double3")
-    maya_cmds.setAttr(f"{shape}.axisOffsetZ", 1.0)
-    maya_cmds.setAttr(f"{shape}.axisRotateZ", 90.0)
+    maya_cmds.setAttr(f"{shape}.axisOffset3", 1.0)
+    maya_cmds.setAttr(f"{shape}.axisRotate3", 90.0)
     maya_cmds.setAttr(f"{shape}.axisScale", 1.0, 2.0, 1.0, type="double3")
 
     assert _bounds(maya_om, shape) == pytest.approx(
@@ -2781,11 +2795,11 @@ def test_direct_axis_translation_updates_cached_bounds(
 ):
     _load_bd_util_nodes(maya_cmds)
     _, shape = _create_controller(maya_cmds)
-    maya_cmds.setAttr(f"{shape}.axisOffsetX", 0)
+    maya_cmds.setAttr(f"{shape}.axisOffset1", 0)
     assert _bounds(maya_om, shape) == pytest.approx(
         (0.0, -0.5, -0.5, 0.0, 0.5, 0.5), abs=1.0e-9
     )
-    maya_cmds.setAttr(f"{shape}.axisOffsetX", 2)
+    maya_cmds.setAttr(f"{shape}.axisOffset1", 2)
     assert _bounds(maya_om, shape) == pytest.approx(
         (2.0, -0.5, -0.5, 2.0, 0.5, 0.5), abs=1.0e-9
     )
@@ -3094,7 +3108,7 @@ def test_scene_round_trip_preserves_circle_arrow(
     _set_shape(maya_cmds, shape, "ArcArrow2D")
     maya_cmds.setAttr(f"{shape}.axis1", 0)  # +X
     maya_cmds.setAttr(f"{shape}.axis2", 2)  # +Y
-    maya_cmds.setAttr(f"{shape}.axisOffsetZ", 2.0)
+    maya_cmds.setAttr(f"{shape}.axisOffset3", 2.0)
     maya_cmds.setAttr(f"{shape}.size", 1.5)
 
     scene_path = tmp_path / "controller_shape.ma"
@@ -3107,7 +3121,7 @@ def test_scene_round_trip_preserves_circle_arrow(
     assert maya_cmds.getAttr(f"{shape}.shape") == _shape_index("ArcArrow2D")
     assert maya_cmds.getAttr(f"{shape}.axis1") == 0
     assert maya_cmds.getAttr(f"{shape}.axis2") == 2
-    assert maya_cmds.getAttr(f"{shape}.axisOffsetZ") == pytest.approx(2.0)
+    assert maya_cmds.getAttr(f"{shape}.axisOffset3") == pytest.approx(2.0)
     assert maya_cmds.getAttr(f"{shape}.size") == pytest.approx(1.5)
     assert _bounds(maya_om, shape) == pytest.approx(
         (-0.75, 0.0, 1.25, 0.9375, 0.0, 2.75), abs=1.0e-9
@@ -3136,7 +3150,7 @@ def test_nodes_controller_shape_helper_supports_undo_redo(
     assert maya_cmds.getAttr(f"{shape.full_path}.axis1") == 0
     assert maya_cmds.getAttr(f"{shape.full_path}.axis2") == 2
     assert maya_cmds.getAttr(
-        f"{shape.full_path}.axisOffsetZ"
+        f"{shape.full_path}.axisOffset3"
     ) == pytest.approx(2.0)
     assert maya_cmds.getAttr(f"{shape.full_path}.offsetLine")
     assert maya_cmds.getAttr(f"{shape.full_path}.offsetLineTemplate")
@@ -3158,7 +3172,7 @@ def test_nodes_controller_shape_helper_supports_undo_redo(
     assert maya_cmds.getAttr(f"{shape.full_path}.axis1") == 0
     assert maya_cmds.getAttr(f"{shape.full_path}.axis2") == 2
     assert maya_cmds.getAttr(
-        f"{shape.full_path}.axisOffsetZ"
+        f"{shape.full_path}.axisOffset3"
     ) == pytest.approx(2.0)
     assert maya_cmds.getAttr(f"{shape.full_path}.offsetLine")
     assert maya_cmds.getAttr(f"{shape.full_path}.offsetLineTemplate")
@@ -4004,7 +4018,7 @@ def test_fin_option_all_shapes(
     )
     base = _bounds(maya_om, shape)
     maya_cmds.setAttr(f"{shape}.finType", fin_type)
-    maya_cmds.setAttr(f"{shape}.finHeight", 1.5)
+    maya_cmds.setAttr(f"{shape}.finOffsetH", 1.5)
     maya_cmds.setAttr(f"{shape}.fin", True)
     actual = _bounds(maya_om, shape)
     assert all(math.isfinite(value) for value in actual)
@@ -4018,10 +4032,10 @@ def test_fin_option_all_shapes(
     maya_cmds.setAttr(f"{shape}.fin", False)
     assert _bounds(maya_om, shape) == pytest.approx(base)
     assert maya_cmds.getAttr(f"{shape}.finType") == fin_type
-    assert maya_cmds.getAttr(f"{shape}.finHeight") == pytest.approx(1.5)
+    assert maya_cmds.getAttr(f"{shape}.finOffsetH") == pytest.approx(1.5)
     maya_cmds.setAttr(f"{shape}.fin", True)
     assert _bounds(maya_om, shape) == pytest.approx(actual)
-    maya_cmds.setAttr(f"{shape}.finHeight", 0)
+    maya_cmds.setAttr(f"{shape}.finOffsetH", 0)
     assert _bounds(maya_om, shape) == pytest.approx(base)
 
 
@@ -4034,7 +4048,7 @@ def test_fin_option_updates_bounds(
     _, shape = _create_controller(
         maya_cmds, shape_name="SquareArrowAxial", bounds_mode=bounds_mode
     )
-    maya_cmds.setAttr(f"{shape}.finHeight", 0.75)
+    maya_cmds.setAttr(f"{shape}.finOffsetH", 0.75)
     base = _bounds(maya_om, shape)
     source = maya_cmds.createNode("network")
     maya_cmds.addAttr(source, longName="fin", attributeType="bool")
@@ -4095,8 +4109,8 @@ def test_planar_fin_perpendicular_bounds(
     )
     maya_cmds.setAttr(f"{shape}.fin", True)
     maya_cmds.setAttr(f"{shape}.finType", fin_type)
-    maya_cmds.setAttr(f"{shape}.finHeight", 1.25)
-    maya_cmds.setAttr(f"{shape}.finWidthScale", 2)
+    maya_cmds.setAttr(f"{shape}.finOffsetH", 1.25)
+    maya_cmds.setAttr(f"{shape}.finScaleW", 2)
     # 本体の部品変形も含む範囲へ、独立したFinの幅・高さを加える。
     maya_cmds.setAttr(f"{shape}.fin", False)
     base = list(_bounds(maya_om, shape))
@@ -4109,7 +4123,7 @@ def test_planar_fin_perpendicular_bounds(
     expected[height_axis + 3] = max(expected[height_axis + 3], 1.25)
     maya_cmds.setAttr(f"{shape}.fin", True)
     assert _bounds(maya_om, shape) == pytest.approx(expected)
-    maya_cmds.setAttr(f"{shape}.finHeight", -1.25)
+    maya_cmds.setAttr(f"{shape}.finOffsetH", -1.25)
     expected[height_axis + 3] = max(base[height_axis + 3], 0)
     expected[height_axis] = min(expected[height_axis], -1.25)
     assert _bounds(maya_om, shape) == pytest.approx(expected)
@@ -4132,8 +4146,8 @@ def test_circle_fin_controls_are_ignored_and_retained(
     values = {
         "fin": True,
         "finType": 1,
-        "finHeight": 6.0,
-        "finWidthScale": -8.0,
+        "finOffsetH": 6.0,
+        "finScaleW": -8.0,
     }
     source = maya_cmds.createNode("network")
     for name, value in values.items():
@@ -4232,7 +4246,7 @@ def test_fin_option_color_constraints(
 def test_fin_option_direct_edits(maya_cmds, maya_om, new_scene):
     _load_bd_util_nodes(maya_cmds)
     _, shape = _create_controller(maya_cmds, shape_name="SquareArrowAxial")
-    maya_cmds.setAttr(f"{shape}.finHeight", 0.75)
+    maya_cmds.setAttr(f"{shape}.finOffsetH", 0.75)
     for enabled, fin_type, maximum in (
         (False, 0, 0.5),
         (True, 0, 0.75),
@@ -4253,7 +4267,7 @@ def test_fin_option_history_and_scene_reload(
     shape = bdu.Nodes(modifier_manager=mod).existing(name)
     shape.fin.set(True)
     shape.finType.set(1)
-    shape.finHeight.set(0.75)
+    shape.finOffsetH.set(0.75)
     mod.do_it_dg()
     assert _bounds(maya_om, name)[4] == pytest.approx(1.25)
     mod.undo_it()
@@ -4366,8 +4380,8 @@ def test_fin_scales_are_independent_of_part_scales(
     ):
         maya_cmds.setAttr(f"{shape}.{attribute}", value)
     assert _bounds(maya_om, shape) == pytest.approx(baseline)
-    maya_cmds.setAttr(f"{shape}.finHeight", 1.0)
-    maya_cmds.setAttr(f"{shape}.finWidthScale", 6)
+    maya_cmds.setAttr(f"{shape}.finOffsetH", 1.0)
+    maya_cmds.setAttr(f"{shape}.finScaleW", 6)
     assert _bounds(maya_om, shape) == pytest.approx((-3, 0, 0, 3, 1, 0))
 
 
@@ -4447,8 +4461,8 @@ def test_common_options_history_and_scene_reload(
         "wideWidth": 0.2,
         "arcAngle": 240,
         "fin": True,
-        "finWidthScale": 3,
-        "finHeight": 1.125,
+        "finScaleW": 3,
+        "finOffsetH": 1.125,
     }
     for attribute, value in values.items():
         getattr(shape, attribute).set(value)
@@ -4641,8 +4655,8 @@ def test_axial_circle_fin_does_not_change_width_or_apex(
         ("wideWidth", 0.2),
         ("fin", True),
         ("finType", fin_type),
-        ("finHeight", 1.0),
-        ("finWidthScale", 6),
+        ("finOffsetH", 1.0),
+        ("finScaleW", 6),
     ):
         maya_cmds.setAttr(f"{shape}.{attribute}", value)
     assert _bounds(maya_om, shape) == pytest.approx(
@@ -5353,7 +5367,7 @@ def test_planar_circle_angle_input_is_ignored_and_retained(
         ("partShape", 1),
         ("partOffset", 0.1),
         ("fin", True),
-        ("finHeight", 0.3),
+        ("finOffsetH", 0.3),
     ):
         maya_cmds.setAttr(f"{shape}.{name}", value)
     expected = _bounds(maya_om, shape)
@@ -5431,8 +5445,8 @@ def test_wide_planar_circle_width_and_fin_use_outer_radius(
         expected = (0, -radius, -radius, 0, radius, radius)
     assert _bounds(maya_om, shape) == pytest.approx(expected)
     maya_cmds.setAttr(f"{shape}.fin", True)
-    maya_cmds.setAttr(f"{shape}.finHeight", 0.3)
-    maya_cmds.setAttr(f"{shape}.finWidthScale", 1.5)
+    maya_cmds.setAttr(f"{shape}.finOffsetH", 0.3)
+    maya_cmds.setAttr(f"{shape}.finScaleW", 1.5)
     expected = (-radius * 1.5, 0, -radius, radius * 1.5, 0.3, radius)
     if preset.endswith("Swapped"):
         expected = (
@@ -5484,7 +5498,7 @@ def test_wide_three_axis_fin_reaches_the_same_height_as_cross_line(
     _load_bd_util_nodes(maya_cmds)
     _, shape = _create_controller(maya_cmds, shape_name=preset)
     _, reference = _create_controller(
-        maya_cmds, name="finHeightReference", shape_name=reference_preset
+        maya_cmds, name="finOffsetHReference", shape_name=reference_preset
     )
     for target in (shape, reference):
         maya_cmds.setAttr(f"{target}.fin", True)
@@ -5500,8 +5514,8 @@ def test_wide_three_axis_fin_reaches_the_same_height_as_cross_line(
         maya_cmds.setAttr(f"{shape}.wideWidth", width)
         for filled in (False, True):
             for target in (shape, reference):
-                maya_cmds.setAttr(f"{target}.finHeight", fin_height)
-                maya_cmds.setAttr(f"{target}.finWidthScale", fin_width)
+                maya_cmds.setAttr(f"{target}.finOffsetH", fin_height)
+                maya_cmds.setAttr(f"{target}.finScaleW", fin_width)
                 maya_cmds.setAttr(f"{target}.fill", filled)
             reach = fin_height
             extent = max(0.5, max(0, width) * 0.5)
@@ -5533,7 +5547,7 @@ def test_guide_options_do_not_expand_shape_bounds(
         ("partScaleW", 1.3),
         ("partOffset", 0.15),
         ("fin", True),
-        ("finHeight", 0.3),
+        ("finOffsetH", 0.3),
     ):
         maya_cmds.setAttr(f"{shape}.{name}", value)
     for filled in (False, True):

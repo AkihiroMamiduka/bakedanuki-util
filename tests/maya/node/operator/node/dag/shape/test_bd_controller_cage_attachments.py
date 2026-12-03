@@ -75,7 +75,7 @@ def test_cage_standard_fin_keeps_axis_parallel_edges_and_physical_height(
         axisSwap=swapped,
         fill=filled,
         fin=True,
-        finHeight=height,
+        finOffsetH=height,
     )
     attribute = "scale2P1" if swapped else "scale1P2"
     _set_cage(maya_cmds, shape, attribute, 2)

@@ -702,7 +702,7 @@ def test_swapped_shape_matches_complete_axis_exchange(
         partOffset=0.08,
         fin=True,
         finType=1,
-        finHeight=0.4,
+        finOffsetH=0.4,
         axis1=3,
         axis2=1,
         guideLine=True,
@@ -946,10 +946,10 @@ def test_circle_fin_has_no_visible_geometry(
         _aim_at_origin(maya_cmds, camera, (3, 2, 4))
         baseline = _capture_view(panel, tmp_path / "without_fin.png")
         maya_cmds.setAttr(f"{shape}.fin", True)
-        maya_cmds.setAttr(f"{shape}.finWidthScale", 6)
+        maya_cmds.setAttr(f"{shape}.finScaleW", 6)
         for kind, height in ((0, 4), (1, -4)):
             maya_cmds.setAttr(f"{shape}.finType", kind)
-            maya_cmds.setAttr(f"{shape}.finHeight", height)
+            maya_cmds.setAttr(f"{shape}.finOffsetH", height)
             assert (
                 _capture_view(panel, tmp_path / f"fin_{kind}.png") == baseline
             )
@@ -1851,7 +1851,7 @@ def test_planar_circle_ignores_arc_angle_with_parts_and_fin(
         partType=1,
         partOffset=0.12,
         fin=True,
-        finHeight=0.3,
+        finOffsetH=0.3,
     ) as (_, shape, camera, _, panel):
         _aim_at_origin(maya_cmds, camera, (3, 2, 4))
         reference = _capture_view(panel, tmp_path / "closed_circle.png")
@@ -1909,7 +1909,7 @@ def test_planar_circle_fin_adds_a_visible_normal_plane(
 ):
     if maya_cmds.about(batch=True):
         pytest.skip("実際のViewport 2.0があるMaya GUIで実行する")
-    with _drawing_view(maya_cmds, preset, wideWidth=0.2, finHeight=0.3) as (
+    with _drawing_view(maya_cmds, preset, wideWidth=0.2, finOffsetH=0.3) as (
         _,
         shape,
         camera,
@@ -1923,7 +1923,7 @@ def test_planar_circle_fin_adds_a_visible_normal_plane(
         assert with_fin != baseline, "閉じたCircleのFinが表示されていない"
         tip = (0.3, 0, 0) if preset.endswith("Swapped") else (0, 0.3, 0)
         assert _brightness_near_world(panel, with_fin, tip) > 600
-        maya_cmds.setAttr(f"{shape}.finHeight", 0)
+        maya_cmds.setAttr(f"{shape}.finOffsetH", 0)
         assert _capture_view(panel, tmp_path / "zero_fin.png") == baseline
 
 
@@ -2058,7 +2058,7 @@ def test_color_attachments_match_plain_geometry_outside_the_fixed_body(
         partOffset=0.15,
         fin=True,
         finType=1,
-        finHeight=0.9,
+        finOffsetH=0.9,
         axis1=first,
         axis2=second,
     ) as (_, shape, camera, camera_shape, panel):
@@ -2279,7 +2279,7 @@ def test_zero_part_size_scales_restore_the_body_fin_and_guide_image(
         partOffset=0.22,
         fin=True,
         finType=1,
-        finHeight=0.7,
+        finOffsetH=0.7,
         guideLine=True,
         axis1=5,
         axis2=0,
@@ -2421,8 +2421,8 @@ def test_wide_cross_three_axis_fin_height_starts_at_the_center_axis(
         preset,
         fin=True,
         finType=fin_type,
-        finHeight=0.42,
-        finWidthScale=1.4,
+        finOffsetH=0.42,
+        finScaleW=1.4,
     ) as (_, shape, _, _, panel):
         along = -0.3
         height = 0.42
@@ -3844,7 +3844,7 @@ def test_attachment_template_changes_only_its_lines_faces_and_selection(
         partSize=3,
         partOffset=0.2,
         fin=not part,
-        finHeight=0.35,
+        finOffsetH=0.35,
         fill=filled,
         fillTransparency=0,
         lineTransparency=1 if filled else 0,
@@ -4427,7 +4427,7 @@ def test_base_space_uniform_expansion_matches_existing_size_with_fixed_parts(
         partSize=1,
         partOffset=0.08,
         fin=True,
-        finHeight=0.2,
+        finOffsetH=0.2,
         finType=1,
         guideLine=True,
         templateLine=template,
@@ -4448,7 +4448,7 @@ def test_base_space_uniform_expansion_matches_existing_size_with_fixed_parts(
         maya_cmds.setAttr(f"{shape}.size", 2)
         maya_cmds.setAttr(f"{shape}.partSize", 0.5)
         maya_cmds.setAttr(f"{shape}.partOffset", 0.04)
-        maya_cmds.setAttr(f"{shape}.finHeight", 0.1)
+        maya_cmds.setAttr(f"{shape}.finOffsetH", 0.1)
         maya_cmds.setAttr(f"{shape}.wideWidth", 0.06)
         reference = _capture_view(
             panel, tmp_path / "existing_size_reference.png"
@@ -4583,7 +4583,7 @@ def test_base_space_flat_unused_line_axis_keeps_part_fin_and_template_partition(
         partOffset=0.16,
         fin=True,
         finType=1,
-        finHeight=0.2,
+        finOffsetH=0.2,
         templateLine=True,
         templateLineRate=0.6,
         templateLineInvert=inverted,

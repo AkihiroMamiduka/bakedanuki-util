@@ -712,19 +712,19 @@ class AxisOffsetPlugOperator(
 ):
     __slots__ = ()
     CHILD_ATTR_NAMES = (
-        ("axisOffsetX", "aox"),
-        ("axisOffsetY", "aoy"),
-        ("axisOffsetZ", "aoz"),
+        ("axisOffset1", "ao1"),
+        ("axisOffset2", "ao2"),
+        ("axisOffset3", "ao3"),
     )
 
-    axisOffsetX = DoubleLinearField(default_value=0.0)
-    aox = axisOffsetX
+    axisOffset1 = DoubleLinearField(default_value=0.0)
+    ao1 = axisOffset1
 
-    axisOffsetY = DoubleLinearField(default_value=0.0)
-    aoy = axisOffsetY
+    axisOffset2 = DoubleLinearField(default_value=0.0)
+    ao2 = axisOffset2
 
-    axisOffsetZ = DoubleLinearField(default_value=0.0)
-    aoz = axisOffsetZ
+    axisOffset3 = DoubleLinearField(default_value=0.0)
+    ao3 = axisOffset3
 
 
 class AxisOffsetAttrOperator(
@@ -732,14 +732,14 @@ class AxisOffsetAttrOperator(
 ):
     __slots__ = ()
 
-    axisOffsetX = DoubleLinearField(default_value=0.0)
-    aox = axisOffsetX
+    axisOffset1 = DoubleLinearField(default_value=0.0)
+    ao1 = axisOffset1
 
-    axisOffsetY = DoubleLinearField(default_value=0.0)
-    aoy = axisOffsetY
+    axisOffset2 = DoubleLinearField(default_value=0.0)
+    ao2 = axisOffset2
 
-    axisOffsetZ = DoubleLinearField(default_value=0.0)
-    aoz = axisOffsetZ
+    axisOffset3 = DoubleLinearField(default_value=0.0)
+    ao3 = axisOffset3
 
 
 class AxisOffsetField(
@@ -752,14 +752,14 @@ class AxisOffsetField(
     ATTR_CLS = AxisOffsetAttrOperator
     PLUG_CLS = AxisOffsetPlugOperator
 
-    axisOffsetX = DoubleLinearField(default_value=0.0)
-    aox = axisOffsetX
+    axisOffset1 = DoubleLinearField(default_value=0.0)
+    ao1 = axisOffset1
 
-    axisOffsetY = DoubleLinearField(default_value=0.0)
-    aoy = axisOffsetY
+    axisOffset2 = DoubleLinearField(default_value=0.0)
+    ao2 = axisOffset2
 
-    axisOffsetZ = DoubleLinearField(default_value=0.0)
-    aoz = axisOffsetZ
+    axisOffset3 = DoubleLinearField(default_value=0.0)
+    ao3 = axisOffset3
 
 
 class AxisRotatePlugOperator(
@@ -767,19 +767,19 @@ class AxisRotatePlugOperator(
 ):
     __slots__ = ()
     CHILD_ATTR_NAMES = (
-        ("axisRotateX", "arx"),
-        ("axisRotateY", "ary"),
-        ("axisRotateZ", "arz"),
+        ("axisRotate1", "ar1"),
+        ("axisRotate2", "ar2"),
+        ("axisRotate3", "ar3"),
     )
 
-    axisRotateX = DoubleAngleField(default_value=0.0)
-    arx = axisRotateX
+    axisRotate1 = DoubleAngleField(default_value=0.0)
+    ar1 = axisRotate1
 
-    axisRotateY = DoubleAngleField(default_value=0.0)
-    ary = axisRotateY
+    axisRotate2 = DoubleAngleField(default_value=0.0)
+    ar2 = axisRotate2
 
-    axisRotateZ = DoubleAngleField(default_value=0.0)
-    arz = axisRotateZ
+    axisRotate3 = DoubleAngleField(default_value=0.0)
+    ar3 = axisRotate3
 
 
 class AxisRotateAttrOperator(
@@ -787,14 +787,14 @@ class AxisRotateAttrOperator(
 ):
     __slots__ = ()
 
-    axisRotateX = DoubleAngleField(default_value=0.0)
-    arx = axisRotateX
+    axisRotate1 = DoubleAngleField(default_value=0.0)
+    ar1 = axisRotate1
 
-    axisRotateY = DoubleAngleField(default_value=0.0)
-    ary = axisRotateY
+    axisRotate2 = DoubleAngleField(default_value=0.0)
+    ar2 = axisRotate2
 
-    axisRotateZ = DoubleAngleField(default_value=0.0)
-    arz = axisRotateZ
+    axisRotate3 = DoubleAngleField(default_value=0.0)
+    ar3 = axisRotate3
 
 
 class AxisRotateField(
@@ -807,14 +807,14 @@ class AxisRotateField(
     ATTR_CLS = AxisRotateAttrOperator
     PLUG_CLS = AxisRotatePlugOperator
 
-    axisRotateX = DoubleAngleField(default_value=0.0)
-    arx = axisRotateX
+    axisRotate1 = DoubleAngleField(default_value=0.0)
+    ar1 = axisRotate1
 
-    axisRotateY = DoubleAngleField(default_value=0.0)
-    ary = axisRotateY
+    axisRotate2 = DoubleAngleField(default_value=0.0)
+    ar2 = axisRotate2
 
-    axisRotateZ = DoubleAngleField(default_value=0.0)
-    arz = axisRotateZ
+    axisRotate3 = DoubleAngleField(default_value=0.0)
+    ar3 = axisRotate3
 
 
 class AxisScalePlugOperator(
@@ -822,19 +822,19 @@ class AxisScalePlugOperator(
 ):
     __slots__ = ()
     CHILD_ATTR_NAMES = (
-        ("axisScaleX", "ascx"),
-        ("axisScaleY", "ascy"),
-        ("axisScaleZ", "ascz"),
+        ("axisScale1", "asc1"),
+        ("axisScale2", "asc2"),
+        ("axisScale3", "asc3"),
     )
 
-    axisScaleX = DoubleField(default_value=1.0)
-    ascx = axisScaleX
+    axisScale1 = DoubleField(default_value=1.0)
+    asc1 = axisScale1
 
-    axisScaleY = DoubleField(default_value=1.0)
-    ascy = axisScaleY
+    axisScale2 = DoubleField(default_value=1.0)
+    asc2 = axisScale2
 
-    axisScaleZ = DoubleField(default_value=1.0)
-    ascz = axisScaleZ
+    axisScale3 = DoubleField(default_value=1.0)
+    asc3 = axisScale3
 
 
 class AxisScaleAttrOperator(
@@ -842,14 +842,14 @@ class AxisScaleAttrOperator(
 ):
     __slots__ = ()
 
-    axisScaleX = DoubleField(default_value=1.0)
-    ascx = axisScaleX
+    axisScale1 = DoubleField(default_value=1.0)
+    asc1 = axisScale1
 
-    axisScaleY = DoubleField(default_value=1.0)
-    ascy = axisScaleY
+    axisScale2 = DoubleField(default_value=1.0)
+    asc2 = axisScale2
 
-    axisScaleZ = DoubleField(default_value=1.0)
-    ascz = axisScaleZ
+    axisScale3 = DoubleField(default_value=1.0)
+    asc3 = axisScale3
 
 
 class AxisScaleField(
@@ -860,11 +860,11 @@ class AxisScaleField(
     ATTR_CLS = AxisScaleAttrOperator
     PLUG_CLS = AxisScalePlugOperator
 
-    axisScaleX = DoubleField(default_value=1.0)
-    ascx = axisScaleX
+    axisScale1 = DoubleField(default_value=1.0)
+    asc1 = axisScale1
 
-    axisScaleY = DoubleField(default_value=1.0)
-    ascy = axisScaleY
+    axisScale2 = DoubleField(default_value=1.0)
+    asc2 = axisScale2
 
-    axisScaleZ = DoubleField(default_value=1.0)
-    ascz = axisScaleZ
+    axisScale3 = DoubleField(default_value=1.0)
+    asc3 = axisScale3

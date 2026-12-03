@@ -13,7 +13,7 @@ pytestmark = pytest.mark.maya
 
 _REGISTERED_NODE_ID_START = 0x00142680
 _REGISTERED_NODE_ID_END = 0x0014277F
-_FOCUS_BOX_TYPE = "bdShpL_FocusBoundingBox"
+_FOCUS_BOX_TYPE = "bdCtrlShpL_FocusBoundingBox"
 _DEFORMABLE_CUBE_TYPE = "bdCtrlShpL_DeformableCube"
 _CUBE_BOUNDS = (-0.5, -0.5, -0.5, 0.5, 0.5, 0.5)
 
@@ -400,16 +400,18 @@ def test_focus_shape_public_type_and_static_attributes(
     _load_bd_util_nodes(maya_cmds)
     mod = bdu.ModifierManager()
     bd_nodes = bdu.Nodes(modifier_manager=mod)
-    transform, shape = bd_nodes.create.with_transform.bdShpL_FocusBoundingBox(
-        name="control", shape_name="focusShape"
+    transform, shape = (
+        bd_nodes.create.with_transform.bdCtrlShpL_FocusBoundingBox(
+            name="control", shape_name="focusShape"
+        )
     )
     bd_nodes.create.bdCtrlShpL_Cube(parent=transform, name="cubeShape")
     mod.do_it_dag()
 
     assert maya_om.MNodeClass(_FOCUS_BOX_TYPE).typeId.id() == 0x00142721
-    assert type(shape) is bdu.node_types.BdShpLFocusBoundingBox
+    assert type(shape) is bdu.node_types.BdCtrlShpLFocusBoundingBox
     assert bdu.node_types.resolve(_FOCUS_BOX_TYPE) is type(shape)
-    existing = bd_nodes.existing.bdShpL_FocusBoundingBox(shape.full_path)
+    existing = bd_nodes.existing.bdCtrlShpL_FocusBoundingBox(shape.full_path)
     assert existing.m_obj == shape.m_obj
     assert existing.visibility.get() is True
     assert existing.showShape.get() is False
