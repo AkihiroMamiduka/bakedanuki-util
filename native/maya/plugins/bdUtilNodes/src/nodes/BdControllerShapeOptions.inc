@@ -81,11 +81,17 @@ PartPolygons outsideOptionVolume(std::vector<MPoint> polygon, const OptionClipVo
 
 using OptionSegment = std::array<MPoint, 2>;
 
-bool cutOptionSegment(const OptionSegment& segment, const OptionClipVolume& volume, bool keepCoincident,
+enum class CoincidentLines { Cut, Keep, KeepOnFirstPlane };
+
+bool cutOptionSegment(const OptionSegment& segment, const OptionClipVolume& volume, CoincidentLines coincident,
     std::vector<OptionSegment>& outside) {
-    if (keepCoincident && std::any_of(volume.begin(), volume.end(), [&](const OptionClipPlane& plane) {
-        return std::abs(plane.value(segment[0])) < 1e-10 && std::abs(plane.value(segment[1])) < 1e-10;
-    })) return false;
+    if (coincident != CoincidentLines::Cut) {
+        const auto end = coincident == CoincidentLines::KeepOnFirstPlane && !volume.empty()
+            ? volume.begin() + 1 : volume.end();
+        if (std::any_of(volume.begin(), end, [&](const OptionClipPlane& plane) {
+            return std::abs(plane.value(segment[0])) < 1e-10 && std::abs(plane.value(segment[1])) < 1e-10;
+        })) return false;
+    }
     double enter = 0, leave = 1;
     for (const auto& plane : volume) {
         const double a = plane.value(segment[0]);
@@ -104,12 +110,12 @@ bool cutOptionSegment(const OptionSegment& segment, const OptionClipVolume& volu
 
 template<typename Emit>
 void visitOutsideOptionSegments(const OptionSegment& source, const std::vector<OptionClipVolume>& volumes,
-    bool keepCoincident, const Emit& emit) {
+    CoincidentLines coincident, const Emit& emit) {
     // 交差がない辺は元の両端をそのまま渡す。分割結果の領域は最初の交差で確保する。
     std::vector<OptionSegment> visible;
     auto volume = volumes.begin();
     for (; volume != volumes.end(); ++volume) {
-        if (cutOptionSegment(source, *volume, keepCoincident, visible)) break;
+        if (cutOptionSegment(source, *volume, coincident, visible)) break;
     }
     if (volume == volumes.end()) {
         emit(source);
@@ -119,21 +125,48 @@ void visitOutsideOptionSegments(const OptionSegment& source, const std::vector<O
     for (++volume; volume != volumes.end() && !visible.empty(); ++volume) {
         next.clear();
         for (const auto& segment : visible) {
-            if (!cutOptionSegment(segment, *volume, keepCoincident, next)) next.push_back(segment);
+            if (!cutOptionSegment(segment, *volume, coincident, next)) next.push_back(segment);
         }
         visible.swap(next);
     }
     for (const auto& segment : visible) emit(segment);
 }
 
-void trimOptionGeometry(PartGeometry& geometry, const std::vector<OptionClipVolume>& volumes, bool filled, bool keepCoincident = false) {
+template<typename Emit>
+void visitOutsideOptionSegments(const OptionSegment& segment, const std::vector<OptionClipVolume>& volumes,
+    bool keepCoincident, const Emit& emit) {
+    visitOutsideOptionSegments(segment, volumes, keepCoincident ? CoincidentLines::Keep : CoincidentLines::Cut, emit);
+}
+
+bool containsDirectedOptionSegment(const OptionSegment& line, const OptionSegment& segment) {
+    const auto direction = line[1] - line[0];
+    const double length = direction.length();
+    if (length <= 1e-10) return false;
+    const auto unit = direction / length;
+    // 長さ0の矢印では斜辺が根元線を逆向きにたどる。
+    if ((segment[1] - segment[0]) * unit <= 0.0) return false;
+    return std::all_of(segment.begin(), segment.end(), [&](const MPoint& point) {
+        const auto delta = point - line[0];
+        const double along = delta * unit;
+        return along >= -1e-10 && along <= length + 1e-10 && (delta - unit * along).length() < 1e-10;
+    });
+}
+
+void trimOptionGeometry(PartGeometry& geometry, const std::vector<OptionClipVolume>& volumes, bool filled,
+    bool keepCoincident = false, const std::vector<OptionSegment>& exteriorLines = {},
+    CoincidentLines exteriorCoincidence = CoincidentLines::Keep) {
     if (volumes.empty()) return;
     PartBuilder trimmed(filled);
     for (std::size_t strokeIndex = 0; strokeIndex < geometry.strokes.size(); ++strokeIndex) {
         const auto style = geometry.strokeStyles[strokeIndex];
         const auto& stroke = geometry.strokes[strokeIndex];
         for (unsigned int i = 1; i < stroke.length(); ++i) {
-            visitOutsideOptionSegments({stroke[i - 1], stroke[i]}, volumes, keepCoincident, [&](const auto& segment) {
+            const OptionSegment source{stroke[i - 1], stroke[i]};
+            auto coincident = keepCoincident ? CoincidentLines::Keep : CoincidentLines::Cut;
+            if (!keepCoincident && std::any_of(exteriorLines.begin(), exteriorLines.end(), [&](const auto& line) {
+                return containsDirectedOptionSegment(line, source);
+            })) coincident = exteriorCoincidence;
+            visitOutsideOptionSegments(source, volumes, coincident, [&](const auto& segment) {
                 if ((segment[1] - segment[0]).length() > 1e-10) trimmed.stroke({segment[0], segment[1]}, style);
             });
         }
@@ -475,7 +508,7 @@ OptionClipVolume optionTemplateSolidVolume(const PartGeometry& geometry, OptionC
 }
 
 OptionHeads makeOptionHeads(const ShapeSettings& settings, bool forTemplate = false,
-    const std::vector<OptionSite>* siteOverride = nullptr) {
+    const std::vector<OptionSite>* siteOverride = nullptr, std::optional<OptionSegment>* attachedArrowRise = nullptr) {
     OptionHeads result;
     if (!siteOverride && (optionAxialWrapped(settings) || optionRadialWrapped(settings))) return result;
     std::vector<std::vector<MPoint>> signatures;
@@ -540,7 +573,10 @@ OptionHeads makeOptionHeads(const ShapeSettings& settings, bool forTemplate = fa
                     !optionWideOutline(outline) && !isWideArcOutline(outline));
             if (settings.partShape == 1 && heightScale != 0.0) {
                 if (site.attached) {
-                    planar({MPoint(0, 0, 0), MPoint(0, 0, 0.0625), MPoint(tip, 0, 0)}, true);
+                    const std::vector<MPoint> points{point(MPoint::origin), point(MPoint(0, 0, 0.0625)),
+                        point(MPoint(tip, 0, 0))};
+                    if (attachedArrowRise) *attachedArrowRise = OptionSegment{points[0], points[1]};
+                    planarPoints(points, true);
                 } else {
                     planar({MPoint(shoulder, 0, 0), MPoint(shoulder, 0, width), MPoint(tip, 0, 0)}, true);
                 }

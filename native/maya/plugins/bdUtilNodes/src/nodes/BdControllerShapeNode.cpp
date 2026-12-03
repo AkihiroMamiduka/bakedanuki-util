@@ -9,6 +9,7 @@
 #include <deque>
 #include <limits>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <tuple>
 #include <unordered_map>
@@ -2877,7 +2878,9 @@ OptionHeads makeFixedCubePartHeads(ShapeSettings settings, const bdUtilNodes::fi
     settings.partWidthScale = part.widthScale;
     settings.partHeightScale = part.heightScale;
     std::vector<OptionSite> sites;
-    auto heads = makeCageAttachmentHeads(settings, surface, sites, {bodyPositions, cube::indices, cube::indexCount});
+    std::vector<OptionSegment> arrowRises;
+    auto heads = makeCageAttachmentHeads(settings, surface, sites, {bodyPositions, cube::indices, cube::indexCount},
+        settings.partShape == 1 ? &arrowRises : nullptr);
     if (heads.geometry.strokes.empty()) return {};
     const auto isFinite = [](const auto& point) {
         return std::isfinite(point.x) && std::isfinite(point.y) && std::isfinite(point.z);
@@ -2892,10 +2895,13 @@ OptionHeads makeFixedCubePartHeads(ShapeSettings settings, const bdUtilNodes::fi
     if (hasCageMapping(settings)) {
         const auto center = cageBodyPoint(MPoint::origin, settings);
         const auto volumes = cageAttachmentBodyVolumes(surface, true, center);
-        trimOptionGeometry(heads.geometry, volumes, false, settings.partShape >= 6);
+        // 四面体の先頭の面が Cube の外面。内部の分割面では根元線を保持しない。
+        trimOptionGeometry(heads.geometry, volumes, false, settings.partShape >= 6,
+            arrowRises, CoincidentLines::KeepOnFirstPlane);
     } else {
         auto volume = optionSolidVolume(surface);
-        if (!volume.empty()) trimOptionGeometry(heads.geometry, {std::move(volume)}, false, settings.partShape >= 6);
+        if (!volume.empty()) trimOptionGeometry(heads.geometry, {std::move(volume)}, false,
+            settings.partShape >= 6, arrowRises);
     }
     return heads;
 }

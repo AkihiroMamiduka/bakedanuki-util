@@ -25,6 +25,7 @@
 
 ### Fixed
 
+- 標準 Cube 2種の `Arrow3D` Part で、Cube の外面に沿う根元の立ち上がり線を表示する。
 - `bdControllerShape` の不透明なTemplate塗りに、同一面上の輪郭線が隠れる不具合を修正。
   通常描画で輪郭の通常色・Template色を保ち、手前にある他のシーン形状による遮蔽は維持する。
 - `bdControllerShape` のSelection HighlightingがOFFのとき、選択中も実際の非選択時と同じ色を使うよう修正。

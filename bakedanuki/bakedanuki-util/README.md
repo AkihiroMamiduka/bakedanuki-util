@@ -419,6 +419,8 @@ Part を併用すると、Part に入る内枠の線を接合部で切り詰め�
 
 `AtEnds` では `partSize` に、代表面の `partMainSize` または残り5面の `partSubSize` を掛けます。
 `partSize=0` や `AtEnds` の配置倍率が0の Part は省きます。
+`Arrow3D` の付け根から高さ方向へ伸びる線は、`partOffset=0` で Cube 面に重なっても表示します。
+Cube の内部に入る区間は接合部で切り詰めます。
 Part の種類と寸法は [bdControllerShape の小形状](../../native/maya/docs/controller-shape.md#小形状の種類と配置) を参照してください。
 
 #### Fin

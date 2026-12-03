@@ -237,7 +237,8 @@ std::vector<OptionSite> cageArcAttachmentSites(const ShapeSettings& settings) {
 }
 
 OptionHeads makeCageAttachmentHeads(const ShapeSettings& settings, const PartGeometry& actualBody,
-    std::vector<OptionSite>& physicalSites, const CageAttachmentEdges& indexedEdges = {}) {
+    std::vector<OptionSite>& physicalSites, const CageAttachmentEdges& indexedEdges = {},
+    std::vector<OptionSegment>* attachedArrowRises = nullptr) {
     OptionHeads result;
     auto physical = settings;
     physical.baseSpaceMinus = MVector(-0.5, -0.5, -0.5);
@@ -330,7 +331,8 @@ OptionHeads makeCageAttachmentHeads(const ShapeSettings& settings, const PartGeo
         const std::vector<OptionSite> oneSite{site};
         auto filled = physical;
         filled.fill = true;
-        auto head = makeOptionHeads(filled, false, &oneSite);
+        std::optional<OptionSegment> arrowRise;
+        auto head = makeOptionHeads(filled, false, &oneSite, attachedArrowRises ? &arrowRise : nullptr);
         result.stops.push_back(head.stops.empty() ? (site.endpoint - MPoint::origin) * site.along : head.stops.front());
         if (site.attached && settings.partShape <= 1) {
             const auto root = [&](MPoint& point) {
@@ -342,6 +344,10 @@ OptionHeads makeCageAttachmentHeads(const ShapeSettings& settings, const PartGeo
             };
             for (auto& stroke : head.geometry.strokes) for (auto& point : stroke) root(point);
             for (auto& part : head.geometry.fillParts) for (auto& point : part.triangles) root(point);
+            if (arrowRise) {
+                for (auto& point : *arrowRise) root(point);
+                attachedArrowRises->push_back(*arrowRise);
+            }
             head.volumes = cageAttachmentBodyVolumes(head.geometry, false, site.endpoint);
         }
         if (!settings.fill) head.geometry.fillParts.clear();
