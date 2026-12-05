@@ -1,15 +1,12 @@
-# Controller Shape
+# Controller Shape Gallery
 
-`bdControllerShape` はリグのコントローラー向けのカスタム DAG shape です。
-１つの親 `transform` の下に１つの shape を置き、Viewport 2.0 に線と面を描画します。
+`bdCtrlShp_Gallery` はコントローラーシェイプの形状や装飾を見比べる閲覧用の DAG shape です。
+1つの親 `transform` の下に1つの shape を置き、選んだ形状を Viewport 2.0 に線と面で描画します。
 本体・追加Part・Fin・GuideLineの線を独立したストロークとして描き、不要な橋渡し線を追加しません。
-コントローラーとして操作するのは親 `transform` です。
+閲覧時の配置や向きは親 `transform` で調整します。
 
-現在は、既存シーンへの保存・運用を始めていない個人開発中のノードです。
-この開発段階では既存シーンとの互換性を考慮せず、設計と使いやすさを優先して
-名称・enum 番号・属性・形状仕様を変更します。互換スクリプト、旧 enum へ戻すための
-手順、移行用ドキュメントは作成せず、この仕様書とサンプルを現行仕様へ揃えます。
-一度公開した `MTypeId` は変更・再利用しません。
+開発中の閲覧用ノードとして、名称・enum 番号・属性・形状仕様はこの仕様書とサンプルに揃えます。
+公開済みの `MTypeId` はノードの識別子として維持します。
 
 ## 現在の実装範囲
 
@@ -63,7 +60,9 @@ import bd_util as bdu
 mod = bdu.ModifierManager()
 bd_nodes = bdu.Nodes(modifier_manager=mod)
 
-control, shape = bd_nodes.create.controllerShape(name="hand_ctrl")
+gallery, shape = bd_nodes.create.with_transform.bdCtrlShp_Gallery(
+    name="shape_gallery",
+)
 shape.shape.set(shape.shape.CIRCLE)
 shape.part.set(True)
 shape.partShape.set(shape.partShape.ARROW2D)
@@ -78,8 +77,9 @@ mod.do_it_dag()
 mod.do_it_dg()
 ```
 
-`bd_nodes.create.controllerShape()` は `(Transform, BdControllerShape)` を返します。
+`bd_nodes.create.with_transform.bdCtrlShp_Gallery()` は `(Transform, BdCtrlShpGallery)` を返します。
 両ノードの作成は `mod.do_it_dag()`、属性設定は `mod.do_it_dg()` で確定します。
+既存の `Transform` の下にシェイプを作成する場合は `bd_nodes.create.bdCtrlShp_Gallery(parent=gallery)` を使います。
 標準の `nurbsCurve` / `nurbsSurface` データや生成ノードへの接続はありません。
 軸指定の既定値は主軸 `+X`・補助軸 `+Y` で、通常の2D本体はXZ面、
 Arc系の通常版の基準円もXZ面、`Swapped` の基準円はYZ面に作られます。
@@ -90,7 +90,7 @@ Circleも通常の2D本体と同じXZ面です。作成例をXY面に向ける�
 アニメーションさせる場合は、次の例のように `composeMatrix` の出力を接続し、その数値入力にキーを設定します。
 
 ```python
-animation_matrix = bd_nodes.create.composeMatrix(name="hand_shape_animation")
+animation_matrix = bd_nodes.create.composeMatrix(name="gallery_shape_animation")
 animation_matrix.outputMatrix.connect(shape.transformMatrix)
 mod.do_it_dg()
 ```
@@ -1321,15 +1321,15 @@ p_local = p_out * transformMatrix
 
 ### Node Editorの属性表示
 
-Node Editorでは、`bdControllerShape` を `Custom Mode`（表示モード4）へ切り替えると、
-同梱の `NEbdControllerShapeTemplate.xml` に従って `transformMatrix` だけを表示します。
+Node Editorでは、`bdCtrlShp_Gallery` を `Custom Mode`（表示モード4）へ切り替えると、
+同梱の `NEbdCtrlShp_GalleryTemplate.xml` に従って `transformMatrix` だけを表示します。
 導入・更新後にMayaを再起動し、Node Editor上のノードを選択して `4` キーを押します。
 `Show Primary Attributes`（表示モード3）はMaya標準の表示判定を使います。
 
 行列の接続には Custom Mode を使い、形状の調整は Channel Box の各区画で行います。
 
 テンプレートはMaya 2025 / 2026 / 2027で共通の
-`bakedanuki/bakedanuki-util/templates/node_editor/NEbdControllerShapeTemplate.xml` に置き、
+`bakedanuki/bakedanuki-util/templates/node_editor/NEbdCtrlShp_GalleryTemplate.xml` に置き、
 `bd_util.mod` の各Maya versionのブロックから
 `MAYA_CUSTOM_TEMPLATE_PATH+:=templates/node_editor` で検索パスへ追加します。
 ユーザーの `prefs` に同名のテンプレートがある場合は、そちらが優先されます。
@@ -1435,7 +1435,7 @@ Arrow3Dでは主平面と直交する薄い矢印面も加えます。
 
 ## 実装と拡張
 
-公開済みの node type は `bdControllerShape`、`MTypeId` は `0x0014271F` です。
+node type は `bdCtrlShp_Gallery`、`MTypeId` は `0x0014271F` です。
 ID の管理方針は [NODE_IDS.md](../NODE_IDS.md) に従います。
 実装は [BdControllerShapeNode.cpp](../plugins/bdUtilNodes/src/nodes/BdControllerShapeNode.cpp)、
 プリセットの一覧と輪郭は [BdControllerShapePresets.inc](../plugins/bdUtilNodes/src/nodes/BdControllerShapePresets.inc)、
@@ -1510,7 +1510,7 @@ Channel Box 表示を設定します。複合属性では、変換の XYZ・1～
 区切り名を変更したときは、Python 生成器の除外条件も確認してください。
 
 Node Editor で使用する `transformMatrix` の定義を変更したときは、共通の
-`NEbdControllerShapeTemplate.xml` も更新します。Maya 2025 / 2026 / 2027 の GUI で
+`NEbdCtrlShp_GalleryTemplate.xml` も更新します。Maya 2025 / 2026 / 2027 の GUI で
 Custom Mode の行列ポート、接続後の表示、Primary 表示への切替を確認します。
 
 形状、フォーカス範囲、プレビューに作用する属性では、値の読み取り、
@@ -1719,11 +1719,11 @@ Bounding Box表示は、初めて必要になったときだけ8頂点・24index
 ネイティブ属性の変更です。
 対応 Maya version の plug-in をビルド・配置した後、
 Maya 2025 でその plug-in をロードして `generate_node_class_file()` から
-`bdControllerShape` の Python 定義を再生成します。生成対象は
-`node_attr/bd_controller_shape.py` と `_generated/bd_controller_shape.py` です。
+`bdCtrlShp_Gallery` の Python 定義を再生成します。生成対象は
+`node_attr/bd_ctrl_shp_gallery.py` と `_generated/bd_ctrl_shp_gallery.py` です。
 生成手順は [generator.md](../../../bakedanuki/bakedanuki-util/docs/maya/node_operator/generator.md)
 を参照してください。生成ファイルは手編集せず、テストと仕様書を同時に更新します。
-完了前の統一検証は repository 直下で `.\scripts\verify.cmd -IncludeNative` です。
+完了前の統一検証は repository 直下で `.\scripts\verify.cmd -IncludeNative -IncludeControllerShape` です。
 
 ### Circle系とArc系の保守時に確認する実装経路
 
@@ -1783,7 +1783,7 @@ Cubeなどの表面基準と、Wideの3軸形状の中心軸基準をそれぞ�
 Taperedは本体断面と局所法線へ追従する傾斜の規約を使います。
 Finの共有処理を変更した場合は、Standard / Tapered、Wide、AxisSwap、Color系、
 正負と0の高さ・幅を確認します。数値と実画面の対象は
-[bdControllerShapeの回帰対象](testing-debugging.md#bdcontrollershapeの回帰対象) を参照してください。
+[Gallery の回帰対象](testing-debugging.md#gallery-の回帰対象) を参照してください。
 
 ### Template・Wide・描画を変更するときの保守規約
 
@@ -2308,7 +2308,7 @@ Fill OFFは約−1.2〜+2.6%の増減で、2027は個体約1.4%・上位約2.6%�
 
 この shape は Maya 標準の `nurbsCurve` ではありません。
 **Show > NURBS Curves** と **Alt + 1** の切り替え対象にはなりません。
-`bdControllerShape` は `MPxLocatorNode::excludeAsLocator()` で `false` を返し、
+`bdCtrlShp_Gallery` は `MPxLocatorNode::excludeAsLocator()` で `false` を返し、
 **Show > Locators** をオフにしたビューポートでも描画する設計です。
 Viewport 2.0 では **Show > Plugins > Plugin Shapes** をオフにすると、
 描画オーバーライドが線と面の描画を省略します。オンに戻すと描画します。

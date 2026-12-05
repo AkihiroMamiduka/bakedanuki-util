@@ -15,7 +15,7 @@ from controller_shape_cases import (
 )
 
 import bd_util as bdu
-from bd_util.maya.node.operator.node.dag.shape._generated.bd_controller_shape import (
+from bd_util.maya.node.operator.node.dag.shape._generated.bd_ctrl_shp_gallery import (
     ShapeEnumAttrOperator,
     ShapeEnumPlugOperator,
 )
@@ -347,7 +347,7 @@ def _create_controller(
     # 向きと無関係な既存の変形テストでは、YZ面の四角を基準に使う。
     transform = maya_cmds.createNode("transform", name=name)
     shape = maya_cmds.createNode(
-        "bdControllerShape", parent=transform, name=f"{name}Shape"
+        "bdCtrlShp_Gallery", parent=transform, name=f"{name}Shape"
     )
     if shape_name is not None:
         _set_shape(maya_cmds, shape, shape_name)
@@ -455,7 +455,10 @@ def test_node_type_defaults_and_single_shape(maya_cmds, maya_om, new_scene):
     selection.add(shape)
     node_fn = maya_om.MFnDependencyNode(selection.getDependNode(0))
     assert node_fn.typeId.id() == 0x0014271F
-    assert maya_cmds.nodeType(shape) == "bdControllerShape"
+    assert maya_cmds.nodeType(shape) == "bdCtrlShp_Gallery"
+    assert "drawdb/subscene/bdCtrlShp_Gallery" in maya_cmds.getClassification(
+        "bdCtrlShp_Gallery"
+    )
     assert maya_cmds.listRelatives(transform, shapes=True) == [shape]
     assert maya_cmds.attributeQuery("shape", node=shape, listEnum=True) == [
         ":".join(SHAPE_NAMES)
@@ -3128,13 +3131,15 @@ def test_scene_round_trip_preserves_circle_arrow(
     )
 
 
-def test_nodes_controller_shape_helper_supports_undo_redo(
+def test_nodes_gallery_with_transform_supports_undo_redo(
     maya_cmds, maya_om, new_scene
 ):
     _load_bd_util_nodes(maya_cmds)
     mod = bdu.ModifierManager()
     bd_nodes = bdu.Nodes(modifier_manager=mod)
-    transform, shape = bd_nodes.create.controllerShape(name="rig_ctrl")
+    transform, shape = bd_nodes.create.with_transform.bdCtrlShp_Gallery(
+        name="rig_ctrl"
+    )
     shape.boundsMode.set(0)
     _set_shape_operator(shape, "ArcArrow2D")
     shape.axis1.set(0)
@@ -3146,7 +3151,7 @@ def test_nodes_controller_shape_helper_supports_undo_redo(
     mod.do_it_dag()
     mod.do_it_dg()
 
-    assert maya_cmds.nodeType(shape.full_path) == "bdControllerShape"
+    assert maya_cmds.nodeType(shape.full_path) == "bdCtrlShp_Gallery"
     assert maya_cmds.getAttr(f"{shape.full_path}.axis1") == 0
     assert maya_cmds.getAttr(f"{shape.full_path}.axis2") == 2
     assert maya_cmds.getAttr(
@@ -3176,6 +3181,33 @@ def test_nodes_controller_shape_helper_supports_undo_redo(
     ) == pytest.approx(2.0)
     assert maya_cmds.getAttr(f"{shape.full_path}.offsetLine")
     assert maya_cmds.getAttr(f"{shape.full_path}.offsetLineTemplate")
+
+
+def test_nodes_gallery_create_uses_existing_parent(maya_cmds, new_scene):
+    _load_bd_util_nodes(maya_cmds)
+    parent_name = maya_cmds.createNode("transform", name="gallery_parent")
+    mod = bdu.ModifierManager()
+    bd_nodes = bdu.Nodes(modifier_manager=mod)
+    parent = bd_nodes.existing.transform(parent_name)
+    shape = bd_nodes.create.bdCtrlShp_Gallery(
+        name="galleryShape", parent=parent
+    )
+    mod.do_it_dag()
+
+    assert isinstance(shape, bdu.node_types.BdCtrlShpGallery)
+    shape_path = shape.full_path
+    assert maya_cmds.nodeType(shape_path) == "bdCtrlShp_Gallery"
+    assert maya_cmds.listRelatives(
+        parent.full_path, shapes=True, fullPath=True
+    ) == [shape_path]
+
+    mod.undo_it()
+    assert maya_cmds.objExists(parent_name)
+    assert not maya_cmds.objExists(shape_path)
+    mod.redo_it()
+    assert maya_cmds.listRelatives(
+        parent.full_path, shapes=True, fullPath=True
+    ) == [shape_path]
 
 
 @pytest.mark.parametrize("base,axis,side", (("Line", 0, 2),))

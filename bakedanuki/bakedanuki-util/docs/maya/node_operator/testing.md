@@ -31,7 +31,7 @@ native変更とリリース前の検証です。
 `-Release`はその全項目に加えて、各versionのstaged plug-inを必須にしたfull pytestを
 実行します。個別scriptは開発中の切り分け用で、最終確認では`verify.cmd`を使用します。
 
-full pytest、native test、UI互換性testは、既定では`bdControllerShape`専用群を
+full pytest、native test、UI互換性testは、既定では`bdCtrlShp_Gallery`専用群を
 `deselect`します。`-IncludeNative`や`-Release`もこの既定に従います。
 専用群を含める場合は検証scriptへ`-IncludeControllerShape`を明示します。
 
@@ -42,7 +42,7 @@ full pytest、native test、UI互換性testは、既定では`bdControllerShape`
 
 pytestを直接呼ぶ場合のopt-inは`--include-controller-shape`です。
 専用テストファイルを明示指定した場合は、そのファイルを追加flagなしで実行できます。
-`bdControllerShape`を変更するときは、変更対象に応じて専用テストを選んで確認します。
+`bdCtrlShp_Gallery`を変更するときは、変更対象に応じて専用テストを選んで確認します。
 この文書の過去の実行件数は当時の収集範囲による記録であり、現在の既定範囲とは異なる場合があります。
 
 `bdUtilNodes` 内のコントローラー用 Cube 2種は通常の検証対象です。

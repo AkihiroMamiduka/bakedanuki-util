@@ -76,14 +76,12 @@ const MString& simpleClassification(bool deformable) {
     return deformable ? deformed : fixed;
 }
 
-bool usesWireEdges() {
 #ifdef BD_FILLED_CUBE_RESEARCH
+bool usesWireEdges() {
     static const bool enabled = researchSetting("BD_FILLED_CUBE_WIRE_EDGES", "1");
     return enabled;
-#else
-    return false;
-#endif
 }
+#endif
 
 class MatrixNode : public Node {
 public:

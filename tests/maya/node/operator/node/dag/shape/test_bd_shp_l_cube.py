@@ -1,4 +1,4 @@
-"""CustomCube の形状調整・保存と、研究用 DLL の同等機能を検証する。"""
+"""Cube の形状調整・保存と、研究用 DLL の同等機能を検証する。"""
 
 from __future__ import annotations
 
@@ -53,7 +53,7 @@ RESEARCH_PLUGIN = bool(
 )
 if not RESEARCH_PLUGIN:
     ATTRIBUTE_SPECS += (("axisSwap", "asw", "bool", False),)
-CUBE_TYPE = "bdShpL_Cube" if RESEARCH_PLUGIN else "bdCtrlShpL_Cube"
+CUBE_TYPE = "bdShpL_Cube" if RESEARCH_PLUGIN else "bdCtrlShp_Cube"
 RESEARCH_SHAPE_MATRIX = bool(
     os.environ.get("BD_FIXED_CUBE_PLUGIN_PATH")
     and os.environ.get("BD_FIXED_CUBE_EXPECT_SHAPE_MATRIX") == "1"
@@ -179,7 +179,7 @@ def test_identity_and_attributes():
     """固有 ID と各属性の型・既定値・編集仕様を検証する。"""
     _, shape = _create_cube()
     fn = om.MFnDependencyNode(_dag_path(shape).node())
-    assert fn.typeId.id() == 0x00142720
+    assert fn.typeId.id() == (0x00142720 if RESEARCH_PLUGIN else 0x0014272A)
     assert cmds.nodeType(shape) == CUBE_TYPE
     assert not (cmds.listAttr(shape, userDefined=True) or [])
     standard_locator = cmds.createNode("locator")
@@ -191,6 +191,7 @@ def test_identity_and_attributes():
                 "drawOnTop",
                 "drawWidth",
                 "transparency",
+                "drawStyle",
                 "wide",
                 "wideWidth",
                 "________",
@@ -733,8 +734,8 @@ def test_node_operator_edits_use_modifier_history(monkeypatch):
     original = _bounds(name)
     mod = bdu.ModifierManager()
     bd_nodes = bdu.Nodes(modifier_manager=mod)
-    shape = bd_nodes.existing.bdCtrlShpL_Cube(name)
-    assert isinstance(shape, bdu.node_types.BdCtrlShpLCube)
+    shape = bd_nodes.existing.bdCtrlShp_Cube(name)
+    assert isinstance(shape, bdu.node_types.BdCtrlShpCube)
     assert not hasattr(type(shape), ANIMATION_MATRIX_ATTR)
     assert not hasattr(type(shape), "tm")
     shape.axis1.set(4)

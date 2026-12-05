@@ -31,7 +31,7 @@ WIDE_THIN_PAIRS = tuple(("Wide" + name, name) for name in THIN_SHAPES)
 def _controller(maya_cmds, name, preset):
     transform = maya_cmds.createNode("transform", name=name)
     shape = maya_cmds.createNode(
-        "bdControllerShape", parent=transform, name=f"{name}Shape"
+        "bdCtrlShp_Gallery", parent=transform, name=f"{name}Shape"
     )
     set_preset(maya_cmds, shape, preset)
     maya_cmds.setAttr(f"{shape}.boundsMode", 0)

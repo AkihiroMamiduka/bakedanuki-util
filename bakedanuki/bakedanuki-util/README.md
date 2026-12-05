@@ -279,48 +279,25 @@ multi.input[3].set((5.0, 6.0, 7.0))
 
 ### コントローラー用 Cube
 
-Windows 版 Maya 2025 / 2026 / 2027 向けの `bdUtilNodes.mll` に、線で描く L 版と面で描く F 版を収録しています。
+Windows 版 Maya 2025 / 2026 / 2027 向けの `bdUtilNodes.mll` に、線と面を切り替えられる Cube 2種を収録しています。
 
-| ノード | 形状調整 | `deformMatrix` |
+| ノード | 描画方式 | `deformMatrix` |
 | --- | --- | --- |
-| `bdCtrlShpL_Cube` | 軸・軸交換、面位置・面スケール、静的変換、Wide、Part、Fin、GuideLine、OffsetLine | — |
-| `bdCtrlShpL_DeformableCube` | 軸・軸交換、面位置・面スケール、静的変換、Wide、Part、Fin、GuideLine、OffsetLine | 対応 |
-| `bdCtrlShpF_Cube` | 各軸 ±0.5 cm が既定の不透明な Cube。軸・面・静的変換と Wide、Part、Fin、GuideLine、OffsetLine | — |
-| `bdCtrlShpF_DeformableCube` | 固定 F 版と同じ形状調整 | 対応 |
-| `bdCtrlShpF_SimpleCube` | 固定 F 版の速度比較用。Geometry | — |
-| `bdCtrlShpF_DeformableSimpleCube` | 変形 F 版の速度比較用。SubScene | 対応 |
+| `bdCtrlShp_Cube` | Geometry | — |
+| `bdCtrlShp_DeformableCube` | SubScene | 対応 |
 
-形状・描画属性の長名は `scale1P2` や `drawOnTop` のように用途から始まります。
-L 版2種と `bdControllerShape` では、輪郭全体の変換に `geoOffset`・`geoRotate`・`geoScale` とその XYZ 子属性を使い、親 transform の変換と区別します。
+各ノードの `drawStyle`（`dst`）で `Line`（既定）または `Fill` を選べます。Channel Box で編集する静的属性です。軸、面位置、面スケール、静的変換、Wide、Part、Fin、GuideLine と OffsetLine は両モードに適用されます。輪郭全体を調整する `geoOffset`、`geoRotate`、`geoScale` とその XYZ 子属性は、親 transform の変換と独立しています。[統合型の描画・速度検証](../../native/maya/experiments/filled_cube/README.md#統合-cube-の試作)
 
-### 線・塗りつぶしを切り替える Cube（試作）
+### Fill の描画
 
-`bdCtrlShp_Cube` は Geometry 方式、`bdCtrlShp_DeformableCube` は SubScene 方式です。
-各ノードの `drawStyle`（`dst`）で `Line`（既定）または `Fill` を選べます。Channel Box で編集する静的属性です。
-線幅 `drawWidth` は `Line` に適用し、`Fill` の補助線は固定幅で描画します。
-`drawOnTop`、`transparency` と形状調整は両モードで使え、変形型の `deformMatrix` は切り替え後も有効です。
-既存の L 版・F 版は描画と速度の比較に使えます。[統合型の描画・速度検証](../../native/maya/experiments/filled_cube/README.md#統合-cube-の試作)
-
-### 塗りつぶし Cube
-
-F 版は標準の locator の表示色と選択色を使い、既定の形状は Shaded（5キー）と Wireframe（4キー）の両方で6面を単色で描きます。どちらの表示でも面の中央をクリックして親 transform を選択できます。
-既定の形状では各面を2枚の三角形に分けます。位置・回転・スケールは親 transform で調整できます。
-通常型の `bdCtrlShpF_Cube` は、多数のコントローラーを表示したリグでのドラッグと再生の速度を優先し、Geometry 方式で描きます。Maya 2025 では、1,000個をまとめて繰り返し再表示した過去の Geometry 比較試験で、1個の表示欠落や Maya の異常終了を記録しています。[通常型の採用理由と実画面](../../native/maya/experiments/filled_cube/README.md#fixed-fill-decision)
-
-`bdCtrlShpF_DeformableCube` は SubScene 方式で描き、アフィン変換用の `deformMatrix`（`dm`）を持ちます。既定値は単位行列です。
-値を直接設定するか、変形を制御する行列出力を接続します。形状をローカル空間で変形した後に、親の DAG 階層の変換を適用します。[変形行列の描画と計測](../../native/maya/experiments/filled_cube/README.md#変形行列を追加した場合の実測)
-
-F 版の軸指定、面の位置とスケール、静的 TRS とサイズには、L 版と同じ属性名・単位・既定値・適用順を使います。形状調整と追加形状の属性は Channel Box や NodeOperator から直接編集できます。
+`Fill` は標準の locator の表示色と選択色を使い、既定形状では Shaded（5キー）と Wireframe（4キー）の両方で6面を単色で描きます。各面を2枚の三角形に分け、面の中央から親 transform を選択できます。
 
 - `wide` は各面の外周から `wideWidth` の半分の幅を帯として塗り、中央に開口を残します。幅が広がって開口が閉じるとその面をすべて塗り、幅が 0 の場合は外周線を表示します。
-- `part` は L 版と同じ11種類の形状、取り付けと倍率で面を生成します。閉じた立体には外向きの面を、平面には両面を使います。
-- `fin` は L 版で決めた位置・幅・高さで両面を塗ります。高さが 0 のときは省略し、幅が 0 のときに残る高さ方向は線で描きます。
-- `guideLine` と `offsetLine` は L 版と同じ端点を固定幅の線で結びます。通常の奥行き判定に従うため、閉じた不透明な本体の内部は面に隠れます。
+- `part` は11種類の追加形状の面を生成します。閉じた立体には外向きの面を、平面には両面を使います。
+- `fin` は指定した位置・幅・高さで両面を塗ります。高さが 0 のときは省略し、幅が 0 のときに残る高さ方向は線で描きます。
+- `guideLine` と `offsetLine` は固定幅の線で結びます。通常の奥行き判定に従うため、閉じた不透明な本体の内部は面に隠れます。
 
-本体と追加形状は同じ静的変換に従い、変形型では `deformMatrix` にも追従します。境界には追加形状の頂点と補助線の端点を含め、描画した面や線から親 transform を選択できます。[L 版の形状属性](#固定-cube)
-
-標準 F 版2種の `drawOnTop`（`dot`、既定 `False`）を有効にすると、本体と付属形状の面・線を遮蔽物の前に表示します。クリック選択は通常の奥行き判定に従います。
-`transparency`（`tp`、既定 `0.0`）は、面と線の透明度を `0.0`（不透明）から `1.0`（完全透明）まで指定します。選択色にも同じ透明度が適用されます。`1.0` ではクリック選択と描画の対象から外れ、境界と Outliner での選択を保ちます。どちらも Channel Box での編集、キー設定、外部入力の接続に対応します。
+本体と追加形状は同じ静的変換に従い、変形型では `deformMatrix` にも追従します。境界には追加形状の頂点と補助線の端点を含めます。`drawOnTop` と `transparency` は面と線に適用されます。
 
 ```python
 from maya import cmds
@@ -329,40 +306,22 @@ import bd_util as bdu
 cmds.loadPlugin("bdUtilNodes", quiet=True)
 mod = bdu.ModifierManager()
 bd_nodes = bdu.Nodes(modifier_manager=mod)
-ctrl, shape = bd_nodes.create.with_transform.bdCtrlShpF_Cube(name="fill_ctrl")
+ctrl, shape = bd_nodes.create.with_transform.bdCtrlShp_Cube(name="fill_ctrl")
 mod.do_it_dag()
-```
-
-```python
-ctrl, shape = bd_nodes.create.with_transform.bdCtrlShpF_DeformableCube(name="deform_fill_ctrl")
-driver = bd_nodes.create.transform(name="shape_driver")
-mod.do_it_dag()
-shape.deformMatrix.connect_from(driver.matrix)
+shape.drawStyle.set(shape.drawStyle.FILL)
 mod.do_it_dg()
-```
-
-### 速度比較用の塗りつぶし Cube
-
-`bdCtrlShpF_SimpleCube` と `bdCtrlShpF_DeformableSimpleCube` は各軸 ±0.5 cm の基準形状を持つ独立したノード型です。今後 F 版に属性を追加したとき、同じ配置・表示条件で比較できます。変形型の独自属性は `deformMatrix`（`dm`）だけで、未接続時の境界計算の高速化も含みます。 [速度比較の手順](../../native/maya/experiments/filled_cube/README.md#速度比較用の-simplecube)
-
-```python
-ctrl, shape = bd_nodes.create.with_transform.bdCtrlShpF_SimpleCube(name="fill_reference")
-deform_ctrl, deform_shape = bd_nodes.create.with_transform.bdCtrlShpF_DeformableSimpleCube(
-    name="deform_fill_reference"
-)
-mod.do_it_dag()
 ```
 
 ### 固定 Cube
 
-以下は `bdCtrlShpL_Cube` の作成例と設定です。
+以下は `bdCtrlShp_Cube` の作成例と設定です。
 
 ```python
 from maya import cmds
 
 cmds.loadPlugin("bdUtilNodes", quiet=True)
 ctrl = cmds.createNode("transform", name="cube_ctrl")
-cmds.createNode("bdCtrlShpL_Cube", parent=ctrl, name="cube_ctrlShape")
+cmds.createNode("bdCtrlShp_Cube", parent=ctrl, name="cube_ctrlShape")
 cmds.select(ctrl)
 ```
 
@@ -391,7 +350,7 @@ cmds.select(ctrl)
 
 標準2種の Channel Box では、独自属性を `axis1` から並べ、設定グループの間に区切り線を置きます。
 付属線の設定は Fin、Part、Wide、GuideLine、OffsetLine の順です。
-`size` の次に区切り線があり、末尾に `drawOnTop`、`drawWidth`、`transparency` が並びます。
+`size` の次に区切り線があり、末尾に `drawOnTop`、`drawWidth`、`transparency`、`drawStyle` が並びます。
 
 表示設定の `drawOnTop`（`dot`、bool、既定 `False`）を ON にすると、不透明なモデルの後ろにある
 Cube の線もビューポートの前面に表示します。Wide・Part・Fin・GuideLine・OffsetLine にも適用します。
@@ -399,7 +358,7 @@ Cube の線もビューポートの前面に表示します。Wide・Part・Fin�
 クリック選択は Maya の奥行きと選択設定に従います。検証した通常のオブジェクト選択では、
 手前のメッシュと重なる線をクリックするとメッシュが選ばれ、遮蔽物のない線では Cube が選ばれます。
 
-`drawWidth`（`dw`）は標準版の全描画線の幅を画面上のピクセル数で指定します。
+`drawWidth`（`dw`）は `Line` の描画線の幅を画面上のピクセル数で指定します。Fill の補助線は固定幅です。
 既定値と最小値は `1.0` で、`2.5` などの小数も指定できます。拡大表示や変形行列の適用後も
 同じピクセル幅で描き、形状の頂点とバウンディングボックスは線幅に依存しません。
 
@@ -467,7 +426,7 @@ Part を併用すると、Part に入る内枠の線を接合部で切り詰め�
 | 属性 | 短縮名 | 型・既定値 | 効果 |
 | --- | --- | --- | --- |
 | `part` | `pt` | bool・`False` | Part を表示する |
-| `partShape` | `psh` | enum・`Arrow2D` | `bdControllerShape` と共通の11種類から選ぶ |
+| `partShape` | `psh` | enum・`Arrow2D` | `bdCtrlShp_Gallery` と共通の11種類から選ぶ |
 | `partType` | `ptp` | enum・`AtEnd` | `AtEnd` (0) と `AtApex` (2) は代表面、`AtEnds` (1) は6面に配置する。代表面は `axisSwap` が OFF なら +1st、ON なら +2nd |
 | `partOffset` | `po` | doubleLinear・0 cm | 取り付け方向に沿って移動する |
 | `partSize` | `ps` | double・1 | Part の長さ・幅・高さへ共通の倍率を掛ける |
@@ -481,7 +440,7 @@ Part を併用すると、Part に入る内枠の線を接合部で切り詰め�
 `partSize=0` や `AtEnds` の配置倍率が0の Part は省きます。
 `Arrow3D` の付け根から高さ方向へ伸びる線は、`partOffset=0` で Cube 面に重なっても表示します。
 Cube の内部に入る区間は接合部で切り詰めます。
-Part の種類と寸法は [bdControllerShape の小形状](../../native/maya/docs/controller-shape.md#小形状の種類と配置) を参照してください。
+Part の種類と寸法は [Gallery の小形状](../../native/maya/docs/controller-shape.md#小形状の種類と配置) を参照してください。
 
 #### Fin
 
@@ -504,7 +463,7 @@ Fin とガイドは同時に表示できます。ガイドは本体の面中央�
 静的な形状変換を適用した基準中心を結ぶ線を表示します。基準中心は各軸の両端座標の中点です。
 静的な形状を組み立てた時点で始点と終点が一致すると線を省きます。線の両端を境界に含め、本体と同じ色・選択可否に従います。
 
-形状選択や Fill 切替はありません。通常の移動・回転・拡縮は親 transform で操作し、pivot・shear などを含む
+通常の移動・回転・拡縮は親 transform で操作し、pivot・shear などを含む
 親 DAG 階層の最終行列を反映します。継承属性の `localPosition` / `localScale` は
 形状へ適用しません。チャンネルボックスでは `localPositionX/Y/Z` と `localScaleX/Y/Z` を非表示にします。
 DAG instance と component 編集は対象外です。
@@ -515,13 +474,12 @@ OFF にしたパネルでは選択中も非選択時と同じ線色で描き、�
 形状調整後の表示と選択、既定形状の速度は Maya 2025 / OpenGL で確認しています。
 [固定・変形 Cube の速度研究](../../native/maya/experiments/fixed_cube/README.md)
 
-研究用の `bdShpCubeGeometry.mll` / `bdShpCubeSubScene.mll` とその Baseline / Candidate 版は、
-同じ node type と `MTypeId` を登録する代替実装です。`bdUtilNodes.mll` と同時ロードできません。
-研究用 DLL をロード済みの場合は、Maya を再起動して配布先の `bdUtilNodes.mll` を読み込みます。
+研究用 DLL を使った過去の描画比較は独立した Maya 起動で行います。現行の統合型の速度を比較する際は、
+統合 Cube 追加時のリビジョン `8ab066b1` を基準にします。
 
 ### 変形対応 Cube
 
-`bdCtrlShpL_DeformableCube` は、固定版と同じ形状調整と、
+`bdCtrlShp_DeformableCube` は、固定版と同じ形状調整と、
 アフィン変換用の `deformMatrix`（`dm`）を持ちます。
 既定値は単位行列です。直接設定するか、変形を制御する行列出力を接続します。
 静的に組み立てた本体・Part・Fin・GuideLine・OffsetLine に入力行列を適用し、その結果を親の DAG 階層で変換します。
@@ -529,10 +487,24 @@ SubScene で描画し、Cached Playback の各フレームでも変形を反映�
 独立した DAG ノードのオブジェクト選択に対応しています。
 
 ```python
-ctrl, shape = bd_nodes.create.with_transform.bdCtrlShpL_DeformableCube(name="cube_ctrl")
+ctrl, shape = bd_nodes.create.with_transform.bdCtrlShp_DeformableCube(name="cube_ctrl")
 driver = bd_nodes.create.transform(name="shape_driver")
 mod.do_it_dag()
 shape.deformMatrix.connect_from(driver.matrix)
+mod.do_it_dg()
+```
+
+### コントローラー形状の Gallery
+
+`bdCtrlShp_Gallery` は、複数の本体形状や Part、Fin、表示設定の組み合わせをビューポートで閲覧するシェイプです。
+`shape` で閲覧対象を切り替えます。[Gallery の形状一覧と仕様](../../native/maya/docs/controller-shape.md)
+
+```python
+gallery, shape = bd_nodes.create.with_transform.bdCtrlShp_Gallery(
+    name="shape_gallery",
+)
+mod.do_it_dag()
+shape.shape.set(shape.shape.CIRCLE)
 mod.do_it_dg()
 ```
 
@@ -540,7 +512,7 @@ mod.do_it_dg()
 
 `bdCtrlShpL_FocusBoundingBox` は、選択したコントローラーを `F` キーでフレームする範囲を指定する shape です。
 コントローラーの transform 直下に最初の shape として配置し、標準の `visibility` は ON のまま使用します。
-本体には `bdCtrlShpL_Cube` や `nurbsCurve` などを配置できます。
+本体には `bdCtrlShp_Cube` や `nurbsCurve` などを配置できます。
 
 ```python
 from maya import cmds
@@ -548,7 +520,7 @@ from maya import cmds
 cmds.loadPlugin("bdUtilNodes", quiet=True)
 ctrl = cmds.createNode("transform", name="cube_ctrl")
 focus = cmds.createNode("bdCtrlShpL_FocusBoundingBox", parent=ctrl, name="cube_focusShape")
-cmds.createNode("bdCtrlShpL_Cube", parent=ctrl, name="cube_ctrlShape")
+cmds.createNode("bdCtrlShp_Cube", parent=ctrl, name="cube_ctrlShape")
 cmds.select(ctrl)
 ```
 
@@ -679,8 +651,10 @@ bakedanuki/
       bd_util/
     templates/
       node_editor/
-        NEbdControllerShapeTemplate.xml
-        NEbdShpL_*Template.xml
+        NEbdCtrlShp_CubeTemplate.xml
+        NEbdCtrlShp_DeformableCubeTemplate.xml
+        NEbdCtrlShp_GalleryTemplate.xml
+        NEbdCtrlShpL_FocusBoundingBoxTemplate.xml
 ```
 
 `bakedanuki/modules/bd_util.mod` には、Python path、Maya version別のplug-in path、
@@ -694,9 +668,9 @@ MAYA_CUSTOM_TEMPLATE_PATH+:=templates/node_editor
 plug-ins: plug-ins/maya2025
 ```
 
-Node Editor の Custom Mode（`4` キー）では、`bdControllerShape` に `transformMatrix` を表示します。
-標準 L 版には `drawOnTop`、`drawWidth`、`transparency`、標準 F 版には `drawOnTop`、`transparency` の接続ポートを表示します。
-それぞれの変形型では `deformMatrix` を先頭に表示します。`bdCtrlShpF_DeformableSimpleCube` は `deformMatrix` の接続ポートを表示します。
+Node Editor の Custom Mode（`4` キー）では、`bdCtrlShp_Gallery` に `transformMatrix` を表示します。
+Cube 2種には `drawOnTop`、`drawWidth`、`transparency` の接続ポートを表示します。
+変形型では `deformMatrix` を先頭に表示します。
 `bdCtrlShpL_FocusBoundingBox` はノード名だけを表示します。
 ユーザーの `prefs` に同名のテンプレートがある場合はそちらを優先し、
 テンプレート保存先と既定表示モードのpreferenceは変更しません。

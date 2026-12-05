@@ -32,8 +32,10 @@ bakedanuki/
     python/
     templates/
       node_editor/
-        NEbdControllerShapeTemplate.xml
-        NEbdShpL_*Template.xml
+        NEbdCtrlShp_GalleryTemplate.xml
+        NEbdCtrlShp_CubeTemplate.xml
+        NEbdCtrlShp_DeformableCubeTemplate.xml
+        NEbdCtrlShpL_FocusBoundingBoxTemplate.xml
 
   bakedanuki-tools/
     README.md
@@ -51,7 +53,7 @@ Maya には `bakedanuki/modules` だけを `MAYA_MODULE_PATH` として追加し
 各 `.mod` ファイルが、それぞれのパッケージフォルダ内にある `python`、
 Maya version 別の `plug-ins` などを Maya へ追加します。
 `bd_util.mod` はMaya 2025 / 2026 / 2027で共通の `templates/node_editor` も
-`MAYA_CUSTOM_TEMPLATE_PATH` へ追加します。`bdControllerShape` と固定シェイプの Custom Mode 用テンプレートを同梱し、
+`MAYA_CUSTOM_TEMPLATE_PATH` へ追加します。`bdCtrlShp_Gallery` と Cube 系シェイプの Custom Mode 用テンプレートを同梱し、
 ユーザーのテンプレート保存先とNode Editorの既定表示モードは変更しません。
 
 ## Setup With installer.py
@@ -170,11 +172,11 @@ print(bd_util.__file__)
 
 `bakedanuki/bakedanuki-util/python/bd_util/__init__.py` が表示されれば、`bakedanuki-util` のパスが通っています。
 
-線のみのコントローラー用 Cube 2種は、同梱の `bdUtilNodes.mll` に含まれます。
+コントローラー用 Cube 2種と形状閲覧用の `bdCtrlShp_Gallery` は、同梱の `bdUtilNodes.mll` に含まれます。
 通常の Maya Module 設定で `cmds.loadPlugin("bdUtilNodes")` を実行して使用できます。
-`bdCtrlShpL_Cube` は軸・面位置・面スケールや GuideLine、Fin を調整できます。
-`bdCtrlShpL_DeformableCube` では同じ形状調整に加え、`deformMatrix` で変形できます。
-塗りつぶし版は `bdCtrlShpF_Cube` と `bdCtrlShpF_DeformableCube` です。[Cube の仕様と作成例](bakedanuki-util/README.md#コントローラー用-cube)を参照してください。
+`bdCtrlShp_Cube` と `bdCtrlShp_DeformableCube` は `drawStyle` で線と塗りつぶしを切り替えられます。
+どちらも軸・面位置・面スケールや GuideLine、Fin を調整でき、変形型は `deformMatrix` で形状を変形できます。
+[Cube の仕様と作成例](bakedanuki-util/README.md#コントローラー用-cube)を参照してください。
 
 ## Package Docs
 

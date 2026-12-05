@@ -4,7 +4,6 @@
 #include "FixedCubePanelVisibility.h"
 
 #ifdef BD_CUBE_UNIFIED_DRAW
-#include "bdUtilNodes/nodes/BdShpFCubeNode.h"
 #include "bdUtilNodes/nodes/BdShpUnifiedCubeNode.h"
 #include <iterator>
 #endif

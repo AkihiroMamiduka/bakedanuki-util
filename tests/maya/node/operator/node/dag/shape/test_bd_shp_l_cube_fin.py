@@ -13,7 +13,7 @@ from maya.api import OpenMaya as om
 import bd_util as bdu
 
 pytestmark = pytest.mark.maya
-NODE_TYPES = ("bdCtrlShpL_Cube", "bdCtrlShpL_DeformableCube")
+NODE_TYPES = ("bdCtrlShp_Cube", "bdCtrlShp_DeformableCube")
 SPECS = (
     ("fin", "fn", "bool", False),
     ("finType", "fnt", "enum", 0),
@@ -354,11 +354,11 @@ def test_fin_node_operator_modifiers(node_type):
     bd_nodes = bdu.Nodes(modifier_manager=mod)
     _, name = _create(node_type)
     if node_type == NODE_TYPES[0]:
-        shape = bd_nodes.existing.bdCtrlShpL_Cube(name)
-        assert isinstance(shape, bdu.node_types.BdCtrlShpLCube)
+        shape = bd_nodes.existing.bdCtrlShp_Cube(name)
+        assert isinstance(shape, bdu.node_types.BdCtrlShpCube)
     else:
-        shape = bd_nodes.existing.bdCtrlShpL_DeformableCube(name)
-        assert isinstance(shape, bdu.node_types.BdCtrlShpLDeformableCube)
+        shape = bd_nodes.existing.bdCtrlShp_DeformableCube(name)
+        assert isinstance(shape, bdu.node_types.BdCtrlShpDeformableCube)
     shape.fn.set(True)
     shape.fnt.set(shape.fnt.TAPERED)
     shape.foh.set(0.75)

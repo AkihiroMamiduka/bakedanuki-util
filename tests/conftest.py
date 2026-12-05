@@ -14,17 +14,17 @@ if str(PACKAGE_PYTHON_DIR) not in sys.path:
 
 
 def pytest_addoption(parser: pytest.Parser) -> None:
-    """`bdControllerShape` 専用テストの実行範囲を選ぶ。"""
+    """`bdCtrlShp_Gallery` 専用テストの実行範囲を選ぶ。"""
     group = parser.getgroup("controller shape")
     group.addoption(
         "--include-controller-shape",
         action="store_true",
-        help="Include the bdControllerShape-specific tests in suite runs.",
+        help="Include the bdCtrlShp_Gallery-specific tests in suite runs.",
     )
     group.addoption(
         "--exclude-controller-shape",
         action="store_true",
-        help="Deselect bdControllerShape-specific tests, including explicit files.",
+        help="Deselect bdCtrlShp_Gallery-specific tests, including explicit files.",
     )
 
 

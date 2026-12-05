@@ -18,7 +18,7 @@ def test_fin_defaults_keep_the_cube_appearance_without_a_size_attribute(
     maya_cmds, maya_om, new_scene, fin_type
 ):
     _load_bd_util_nodes(maya_cmds)
-    shape = maya_cmds.createNode("bdControllerShape")
+    shape = maya_cmds.createNode("bdCtrlShp_Gallery")
     operator = bdu.Nodes().existing(shape)
     assert maya_cmds.getAttr(f"{shape}.boundsMode") == 0
     assert operator.finOffsetH.get() == pytest.approx(0.5)

@@ -25,7 +25,7 @@ PART_AXIS_PAIRS = ((0, 2), (2, 0), (5, 1), (3, 4), (4, 5))
 def _controller(cmds, name, preset, **values):
     transform = cmds.createNode("transform", name=name)
     shape = cmds.createNode(
-        "bdControllerShape", parent=transform, name=f"{name}Shape"
+        "bdCtrlShp_Gallery", parent=transform, name=f"{name}Shape"
     )
     set_preset(cmds, shape, preset)
     cmds.setAttr(f"{shape}.boundsMode", 0)

@@ -163,10 +163,16 @@ class CubeBenchmark:
             not plugin or "bdCubeProfile" not in plugin["commands"]
         ):
             raise RuntimeError("NativeProfile には診断用ビルドが必要です")
-        self.fixed_cube_type = (
-            "bdCtrlShpL_Cube"
-            if "bdCtrlShpL_Cube" in c.allNodeTypes()
-            else "bdShpL_Cube"
+        node_types = set(c.allNodeTypes())
+        self.fixed_cube_type = "bdShpL_Cube"
+        for name in ("bdCtrlShpL_Cube", "bdShpL_Cube", "bdCtrlShp_Cube"):
+            if name in node_types:
+                self.fixed_cube_type = name
+                break
+        self.gallery_type = (
+            "bdCtrlShp_Gallery"
+            if "bdCtrlShp_Gallery" in node_types
+            else "bdControllerShape"
         )
         c.profiler(sampling=False)
         self.result["runtime"] = {
@@ -197,6 +203,18 @@ class CubeBenchmark:
         if c.paneLayout("viewPanes", exists=True):
             c.paneLayout("viewPanes", edit=True, manage=False)
 
+    def _line_comparison_types(self) -> tuple[str, str, str]:
+        """閲覧用シェイプと比較対象の2型をロード中の DLL から選ぶ。"""
+        node_types = set(self.cmds.allNodeTypes())
+        pairs = (
+            ("bdCtrlShpL_Cube", "bdCtrlShpL_DeformableCube"),
+            ("bdCtrlShp_Cube", "bdCtrlShp_DeformableCube"),
+        )
+        for fixed, deformable in pairs:
+            if {self.gallery_type, fixed, deformable} <= node_types:
+                return self.gallery_type, fixed, deformable
+        raise RuntimeError("閲覧用シェイプと比較対象の Cube 2型が未登録です")
+
     def _new_shape(self, parent: str, mode: str) -> str:
         c = self.cmds
         if mode == "curve":
@@ -218,7 +236,7 @@ class CubeBenchmark:
         else:
             shape = c.createNode(
                 {
-                    "controller": "bdControllerShape",
+                    "controller": self.gallery_type,
                     "locator": "locator",
                 }.get(mode, self.fixed_cube_type),
                 parent=parent,

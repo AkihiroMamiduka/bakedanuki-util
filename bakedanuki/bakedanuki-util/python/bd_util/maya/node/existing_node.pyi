@@ -407,21 +407,6 @@ from .operator.node.dg.bd_condition_dbl_l_case_compose import (
 from .operator.node.dg.bd_condition_dbl_l_extra_compose import (
     BdConditionDblLExtraCompose,
 )
-from .operator.node.dag.shape.bd_controller_shape import BdControllerShape
-from .operator.node.dag.shape.bd_ctrl_shp_f_cube import BdCtrlShpFCube
-from .operator.node.dag.shape.bd_ctrl_shp_f_deformable_cube import (
-    BdCtrlShpFDeformableCube,
-)
-from .operator.node.dag.shape.bd_ctrl_shp_f_deformable_simple_cube import (
-    BdCtrlShpFDeformableSimpleCube,
-)
-from .operator.node.dag.shape.bd_ctrl_shp_f_simple_cube import (
-    BdCtrlShpFSimpleCube,
-)
-from .operator.node.dag.shape.bd_ctrl_shp_l_cube import BdCtrlShpLCube
-from .operator.node.dag.shape.bd_ctrl_shp_l_deformable_cube import (
-    BdCtrlShpLDeformableCube,
-)
 from .operator.node.dag.shape.bd_ctrl_shp_l_focus_bounding_box import (
     BdCtrlShpLFocusBoundingBox,
 )
@@ -429,6 +414,7 @@ from .operator.node.dag.shape.bd_ctrl_shp_cube import BdCtrlShpCube
 from .operator.node.dag.shape.bd_ctrl_shp_deformable_cube import (
     BdCtrlShpDeformableCube,
 )
+from .operator.node.dag.shape.bd_ctrl_shp_gallery import BdCtrlShpGallery
 from .operator.node.dg.bd_dbl3_abs import BdDbl3Abs
 from .operator.node.dg.bd_dbl3_add import BdDbl3Add
 from .operator.node.dg.bd_dbl3_add_multi import BdDbl3AddMulti
@@ -3608,48 +3594,6 @@ class ExistingNode:
         auto_add_attr: bool = False,
     ) -> BdConditionDblLExtraCompose: ...
     @staticmethod
-    def bdControllerShape(
-        node: str | om.MObject,
-        modifier_manager: ModifierManager | None = None,
-        auto_add_attr: bool = False,
-    ) -> BdControllerShape: ...
-    @staticmethod
-    def bdCtrlShpF_Cube(
-        node: str | om.MObject,
-        modifier_manager: ModifierManager | None = None,
-        auto_add_attr: bool = False,
-    ) -> BdCtrlShpFCube: ...
-    @staticmethod
-    def bdCtrlShpF_DeformableCube(
-        node: str | om.MObject,
-        modifier_manager: ModifierManager | None = None,
-        auto_add_attr: bool = False,
-    ) -> BdCtrlShpFDeformableCube: ...
-    @staticmethod
-    def bdCtrlShpF_DeformableSimpleCube(
-        node: str | om.MObject,
-        modifier_manager: ModifierManager | None = None,
-        auto_add_attr: bool = False,
-    ) -> BdCtrlShpFDeformableSimpleCube: ...
-    @staticmethod
-    def bdCtrlShpF_SimpleCube(
-        node: str | om.MObject,
-        modifier_manager: ModifierManager | None = None,
-        auto_add_attr: bool = False,
-    ) -> BdCtrlShpFSimpleCube: ...
-    @staticmethod
-    def bdCtrlShpL_Cube(
-        node: str | om.MObject,
-        modifier_manager: ModifierManager | None = None,
-        auto_add_attr: bool = False,
-    ) -> BdCtrlShpLCube: ...
-    @staticmethod
-    def bdCtrlShpL_DeformableCube(
-        node: str | om.MObject,
-        modifier_manager: ModifierManager | None = None,
-        auto_add_attr: bool = False,
-    ) -> BdCtrlShpLDeformableCube: ...
-    @staticmethod
     def bdCtrlShpL_FocusBoundingBox(
         node: str | om.MObject,
         modifier_manager: ModifierManager | None = None,
@@ -3667,6 +3611,12 @@ class ExistingNode:
         modifier_manager: ModifierManager | None = None,
         auto_add_attr: bool = False,
     ) -> BdCtrlShpDeformableCube: ...
+    @staticmethod
+    def bdCtrlShp_Gallery(
+        node: str | om.MObject,
+        modifier_manager: ModifierManager | None = None,
+        auto_add_attr: bool = False,
+    ) -> BdCtrlShpGallery: ...
     @staticmethod
     def bdDbl3_Abs(
         node: str | om.MObject,

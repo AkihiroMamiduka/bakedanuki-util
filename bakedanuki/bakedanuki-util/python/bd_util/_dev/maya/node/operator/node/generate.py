@@ -1229,24 +1229,27 @@ def _contains_angle_brackets_in_attribute_type(attr_info: AttrInfo) -> bool:
     return "<" in attr_type or ">" in attr_type
 
 
-def _filter_supported_attr_infos(
-    node_type: str, attr_infos: list[AttrInfo]
-) -> list[AttrInfo]:
-    """未対応の型とシェイプの Channel Box 表示専用区切りを除く。"""
+def _is_channel_box_separator(attr_info: AttrInfo) -> bool:
+    """アンダースコア名とハイフンだけの enum 項目で区切りを判定する。"""
+    if attr_info.attribute_type != "enum" or not re.fullmatch(
+        r"_+", attr_info.long_name
+    ):
+        return False
+    entries = _parse_enum_entries(attr_info.enum_name)
+    return (
+        entries is not None
+        and len(entries) == 1
+        and re.fullmatch(r"-+", entries[0][0]) is not None
+    )
+
+
+def _filter_supported_attr_infos(attr_infos: list[AttrInfo]) -> list[AttrInfo]:
+    """未対応の型と Channel Box 表示専用区切りを生成対象から除く。"""
     return [
         info
         for info in attr_infos
         if not _contains_angle_brackets_in_attribute_type(info)
-        and not (
-            node_type
-            in (
-                "bdControllerShape",
-                "bdCtrlShpL_Cube",
-                "bdCtrlShpL_DeformableCube",
-            )
-            and info.attribute_type == "enum"
-            and re.fullmatch(r"_+", _attr_long_name(info))
-        )
+        and not _is_channel_box_separator(info)
     ]
 
 
@@ -1852,7 +1855,7 @@ def generate_node_attr_code(
         )
 
     attr_infos = _omit_unreliable_default_values(node_type, attr_infos)
-    attr_infos = _filter_supported_attr_infos(node_type, attr_infos)
+    attr_infos = _filter_supported_attr_infos(attr_infos)
     attr_infos = _normalize_attr_hierarchy(attr_infos)
 
     # 子アトリビュートを親ごとにグループ化
@@ -2154,7 +2157,7 @@ def generate_node_class_code(
 
     inherited_long_names = _attr_long_names(inherited_attr_infos)
 
-    attr_infos = _filter_supported_attr_infos(node_type, attr_infos)
+    attr_infos = _filter_supported_attr_infos(attr_infos)
     attr_infos = _normalize_attr_hierarchy(attr_infos)
     attr_infos = _filter_inherited_attr_infos(
         attr_infos,

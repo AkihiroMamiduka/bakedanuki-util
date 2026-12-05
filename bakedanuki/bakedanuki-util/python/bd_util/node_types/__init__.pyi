@@ -1108,10 +1108,6 @@ from ..maya.node._versioned_accessors import _BdConditionDblLExtraCompose
 
 BdConditionDblLExtraCompose: TypeAlias = _BdConditionDblLExtraCompose
 
-from ..maya.node._versioned_accessors import _BdControllerShape
-
-BdControllerShape: TypeAlias = _BdControllerShape
-
 from ..maya.node._versioned_accessors import _BdCtrlShpCube
 
 BdCtrlShpCube: TypeAlias = _BdCtrlShpCube
@@ -1120,29 +1116,9 @@ from ..maya.node._versioned_accessors import _BdCtrlShpDeformableCube
 
 BdCtrlShpDeformableCube: TypeAlias = _BdCtrlShpDeformableCube
 
-from ..maya.node._versioned_accessors import _BdCtrlShpFCube
+from ..maya.node._versioned_accessors import _BdCtrlShpGallery
 
-BdCtrlShpFCube: TypeAlias = _BdCtrlShpFCube
-
-from ..maya.node._versioned_accessors import _BdCtrlShpFDeformableCube
-
-BdCtrlShpFDeformableCube: TypeAlias = _BdCtrlShpFDeformableCube
-
-from ..maya.node._versioned_accessors import _BdCtrlShpFDeformableSimpleCube
-
-BdCtrlShpFDeformableSimpleCube: TypeAlias = _BdCtrlShpFDeformableSimpleCube
-
-from ..maya.node._versioned_accessors import _BdCtrlShpFSimpleCube
-
-BdCtrlShpFSimpleCube: TypeAlias = _BdCtrlShpFSimpleCube
-
-from ..maya.node._versioned_accessors import _BdCtrlShpLCube
-
-BdCtrlShpLCube: TypeAlias = _BdCtrlShpLCube
-
-from ..maya.node._versioned_accessors import _BdCtrlShpLDeformableCube
-
-BdCtrlShpLDeformableCube: TypeAlias = _BdCtrlShpLDeformableCube
+BdCtrlShpGallery: TypeAlias = _BdCtrlShpGallery
 
 from ..maya.node._versioned_accessors import _BdCtrlShpLFocusBoundingBox
 

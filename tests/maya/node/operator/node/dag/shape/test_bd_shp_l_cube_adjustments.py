@@ -16,7 +16,7 @@ from test_bd_shp_l_cube_fin import _bounds, _create, _fn, fin_scene
 from test_bd_shp_l_cube_part import PART_SPECS
 
 pytestmark = pytest.mark.maya
-NODE_TYPES = ("bdCtrlShpL_Cube", "bdCtrlShpL_DeformableCube")
+NODE_TYPES = ("bdCtrlShp_Cube", "bdCtrlShp_DeformableCube")
 AXES = ("1", "2", "3")
 VECTORS = ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1))
 DEFAULT_LIMITS = ((-0.5, 0.5),) * 3
@@ -315,6 +315,7 @@ def test_channel_groups_and_locked_separators(node_type):
         "drawOnTop",
         "drawWidth",
         "transparency",
+        "drawStyle",
     ]
     assert [
         name

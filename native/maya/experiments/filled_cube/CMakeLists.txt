@@ -16,6 +16,7 @@ add_library(bdFilledCubeResearch SHARED Plugin.cpp
     "${node_root}/src/nodes/BdShpFCubeDisplay.cpp"
     "${node_root}/src/nodes/BdShpFCubeGeometryOverride.cpp"
     "${node_root}/src/nodes/BdShpFCubeSubSceneOverride.cpp"
+    "${node_root}/src/nodes/FilledCubeSubSceneBuffers.cpp"
     "${node_root}/src/nodes/BdShpFCubeDrawOverride.cpp")
 add_library(bdFilledCubeLineReferenceStudy SHARED EXCLUDE_FROM_ALL
     ../fixed_cube/CubePlugin.cpp

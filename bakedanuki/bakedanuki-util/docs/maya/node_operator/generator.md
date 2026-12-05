@@ -512,6 +512,10 @@ Generator は未対応 attribute を削除しません。
 
 また、`nodeGraphEditorInfo` のように node type 自体が NodeOperator の通常対象外と判断できる場合は、attribute TODO を残すのではなく全量生成から node type ごと skip します。
 
+## Channel Box の区切り属性
+
+長名がアンダースコアだけで、ハイフンだけのラベルを1項目持つ enum は、表示専用の区切り属性として扱います。同じ判定をすべてのノード型の NodeOperator と `node_attr` の生成に適用し、該当する属性を Python 出力から除きます。Maya の Channel Box にはネイティブノードが登録した区切りが表示されます。
+
 ## 実行例
 
 Maya Script Editor または mayapy 上で実行します。

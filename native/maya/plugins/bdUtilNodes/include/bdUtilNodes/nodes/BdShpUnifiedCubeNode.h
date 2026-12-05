@@ -1,8 +1,10 @@
 #pragma once
 
-#include "bdUtilNodes/nodes/BdShpFCubeNode.h"
+#include "bdUtilNodes/draw/FilledCubeDraw.h"
 
+#include <atomic>
 #include <mutex>
+#include <maya/MPxLocatorNode.h>
 #include <maya/MStatus.h>
 #include <maya/MString.h>
 #include <maya/MTypeId.h>

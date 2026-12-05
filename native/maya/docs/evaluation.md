@@ -116,10 +116,10 @@ Maya が管理する出力の dirty と、ノードや Viewport 2.0 のオーバ
 充填済み Cached Playback で表示するフレームの切り替えも検証に含めます。
 [Cached Playback の検証手順](testing-debugging.md#cached-playback-and-context)
 
-`bdCtrlShpL_Cube` と `bdCtrlShpL_FocusBoundingBox` は、静的属性の直接編集時に形状・プレビューのキャッシュを失効させます。
-`bdCtrlShpL_DeformableCube` は、通常コンテキストの SubScene 描画で接続済みの変形行列を再利用し、
+`bdCtrlShp_Cube`、`bdCtrlShp_DeformableCube`、`bdCtrlShpL_FocusBoundingBox` は、静的属性の直接編集時に形状・プレビューのキャッシュを失効させます。
+`bdCtrlShp_DeformableCube` は、通常コンテキストの SubScene 描画で接続済みの変形行列を再利用し、
 dirty 通知や接続変更で読み直します。
-[配布版の実装と検証結果](../experiments/fixed_cube/README.md#変形行列の再利用を配布版へ導入)
+[統合 Cube の検証記録](../experiments/filled_cube/README.md#統合-cube-の試作)
 
 ## Evaluation Manager
 

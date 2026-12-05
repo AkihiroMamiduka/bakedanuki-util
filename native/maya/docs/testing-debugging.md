@@ -48,7 +48,7 @@ native nodeの標準テストは、配布対象のMaya 2025 / 2026 / 2027それ�
 .\scripts\test-native-maya2027.cmd
 ```
 
-既定のnative test、full pytest、UI互換性testでは、`bdControllerShape`専用群を
+既定のnative test、full pytest、UI互換性testでは、`bdCtrlShp_Gallery`専用群を
 `deselect`します。`verify.cmd -IncludeNative`と`verify.cmd -Release`も同じ対象範囲です。
 専用群を含める場合は検証scriptへ`-IncludeControllerShape`を明示します。
 pytestを直接呼ぶ場合は`--include-controller-shape`を指定します。
@@ -59,7 +59,7 @@ pytestを直接呼ぶ場合は`--include-controller-shape`を指定します。
 ```
 
 専用テストファイルを明示指定した場合は、そのファイルを追加flagなしで実行できます。
-以下の`bdControllerShape`専用テストは、同ノードの開発時に変更範囲に応じて選ぶ対象です。
+以下の`bdCtrlShp_Gallery`専用テストは、同ノードの開発時に変更範囲に応じて選ぶ対象です。
 過去の検証記録にある件数は当時の収集範囲のまま残し、現在の既定範囲とは区別します。
 固定Cube研究の契約テストは別枠の`-IncludeCubeResearch`で追加します。
 
@@ -88,7 +88,7 @@ pytestを直接呼ぶ場合は`--include-controller-shape`を指定します。
 schedule を検証できません。最終的な correctness test は、Maya に plug-in をロードして
 実際の DG を評価します。
 
-### bdControllerShapeの回帰対象
+### Gallery の回帰対象
 
 変更した仕様に応じて次の数値テストを選び、描画・選択・フォーカスの変更は下記のGUIテストでも確認します。
 
@@ -108,7 +108,7 @@ Finとフォーカスの変更を切り分ける例です。
 ```
 
 対象を絞った成功に加え、ネイティブ変更の最終確認では `verify.cmd -IncludeNative` を実行します。
-`bdControllerShape`専用群もまとめて確認する場合は`-IncludeControllerShape`を追加します。
+`bdCtrlShp_Gallery`専用群もまとめて確認する場合は`-IncludeControllerShape`を追加します。
 GUIの結果は検証したDLLの絶対path・buildと対応付け、配布先へ置くDLLが同じ内容であることも確認します。
 一時的なhelperやテスト件数の固定値を再実行手順の前提にせず、以下のGUI実行例と終了コード・JUnit XMLを使います。
 
@@ -156,7 +156,17 @@ GUIの結果は検証したDLLの絶対path・buildと対応付け、配布先�
 
 ## Viewport 2.0描画テスト
 
-`bdControllerShape` の描画比較は次のファイルに分かれています。
+`bdCtrlShp_Gallery` の描画比較は次のファイルに分かれています。
+
+改名やプラグイン登録の変更後は、Maya GUI で Cube と Sphere の面を描き分け、各形状を選択できることを確認します。通常配布先の DLL と対象 Maya 版の検証プロファイルを使います。
+
+```powershell
+.\native\maya\experiments\fixed_cube\launch.ps1 -Mode controller -MayaVersion 2025 -BenchmarkScript native/maya/experiments/fixed_cube/gallery_probe.py -Counts 1 -Cases static -Frames 2 -Trials 1 -Warmup 1 -TimeoutSeconds 180 -OutputDirectory build/gallery_smoke_2025
+```
+
+`results.json` の `gallery` に各形状の画像と選択された DAG パスを記録します。
+
+線幅・透明度・最前面表示・Wide の比較は、ロードした DLL に登録されている閲覧用ノードと線描画の Cube 2型を使います。旧型の計測を再現する場合は、記録と同じリビジョンの DLL を指定します。
 
 | ファイル | 主な確認対象 |
 | --- | --- |
@@ -173,7 +183,7 @@ GUIの結果は検証したDLLの絶対path・buildと対応付け、配布先�
 | [test_controller_shape_arrow_shapes.py](../../../tests/maya/ui/test_controller_shape_arrow_shapes.py) | Planar・Axial・Spatialの11本体の肩・本体中心と基準半径、母体維持と伸長、接線接合と不要な接合円の省略、面の表裏、Part・Fin・GuideLine・Wide・Template |
 | [test_controller_shape_axis_fins.py](../../../tests/maya/ui/test_controller_shape_axis_fins.py) | 元の直線を保つ面変形・Wide・Template、Capsuleの左右独立半球、AxialのMinus起点Guide、Finの軸平行・下降線・独立寸法と高さ0、既定Shapeの `viewFit` とOffsetLine |
 
-形状の仕様と手動で確認する項目は [Controller Shape](controller-shape.md) を参照してください。
+形状の仕様と手動で確認する項目は [Controller Shape Gallery](controller-shape.md) を参照してください。
 
 このテストは実際のViewport 2.0を持つMaya GUIで実行します。
 既定の収集では専用群を`deselect`し、明示実行しても`mayapy`のbatch環境ではskipします。
@@ -390,9 +400,9 @@ assert cmds.getAttr(f"{node}.outputX") == 40.0
 4. output handle へ書き込み、要求 plug を clean にしているか。
 5. Maya 外部の状態を入力として暗黙に参照していないか。
 
-### bdControllerShapeの面内Scaleと描画キャッシュ
+### Gallery の面内Scaleと描画キャッシュ
 
-`bdControllerShape` の形状調整は直接編集専用です。親・子の変更通知による
+`bdCtrlShp_Gallery` の形状調整は直接編集専用です。親・子の変更通知による
 描画キャッシュの更新と、入力接続・キーの拒否を確認します。
 `MNodeMessage` は親への直接設定を親だけに通知する場合があります。実装上の経路は
 [面内Scaleの保守](controller-shape.md#基準空間の面内scaleを保守するとき) を参照してください。
@@ -419,7 +429,7 @@ modifier操作を積みます。この経路と、Mayaの `setAttr(..., type="do
 [test_controller_shape_cage_attachments.py](../../../tests/maya/ui/test_controller_shape_cage_attachments.py)
 で確認します。これらの入力経路がテストで実際に実行されていることを確認してください。
 
-### bdControllerShapeのindexed描画データ
+### Gallery のindexed描画データ
 
 2026-11-10時点の描画データは、連続する同styleの2点ストロークをまとめた線群と、
 FillPartごとにbit同一の座標を共有します。論理プリミティブ数・分割数・描画順は維持します。
@@ -765,7 +775,7 @@ tool の表示は原因そのものではなく Maya が認識している graph
 - DG / Serial / Parallel の mode を記録する。
 - Python loop や大量の `cmds.getAttr()` の時間を C++ node の計算時間に混ぜない。
 
-`bdControllerShape` は `scripts/benchmark_controller_shape.py` で独立したMaya GUIを起動し、
+`bdCtrlShp_Gallery` は `scripts/benchmark_controller_shape.py` で独立したMaya GUIを起動し、
 静止・親transform・再生・形状行列を分けて測定します。結果JSONでは実loadと保存archiveの
 path・SHA256、EM、Cached Playback無効、単位、Viewport実寸、全配置が画面内に収まる条件、
 空でない画像、試行ごとの有限な時間を照合します。GPU単独の時間やdraw call数とは区別します。

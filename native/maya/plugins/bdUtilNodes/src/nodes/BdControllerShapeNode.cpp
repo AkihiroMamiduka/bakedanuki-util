@@ -63,19 +63,19 @@
 #include "bdUtilNodes/attributes/UnitAttribute.h"
 #include "bdUtilNodes/draw/CubeDisplayColor.h"
 #include "bdUtilNodes/draw/FixedCubeGeometry.h"
-#include "bdUtilNodes/nodes/BdShpFCubeNode.h"
+#include "bdUtilNodes/draw/FilledCubeDraw.h"
 #include "bdUtilNodes/nodes/FixedCubePart.h"
 #include "bdUtilNodes/nodes/FixedCubeShape.h"
 
 #include "BdControllerShapeDrawData.inc"
 
-const MString BdControllerShapeNode::typeName("bdControllerShape");
+const MString BdControllerShapeNode::typeName("bdCtrlShp_Gallery");
 const MTypeId BdControllerShapeNode::typeId(0x0014271F);
 const MString BdControllerShapeNode::drawClassification(
-    "drawdb/subscene/bdControllerShape"
+    "drawdb/subscene/bdCtrlShp_Gallery"
 );
 const MString BdControllerShapeNode::drawRegistrantId(
-    "bdControllerShapeDrawOverride"
+    "bdCtrlShp_GalleryDrawOverride"
 );
 
 MObject BdControllerShapeNode::shape;
@@ -2527,7 +2527,7 @@ public:
 
 private:
     static const MString& boundsItemName() {
-        static const MString name("bdControllerShapeBoundingBox");
+        static const MString name("bdCtrlShp_GalleryBoundingBox");
         return name;
     }
 
@@ -2946,7 +2946,7 @@ ShapeSettings fixedCubeSettings(const double (&endpoints)[3][2], const std::arra
 }
 
 PartGeometry makeFixedCubeSurface(const MPoint (&bodyPositions)[8], bool swapAxes) {
-    // ねじれた面の三角分割を bdControllerShape の Cube と揃える。
+    // ねじれた面の三角分割を Gallery の Cube と揃える。
     constexpr unsigned int faces[][4] = {
         {1, 2, 6, 5}, {4, 7, 3, 0}, {3, 7, 6, 2},
         {4, 0, 1, 5}, {4, 5, 6, 7}, {1, 0, 3, 2},
@@ -3526,7 +3526,7 @@ void BdControllerShapeNode::postConstructor() {
         &callbackStatus
     );
     if (!callbackStatus) {
-        callbackStatus.perror("Failed to watch bdControllerShape attributes");
+        callbackStatus.perror("Failed to watch bdCtrlShp_Gallery attributes");
     }
     for (const MObject& attribute : {
              localPositionX,
@@ -3538,7 +3538,7 @@ void BdControllerShapeNode::postConstructor() {
          }) {
         const MStatus status = MPlug(node, attribute).setChannelBox(false);
         if (!status) {
-            status.perror("Failed to hide bdControllerShape locator attribute");
+            status.perror("Failed to hide bdCtrlShp_Gallery locator attribute");
         }
     }
     for (const MObject& attribute : {
@@ -3559,7 +3559,7 @@ void BdControllerShapeNode::postConstructor() {
          }) {
         const MStatus status = MPlug(node, attribute).setLocked(true);
         if (!status) {
-            status.perror("Failed to lock bdControllerShape separator");
+            status.perror("Failed to lock bdCtrlShp_Gallery separator");
         }
     }
 }

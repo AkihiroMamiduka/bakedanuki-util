@@ -19,8 +19,8 @@ v1.0.0 以降を対象とします。
 計算仕様も v1.0.0 未満の変更対象ですが、一度公開した `MTypeId` は変更・再利用しません。
 旧仕様と新仕様を共存させる場合は、新しい node type と未使用の `MTypeId` を追加します。
 
-`bdControllerShape` は現在、既存シーンへの保存・運用を始めていない個人開発中の
-ノードです。この開発段階では既存シーンとの互換性を考慮せず、設計と使いやすさを
+`bdCtrlShp_Gallery` は、形状や表示設定の組み合わせを閲覧する個人開発中のノードです。
+この開発段階では既存シーンとの互換性を考慮せず、設計と使いやすさを
 優先して名称・enum 番号・属性・形状仕様を変更します。互換スクリプト、旧 enum へ
 戻すための手順、移行用ドキュメントは作成せず、説明とサンプルを現行仕様へ揃えます。
 一度公開した `MTypeId` の変更・再利用を禁止する方針は維持します。
@@ -169,15 +169,15 @@ DG / DAG / node_attrを再生成した場合は、再生成後に`format.cmd`を
 通常の`verify.cmd`はBlack、3 versionのPyright contract、Maya 2025 full pytest、
 3 versionのUI互換性test、`git diff --check`を順に実行し、途中の失敗で停止します。
 
-`bdControllerShape` 専用テストは、通常の開発で必須とする検証範囲から外します。
+`bdCtrlShp_Gallery` 専用テストは、通常の開発で必須とする検証範囲から外します。
 本書のfull pytest、native test、UI互換性testは、既定ではこの専用群を
 `deselect`した範囲を指します。`-IncludeNative`と`-Release`でも専用群は自動追加しません。
 専用群を含める場合は各検証scriptへ`-IncludeControllerShape`、pytestを直接呼ぶ場合は
 `--include-controller-shape`を明示します。専用テストファイルを明示指定した場合は、
 そのファイルを追加flagなしで実行できます。
 
-`bdControllerShape` 自体を変更する場合は、変更対象に対応する専用テストを明示して
-確認してください。`bdUtilNodes` に含む線・塗りつぶしのコントローラー用 Cube と速度比較用 SimpleCube の契約は通常の検証対象です。
+`bdCtrlShp_Gallery` 自体を変更する場合は、変更対象に対応する専用テストを明示して
+確認してください。`bdUtilNodes` に含むコントローラー用 Cube 2種の契約は通常の検証対象です。
 固定Cube研究の代替 DLL / Module ロードの契約テストは別の検証範囲で、
 `verify.cmd -IncludeCubeResearch`によって追加します。
 
@@ -223,7 +223,7 @@ UIの対象限定実行には次の入口を使用します。
   - 開発中は関連するUIテストを対象指定で実行し、最終の`verify.cmd`でMaya 2025 / 2026 / 2027それぞれのUI互換性テストを実行してください。
 - ネイティブplug-in、build script、配布バイナリ、対応Maya versionを変更した場合
   - 最終確認に`-IncludeNative`を指定してください。
-- `bdControllerShape` の仕様・描画を変更した場合
+- `bdCtrlShp_Gallery` の仕様・描画を変更した場合
   - 関連する専用テストを明示して実行してください。専用群をまとめて含む最終確認は`-IncludeNative -IncludeControllerShape`を指定します。
 
 CRLF warning はこの環境で出ることがあります。`git diff --check` が終了コード 0 なら、基本的には非ブロッキングとして扱ってください。
@@ -436,7 +436,7 @@ docstring とコード内コメントは日本語で書き、docstring の節見
 - `README.md`
   - 初見向けです。短い利用例とパッケージの位置づけを重視します。
 - [Cube を基にしたコントローラーシェイプの開発](native/maya/experiments/fixed_cube/README.md#cube-extension-guide)
-  - `bdCtrlShpL_Cube` と `bdCtrlShpL_DeformableCube` の設計、拡張時の判断、速度比較の条件です。
+  - Cube 2種の設計の経緯、拡張時の判断、速度比較の条件です。
 - [塗りつぶし Cube の描画比較](native/maya/experiments/filled_cube/README.md)
   - F 版2種で採用した描画方式、Wireframe の仕様、ドラッグ・再生・一斉再表示の検証手順です。
 - `bakedanuki/bakedanuki-util/docs/maya/node_operator/README.md`

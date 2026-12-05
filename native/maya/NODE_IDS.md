@@ -161,17 +161,17 @@
 | `bdRbf_MultiPositionFalloffWeight` | `0x0014271C` | Autodesk registered |
 | `bdRbf_MultiBendTwistFalloffWeight` | `0x0014271D` | Autodesk registered |
 | `bdDeleteWithOwner` | `0x0014271E` | Autodesk registered |
-| `bdControllerShape` | `0x0014271F` | Autodesk registered |
-| `bdCtrlShpL_Cube` | `0x00142720` | Autodesk registered。旧名 `bdShpL_Cube`。研究用の代替 DLL は旧名と同じ ID を使用 |
+| `bdCtrlShp_Gallery` | `0x0014271F` | 形状閲覧用。旧名 `bdControllerShape` |
+| `bdCtrlShpL_Cube` | `0x00142720` | 配布終了・再割り当て不可。研究用の代替 DLL では旧名 `bdShpL_Cube` で使用 |
 | `bdCtrlShpL_FocusBoundingBox` | `0x00142721` | Autodesk registered |
 | `bdShpL_FocusBoundingSquare` | `0x00142722` | 廃止・再割り当て不可 |
-| `bdCtrlShpL_DeformableCube` | `0x00142723` | Autodesk registered。旧名 `bdShpL_DeformableCube` |
+| `bdCtrlShpL_DeformableCube` | `0x00142723` | 配布終了・再割り当て不可。旧名 `bdShpL_DeformableCube` |
 | `bdShpL_CubeWithFin` | `0x00142724` | Fin の比較研究用 |
 | `bdShpL_DeformableCubeWithFin` | `0x00142725` | Fin の比較研究用 |
-| `bdCtrlShpF_Cube` | `0x00142726` | 不透明な面で描く固定 Cube |
-| `bdCtrlShpF_DeformableCube` | `0x00142727` | 不透明な面で描く Deformable Cube |
-| `bdCtrlShpF_SimpleCube` | `0x00142728` | 固定 F 版の速度比較用 |
-| `bdCtrlShpF_DeformableSimpleCube` | `0x00142729` | 行列変形 F 版の速度比較用 |
+| `bdCtrlShpF_Cube` | `0x00142726` | 配布終了・再割り当て不可。旧固定 Fill Cube |
+| `bdCtrlShpF_DeformableCube` | `0x00142727` | 配布終了・再割り当て不可。旧変形 Fill Cube |
+| `bdCtrlShpF_SimpleCube` | `0x00142728` | 配布終了・再割り当て不可。旧固定型の速度比較用 |
+| `bdCtrlShpF_DeformableSimpleCube` | `0x00142729` | 配布終了・再割り当て不可。旧変形型の速度比較用 |
 | `bdCtrlShp_Cube` | `0x0014272A` | Line・Fill 統合版の固定 Cube |
 | `bdCtrlShp_DeformableCube` | `0x0014272B` | Line・Fill 統合版の行列変形 Cube |
 
@@ -183,9 +183,8 @@
 - 最終 ID: `0x0014277F`
 - block size: 256
 
-既存ノードは、開発用 ID の相対順序を保って `0x00142680` から `0x0014271F` までへ
-割り当て、標準の固定 Cube とフォーカス用 Box に `0x00142720` と `0x00142721`、
-標準の変形対応 Cube に `0x00142723` を使用しています。
+既存ノードは、開発用 ID の相対順序を保って `0x00142680` から `0x0014271F` までへ割り当てました。
+現在の Cube 2種は `0x0014272A` と `0x0014272B`、フォーカス用 Box は `0x00142721` を使用します。
 Fin 寸法固定版と静的属性版は、研究用 DLL の比較条件を揃えるため `0x00142724` と `0x00142725` を共有します。
 未使用 ID は `0x001426AA`、`0x001426AB`、および
 `0x0014272C` から `0x0014277F` までです。

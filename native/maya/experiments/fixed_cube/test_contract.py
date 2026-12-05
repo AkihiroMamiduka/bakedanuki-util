@@ -75,7 +75,7 @@ if __name__ == "__main__":
         plugin.name if args.module_search else str(plugin), quiet=True
     )[0]
     node_type = (
-        "bdCtrlShpL_Cube"
+        "bdCtrlShp_Cube"
         if plugin.stem == "bdUtilNodes"
         else "bdShpL_Cube"
     )

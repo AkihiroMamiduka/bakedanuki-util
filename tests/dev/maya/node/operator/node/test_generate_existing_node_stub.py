@@ -107,7 +107,7 @@ def test_stub_excludes_abstract_base_classes():
     )
 
 
-def test_controller_shape_is_in_public_definitions():
+def test_gallery_is_in_public_definitions():
     import bd_util
     from bd_util._dev.maya.node.operator.node import (
         generate_existing_node_stub as stub_generator,
@@ -119,7 +119,8 @@ def test_controller_shape_is_in_public_definitions():
         for definition in stub_generator.collect_node_definitions(python_root)
     }
 
-    assert "bdControllerShape" in node_types
+    assert "bdCtrlShp_Gallery" in node_types
+    assert "bdControllerShape" not in node_types
 
 
 def test_shape_with_transform_stub_uses_only_creatable_shapes():
@@ -133,27 +134,21 @@ def test_shape_with_transform_stub_uses_only_creatable_shapes():
         python_root
     )
 
-    assert len(definitions) == 90
+    assert len(definitions) == 84
     assert {
         ("bdCtrlShp_Cube", "BdCtrlShpCube"),
         ("bdCtrlShp_DeformableCube", "BdCtrlShpDeformableCube"),
-        ("bdCtrlShpF_Cube", "BdCtrlShpFCube"),
-        ("bdCtrlShpF_DeformableCube", "BdCtrlShpFDeformableCube"),
-        ("bdCtrlShpF_DeformableSimpleCube", "BdCtrlShpFDeformableSimpleCube"),
-        ("bdCtrlShpF_SimpleCube", "BdCtrlShpFSimpleCube"),
+        ("bdCtrlShp_Gallery", "BdCtrlShpGallery"),
     }.issubset((item.node_type, item.class_name) for item in definitions)
     assert any(definition.node_type == "mesh" for definition in definitions)
-    assert any(
-        definition.node_type == "bdCtrlShpL_Cube"
-        and definition.class_name == "BdCtrlShpLCube"
-        for definition in definitions
-    )
-    assert any(
-        definition.node_type == "bdCtrlShpL_DeformableCube"
-        and definition.class_name == "BdCtrlShpLDeformableCube"
-        for definition in definitions
-    )
     assert {
+        "bdControllerShape",
+        "bdCtrlShpL_Cube",
+        "bdCtrlShpL_DeformableCube",
+        "bdCtrlShpF_Cube",
+        "bdCtrlShpF_DeformableCube",
+        "bdCtrlShpF_DeformableSimpleCube",
+        "bdCtrlShpF_SimpleCube",
         "bdShpL_Cube",
         "bdShpL_DeformableCube",
         "bdCtrlShpL_SimpleCube",
@@ -298,12 +293,20 @@ def test_versioned_creator_surfaces_follow_node_availability():
     maya_2026_plus_names = method_names("_NodeCreatorMaya2026Plus")
 
     assert "absolute" in common_names
-    assert "controllerShape" in common_names
+    assert "bdCtrlShp_Gallery" in method_names(
+        "_ShapeWithTransformCreatorCommon"
+    )
     assert {
-        "bdCtrlShpL_Cube",
-        "bdCtrlShpL_DeformableCube",
+        "bdCtrlShp_Cube",
+        "bdCtrlShp_DeformableCube",
+        "bdCtrlShp_Gallery",
     }.issubset(common_names)
     assert {
+        "controllerShape",
+        "controllerShapeGallery",
+        "bdControllerShape",
+        "bdCtrlShpL_Cube",
+        "bdCtrlShpL_DeformableCube",
         "bdShpL_Cube",
         "bdShpL_DeformableCube",
         "bdCtrlShpL_SimpleCube",
@@ -351,10 +354,15 @@ def test_versioned_creator_surfaces_follow_node_availability():
     maya_2026_plus_names = public_node_type_names(minimum_maya_version=2026)
 
     assert "Absolute" in common_names
-    assert "BdControllerShape" in common_names
-    assert "BdCtrlShpLCube" in common_names
-    assert "BdCtrlShpLDeformableCube" in common_names
     assert {
+        "BdCtrlShpGallery",
+        "BdCtrlShpCube",
+        "BdCtrlShpDeformableCube",
+    }.issubset(common_names)
+    assert {
+        "BdControllerShape",
+        "BdCtrlShpLCube",
+        "BdCtrlShpLDeformableCube",
         "BdShpLCube",
         "BdShpLDeformableCube",
         "BdCtrlShpLSimpleCube",

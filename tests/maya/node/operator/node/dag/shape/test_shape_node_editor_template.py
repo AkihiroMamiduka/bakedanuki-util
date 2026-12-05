@@ -22,15 +22,10 @@ _DRAW_PORTS = (
     _TRANSPARENCY,
 )
 _FOCUS_BOX_TYPE = "bdCtrlShpL_FocusBoundingBox"
-_FILLED_DRAW_PORTS = (_DRAW_ON_TOP, _TRANSPARENCY)
+_GALLERY_TYPE = "bdCtrlShp_Gallery"
 _SHAPE_PORTS = {
     "bdCtrlShp_Cube": _DRAW_PORTS,
     "bdCtrlShp_DeformableCube": (_DEFORM_MATRIX, *_DRAW_PORTS),
-    "bdCtrlShpF_Cube": _FILLED_DRAW_PORTS,
-    "bdCtrlShpF_DeformableCube": (_DEFORM_MATRIX, *_FILLED_DRAW_PORTS),
-    "bdCtrlShpF_DeformableSimpleCube": (_DEFORM_MATRIX,),
-    "bdCtrlShpL_Cube": _DRAW_PORTS,
-    "bdCtrlShpL_DeformableCube": (_DEFORM_MATRIX, *_DRAW_PORTS),
     _FOCUS_BOX_TYPE: (),
 }
 
@@ -52,7 +47,7 @@ def load_plugin(maya_cmds, new_scene):
     ("node_type", "ports"),
     [
         pytest.param(
-            "bdControllerShape",
+            _GALLERY_TYPE,
             (_TRANSFORM_MATRIX,),
             marks=pytest.mark.controller_shape,
         ),
@@ -143,7 +138,7 @@ def test_every_module_version_resolves_the_distributed_templates():
             module_path.parent / header[-1] / assignments[0]
         ).resolve()
         assert template_directory == _TEMPLATE_DIRECTORY.resolve()
-        for node_type in ("bdControllerShape", *_SHAPE_PORTS):
+        for node_type in (_GALLERY_TYPE, *_SHAPE_PORTS):
             assert (
                 template_directory / f"NE{node_type}Template.xml"
             ).is_file()

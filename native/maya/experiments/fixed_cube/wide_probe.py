@@ -36,9 +36,8 @@ def main():
                 return super()._new_shape(parent, "controller")
             if index == 1:
                 return super()._new_shape(parent, "geometry")
-            shape = self.cmds.createNode(
-                "bdCtrlShpL_DeformableCube", parent=parent
-            )
+            _, _, deformable = self._line_comparison_types()
+            shape = self.cmds.createNode(deformable, parent=parent)
             self.cmds.setAttr(f"{shape}.overrideEnabled", True)
             self.cmds.setAttr(f"{shape}.overrideRGBColors", True)
             self.cmds.setAttr(f"{shape}.overrideColorRGB", 0.8, 0.8, 0.8)

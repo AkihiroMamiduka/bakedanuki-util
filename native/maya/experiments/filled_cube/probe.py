@@ -659,12 +659,28 @@ def main():
             name = self.node_type
             self._scene(1, name)
             parent, shape = self.transforms[0], self.shapes[0]
-            references = [
-                c.createNode(
-                    reference_type(name, fill), parent=parent, skipSelect=True
+            reference_checks = None
+            references = []
+            reference_results = meta.get("unified_reference_results")
+            if reference_results:
+                reference_file = (
+                    Path(config["repository_directory"]) / reference_results
                 )
-                for fill in (False, True)
-            ]
+                baseline = json.loads(
+                    reference_file.read_text(encoding="utf-8")
+                )
+                if baseline["status"] != "passed":
+                    raise ValueError(f"Reference checks failed: {reference_file}")
+                reference_checks = baseline["checks"][name]
+            else:
+                references = [
+                    c.createNode(
+                        reference_type(name, fill),
+                        parent=parent,
+                        skipSelect=True,
+                    )
+                    for fill in (False, True)
+                ]
             c.selectMode(object=True)
             c.selectType(allObjects=True)
             c.modelEditor(
@@ -721,12 +737,20 @@ def main():
                 for sequence, mode in enumerate((0, 1, 0, 1)):
                     c.setAttr(shape + ".drawStyle", mode)
                     key = f"{label}_{sequence}"
-                    check(key + "_image", capture(key), expected[mode][0])
+                    image_key, bounds_key = key + "_image", key + "_bounds"
+                    if reference_checks is None:
+                        reference_image, reference_bounds = expected[mode]
+                    else:
+                        reference_image = reference_checks[image_key]["value"]
+                        reference_bounds = reference_checks[bounds_key][
+                            "value"
+                        ]
+                    check(image_key, capture(key), reference_image)
                     box = c.exactWorldBoundingBox(shape)
                     check(
-                        key + "_bounds",
+                        bounds_key,
                         [round(v, 8) for v in box],
-                        [round(v, 8) for v in expected[mode][1]],
+                        [round(v, 8) for v in reference_bounds],
                     )
 
             check("default_style", c.getAttr(shape + ".drawStyle"), 0)

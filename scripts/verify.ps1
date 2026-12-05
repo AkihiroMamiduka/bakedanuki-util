@@ -114,10 +114,10 @@ try {
     $scopeLabel = if ($MayaVersion) { "Maya $MayaVersion " } else { "" }
     Write-Host "Running $scopeLabel$mode verification."
     if ($IncludeControllerShape) {
-        Write-Host "Including bdControllerShape-specific tests."
+        Write-Host "Including bdCtrlShp_Gallery-specific tests."
     }
     else {
-        Write-Host "Excluding bdControllerShape-specific tests; use -IncludeControllerShape to include them."
+        Write-Host "Excluding bdCtrlShp_Gallery-specific tests; use -IncludeControllerShape to include them."
     }
 
     Invoke-VerificationStep `

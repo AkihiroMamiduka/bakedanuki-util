@@ -506,7 +506,7 @@ def _initially_mirrored_view(cmds, preset):
     parent = cmds.createNode("transform", name="fillMirrorParent")
     cmds.setAttr(f"{parent}.scaleX", -1)
     transform = cmds.createNode("transform", parent=parent)
-    shape = cmds.createNode("bdControllerShape", parent=transform)
+    shape = cmds.createNode("bdCtrlShp_Gallery", parent=transform)
     set_preset(cmds, shape, preset)
     for attribute, value in (
         ("fill", True),

@@ -36,7 +36,7 @@ def main(probe_factory=None):
 
     class LineWidthProbe(base.CubeBenchmark):
         def _new_shape(self, parent, mode):
-            if self.node_type == "bdControllerShape":
+            if self.node_type == self.gallery_type:
                 return super()._new_shape(parent, "controller")
             return self.cmds.ls(
                 self.cmds.createNode(self.node_type, parent=parent), long=True
@@ -330,7 +330,7 @@ def main(probe_factory=None):
             c = self.cmds
             shape = self.shapes[0]
             moving = self.transforms[0] + ".translateX"
-            if self.node_type == "bdCtrlShpL_DeformableCube":
+            if c.attributeQuery("deformMatrix", node=shape, exists=True):
                 matrix = c.createNode("composeMatrix")
                 c.connectAttr(
                     matrix + ".outputMatrix", shape + ".deformMatrix"
@@ -435,15 +435,11 @@ def main(probe_factory=None):
         def run(self):
             c = self.cmds
             reports = self.result["line_width"] = {}
-            for self.node_type in (
-                "bdControllerShape",
-                "bdCtrlShpL_Cube",
-                "bdCtrlShpL_DeformableCube",
-            ):
+            for self.node_type in self._line_comparison_types():
                 self.report = reports[self.node_type] = {}
                 self._scene(1, self.node_type)
                 shape = self.shapes[0]
-                reference = self.node_type == "bdControllerShape"
+                reference = self.node_type == self.gallery_type
                 self.plug = shape + ".drawWidth"
                 c.setAttr(shape + ".overrideEnabled", True)
                 c.setAttr(shape + ".overrideRGBColors", True)
@@ -459,7 +455,7 @@ def main(probe_factory=None):
                 self._static()
                 self._picking()
                 if not reference:
-                    expected = reports["bdControllerShape"]["picking"]
+                    expected = reports[self.gallery_type]["picking"]
                     assert self.report["picking"] == expected, (
                         self.report["picking"],
                         expected,

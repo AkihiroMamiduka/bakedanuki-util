@@ -19,7 +19,7 @@ from bd_util.maya.node.operator.attr.define.std.at.scalar.unit.range.double_angl
 from bd_util.maya.node.operator.attr.define.std.dt.matrix import (
     DataMatrixPlugOperator,
 )
-from bd_util.maya.node.operator.attr.define.node_attr.bd_controller_shape import (
+from bd_util.maya.node.operator.attr.define.node_attr.bd_ctrl_shp_gallery import (
     Scale1PPlugOperator,
     Scale1NPlugOperator,
     Scale2PPlugOperator,
@@ -30,7 +30,7 @@ from bd_util.maya.node.operator.attr.define.node_attr.bd_controller_shape import
     AxisScalePlugOperator,
     AxisOffsetPlugOperator,
 )
-from bd_util.maya.node.operator.node.dag.shape._generated.bd_controller_shape import (
+from bd_util.maya.node.operator.node.dag.shape._generated.bd_ctrl_shp_gallery import (
     BoundsModeEnumPlugOperator,
     Axis1EnumPlugOperator,
     Axis2EnumPlugOperator,
@@ -39,14 +39,14 @@ from bd_util.maya.node.operator.node.dag.shape._generated.bd_controller_shape im
     PartShapeEnumPlugOperator,
     PartTypeEnumPlugOperator,
 )
-from bd_util.maya.node.operator.node.dag.shape._generated.bd_ctrl_shp_l_cube import (
+from bd_util.maya.node.operator.node.dag.shape._generated.bd_ctrl_shp_cube import (
     Axis1EnumPlugOperator as CubeAxis1EnumPlugOperator,
     Axis2EnumPlugOperator as CubeAxis2EnumPlugOperator,
     FinTypeEnumPlugOperator as CubeFinTypeEnumPlugOperator,
     PartShapeEnumPlugOperator as CubePartShapeEnumPlugOperator,
     PartTypeEnumPlugOperator as CubePartTypeEnumPlugOperator,
 )
-from bd_util.maya.node.operator.node.dag.shape._generated.bd_ctrl_shp_l_deformable_cube import (
+from bd_util.maya.node.operator.node.dag.shape._generated.bd_ctrl_shp_deformable_cube import (
     FinTypeEnumPlugOperator as DeformableCubeFinTypeEnumPlugOperator,
     PartShapeEnumPlugOperator as DeformableCubePartShapeEnumPlugOperator,
     PartTypeEnumPlugOperator as DeformableCubePartTypeEnumPlugOperator,
@@ -58,13 +58,15 @@ from bd_util.maya.node.operator.node.dag.shape._generated.bd_ctrl_shp_l_focus_bo
 from bd_util.maya.node.operator.node.dag.transform.joint import Joint
 
 
-def custom_cube_public_node_contract() -> None:
+def cube_public_node_contract() -> None:
     bd_nodes = bdu.Nodes()
-    transform, paired_shape = bd_nodes.create.with_transform.bdCtrlShpL_Cube()
+    transform, paired_shape = bd_nodes.create.with_transform.bdCtrlShp_Cube()
     assert_type(transform, bdu.node_types.Transform)
-    assert_type(paired_shape, bdu.node_types.BdCtrlShpLCube)
-    shape = bd_nodes.create.bdCtrlShpL_Cube(parent=transform)
-    assert_type(shape, bdu.node_types.BdCtrlShpLCube)
+    assert_type(paired_shape, bdu.node_types.BdCtrlShpCube)
+    shape = bd_nodes.create.bdCtrlShp_Cube(parent=transform)
+    assert_type(shape, bdu.node_types.BdCtrlShpCube)
+    assert_type(shape.drawStyle.get(), int)
+    shape.dst.set(shape.drawStyle.FILL)
     assert_type(shape.transparency, FloatPlugOperator)
     assert_type(shape.tp, FloatPlugOperator)
     assert_type(shape.drawOnTop, BoolPlugOperator)
@@ -152,98 +154,28 @@ def custom_cube_public_node_contract() -> None:
     shape.offset1P.set(1.0)
     shape.o1n.set(0.25)
     assert_type(
-        bd_nodes.existing.bdCtrlShpL_Cube("cubeShape"),
-        bdu.node_types.BdCtrlShpLCube,
+        bd_nodes.existing.bdCtrlShp_Cube("cubeShape"),
+        bdu.node_types.BdCtrlShpCube,
     )
-    assert_type(shape, bdu.node_types.maya2025.BdCtrlShpLCube)
-    assert_type(shape, bdu.node_types.maya2026.BdCtrlShpLCube)
-    assert_type(shape, bdu.node_types.maya2027.BdCtrlShpLCube)
-    assert_type(shape, bdu.node_types.maya2025_plus.BdCtrlShpLCube)
-    assert_type(shape, bdu.node_types.maya2026_plus.BdCtrlShpLCube)
-    assert_type(shape, bdu.node_types.maya2027_plus.BdCtrlShpLCube)
+    assert_type(shape, bdu.node_types.maya2025.BdCtrlShpCube)
+    assert_type(shape, bdu.node_types.maya2026.BdCtrlShpCube)
+    assert_type(shape, bdu.node_types.maya2027.BdCtrlShpCube)
+    assert_type(shape, bdu.node_types.maya2025_plus.BdCtrlShpCube)
+    assert_type(shape, bdu.node_types.maya2026_plus.BdCtrlShpCube)
+    assert_type(shape, bdu.node_types.maya2027_plus.BdCtrlShpCube)
 
 
-def unified_cube_public_node_contract() -> None:
-    bd_nodes = bdu.Nodes()
-    parent, shape = bd_nodes.create.with_transform.bdCtrlShp_Cube()
-    assert_type(parent, bdu.node_types.Transform)
-    assert_type(shape, bdu.node_types.BdCtrlShpCube)
-    assert_type(shape.drawStyle.get(), int)
-    shape.dst.set(shape.drawStyle.FILL)
-    assert_type(shape.drawWidth, FloatPlugOperator)
-    assert_type(
-        bd_nodes.existing.bdCtrlShp_Cube("shape"), bdu.node_types.BdCtrlShpCube
-    )
-    deformable = bd_nodes.create.bdCtrlShp_DeformableCube(parent=parent)
-    assert_type(deformable, bdu.node_types.BdCtrlShpDeformableCube)
-    assert_type(deformable.deformMatrix, DataMatrixPlugOperator)
-    assert_type(deformable.drawStyle.get(), int)
-
-
-def filled_cube_public_node_contract() -> None:
-    bd_nodes = bdu.Nodes()
-    parent, fixed = bd_nodes.create.with_transform.bdCtrlShpF_Cube()
-    assert_type(parent, bdu.node_types.Transform)
-    assert_type(fixed, bdu.node_types.BdCtrlShpFCube)
-    deformable = bd_nodes.create.bdCtrlShpF_DeformableCube(parent=parent)
-    assert_type(deformable, bdu.node_types.BdCtrlShpFDeformableCube)
-    assert_type(fixed.visibility, BoolPlugOperator)
-    assert_type(fixed.axisSwap, BoolPlugOperator)
-    assert_type(fixed.scale1P.scale1P2, DoublePlugOperator)
-    assert_type(fixed.geoRotateZ, DoubleAnglePlugOperator)
-    assert_type(fixed.wideWidth, DoubleLinearPlugOperator)
-    assert_type(fixed.partSize, DoublePlugOperator)
-    assert_type(deformable.finScaleW, DoublePlugOperator)
-    assert_type(deformable.guideLine, BoolPlugOperator)
-    assert_type(deformable.offsetLine, BoolPlugOperator)
-    assert_type(fixed.drawOnTop, BoolPlugOperator)
-    assert_type(fixed.dot, BoolPlugOperator)
-    assert_type(deformable.drawOnTop, BoolPlugOperator)
-    assert_type(deformable.dot, BoolPlugOperator)
-    assert_type(fixed.transparency, FloatPlugOperator)
-    assert_type(fixed.tp, FloatPlugOperator)
-    assert_type(deformable.transparency, FloatPlugOperator)
-    assert_type(deformable.tp, FloatPlugOperator)
-    assert_type(deformable.deformMatrix, DataMatrixPlugOperator)
-    assert_type(deformable.dm, DataMatrixPlugOperator)
-    assert_type(
-        bd_nodes.existing.bdCtrlShpF_Cube("fixed"),
-        bdu.node_types.BdCtrlShpFCube,
-    )
-    assert_type(
-        bd_nodes.existing.bdCtrlShpF_DeformableCube("deformable"),
-        bdu.node_types.BdCtrlShpFDeformableCube,
-    )
-
-
-def simple_filled_cube_public_node_contract() -> None:
-    bd_nodes = bdu.Nodes()
-    parent, fixed = bd_nodes.create.with_transform.bdCtrlShpF_SimpleCube()
-    assert_type(parent, bdu.node_types.Transform)
-    assert_type(fixed, bdu.node_types.BdCtrlShpFSimpleCube)
-    deformable = bd_nodes.create.bdCtrlShpF_DeformableSimpleCube(parent=parent)
-    assert_type(deformable, bdu.node_types.BdCtrlShpFDeformableSimpleCube)
-    assert_type(deformable.deformMatrix, DataMatrixPlugOperator)
-    assert_type(deformable.dm, DataMatrixPlugOperator)
-    assert_type(
-        bd_nodes.existing.bdCtrlShpF_SimpleCube("fixed"),
-        bdu.node_types.BdCtrlShpFSimpleCube,
-    )
-    assert_type(
-        bd_nodes.existing.bdCtrlShpF_DeformableSimpleCube("deformable"),
-        bdu.node_types.BdCtrlShpFDeformableSimpleCube,
-    )
-
-
-def deformable_custom_cube_public_node_contract() -> None:
+def deformable_cube_public_node_contract() -> None:
     bd_nodes = bdu.Nodes()
     transform, paired_shape = (
-        bd_nodes.create.with_transform.bdCtrlShpL_DeformableCube()
+        bd_nodes.create.with_transform.bdCtrlShp_DeformableCube()
     )
     assert_type(transform, bdu.node_types.Transform)
-    assert_type(paired_shape, bdu.node_types.BdCtrlShpLDeformableCube)
-    shape = bd_nodes.create.bdCtrlShpL_DeformableCube(parent=transform)
-    assert_type(shape, bdu.node_types.BdCtrlShpLDeformableCube)
+    assert_type(paired_shape, bdu.node_types.BdCtrlShpDeformableCube)
+    shape = bd_nodes.create.bdCtrlShp_DeformableCube(parent=transform)
+    assert_type(shape, bdu.node_types.BdCtrlShpDeformableCube)
+    assert_type(shape.drawStyle.get(), int)
+    shape.dst.set(shape.drawStyle.FILL)
     assert_type(shape.transparency, FloatPlugOperator)
     assert_type(shape.tp, FloatPlugOperator)
     assert_type(shape.drawOnTop, BoolPlugOperator)
@@ -304,13 +236,13 @@ def deformable_custom_cube_public_node_contract() -> None:
     shape.axis1.set(shape.a1.PLUS_X)
     shape.axis2.set(shape.a2.PLUS_Y)
     assert_type(
-        bd_nodes.existing.bdCtrlShpL_DeformableCube("deformableCubeShape"),
-        bdu.node_types.BdCtrlShpLDeformableCube,
+        bd_nodes.existing.bdCtrlShp_DeformableCube("deformableCubeShape"),
+        bdu.node_types.BdCtrlShpDeformableCube,
     )
-    assert_type(shape, bdu.node_types.maya2025.BdCtrlShpLDeformableCube)
-    assert_type(shape, bdu.node_types.maya2026.BdCtrlShpLDeformableCube)
-    assert_type(shape, bdu.node_types.maya2027.BdCtrlShpLDeformableCube)
-    assert_type(shape, bdu.node_types.maya2025_plus.BdCtrlShpLDeformableCube)
+    assert_type(shape, bdu.node_types.maya2025.BdCtrlShpDeformableCube)
+    assert_type(shape, bdu.node_types.maya2026.BdCtrlShpDeformableCube)
+    assert_type(shape, bdu.node_types.maya2027.BdCtrlShpDeformableCube)
+    assert_type(shape, bdu.node_types.maya2025_plus.BdCtrlShpDeformableCube)
 
 
 def focus_bounding_box_public_node_contract() -> None:
@@ -350,8 +282,8 @@ def focus_bounding_box_public_node_contract() -> None:
     assert_type(shape, bdu.node_types.maya2027.BdCtrlShpLFocusBoundingBox)
 
 
-def controller_shape_face_scale_compound_contract() -> None:
-    _, shape = bdu.Nodes().create.controllerShape()
+def gallery_face_scale_compound_contract() -> None:
+    _, shape = bdu.Nodes().create.with_transform.bdCtrlShp_Gallery()
     assert_type(
         shape.scale1P,
         Scale1PPlugOperator,
@@ -559,9 +491,17 @@ def versioned_node_type_list_contract() -> None:
     )
 
 
-def controller_shape_offset_line_contract() -> None:
-    _, shape = bdu.Nodes().create.controllerShape()
-    assert_type(shape, bdu.node_types.BdControllerShape)
+def gallery_offset_line_contract() -> None:
+    bd_nodes = bdu.Nodes()
+    parent, paired_shape = bd_nodes.create.with_transform.bdCtrlShp_Gallery()
+    assert_type(parent, bdu.node_types.Transform)
+    shape = bd_nodes.create.bdCtrlShp_Gallery(parent=parent)
+    assert_type(shape, bdu.node_types.BdCtrlShpGallery)
+    assert_type(paired_shape, bdu.node_types.BdCtrlShpGallery)
+    assert_type(
+        bd_nodes.existing.bdCtrlShp_Gallery("galleryShape"),
+        bdu.node_types.BdCtrlShpGallery,
+    )
     assert_type(shape.shape, ShapeEnumPlugOperator)
     for preset in (
         ShapeEnumPlugOperator.GEAR,
@@ -810,8 +750,8 @@ def controller_shape_offset_line_contract() -> None:
     shape.offsetLineTemplate.set(False)
 
 
-def controller_shape_bounds_contract() -> None:
-    _, shape = bdu.Nodes().create.controllerShape()
+def gallery_bounds_contract() -> None:
+    _, shape = bdu.Nodes().create.with_transform.bdCtrlShp_Gallery()
     assert_type(shape.boundsMode, BoundsModeEnumPlugOperator)
     assert_type(shape.showBoundsPreview, BoolPlugOperator)
     assert_type(shape.customBoundsBaseSpaceXPlus, DoubleLinearPlugOperator)
@@ -830,8 +770,8 @@ def controller_shape_bounds_contract() -> None:
     shape.customBoundsBaseSpaceZMinus.set(2.0)
 
 
-def controller_shape_draw_style_contract() -> None:
-    _, shape = bdu.Nodes().create.controllerShape()
+def gallery_draw_style_contract() -> None:
+    _, shape = bdu.Nodes().create.with_transform.bdCtrlShp_Gallery()
     assert_type(shape.drawWidth, FloatPlugOperator)
     assert_type(shape.lineTransparency, FloatPlugOperator)
     assert_type(shape.lt, FloatPlugOperator)

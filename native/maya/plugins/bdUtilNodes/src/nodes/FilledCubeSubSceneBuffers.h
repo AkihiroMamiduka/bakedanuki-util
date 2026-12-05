@@ -1,6 +1,6 @@
 #pragma once
 
-#include "bdUtilNodes/nodes/BdShpFCubeNode.h"
+#include "bdUtilNodes/draw/FilledCubeDraw.h"
 
 #include <maya/MHWGeometry.h>
 #include <maya/MViewport2Renderer.h>

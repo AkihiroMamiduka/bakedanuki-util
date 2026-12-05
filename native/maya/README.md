@@ -20,7 +20,7 @@ C++ node の追加・変更では、[最初に読む資料](docs/README.md#最�
 - [Evaluation And Parallelism](docs/evaluation.md#dirty-propagation)
 - [Testing And Debugging](docs/testing-debugging.md#dirty-propagation-tests)
 - [DG, Parallel Evaluation, And Cached Playback](docs/dg-parallel-cache-playback.md)
-- [Controller Shape](docs/controller-shape.md)
+- [コントローラー形状の Gallery](docs/controller-shape.md)
 - [固定・変形 Cube の拡張指針と速度研究](experiments/fixed_cube/README.md#cube-extension-guide)
 - [bdDeleteWithOwner](docs/delete-with-owner.md)
 - [RBF Node Family And Roadmap](docs/rbf-roadmap.md)
@@ -71,50 +71,30 @@ Debug build は配布用バイナリを上書きせず、
 Visual Studio から `maya.exe` へアタッチし、この `.mll` を絶対パスでロードします。
 Maya 2026 / 2027を対象にする場合は、対応するbuild scriptへ読み替えてください。
 
-固定 Cube `bdCtrlShpL_Cube` は `bdUtilNodes` に含まれ、上記の通常 build で更新します。
-既存 `.mod` を利用し、Maya から `cmds.loadPlugin("bdUtilNodes")` でロードできます。
-研究用 Geometry DLL は本体と同じノード・描画ソースをコンパイルする比較用です。
-研究用 DLL は配布先へ配置せず、本体と同じ Maya process に同時ロードしません。
-利用例と制約は[固定 Cube の速度研究](experiments/fixed_cube/README.md)を参照してください。
-固定 Cube とフォーカス用シェイプの仕様は[静的シェイプの設計方針](experiments/fixed_cube/README.md#静的シェイプの設計方針)にまとめています。
+### コントローラー用 Cube
 
-### 塗りつぶし Cube
+`bdCtrlShp_Cube` は Viewport 2.0 の Geometry、`bdCtrlShp_DeformableCube` は SubScene で描画します。どちらも通常の `bdUtilNodes.mll` に含まれ、`drawStyle` で `Line`（既定）と `Fill` を切り替えます。
 
-`bdCtrlShpF_Cube` と `bdCtrlShpF_DeformableCube` は各軸 ±0.5 cm の locator shape です。
-Viewport 2.0 では通常型を Geometry、Deformable 型を SubScene に登録します。既定形状は8頂点を使い、外向きの6面を不透明色で描きます。
-Deformable 型は、単位行列が既定の `deformMatrix`（`dm`）で面と境界をローカル空間から変形します。VP2 の描画項目には `deformMatrix * 親のワールド行列` を設定し、行列だけが変わる間は頂点・インデックスバッファを共有します。
-Cached Playback では接続済みの入力行列を復元します。評価時に取得した行列は、その時刻と更新世代に対応する描画で再利用します。
-未接続の場合は、通常の評価コンテキストで同じ更新世代の行列を境界計算にも再利用します。単位行列なら基準の境界を返します。
-[公開 API と作成例](../../bakedanuki/bakedanuki-util/README.md#塗りつぶし-cube)・[描画方式の比較条件](experiments/filled_cube/README.md)
+既定形状は各軸 `±0.5 cm` の8頂点を使います。`Line` は12辺、`Fill` は12三角形です。静的な形状属性が変わると形状を作り直し、親 transform と変形行列の再生では同じ形状を再利用します。補助線の描画項目は必要な形状で作ります。`drawOnTop` と `transparency` は形状キャッシュと独立して扱います。
 
-標準 F 版2種は L 版と同じ軸、面調整、静的変換と、Wide・Part・Fin・GuideLine・OffsetLine を持ちます。静的属性が変わると形状を作り直します。親のワールド行列や `deformMatrix` の変化では、その形状を再利用します。既定の形状では8頂点と12三角形の描画経路を使い、補助線を描く条件で線の描画項目を作ります。
-
-`drawOnTop` と `transparency` は形状キャッシュと独立して扱います。未接続値は編集まで再利用し、接続した表示属性は Cached Playback で復元します。既定の OFF・不透明では通常の描画項目とバッファを使います。
-
-比較用の `bdCtrlShpF_SimpleCube` と `bdCtrlShpF_DeformableSimpleCube` は、同じ形状・描画方式で別の型として登録します。各型に専用の `MTypeId` と描画分類を割り当てます。固定型の独自属性はなく、変形型の独自属性は `deformMatrix` だけです。変形2種は個別に行列属性を登録し、評価と境界計算には共通処理を使います。
-
-### 変形対応 Cube
-
-`bdCtrlShpL_DeformableCube` は、線の Cube を行列で変形する SubScene ノードです。
-固定版と同じ設定で形状を組み立て、`deformMatrix`（`dm`）を適用してから親の DAG 階層の変換を反映します。[共通の形状調整属性](../../bakedanuki/bakedanuki-util/README.md#コントローラー用-cube)
-既定の基本形状は各軸 `±0.5 cm`、入力行列は単位行列です。行列は直接設定でき、毎フレーム変化する上流ノードにも接続できます。
-標準版の `wide` で各面に内枠を追加できます。`wideWidth` の既定値は0.05 cmで、本体と内枠を同じ線の描画項目にまとめます。[Wide の属性と寸法](../../bakedanuki/bakedanuki-util/README.md#wide)
-標準版の `part`（`pt`、既定 `False`）で面中央に小形状を追加できます。Part は本体と同じ線の描画項目にまとまります。[Part の属性と配置](../../bakedanuki/bakedanuki-util/README.md#part)
-標準版の `guideLine`（`gl`、既定 `False`）を ON にすると、対向面の中央を結ぶ3本の通常線を追加します。ガイドは静的設定で、本体と同じ変形・表示に追従し、境界を広げません。
-`fin`（`fn`、既定 `False`）で Plus 面に Fin を追加できます。本体と同じ描画アイテムで表示し、変形後の境界にも Fin の端点を含めます。[Fin の属性と寸法](../../bakedanuki/bakedanuki-util/README.md#固定-cube)
-`offsetLine`（`ol`、既定 `False`）で親のローカル原点から静的な基準中心に線を引けます。線の両端に本体と同じ変形行列を適用します。[OffsetLine の仕様](experiments/fixed_cube/README.md#原点を示す-offsetline)
-Cached Playback では各フレームの入力行列を復元します。SubScene 描画では、接続済みの変形行列を入力の変更通知まで再利用します。評価時に取得できた行列は、時刻と世代が一致する描画でも再利用します。
-再生中に評価済み行列を使える場合は、`requiresUpdate()` でローカル行列と時刻・世代を保持し、`update()` で親のワールド行列と表示状態を確認して適用します。バウンディングボックスはその時点の入力行列から計算します。Node Editor の Custom Mode には `deformMatrix` が出ます。
+変形型は `deformMatrix`（`dm`）をローカル形状に適用してから、親の DAG 階層を反映します。既定値は単位行列です。接続先の行列は評価時の時刻と更新世代を記録し、同じ時刻と世代では再利用します。Cached Playback では各フレームの入力行列を復元します。Node Editor の Custom Mode には `deformMatrix` が表示されます。
 
 ```python
 from maya import cmds
 
 cmds.loadPlugin("bdUtilNodes", quiet=True)
 control = cmds.createNode("transform", name="control")
-shape = cmds.createNode("bdCtrlShpL_DeformableCube", parent=control, name="controlShape")
+shape = cmds.createNode("bdCtrlShp_DeformableCube", parent=control)
 driver = cmds.createNode("transform", name="shapeDriver")
 cmds.connectAttr(f"{driver}.matrix", f"{shape}.deformMatrix")
+cmds.setAttr(f"{shape}.drawStyle", 1)
 ```
+
+[公開 API と形状調整](../../bakedanuki/bakedanuki-util/README.md#コントローラー用-cube)・[描画方式と速度の比較](experiments/filled_cube/README.md#統合-cube-の試作)・[固定 Cube の開発経緯](experiments/fixed_cube/README.md)
+
+### コントローラー形状の Gallery
+
+`bdCtrlShp_Gallery` は本体形状、Part、Fin、表示設定の組み合わせをビューポートで閲覧するシェイプです。[Gallery の仕様と作成例](docs/controller-shape.md)
 
 ## Test
 

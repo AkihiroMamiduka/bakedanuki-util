@@ -3,7 +3,7 @@
 #include "bdUtilNodes/draw/FixedCubeGeometry.h"
 #ifdef BD_CUBE_UNIFIED_DRAW
 #include "bdUtilNodes/nodes/BdShpUnifiedCubeNode.h"
-#include "BdShpFCubeSubSceneBuffers.h"
+#include "FilledCubeSubSceneBuffers.h"
 #include <type_traits>
 #endif
 #ifdef BD_CUBE_PROFILE
@@ -692,7 +692,7 @@ private:
         if (needsBinding || orderChanged) {
             MVertexBufferArray streams;
             streams.addBuffer("positions", &fill_.buffers->vertices);
-            const auto bounds = fill_.shape.geometry ? fill_.shape.geometry->box : fill::bounds(MMatrix::identity);
+            const auto bounds = fill_.shape.geometry ? fill_.shape.geometry->box : cube::bounds();
             auto& indices = lines ? fill_.buffers->edges : fill_.buffers->faces;
             if (!setGeometryForRenderItem(*item, streams, indices, &bounds)) return false;
             fill_.itemIds[lines] = id;

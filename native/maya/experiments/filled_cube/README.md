@@ -1,8 +1,10 @@
 # 塗りつぶし Cube の描画比較
 
+現行の配布版では `bdCtrlShp_Cube` と `bdCtrlShp_DeformableCube` の `drawStyle` に `Fill` を指定します。以下の旧 L・F・SimpleCube の型名と操作例は、公開登録を終了する前の計測を記録しています。旧型との比較を再現する場合は `8ab066b1` の配布 DLL を使います。[現行の公開型と作成例](../../../../bakedanuki/bakedanuki-util/README.md#コントローラー用-cube)
+
 `bdCtrlShpF_Cube` と `bdCtrlShpF_DeformableCube` の最小形状は各軸 ±0.5 cm、8頂点・12三角形です。面は不透明で、Maya の表示色を使います。線版と同じ8頂点と面の対角線を使います。
 
-現在の `bdUtilNodes` では、通常型に Geometry、Deformable 型に SubScene を採用しています。Deformable 型は `deformMatrix`（`dm`）で8頂点をローカル空間から変形します。「配布 F SubScene」と記した過去の測定には、通常型も SubScene に登録していた開発時の DLL を使いました。[通常型の採用判断](#fixed-fill-decision)
+当時の配布版では、通常型に Geometry、Deformable 型に SubScene を採用しました。Deformable 型は `deformMatrix`（`dm`）で8頂点をローカル空間から変形します。「配布 F SubScene」と記した過去の測定には、通常型も SubScene に登録していた開発時の DLL を使いました。[通常型の採用判断](#fixed-fill-decision)
 
 ## 速度比較用の SimpleCube
 
@@ -73,7 +75,7 @@ Maya 2025・2026・2027 の OpenGL では、遮蔽物がある場合の面と補
 
 ## 統合 Cube の試作
 
-`bdCtrlShp_Cube` は Geometry、`bdCtrlShp_DeformableCube` は SubScene です。どちらも `drawStyle`（`dst`）を Channel Box から `Line`（既定値）と `Fill` の間で切り替えられます。`drawWidth` は `Line` に適用し、`Fill` は従来の面と補助線を使います。静的な形状と描画リソースは、そのとき表示するスタイルに応じて用意します。元の L・F 4種は比較用に同じプラグインから作成できます。
+`bdCtrlShp_Cube` は Geometry、`bdCtrlShp_DeformableCube` は SubScene です。どちらも `drawStyle`（`dst`）を Channel Box から `Line`（既定値）と `Fill` の間で切り替えられます。`drawWidth` は `Line` に適用し、`Fill` は従来の面と補助線を使います。静的な形状と描画リソースは、そのとき表示するスタイルに応じて用意します。試作時は L・F 4種を同じプラグインから作成して照合しました。
 
 描画検証では既定形状と静的属性を変更した形状を対象にします。対応する L・F のノードを同じ transform に置き、Shaded でスタイル切り替え直後の画素と境界、Undo／Redo、親の非表示・再表示を照合します。クリック選択は Shaded と Wireframe で確認します。半透明の追加形状を重ねたシーンで比較用の F 版を初めて表示したときは、再表示時と一部の RGB が異なりました。この形状の基準画像は従来 F 版を一度非表示にしてから再表示して取得しました。
 
@@ -105,6 +107,21 @@ Maya 2025・2026・2027 の OpenGL では、遮蔽物がある場合の面と補
 Maya 2025 の専用パネルで、通常型を Line 500個と Fill 500個に分け、共通親を隠して戻しました。最初の試行では再表示後に読み取った画像1枚から、Line の輪郭1個分の36画素が欠けました。この試行は Windows の提示画面を記録していません。後続の統合型の2回の再表示では、復帰直後と次の描画の計4枚で、提示画面・パネルの描画完了時・後からの読み取りが全表示の基準と一致しました。この起動は2回目の非表示直後に提示画面が全表示のままだったため、非表示の検証で終了コード1を返しました。
 
 親を隠して0.5秒間イベント処理した別の試行では、統合型と同じ DLL 内の従来 L・F 混在型で、いずれも復帰後のパネル画像5枚が全表示の基準に一致しました。その5枚を取得した時点では、両型の Windows 提示画面が全体を隠した画像のままでした。両起動とも画像の照合で試験を停止し、Maya の異常終了はありませんでした。最初の輪郭1個の欠落が提示画面でも起きたかは未確認です。記録は `build/unified_cube_2025` の `tuned_visibility-Mixed-Cube`、`tuned_presented_live-Mixed-Cube`、`tuned_presented_idle_half-Mixed-Cube`、`legacy_presented_idle_half-Mixed-Cube` にあります。
+
+## 旧型の公開登録を終了した後の比較
+
+Cube 2種は各自の属性を登録し、線・面で使う描画処理を共用します。統合前の L・F・SimpleCube の6型は、配布版の登録を終了しました。速度比較では旧型を含む `8ab066b1` の DLL と変更後の DLL から、それぞれ同じ統合型を作成します。
+
+旧型を含む配布 DLL で `unified_gate` を実行し、統合型と旧型の描画を照合した `results.json` を保存できます。変更後の DLL で同じ Gate を実行する場合は、実行メタデータの `unified_reference_results` にそのファイルのパスを指定します。既定形状と調整済み形状の切り替え直後の画像・境界を保存値に照合し、クリック選択、Undo／Redo、非表示中の切り替えも確認します。
+
+再生比較は旧型を含む DLL と変更後の DLL を各起動前に Maya の通常の配布先へ配置し、対応する Maya を別々に起動します。メタデータの `types` は両 DLL で同じ統合型を指定し、`cube_style` を `Line`、`Fill`、`Mixed` の間で変えます。
+
+Maya 2025.3.3 の OpenGL で各型1,000個を表示し、Channel Box を閉じて各条件を72フレームずつ5試行しました。通常型は親 transform を再生し、変形型は入力未接続と全個体の入力行列が変化する再生を比較しました。正順の18条件、順序を反転した10条件、通常型の Fill の追加2条件で、代表フレームの画像と各試行の71回の実描画が一致しました。
+
+時間差は変更後から `8ab066b1` を引いた値です。正順で通常型の既定 Line は Cache OFF で −0.83 ms、充填済みで −0.61 ms／実描画でした。変形型の行列未接続 Line は、Cache OFF で正順 +0.33 ms、逆順 −0.30 ms、充填済みで正順 −1.08 ms、逆順 +0.20 ms でした。通常型 Fill の Cache OFF の差は正順 +0.13 ms、逆順 +0.31 ms、追加試行 −0.37 ms です。充填済みでは同じ順に +0.78 ms、+0.25 ms、+0.21 ms でした。行列未接続の変形型 Fill は Cache OFF で +0.24 ms と +0.17 ms、充填済みでは +0.65 ms と −0.79 ms でした。
+
+各起動と集計の `comparison.json` は `build/cube_gallery_2025` にあります。
+Maya 2025・2026・2027 の通常配布先の DLL では、保存した基準との描画・選択・境界の照合が各72項目通過しました。結果は同じディレクトリの `distribution_gate_2025`、`distribution_gate_2026`、`distribution_gate_2027` にあります。
 
 ## 比較する条件
 

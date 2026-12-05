@@ -123,7 +123,7 @@ def _drawing_view(cmds, preset, *, fixed_viewport=False, **options):
     )
     cmds.loadPlugin(str(plugin), quiet=True)
     transform = cmds.createNode("transform")
-    shape = cmds.createNode("bdControllerShape", parent=transform)
+    shape = cmds.createNode("bdCtrlShp_Gallery", parent=transform)
     set_preset(cmds, shape, preset)
     if preset.removeprefix("Wide").removesuffix("Swapped") in (
         "ArrowPlanar",
@@ -845,7 +845,7 @@ def test_highlighting_off_matches_dormant_display(
     maya_cmds.loadPlugin(str(plugin), quiet=True)
     ancestor = maya_cmds.createNode("transform", name="displayAncestor")
     transform = maya_cmds.createNode("transform", parent=ancestor)
-    shape = maya_cmds.createNode("bdControllerShape", parent=transform)
+    shape = maya_cmds.createNode("bdCtrlShp_Gallery", parent=transform)
     names = maya_cmds.attributeQuery("shape", node=shape, listEnum=True)[
         0
     ].split(":")

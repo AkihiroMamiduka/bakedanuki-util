@@ -371,7 +371,7 @@ public:
         for (std::size_t i = 0; i < buffers_->batches.size(); ++i) {
             auto& batch = buffers_->batches[i];
             if (i == itemNames_.size()) {
-                itemNames_.emplace_back(("bdControllerShapeWire" + std::to_string(i)).c_str());
+                itemNames_.emplace_back(("bdCtrlShp_GalleryWire" + std::to_string(i)).c_str());
             }
             auto* item = container.find(itemNames_[i]);
             const bool created = item == nullptr;

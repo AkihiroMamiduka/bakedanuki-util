@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <templates>
     <using package="maya"/>
-    <template name="NEbdControllerShape">
+    <template name="NEbdCtrlShp_Gallery">
         <attribute name="transformMatrix" type="maya.matrix">
             <label>Transform Matrix</label>
         </attribute>
     </template>
-    <view name="NEDefault" template="NEbdControllerShape">
+    <view name="NEDefault" template="NEbdCtrlShp_Gallery">
         <property name="transformMatrix"/>
     </view>
 </templates>

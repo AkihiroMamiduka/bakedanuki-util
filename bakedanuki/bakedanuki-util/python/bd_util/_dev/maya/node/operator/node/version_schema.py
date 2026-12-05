@@ -45,15 +45,10 @@ INVENTORY_COUNTS = {
 # 初回の Maya 2025 snapshot にない対応ノードも、後続版の差分判定の基準へ含める。
 BASELINE_ADDITIONAL_NODE_TYPES = (
     "aiOpenPBRSurface",
-    "bdCtrlShpF_Cube",
-    "bdCtrlShpF_DeformableCube",
-    "bdCtrlShpF_DeformableSimpleCube",
-    "bdCtrlShpF_SimpleCube",
-    "bdCtrlShpL_Cube",
-    "bdCtrlShpL_DeformableCube",
     "bdCtrlShpL_FocusBoundingBox",
     "bdCtrlShp_Cube",
     "bdCtrlShp_DeformableCube",
+    "bdCtrlShp_Gallery",
     "bifrostGraphShape",
     "bifrostRiggingContainer",
     "gpuCache",

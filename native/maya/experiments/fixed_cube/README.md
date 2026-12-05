@@ -1,5 +1,7 @@
 # 固定 Cube の描画速度研究
 
+現行の公開型は `bdCtrlShp_Cube` と `bdCtrlShp_DeformableCube` です。以下の旧 L 型名は、統合前に計測した DLL や研究用の代替 DLL を指します。公開型の仕様は[コントローラー用 Cube](../../../../bakedanuki/bakedanuki-util/README.md#コントローラー用-cube)を参照してください。
+
 コントローラー用の Cube は、各軸の既定のローカル座標が `±0.5 cm` の8頂点・12辺を線で描きます。
 `bdCtrlShpL_Cube` と `bdCtrlShpL_DeformableCube` は、軸、面位置・面スケール、静的変換、
 Wide、Part、Fin、GuideLine、OffsetLine で形状を調整できます。
@@ -18,8 +20,8 @@ offsetParentMatrix を Maya 標準の計算へ委譲します。
 
 | リグで実現したい動作 | 実装を参照する型 | 拡張時に引き継ぐ点 |
 | --- | --- | --- |
-| 作成時に本体の軸や輪郭を調整し、親階層に追従する | `bdCtrlShpL_Cube`（Geometry） | 設定を変えた個体のローカル形状と境界を更新し、親の操作ではその形状を再利用する。 |
-| シェイプ自体を行列で変形する | `bdCtrlShpL_DeformableCube`（SubScene） | 固定版と同じ静的属性で形状を作る。行列だけの変更では頂点を再利用し、`deformMatrix * 親のワールド行列` で描画する。 |
+| 作成時に本体の軸や輪郭を調整し、親階層に追従する | `bdCtrlShp_Cube`（Geometry） | 設定を変えた個体のローカル形状と境界を更新し、親の操作ではその形状を再利用する。 |
+| シェイプ自体を行列で変形する | `bdCtrlShp_DeformableCube`（SubScene） | 固定版と同じ静的属性で形状を作る。行列だけの変更では頂点を再利用し、`deformMatrix * 親のワールド行列` で描画する。 |
 | 本体と独立した範囲にフォーカスする | `bdCtrlShpL_FocusBoundingBox`（Geometry） | 同じ transform の先頭に Box、その次に本体を置く。`showShape` で Box のプレビューを切り替える。 |
 
 固定版と変形版は頂点・辺・境界の定義を共有し、固定版は Geometry、変形版は SubScene で描画します。[基準頂点・辺・境界](../../plugins/bdUtilNodes/include/bdUtilNodes/draw/FixedCubeGeometry.h)・[静的属性と形状構築](../../plugins/bdUtilNodes/include/bdUtilNodes/nodes/FixedCubeShape.h)

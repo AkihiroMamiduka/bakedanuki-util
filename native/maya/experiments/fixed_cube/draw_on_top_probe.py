@@ -38,7 +38,7 @@ def main():
 
     class DrawOnTopProbe(base.CubeBenchmark):
         def _new_shape(self, parent, mode):
-            if self.node_type == "bdControllerShape":
+            if self.node_type == self.gallery_type:
                 return super()._new_shape(parent, "controller")
             return self.cmds.ls(
                 self.cmds.createNode(self.node_type, parent=parent), long=True
@@ -241,7 +241,7 @@ def main():
                     restored=restored,
                 )
                 assert plate == off == restored and on != plate, (case, states)
-                if self.node_type != "bdControllerShape":
+                if self.node_type != self.gallery_type:
                     assert on == front, (case, states)
             assert original_bounds != bounds and states["wire"]["on"] != on
             return plate
@@ -311,7 +311,7 @@ def main():
             parent = self.transforms[0]
             poses = (-0.25, 0.25)
             move = parent + ".translateX"
-            if self.node_type == "bdCtrlShpL_DeformableCube":
+            if c.attributeQuery("deformMatrix", node=shape, exists=True):
                 matrix = c.createNode("composeMatrix")
                 move = matrix + ".inputTranslateX"
                 c.connectAttr(
@@ -436,11 +436,7 @@ def main():
                 "directx" in str(self.result["runtime"]["gpu"]).lower()
             )
             reports = self.result["draw_on_top"] = {}
-            for self.node_type in (
-                "bdControllerShape",
-                "bdCtrlShpL_Cube",
-                "bdCtrlShpL_DeformableCube",
-            ):
+            for self.node_type in self._line_comparison_types():
                 self.report = reports[self.node_type] = {}
                 self.backgrounds = {}
                 self._scene(1, self.node_type)
@@ -462,8 +458,8 @@ def main():
                 c.select(clear=True)
                 self._background(self.view)
                 self._selection()
-                if self.node_type != "bdControllerShape":
-                    reference = reports["bdControllerShape"]["clicks"]
+                if self.node_type != self.gallery_type:
+                    reference = reports[self.gallery_type]["clicks"]
                     clicks = self.report["clicks"]
                     self.report["matches_reference_clicks"] = (
                         clicks == reference
@@ -475,7 +471,7 @@ def main():
                     )
                     self._mixed_objects()
                 plate_image = self._static()
-                if self.node_type != "bdControllerShape":
+                if self.node_type != self.gallery_type:
                     self._highlight()
                     self._animated(plate_image)
                 base._write(self.output / "results.json", self.result)

@@ -511,32 +511,14 @@ from .operator.node.dg.bd_condition_dbl_l_case_compose import (
 from .operator.node.dg.bd_condition_dbl_l_extra_compose import (
     BdConditionDblLExtraCompose as _BdConditionDblLExtraCompose,
 )
-from .operator.node.dag.shape.bd_controller_shape import (
-    BdControllerShape as _BdControllerShape,
-)
 from .operator.node.dag.shape.bd_ctrl_shp_cube import (
     BdCtrlShpCube as _BdCtrlShpCube,
 )
 from .operator.node.dag.shape.bd_ctrl_shp_deformable_cube import (
     BdCtrlShpDeformableCube as _BdCtrlShpDeformableCube,
 )
-from .operator.node.dag.shape.bd_ctrl_shp_f_cube import (
-    BdCtrlShpFCube as _BdCtrlShpFCube,
-)
-from .operator.node.dag.shape.bd_ctrl_shp_f_deformable_cube import (
-    BdCtrlShpFDeformableCube as _BdCtrlShpFDeformableCube,
-)
-from .operator.node.dag.shape.bd_ctrl_shp_f_deformable_simple_cube import (
-    BdCtrlShpFDeformableSimpleCube as _BdCtrlShpFDeformableSimpleCube,
-)
-from .operator.node.dag.shape.bd_ctrl_shp_f_simple_cube import (
-    BdCtrlShpFSimpleCube as _BdCtrlShpFSimpleCube,
-)
-from .operator.node.dag.shape.bd_ctrl_shp_l_cube import (
-    BdCtrlShpLCube as _BdCtrlShpLCube,
-)
-from .operator.node.dag.shape.bd_ctrl_shp_l_deformable_cube import (
-    BdCtrlShpLDeformableCube as _BdCtrlShpLDeformableCube,
+from .operator.node.dag.shape.bd_ctrl_shp_gallery import (
+    BdCtrlShpGallery as _BdCtrlShpGallery,
 )
 from .operator.node.dag.shape.bd_ctrl_shp_l_focus_bounding_box import (
     BdCtrlShpLFocusBoundingBox as _BdCtrlShpLFocusBoundingBox,
@@ -3041,25 +3023,11 @@ class NodeTypes:
         self,
     ) -> type[_BdConditionDblLExtraCompose]: ...
     @property
-    def BdControllerShape(self) -> type[_BdControllerShape]: ...
-    @property
     def BdCtrlShpCube(self) -> type[_BdCtrlShpCube]: ...
     @property
     def BdCtrlShpDeformableCube(self) -> type[_BdCtrlShpDeformableCube]: ...
     @property
-    def BdCtrlShpFCube(self) -> type[_BdCtrlShpFCube]: ...
-    @property
-    def BdCtrlShpFDeformableCube(self) -> type[_BdCtrlShpFDeformableCube]: ...
-    @property
-    def BdCtrlShpFDeformableSimpleCube(
-        self,
-    ) -> type[_BdCtrlShpFDeformableSimpleCube]: ...
-    @property
-    def BdCtrlShpFSimpleCube(self) -> type[_BdCtrlShpFSimpleCube]: ...
-    @property
-    def BdCtrlShpLCube(self) -> type[_BdCtrlShpLCube]: ...
-    @property
-    def BdCtrlShpLDeformableCube(self) -> type[_BdCtrlShpLDeformableCube]: ...
+    def BdCtrlShpGallery(self) -> type[_BdCtrlShpGallery]: ...
     @property
     def BdCtrlShpLFocusBoundingBox(
         self,

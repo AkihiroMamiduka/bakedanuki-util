@@ -60,10 +60,10 @@ def make_probe(wire_probe, base):
                             np.allclose(color, thin[t], atol=2)
                             for t, color in colors.items()
                         ), (thin, colors)
-                    if self.node_type != "bdControllerShape":
+                    if self.node_type != self.gallery_type:
                         # 移植元の 6 px は孤立した辺の内側を複数画素で覆う。細線も同じ合成色になることを確認する。
                         reference = self.result["transparency"][
-                            "bdControllerShape"
+                            self.gallery_type
                         ]["ramp"][f"background_{background}_width_6"]
                         assert all(
                             np.allclose(color, reference[t], atol=2)
@@ -325,18 +325,14 @@ def make_probe(wire_probe, base):
         def run(self):
             c = self.cmds
             reports = self.result["transparency"] = {}
-            for self.node_type in (
-                "bdControllerShape",
-                "bdCtrlShpL_Cube",
-                "bdCtrlShpL_DeformableCube",
-            ):
+            for self.node_type in self._line_comparison_types():
                 self.report = reports[self.node_type] = {}
                 self._scene(1, self.node_type)
                 shape = self.shapes[0]
-                legacy = self.node_type == "bdControllerShape"
+                reference = self.node_type == self.gallery_type
                 self.plug = shape + (
                     ".lineTransparency"
-                    if legacy
+                    if reference
                     else ".transparency"
                 )
                 self.width = shape + ".drawWidth"
@@ -350,7 +346,7 @@ def make_probe(wire_probe, base):
                 self._static_alpha()
                 del self.report["checking"]
                 base._write(self.output / "results.json", self.result)
-                if legacy:
+                if reference:
                     continue
                 plate = c.polyCube(
                     width=4, height=3, depth=0.1, constructionHistory=False

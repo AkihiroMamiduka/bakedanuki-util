@@ -419,7 +419,7 @@ bool updateControllerFillBuffers(
                 batch.marker = marker;
                 batch.singleSided = singleSided;
                 const auto index = fill ? fillCount++ : lineCount++;
-                batch.name = ((fill ? "bdControllerShapeFillSurface" : "bdControllerShapeFillLine") +
+                batch.name = ((fill ? "bdCtrlShp_GalleryFillSurface" : "bdCtrlShp_GalleryFillLine") +
                     std::to_string(index)).c_str();
                 batches.push_back(std::move(batch));
                 sources.emplace_back();

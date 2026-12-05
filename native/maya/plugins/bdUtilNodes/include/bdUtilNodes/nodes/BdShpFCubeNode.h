@@ -1,39 +1,21 @@
 #pragma once
 
+#include "bdUtilNodes/draw/FilledCubeDraw.h"
+
 #include <atomic>
 #include <cstdint>
-#include <memory>
 #include <optional>
-#include <vector>
-#include <maya/MBoundingBox.h>
-#include <maya/MColor.h>
-#include <maya/MDagPath.h>
 #include <maya/MMatrix.h>
-#include <maya/MPoint.h>
 #include <maya/MPxLocatorNode.h>
 #include <maya/MTime.h>
 
 namespace MHWRender {
-class MRenderItem;
 class MPxDrawOverride;
 class MPxGeometryOverride;
 class MPxSubSceneOverride;
 }
 
 namespace bdUtilNodes::filledCube {
-
-inline constexpr unsigned int triangles[] = {
-    1, 2, 6, 1, 6, 5, 4, 7, 3, 4, 3, 0,
-    3, 7, 6, 3, 6, 2, 4, 0, 1, 4, 1, 5,
-    4, 5, 6, 4, 6, 7, 1, 0, 3, 1, 3, 2,
-};
-
-struct DisplayState {
-    MColor color;
-    bool visible;
-    bool selectable;
-    bool hideOnPlayback;
-};
 
 struct MatrixSample {
     MMatrix matrix;
@@ -43,18 +25,6 @@ struct MatrixSample {
 
 class MatrixNode;
 class ShapeNodeState;
-
-struct ShapeGeometry {
-    std::vector<MPoint> vertices;
-    std::vector<unsigned int> triangles;
-    std::vector<unsigned int> lines;
-    MBoundingBox box;
-};
-
-struct ShapeSample {
-    std::uint64_t revision = 0;
-    std::shared_ptr<const ShapeGeometry> geometry;
-};
 
 struct DrawSettings {
     bool drawOnTop = false;
@@ -97,7 +67,6 @@ Backend backend();
 #endif
 const MString& classification(bool deformable);
 const MString& simpleClassification(bool deformable);
-bool usesWireEdges();
 bool hasDeformMatrix(const MObject&);
 const std::atomic<std::uint64_t>* matrixRevision(const MObject&);
 MMatrix localMatrix(const MObject&);
@@ -111,15 +80,8 @@ bool needsDrawSettingsUpdate(const ShapeNodeState&, std::uint64_t appliedStamp);
 bool drawSettingsStampIsCurrent(const ShapeNodeState&, std::uint64_t sampledStamp);
 bool readDrawSettings(const ShapeNodeState&, DrawSettingsSample&);
 MBoundingBox bounds(const MMatrix&);
-DisplayState displayState(const MDagPath&, bool highlighting);
-void configureItem(MHWRender::MRenderItem&, bool edges);
-bool setItemShader(MHWRender::MRenderItem&, const MColor&, bool edges, bool mirrored,
-    const MColor* dormantColor = nullptr);
 
 MHWRender::MPxGeometryOverride* createGeometryOverride(const MObject&);
 MHWRender::MPxSubSceneOverride* createSubSceneOverride(const MObject&);
 MHWRender::MPxDrawOverride* createDrawOverride(const MObject&);
-void cleanupShaders();
-bool drawStatesReadyForUnload();
-void cleanupSubSceneResources();
 }

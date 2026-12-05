@@ -1,6 +1,6 @@
 # coding: utf-8
 from .._core import Shape
-from .....attr.define.node_attr.bd_ctrl_shp_l_deformable_cube import (
+from .....attr.define.node_attr.bd_ctrl_shp_gallery import (
     AxisOffsetField,
     AxisRotateField,
     AxisScaleField,
@@ -30,6 +30,9 @@ from .....attr.define.std.at.scalar.numeric.range.double import DoubleField
 from .....attr.define.std.at.scalar.numeric.range.float import FloatField
 from .....attr.define.std.at.scalar.numeric.range.long import LongField
 from .....attr.define.std.at.scalar.numeric.range.short import ShortField
+from .....attr.define.std.at.scalar.unit.range.double_angle import (
+    DoubleAngleField,
+)
 from .....attr.define.std.at.scalar.unit.range.double_linear import (
     DoubleLinearField,
 )
@@ -112,32 +115,120 @@ class Axis2EnumField(EnumField[Axis2EnumAttrOperator, Axis2EnumPlugOperator]):
     PLUG_CLS = Axis2EnumPlugOperator
 
 
-class FinTypeEnumPlugOperator(EnumPlugOperator["FinTypeEnumAttrOperator"]):
+class ShapeEnumPlugOperator(EnumPlugOperator["ShapeEnumAttrOperator"]):
     __slots__ = ()
 
-    STANDARD = 0
-    TAPERED = 1
+    GEAR = 0
+    COLORCROSSLINE3AXIS = 1
+    COLORCUBE = 2
+    COLORCORNERCUBE = 3
+    COLORSPHERE = 4
+    LINE = 5
+    CROSSLINE = 6
+    TRIANGLE = 7
+    SQUARE = 8
+    DIAMOND = 9
+    CIRCLE = 10
+    ARCRADIAL = 11
+    ARCAXIAL = 12
+    CROSSARCRADIAL = 13
+    CROSSARCAXIAL = 14
+    CROSSLINE3AXIS = 15
+    CUBE = 16
+    OCTAHEDRON = 17
+    SPHERE = 18
+    CYLINDER = 19
+    CAPSULE = 20
+    ARROWPLANAR = 21
+    SQUAREARROWPLANAR = 22
+    DIAMONDARROWPLANAR = 23
+    CIRCLEARROWPLANAR = 24
+    SQUAREARROWAXIAL = 25
+    DIAMONDARROWAXIAL = 26
+    CIRCLEARROWAXIAL = 27
+    ARROWSPATIAL = 28
+    SQUAREARROWSPATIAL = 29
+    DIAMONDARROWSPATIAL = 30
+    CIRCLEARROWSPATIAL = 31
 
 
-class FinTypeEnumAttrOperator(EnumAttrOperator[FinTypeEnumPlugOperator]):
+class ShapeEnumAttrOperator(EnumAttrOperator[ShapeEnumPlugOperator]):
     __slots__ = ()
 
-    STANDARD = 0
-    TAPERED = 1
+    GEAR = 0
+    COLORCROSSLINE3AXIS = 1
+    COLORCUBE = 2
+    COLORCORNERCUBE = 3
+    COLORSPHERE = 4
+    LINE = 5
+    CROSSLINE = 6
+    TRIANGLE = 7
+    SQUARE = 8
+    DIAMOND = 9
+    CIRCLE = 10
+    ARCRADIAL = 11
+    ARCAXIAL = 12
+    CROSSARCRADIAL = 13
+    CROSSARCAXIAL = 14
+    CROSSLINE3AXIS = 15
+    CUBE = 16
+    OCTAHEDRON = 17
+    SPHERE = 18
+    CYLINDER = 19
+    CAPSULE = 20
+    ARROWPLANAR = 21
+    SQUAREARROWPLANAR = 22
+    DIAMONDARROWPLANAR = 23
+    CIRCLEARROWPLANAR = 24
+    SQUAREARROWAXIAL = 25
+    DIAMONDARROWAXIAL = 26
+    CIRCLEARROWAXIAL = 27
+    ARROWSPATIAL = 28
+    SQUAREARROWSPATIAL = 29
+    DIAMONDARROWSPATIAL = 30
+    CIRCLEARROWSPATIAL = 31
 
     NAME_MAP = {
-        STANDARD: "Standard",
-        TAPERED: "Tapered",
+        GEAR: "Gear",
+        COLORCROSSLINE3AXIS: "ColorCrossLine3Axis",
+        COLORCUBE: "ColorCube",
+        COLORCORNERCUBE: "ColorCornerCube",
+        COLORSPHERE: "ColorSphere",
+        LINE: "Line",
+        CROSSLINE: "CrossLine",
+        TRIANGLE: "Triangle",
+        SQUARE: "Square",
+        DIAMOND: "Diamond",
+        CIRCLE: "Circle",
+        ARCRADIAL: "ArcRadial",
+        ARCAXIAL: "ArcAxial",
+        CROSSARCRADIAL: "CrossArcRadial",
+        CROSSARCAXIAL: "CrossArcAxial",
+        CROSSLINE3AXIS: "CrossLine3Axis",
+        CUBE: "Cube",
+        OCTAHEDRON: "Octahedron",
+        SPHERE: "Sphere",
+        CYLINDER: "Cylinder",
+        CAPSULE: "Capsule",
+        ARROWPLANAR: "ArrowPlanar",
+        SQUAREARROWPLANAR: "SquareArrowPlanar",
+        DIAMONDARROWPLANAR: "DiamondArrowPlanar",
+        CIRCLEARROWPLANAR: "CircleArrowPlanar",
+        SQUAREARROWAXIAL: "SquareArrowAxial",
+        DIAMONDARROWAXIAL: "DiamondArrowAxial",
+        CIRCLEARROWAXIAL: "CircleArrowAxial",
+        ARROWSPATIAL: "ArrowSpatial",
+        SQUAREARROWSPATIAL: "SquareArrowSpatial",
+        DIAMONDARROWSPATIAL: "DiamondArrowSpatial",
+        CIRCLEARROWSPATIAL: "CircleArrowSpatial",
     }
 
 
-class FinTypeEnumField(
-    EnumField[FinTypeEnumAttrOperator, FinTypeEnumPlugOperator]
-):
+class ShapeEnumField(EnumField[ShapeEnumAttrOperator, ShapeEnumPlugOperator]):
     __slots__ = ()
 
-    ATTR_CLS = FinTypeEnumAttrOperator
-    PLUG_CLS = FinTypeEnumPlugOperator
+    ATTR_CLS = ShapeEnumAttrOperator
+    PLUG_CLS = ShapeEnumPlugOperator
 
 
 class PartShapeEnumPlugOperator(EnumPlugOperator["PartShapeEnumAttrOperator"]):
@@ -226,10 +317,71 @@ class PartTypeEnumField(
     PLUG_CLS = PartTypeEnumPlugOperator
 
 
-class GeneratedBdCtrlShpLDeformableCube(Shape):
+class FinTypeEnumPlugOperator(EnumPlugOperator["FinTypeEnumAttrOperator"]):
     __slots__ = ()
 
-    NODE_TYPE = "bdCtrlShpL_DeformableCube"
+    STANDARD = 0
+    TAPERED = 1
+
+
+class FinTypeEnumAttrOperator(EnumAttrOperator[FinTypeEnumPlugOperator]):
+    __slots__ = ()
+
+    STANDARD = 0
+    TAPERED = 1
+
+    NAME_MAP = {
+        STANDARD: "Standard",
+        TAPERED: "Tapered",
+    }
+
+
+class FinTypeEnumField(
+    EnumField[FinTypeEnumAttrOperator, FinTypeEnumPlugOperator]
+):
+    __slots__ = ()
+
+    ATTR_CLS = FinTypeEnumAttrOperator
+    PLUG_CLS = FinTypeEnumPlugOperator
+
+
+class BoundsModeEnumPlugOperator(
+    EnumPlugOperator["BoundsModeEnumAttrOperator"]
+):
+    __slots__ = ()
+
+    SHAPE = 0
+    SHAPECENTERED = 1
+    CUSTOM = 2
+
+
+class BoundsModeEnumAttrOperator(EnumAttrOperator[BoundsModeEnumPlugOperator]):
+    __slots__ = ()
+
+    SHAPE = 0
+    SHAPECENTERED = 1
+    CUSTOM = 2
+
+    NAME_MAP = {
+        SHAPE: "Shape",
+        SHAPECENTERED: "ShapeCentered",
+        CUSTOM: "Custom",
+    }
+
+
+class BoundsModeEnumField(
+    EnumField[BoundsModeEnumAttrOperator, BoundsModeEnumPlugOperator]
+):
+    __slots__ = ()
+
+    ATTR_CLS = BoundsModeEnumAttrOperator
+    PLUG_CLS = BoundsModeEnumPlugOperator
+
+
+class GeneratedBdCtrlShpGallery(Shape):
+    __slots__ = ()
+
+    NODE_TYPE = "bdCtrlShp_Gallery"
 
     renderType = ShortField(default_value=0)
     rt = renderType
@@ -346,6 +498,9 @@ class GeneratedBdCtrlShpLDeformableCube(Shape):
     localScaleZ = localScale.localScaleZ
     lsz = localScaleZ
 
+    transformMatrix = DataMatrixField()
+    tm = transformMatrix
+
     axis1 = Axis1EnumField(default_value=0)
     a1 = axis1
 
@@ -354,6 +509,9 @@ class GeneratedBdCtrlShpLDeformableCube(Shape):
 
     axisSwap = BoolField(default_value=False)
     asw = axisSwap
+
+    shape = ShapeEnumField(default_value=16)
+    sh = shape
 
     offset1P = DoubleLinearField(default_value=0.5)
     o1p = offset1P
@@ -415,17 +573,61 @@ class GeneratedBdCtrlShpLDeformableCube(Shape):
     scale3N2 = scale3N.scale3N2
     s3n2 = scale3N2
 
-    fin = BoolField(default_value=False)
-    fn = fin
+    drawOnTop = BoolField(default_value=False)
+    dot = drawOnTop
 
-    finType = FinTypeEnumField(default_value=0)
-    fnt = finType
+    drawWidth = FloatField(default_value=1.0, min_value=1.0)
+    dw = drawWidth
 
-    finOffsetH = DoubleLinearField(default_value=0.5)
-    foh = finOffsetH
+    lineTransparency = FloatField(
+        default_value=0.0, min_value=0.0, max_value=1.0
+    )
+    lt = lineTransparency
 
-    finScaleW = DoubleField(default_value=1.0)
-    fsw = finScaleW
+    fill = BoolField(default_value=False)
+    fl = fill
+
+    fillTransparency = FloatField(
+        default_value=0.0, min_value=0.0, max_value=1.0
+    )
+    ftp = fillTransparency
+
+    wide = BoolField(default_value=False)
+    wd = wide
+
+    wideWidth = DoubleLinearField(default_value=0.05, min_value=0.0)
+    ww = wideWidth
+
+    arcAngle = DoubleAngleField(
+        default_value=180.0, min_value=0.0, max_value=360.0
+    )
+    aa = arcAngle
+
+    templateLine = BoolField(default_value=False)
+    tl = templateLine
+
+    templateLineRate = DoubleField(
+        default_value=0.7, min_value=0.0, max_value=1.0
+    )
+    tlr = templateLineRate
+
+    templateLineInvert = BoolField(default_value=False)
+    tli = templateLineInvert
+
+    templateFill = BoolField(default_value=False)
+    tf = templateFill
+
+    partTemplate = BoolField(default_value=False)
+    ptpl = partTemplate
+
+    finTemplate = BoolField(default_value=False)
+    ft = finTemplate
+
+    guideLineTemplate = BoolField(default_value=False)
+    glt = guideLineTemplate
+
+    offsetLineTemplate = BoolField(default_value=False)
+    olt = offsetLineTemplate
 
     part = BoolField(default_value=False)
     pt = part
@@ -457,11 +659,17 @@ class GeneratedBdCtrlShpLDeformableCube(Shape):
     partScaleH = DoubleField(default_value=1.0)
     psch = partScaleH
 
-    wide = BoolField(default_value=False)
-    wd = wide
+    fin = BoolField(default_value=False)
+    fn = fin
 
-    wideWidth = DoubleLinearField(default_value=0.05, min_value=0.0)
-    ww = wideWidth
+    finType = FinTypeEnumField(default_value=0)
+    fnt = finType
+
+    finOffsetH = DoubleLinearField(default_value=0.5)
+    foh = finOffsetH
+
+    finScaleW = DoubleField(default_value=1.0)
+    fsw = finScaleW
 
     guideLine = BoolField(default_value=False)
     gl = guideLine
@@ -529,14 +737,26 @@ class GeneratedBdCtrlShpLDeformableCube(Shape):
     size = DoubleField(default_value=1.0)
     s = size
 
-    drawOnTop = BoolField(default_value=False)
-    dot = drawOnTop
+    boundsMode = BoundsModeEnumField(default_value=0)
+    bdm = boundsMode
 
-    drawWidth = FloatField(default_value=1.0, min_value=1.0)
-    dw = drawWidth
+    showBoundsPreview = BoolField(default_value=False)
+    sbp = showBoundsPreview
 
-    transparency = FloatField(default_value=0.0, min_value=0.0, max_value=1.0)
-    tp = transparency
+    customBoundsBaseSpaceXPlus = DoubleLinearField(default_value=0.5)
+    cbbsxp = customBoundsBaseSpaceXPlus
 
-    deformMatrix = DataMatrixField()
-    dm = deformMatrix
+    customBoundsBaseSpaceXMinus = DoubleLinearField(default_value=0.5)
+    cbbsxm = customBoundsBaseSpaceXMinus
+
+    customBoundsBaseSpaceYPlus = DoubleLinearField(default_value=0.5)
+    cbbsyp = customBoundsBaseSpaceYPlus
+
+    customBoundsBaseSpaceYMinus = DoubleLinearField(default_value=0.5)
+    cbbsym = customBoundsBaseSpaceYMinus
+
+    customBoundsBaseSpaceZPlus = DoubleLinearField(default_value=0.5)
+    cbbszp = customBoundsBaseSpaceZPlus
+
+    customBoundsBaseSpaceZMinus = DoubleLinearField(default_value=0.5)
+    cbbszm = customBoundsBaseSpaceZMinus

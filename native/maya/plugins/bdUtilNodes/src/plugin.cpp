@@ -5,9 +5,9 @@
 #include <maya/MObject.h>
 #include <maya/MStatus.h>
 
+#include "bdUtilNodes/draw/FilledCubeDraw.h"
 #include "bdUtilNodes/nodes/BdControllerShapeNode.h"
 #include "bdUtilNodes/nodes/BdShpLCubeNode.h"
-#include "bdUtilNodes/nodes/BdShpFCubeNode.h"
 #include "bdUtilNodes/nodes/BdShpLDeformableCubeNode.h"
 #include "bdUtilNodes/nodes/BdShpUnifiedCubeNode.h"
 #include "bdUtilNodes/nodes/BdCtrlShpLFocusBoundingBoxNode.h"
@@ -218,12 +218,8 @@ struct DrawOverrideRegistration {
 namespace filled = bdUtilNodes::filledCube;
 namespace unified = bdUtilNodes::unifiedCube;
 
-const std::array<DrawOverrideRegistration, 10>& drawOverrides() {
-    static const std::array<DrawOverrideRegistration, 10> overrides = {{
-        {filled::classification(false), filled::Node::registrant, filled::createGeometryOverride},
-        {filled::classification(true), filled::Node::registrant, nullptr, filled::createSubSceneOverride},
-        {filled::simpleClassification(false), filled::Node::simpleRegistrant, filled::createGeometryOverride},
-        {filled::simpleClassification(true), filled::Node::simpleRegistrant, nullptr, filled::createSubSceneOverride},
+const std::array<DrawOverrideRegistration, 4>& drawOverrides() {
+    static const std::array<DrawOverrideRegistration, 4> overrides = {{
         {
             BdControllerShapeNode::drawClassification,
             BdControllerShapeNode::drawRegistrantId,
@@ -231,20 +227,9 @@ const std::array<DrawOverrideRegistration, 10>& drawOverrides() {
             BdControllerShapeNode::createSubSceneOverride,
         },
         {
-            BdShpLCubeNode::drawClassification,
-            BdShpLCubeNode::drawRegistrantId,
-            BdShpLCubeNode::createGeometryOverride,
-        },
-        {
             BdCtrlShpLFocusBoundingBoxNode::drawClassification,
             BdCtrlShpLFocusBoundingBoxNode::drawRegistrantId,
             BdCtrlShpLFocusBoundingBoxNode::createGeometryOverride,
-        },
-        {
-            BdShpLDeformableCubeNode::drawClassification,
-            BdShpLDeformableCubeNode::drawRegistrantId,
-            nullptr,
-            BdShpLDeformableCubeNode::createSubSceneOverride,
         },
         {unified::fixedClassification, unified::registrant, BdShpLCubeNode::createGeometryOverride},
         {unified::deformableClassification, unified::registrant, nullptr,
@@ -253,40 +238,8 @@ const std::array<DrawOverrideRegistration, 10>& drawOverrides() {
     return overrides;
 }
 
-const std::array<NodeRegistration, 167>& nodeRegistrations() {
-    static const std::array<NodeRegistration, 167> registrations = {{
-        {
-            filled::Node::fixedName, filled::Node::fixedId, filled::Node::creator,
-            filled::Node::initializeFixed, MPxNode::kLocatorNode, &filled::classification(false),
-        },
-        {
-            filled::Node::deformableName, filled::Node::deformableId, filled::Node::createDeformable,
-            filled::Node::initializeDeformable, MPxNode::kLocatorNode, &filled::classification(true),
-        },
-        {
-            filled::Node::simpleName, filled::Node::simpleId, filled::Node::createSimple,
-            filled::Node::initializeSimple, MPxNode::kLocatorNode, &filled::simpleClassification(false),
-        },
-        {
-            filled::Node::deformableSimpleName, filled::Node::deformableSimpleId, filled::Node::createDeformableSimple,
-            filled::Node::initializeDeformableSimple, MPxNode::kLocatorNode, &filled::simpleClassification(true),
-        },
-        {
-            BdShpLCubeNode::typeName,
-            BdShpLCubeNode::typeId,
-            BdShpLCubeNode::creator,
-            BdShpLCubeNode::initialize,
-            MPxNode::kLocatorNode,
-            &BdShpLCubeNode::drawClassification,
-        },
-        {
-            BdShpLDeformableCubeNode::typeName,
-            BdShpLDeformableCubeNode::typeId,
-            BdShpLDeformableCubeNode::creator,
-            BdShpLDeformableCubeNode::initialize,
-            MPxNode::kLocatorNode,
-            &BdShpLDeformableCubeNode::drawClassification,
-        },
+const std::array<NodeRegistration, 161>& nodeRegistrations() {
+    static const std::array<NodeRegistration, 161> registrations = {{
         {
             unified::fixedName, unified::fixedId, unified::createFixed, unified::initializeFixed,
             MPxNode::kLocatorNode, &unified::fixedClassification,

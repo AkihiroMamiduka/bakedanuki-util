@@ -151,7 +151,7 @@ def _panel(cmds, count: int, label: str | None = None):
     from maya import utils
     from maya.api import OpenMayaUI as omui
 
-    title = "bdControllerShape performance" + (f" [{label}]" if label else "")
+    title = "bdCtrlShp_Gallery performance" + (f" [{label}]" if label else "")
     window = cmds.window(title=title, widthHeight=(960, 720))
     cmds.paneLayout()
     side = math.ceil(math.sqrt(count))
@@ -213,7 +213,7 @@ def _scene(cmds, preset: str, count: int, label: str | None = None):
     controllers = []
     shapes = []
     # 公開enum名から解決し、enum番号の変更に依存しない。
-    sample = cmds.createNode("bdControllerShape")
+    sample = cmds.createNode("bdCtrlShp_Gallery")
     enum = cmds.attributeQuery("shape", node=sample, listEnum=True)[0].split(
         ":"
     )
@@ -225,7 +225,7 @@ def _scene(cmds, preset: str, count: int, label: str | None = None):
     group_object = selection.getDependNode(0)
     for index in range(count):
         controller = modifier.createNode("transform", group_object)
-        shape = modifier.createNode("bdControllerShape", controller)
+        shape = modifier.createNode("bdCtrlShp_Gallery", controller)
         controllers.append(controller)
         shapes.append(shape)
     modifier.doIt()
@@ -361,7 +361,7 @@ def _prepare_foreground(cmds, window, config, output, result, preset, count):
     if main_pointer:
         main_window = wrapInstance(int(main_pointer), QtWidgets.QWidget)
         main_window.setWindowTitle(
-            f"Maya bdControllerShape benchmark [{config['label']}]"
+            f"Maya bdCtrlShp_Gallery benchmark [{config['label']}]"
         )
     widget.show()
     widget.raise_()

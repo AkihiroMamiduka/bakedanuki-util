@@ -112,93 +112,6 @@ class Axis2EnumField(EnumField[Axis2EnumAttrOperator, Axis2EnumPlugOperator]):
     PLUG_CLS = Axis2EnumPlugOperator
 
 
-class AttrEnumPlugOperator(EnumPlugOperator["AttrEnumAttrOperator"]):
-    __slots__ = ()
-
-    MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS = (
-        0
-    )
-
-
-class AttrEnumAttrOperator(EnumAttrOperator[AttrEnumPlugOperator]):
-    __slots__ = ()
-
-    MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS = (
-        0
-    )
-
-    NAME_MAP = {
-        MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS: (
-            "-----------------------------------"
-        ),
-    }
-
-
-class AttrEnumField(EnumField[AttrEnumAttrOperator, AttrEnumPlugOperator]):
-    __slots__ = ()
-
-    ATTR_CLS = AttrEnumAttrOperator
-    PLUG_CLS = AttrEnumPlugOperator
-
-
-class AttrEnumPlugOperator(EnumPlugOperator["AttrEnumAttrOperator"]):
-    __slots__ = ()
-
-    MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS = (
-        0
-    )
-
-
-class AttrEnumAttrOperator(EnumAttrOperator[AttrEnumPlugOperator]):
-    __slots__ = ()
-
-    MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS = (
-        0
-    )
-
-    NAME_MAP = {
-        MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS: (
-            "-----------------------------------"
-        ),
-    }
-
-
-class AttrEnumField(EnumField[AttrEnumAttrOperator, AttrEnumPlugOperator]):
-    __slots__ = ()
-
-    ATTR_CLS = AttrEnumAttrOperator
-    PLUG_CLS = AttrEnumPlugOperator
-
-
-class AttrEnumPlugOperator(EnumPlugOperator["AttrEnumAttrOperator"]):
-    __slots__ = ()
-
-    MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS = (
-        0
-    )
-
-
-class AttrEnumAttrOperator(EnumAttrOperator[AttrEnumPlugOperator]):
-    __slots__ = ()
-
-    MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS = (
-        0
-    )
-
-    NAME_MAP = {
-        MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS: (
-            "-----------------------------------"
-        ),
-    }
-
-
-class AttrEnumField(EnumField[AttrEnumAttrOperator, AttrEnumPlugOperator]):
-    __slots__ = ()
-
-    ATTR_CLS = AttrEnumAttrOperator
-    PLUG_CLS = AttrEnumPlugOperator
-
-
 class FinTypeEnumPlugOperator(EnumPlugOperator["FinTypeEnumAttrOperator"]):
     __slots__ = ()
 
@@ -225,35 +138,6 @@ class FinTypeEnumField(
 
     ATTR_CLS = FinTypeEnumAttrOperator
     PLUG_CLS = FinTypeEnumPlugOperator
-
-
-class AttrEnumPlugOperator(EnumPlugOperator["AttrEnumAttrOperator"]):
-    __slots__ = ()
-
-    MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS = (
-        0
-    )
-
-
-class AttrEnumAttrOperator(EnumAttrOperator[AttrEnumPlugOperator]):
-    __slots__ = ()
-
-    MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS = (
-        0
-    )
-
-    NAME_MAP = {
-        MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS: (
-            "-----------------------------------"
-        ),
-    }
-
-
-class AttrEnumField(EnumField[AttrEnumAttrOperator, AttrEnumPlugOperator]):
-    __slots__ = ()
-
-    ATTR_CLS = AttrEnumAttrOperator
-    PLUG_CLS = AttrEnumPlugOperator
 
 
 class PartShapeEnumPlugOperator(EnumPlugOperator["PartShapeEnumAttrOperator"]):
@@ -340,151 +224,6 @@ class PartTypeEnumField(
 
     ATTR_CLS = PartTypeEnumAttrOperator
     PLUG_CLS = PartTypeEnumPlugOperator
-
-
-class AttrEnumPlugOperator(EnumPlugOperator["AttrEnumAttrOperator"]):
-    __slots__ = ()
-
-    MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS = (
-        0
-    )
-
-
-class AttrEnumAttrOperator(EnumAttrOperator[AttrEnumPlugOperator]):
-    __slots__ = ()
-
-    MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS = (
-        0
-    )
-
-    NAME_MAP = {
-        MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS: (
-            "-----------------------------------"
-        ),
-    }
-
-
-class AttrEnumField(EnumField[AttrEnumAttrOperator, AttrEnumPlugOperator]):
-    __slots__ = ()
-
-    ATTR_CLS = AttrEnumAttrOperator
-    PLUG_CLS = AttrEnumPlugOperator
-
-
-class AttrEnumPlugOperator(EnumPlugOperator["AttrEnumAttrOperator"]):
-    __slots__ = ()
-
-    MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS = (
-        0
-    )
-
-
-class AttrEnumAttrOperator(EnumAttrOperator[AttrEnumPlugOperator]):
-    __slots__ = ()
-
-    MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS = (
-        0
-    )
-
-    NAME_MAP = {
-        MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS: (
-            "-----------------------------------"
-        ),
-    }
-
-
-class AttrEnumField(EnumField[AttrEnumAttrOperator, AttrEnumPlugOperator]):
-    __slots__ = ()
-
-    ATTR_CLS = AttrEnumAttrOperator
-    PLUG_CLS = AttrEnumPlugOperator
-
-
-class AttrEnumPlugOperator(EnumPlugOperator["AttrEnumAttrOperator"]):
-    __slots__ = ()
-
-    MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS = (
-        0
-    )
-
-
-class AttrEnumAttrOperator(EnumAttrOperator[AttrEnumPlugOperator]):
-    __slots__ = ()
-
-    MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS = (
-        0
-    )
-
-    NAME_MAP = {
-        MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS: (
-            "-----------------------------------"
-        ),
-    }
-
-
-class AttrEnumField(EnumField[AttrEnumAttrOperator, AttrEnumPlugOperator]):
-    __slots__ = ()
-
-    ATTR_CLS = AttrEnumAttrOperator
-    PLUG_CLS = AttrEnumPlugOperator
-
-
-class AttrEnumPlugOperator(EnumPlugOperator["AttrEnumAttrOperator"]):
-    __slots__ = ()
-
-    MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS = (
-        0
-    )
-
-
-class AttrEnumAttrOperator(EnumAttrOperator[AttrEnumPlugOperator]):
-    __slots__ = ()
-
-    MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS = (
-        0
-    )
-
-    NAME_MAP = {
-        MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS: (
-            "-----------------------------------"
-        ),
-    }
-
-
-class AttrEnumField(EnumField[AttrEnumAttrOperator, AttrEnumPlugOperator]):
-    __slots__ = ()
-
-    ATTR_CLS = AttrEnumAttrOperator
-    PLUG_CLS = AttrEnumPlugOperator
-
-
-class AttrEnumPlugOperator(EnumPlugOperator["AttrEnumAttrOperator"]):
-    __slots__ = ()
-
-    MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS = (
-        0
-    )
-
-
-class AttrEnumAttrOperator(EnumAttrOperator[AttrEnumPlugOperator]):
-    __slots__ = ()
-
-    MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS = (
-        0
-    )
-
-    NAME_MAP = {
-        MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS: (
-            "-----------------------------------"
-        ),
-    }
-
-
-class AttrEnumField(EnumField[AttrEnumAttrOperator, AttrEnumPlugOperator]):
-    __slots__ = ()
-
-    ATTR_CLS = AttrEnumAttrOperator
-    PLUG_CLS = AttrEnumPlugOperator
 
 
 class DrawStyleEnumPlugOperator(EnumPlugOperator["DrawStyleEnumAttrOperator"]):
@@ -644,8 +383,6 @@ class GeneratedBdCtrlShpDeformableCube(Shape):
     axisSwap = BoolField(default_value=False)
     asw = axisSwap
 
-    attr = AttrEnumField(default_value=0, long_name="_", short_name="_")
-
     offset1P = DoubleLinearField(default_value=0.5)
     o1p = offset1P
 
@@ -663,8 +400,6 @@ class GeneratedBdCtrlShpDeformableCube(Shape):
 
     offset3N = DoubleLinearField(default_value=0.5)
     o3n = offset3N
-
-    attr = AttrEnumField(default_value=0, long_name="__", short_name="__")
 
     scale1P = Scale1PField(default_value=(1.0, 1.0))
     s1p = scale1P
@@ -708,8 +443,6 @@ class GeneratedBdCtrlShpDeformableCube(Shape):
     scale3N2 = scale3N.scale3N2
     s3n2 = scale3N2
 
-    attr = AttrEnumField(default_value=0, long_name="___", short_name="___")
-
     fin = BoolField(default_value=False)
     fn = fin
 
@@ -721,8 +454,6 @@ class GeneratedBdCtrlShpDeformableCube(Shape):
 
     finScaleW = DoubleField(default_value=1.0)
     fsw = finScaleW
-
-    attr = AttrEnumField(default_value=0, long_name="____", short_name="____")
 
     part = BoolField(default_value=False)
     pt = part
@@ -754,33 +485,17 @@ class GeneratedBdCtrlShpDeformableCube(Shape):
     partScaleH = DoubleField(default_value=1.0)
     psch = partScaleH
 
-    attr = AttrEnumField(
-        default_value=0, long_name="_____", short_name="_____"
-    )
-
     wide = BoolField(default_value=False)
     wd = wide
 
     wideWidth = DoubleLinearField(default_value=0.05, min_value=0.0)
     ww = wideWidth
 
-    attr = AttrEnumField(
-        default_value=0, long_name="______", short_name="______"
-    )
-
     guideLine = BoolField(default_value=False)
     gl = guideLine
 
-    attr = AttrEnumField(
-        default_value=0, long_name="_______", short_name="_______"
-    )
-
     offsetLine = BoolField(default_value=False)
     ol = offsetLine
-
-    attr = AttrEnumField(
-        default_value=0, long_name="________", short_name="________"
-    )
 
     rootSize = DoubleField(default_value=1.0)
     rs = rootSize
@@ -841,10 +556,6 @@ class GeneratedBdCtrlShpDeformableCube(Shape):
 
     size = DoubleField(default_value=1.0)
     s = size
-
-    attr = AttrEnumField(
-        default_value=0, long_name="_________", short_name="_________"
-    )
 
     drawOnTop = BoolField(default_value=False)
     dot = drawOnTop

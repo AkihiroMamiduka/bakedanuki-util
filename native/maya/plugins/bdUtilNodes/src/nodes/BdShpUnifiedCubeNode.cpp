@@ -78,7 +78,7 @@ public:
     UnifiedNode() : StyleState(*this, Base::shapeAttributes(), Base::geometryGeneration()) {}
 
     static MStatus initialize() {
-        MStatus status = MPxNode::inheritAttributesFrom(Base::typeName);
+        MStatus status = Base::initialize();
         if (!status) return status;
         MFnEnumAttribute attribute;
         styleAttribute_ = attribute.create("drawStyle", "dst", 0, &status);

@@ -157,40 +157,68 @@ def test_generate_node_class_code_removes_type_separator_from_class_name():
 
 @pytest.mark.parametrize(
     "node_type",
-    (
-        "bdControllerShape",
-        "bdCtrlShpL_Cube",
-        "bdCtrlShpL_DeformableCube",
-    ),
+    ("bdCtrlShp_Gallery", "bdCtrlShp_Cube", "bdCtrlShp_DeformableCube"),
 )
 def test_shape_generator_skips_channel_box_separators(node_type):
+    attr_infos = [
+        _attr("shape", "sh", "enum", enum_name=["Square:Cube"]),
+        _attr(
+            "_", "_", "enum", enum_name=["-----------------------------------"]
+        ),
+        _attr("size", "s", "double"),
+        _attr("settings", "st", "compound", number_of_children=2),
+        _attr(
+            "__",
+            "__",
+            "enum",
+            enum_name=["-----------------------------------"],
+            parent="settings",
+            path_name="settings.__",
+        ),
+        _attr("enabled", "en", "bool", parent="settings"),
+    ]
     code = generate_node_class_code(
         node_type,
+        attr_infos=attr_infos,
+        node_kind="shape",
+        inherited_attr_infos=[],
+    )
+    node_attr_code = generate_node_attr_code(node_type, attr_infos=attr_infos)
+
+    compile(code, _node_type_to_file_name(node_type) + ".py", "exec")
+    assert "shape = ShapeEnumField(" in code
+    assert "size = DoubleField(" in code
+    assert "    attr = " not in code
+    assert node_attr_code is not None
+    compile(node_attr_code, "node_attr.py", "exec")
+    assert "enabled = BoolField(" in node_attr_code
+    assert "    attr = " not in node_attr_code
+    assert "-----------------------------------" not in code
+    assert "-----------------------------------" not in node_attr_code
+
+
+@pytest.mark.parametrize(
+    ("attr_name", "attr_type", "enum_name", "declaration"),
+    (
+        ("_", "enum", ["Enabled"], "attr = AttrEnumField("),
+        ("_", "enum", ["---:Enabled"], "attr = AttrEnumField("),
+        ("mode", "enum", ["---"], "mode = ModeEnumField("),
+        ("_", "double", None, "attr = DoubleField("),
+    ),
+)
+def test_shape_generator_keeps_attrs_matching_part_of_separator_pattern(
+    attr_name, attr_type, enum_name, declaration
+):
+    code = generate_node_class_code(
+        "bdCtrlShp_Gallery",
         attr_infos=[
-            _attr("shape", "sh", "enum", enum_name=["Square:Cube"]),
-            _attr(
-                "_",
-                "_",
-                "enum",
-                enum_name=["-----------------------------------"],
-            ),
-            _attr(
-                "__",
-                "__",
-                "enum",
-                enum_name=["-----------------------------------"],
-            ),
-            _attr("size", "s", "double"),
+            _attr(attr_name, attr_name, attr_type, enum_name=enum_name)
         ],
         node_kind="shape",
         inherited_attr_infos=[],
     )
 
-    compile(code, _node_type_to_file_name(node_type) + ".py", "exec")
-    assert "shape = ShapeEnumField(" in code
-    assert "size = DoubleField(" in code
-    assert "AttrEnum" not in code
-    assert "    attr = " not in code
+    assert declaration in code
 
 
 def test_generate_specific_node_classes_rejects_name_conversion_collision(
