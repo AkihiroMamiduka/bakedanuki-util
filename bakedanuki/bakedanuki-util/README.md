@@ -285,8 +285,8 @@ Windows 版 Maya 2025 / 2026 / 2027 向けの `bdUtilNodes.mll` に、線で描�
 | --- | --- | --- |
 | `bdCtrlShpL_Cube` | 軸・軸交換、面位置・面スケール、静的変換、Wide、Part、Fin、GuideLine、OffsetLine | — |
 | `bdCtrlShpL_DeformableCube` | 軸・軸交換、面位置・面スケール、静的変換、Wide、Part、Fin、GuideLine、OffsetLine | 対応 |
-| `bdCtrlShpF_Cube` | 各軸 ±0.5 cm の不透明な Cube | — |
-| `bdCtrlShpF_DeformableCube` | 同じ6面を使う塗りつぶし版 | 対応 |
+| `bdCtrlShpF_Cube` | 各軸 ±0.5 cm が既定の不透明な Cube。軸・面・静的変換と Wide、Part、Fin、GuideLine、OffsetLine | — |
+| `bdCtrlShpF_DeformableCube` | 固定 F 版と同じ形状調整 | 対応 |
 | `bdCtrlShpF_SimpleCube` | 固定 F 版の速度比較用。Geometry | — |
 | `bdCtrlShpF_DeformableSimpleCube` | 変形 F 版の速度比較用。SubScene | 対応 |
 
@@ -295,12 +295,21 @@ L 版2種と `bdControllerShape` では、輪郭全体の変換に `geoOffset`�
 
 ### 塗りつぶし Cube
 
-F 版は標準の locator の表示色と選択色を使い、Shaded（5キー）と Wireframe（4キー）の両方で6面を単色で描きます。どちらの表示でも面の中央をクリックして親 transform を選択できます。
-各面を2枚の三角形に分け、対角線や輪郭線は表示しません。位置・回転・スケールは親 transform で調整できます。
+F 版は標準の locator の表示色と選択色を使い、既定の形状は Shaded（5キー）と Wireframe（4キー）の両方で6面を単色で描きます。どちらの表示でも面の中央をクリックして親 transform を選択できます。
+既定の形状では各面を2枚の三角形に分けます。位置・回転・スケールは親 transform で調整できます。
 通常型の `bdCtrlShpF_Cube` は、多数のコントローラーを表示したリグでのドラッグと再生の速度を優先し、Geometry 方式で描きます。Maya 2025 では、1,000個をまとめて繰り返し再表示した過去の Geometry 比較試験で、1個の表示欠落や Maya の異常終了を記録しています。[通常型の採用理由と実画面](../../native/maya/experiments/filled_cube/README.md#fixed-fill-decision)
 
 `bdCtrlShpF_DeformableCube` は SubScene 方式で描き、アフィン変換用の `deformMatrix`（`dm`）を持ちます。既定値は単位行列です。
-値を直接設定するか、変形を制御する行列出力を接続します。各軸 ±0.5 cm の形状をローカル空間で変形した後に、親の DAG 階層の変換を適用します。[変形行列の描画と計測](../../native/maya/experiments/filled_cube/README.md#変形行列を追加した場合の実測)
+値を直接設定するか、変形を制御する行列出力を接続します。形状をローカル空間で変形した後に、親の DAG 階層の変換を適用します。[変形行列の描画と計測](../../native/maya/experiments/filled_cube/README.md#変形行列を追加した場合の実測)
+
+F 版の軸指定、面の位置とスケール、静的 TRS とサイズには、L 版と同じ属性名・単位・既定値・適用順を使います。形状調整と追加形状の属性は Channel Box や NodeOperator から直接編集できます。
+
+- `wide` は各面の外周から `wideWidth` の半分の幅を帯として塗り、中央に開口を残します。幅が広がって開口が閉じるとその面をすべて塗り、幅が 0 の場合は外周線を表示します。
+- `part` は L 版と同じ11種類の形状、取り付けと倍率で面を生成します。閉じた立体には外向きの面を、平面には両面を使います。
+- `fin` は L 版で決めた位置・幅・高さで両面を塗ります。高さが 0 のときは省略し、幅が 0 のときに残る高さ方向は線で描きます。
+- `guideLine` と `offsetLine` は L 版と同じ端点を固定幅の線で結びます。通常の奥行き判定に従うため、閉じた不透明な本体の内部は面に隠れます。
+
+本体と追加形状は同じ静的変換に従い、変形型では `deformMatrix` にも追従します。境界には追加形状の頂点と補助線の端点を含め、描画した面や線から親 transform を選択できます。[L 版の形状属性](#固定-cube)
 
 ```python
 from maya import cmds

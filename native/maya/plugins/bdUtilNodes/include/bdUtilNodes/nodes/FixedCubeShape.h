@@ -12,6 +12,7 @@
 #endif
 
 #include <initializer_list>
+#include <iterator>
 #include <optional>
 
 #include <maya/MDistance.h>
@@ -20,6 +21,10 @@
 #include <maya/MFnUnitAttribute.h>
 #include <maya/MPlug.h>
 #include <maya/MPxNode.h>
+
+namespace bdUtilNodes::filledCube {
+struct ShapeGeometry;
+}
 
 namespace bdUtilNodes::fixedCube {
 
@@ -142,8 +147,9 @@ struct ShapeAttributes {
     FinAttributes finAttributes;
 #endif
 
-    MStatus initialize() {
+    MStatus initialize(bool includeDrawSettings = true) {
 #ifdef BD_CUBE_RESEARCH_FIXED_BASE
+        (void)includeDrawSettings;
         return MS::kSuccess;
 #else
         auto status = baseSpace.create();
@@ -153,28 +159,32 @@ struct ShapeAttributes {
 #ifndef BD_CUBE_RESEARCH_LEGACY_NAMES
         axisSwap = numeric.create("axisSwap", "asw", MFnNumericData::kBoolean, false, &status);
         if (!status) return status;
-        drawOnTop = numeric.create("drawOnTop", "dot", MFnNumericData::kBoolean, false, &status);
-        if (!status) return status;
-        lineWidth = numeric.create("drawWidth", "dw", MFnNumericData::kFloat, 1.0f, &status);
-        if (!status) return status;
-        status = numeric.setMin(1.0f);
-        if (!status) return status;
-        transparency = numeric.create("transparency", "tp", MFnNumericData::kFloat, 0.0f, &status);
-        if (!status) return status;
-        status = numeric.setMin(0.0f);
-        if (!status) return status;
-        status = numeric.setMax(1.0f);
-        if (!status) return status;
-        for (const auto& attribute : {drawOnTop, lineWidth, transparency}) {
-            MFnNumericAttribute display(attribute, &status);
+        if (includeDrawSettings) {
+            drawOnTop = numeric.create("drawOnTop", "dot", MFnNumericData::kBoolean, false, &status);
             if (!status) return status;
-            status = display.setChannelBox(true);
+            lineWidth = numeric.create("drawWidth", "dw", MFnNumericData::kFloat, 1.0f, &status);
             if (!status) return status;
-            status = display.setInternal(true);
+            status = numeric.setMin(1.0f);
             if (!status) return status;
-            status = display.setAffectsAppearance(true);
+            transparency = numeric.create("transparency", "tp", MFnNumericData::kFloat, 0.0f, &status);
             if (!status) return status;
+            status = numeric.setMin(0.0f);
+            if (!status) return status;
+            status = numeric.setMax(1.0f);
+            if (!status) return status;
+            for (const auto& attribute : {drawOnTop, lineWidth, transparency}) {
+                MFnNumericAttribute display(attribute, &status);
+                if (!status) return status;
+                status = display.setChannelBox(true);
+                if (!status) return status;
+                status = display.setInternal(true);
+                if (!status) return status;
+                status = display.setAffectsAppearance(true);
+                if (!status) return status;
+            }
         }
+#else
+        (void)includeDrawSettings;
 #endif
         guideLine = numeric.create("guideLine", "gl", MFnNumericData::kBoolean, false, &status);
         if (!status) return status;
@@ -204,7 +214,11 @@ struct ShapeAttributes {
         if (!status) return status;
         MFnEnumAttribute enumAttribute;
         const char* separatorNames[] = {"_", "__", "___", "____", "_____", "______", "_______", "________", "_________"};
-        for (unsigned int i = 0; i < sizeof(separators) / sizeof(separators[0]); ++i) {
+        auto separatorCount = std::size(separators);
+#ifndef BD_CUBE_RESEARCH_LEGACY_NAMES
+        if (!includeDrawSettings) --separatorCount;
+#endif
+        for (std::size_t i = 0; i < separatorCount; ++i) {
             separators[i] = enumAttribute.create(separatorNames[i], separatorNames[i], 0, &status);
             if (!status) return status;
             status = enumAttribute.addField("-----------------------------------", 0);
@@ -284,12 +298,14 @@ struct ShapeAttributes {
             if (!status) return status;
         }
 #ifndef BD_CUBE_RESEARCH_LEGACY_NAMES
-        status = addSeparator();
-        if (!status) return status;
-        // 表示入力は接続とキー設定を許可し、静的形状の更新対象から独立させる。
-        for (const auto& attribute : {drawOnTop, lineWidth, transparency}) {
-            status = MPxNode::addAttribute(attribute);
+        if (includeDrawSettings) {
+            status = addSeparator();
             if (!status) return status;
+            // 表示入力は接続とキー設定を許可し、静的形状の更新対象から独立させる。
+            for (const auto& attribute : {drawOnTop, lineWidth, transparency}) {
+                status = MPxNode::addAttribute(attribute);
+                if (!status) return status;
+            }
         }
 #endif
         return MS::kSuccess;
@@ -354,9 +370,7 @@ struct ShapeAttributes {
         const AdjustmentTransform transform(adjustment, firstVector, secondVector, thirdVector);
         if (preciseBodyBounds) *preciseBodyBounds = warp.enabled || transform.enabled;
         for (unsigned int i = 0; i < bodyVertexCount; ++i) {
-            const auto& original = vertices[i];
-            const MPoint point(endpoints[0][original[0] > 0], endpoints[1][original[1] > 0], endpoints[2][original[2] > 0]);
-            positions[i] = transform.point(warp.point(point));
+            positions[i] = transform.point(bodyPoint(i, endpoints, warp));
         }
 #ifdef BD_CUBE_RESEARCH_FIN
         FinSettings fin;
@@ -403,8 +417,29 @@ struct ShapeAttributes {
         return true;
     }
 
+#if !defined(BD_CUBE_RESEARCH_LEGACY_NAMES) && !defined(BD_CUBE_RESEARCH_FIXED_BASE) && !defined(BD_CUBE_RESEARCH_FIN)
+    bool readFilledGeometry(const MObject& object, filledCube::ShapeGeometry& geometry) const;
+#endif
+
 private:
+    static MPoint bodyPoint(unsigned int index, const double (&endpoints)[3][2], const FaceWarp& warp) {
+        const auto& original = vertices[index];
+        return warp.point(MPoint(endpoints[0][original[0] > 0], endpoints[1][original[1] > 0], endpoints[2][original[2] > 0]));
+    }
+
 #ifndef BD_CUBE_RESEARCH_LEGACY_NAMES
+    bool readPartSettings(const MObject& object, std::optional<PartSettings>& part) const {
+        MStatus status;
+        const bool enabled = MPlug(object, partAttributes.enabled).asBool(&status);
+        if (!status) return false;
+        if (!enabled) return true;
+        auto& settings = part.emplace();
+        if (!partAttributes.read(object, settings)) return false;
+        if (settings.size == 0.0 || (settings.type == 1 && settings.primarySizeScale == 0.0 &&
+            settings.otherSizeScale == 0.0)) part.reset();
+        return true;
+    }
+
     bool readIndexedLines(const MObject& object, const FaceWarp& warp, const double (&endpoints)[3][2],
         const AdjustmentTransform& transform, bool drawGuideLine, const MPoint* finPositions,
         bool swapAxes, IndexedLines& lines) const {
@@ -416,22 +451,13 @@ private:
             width = MPlug(object, wideWidth).asMDistance(&status).asCentimeters();
             if (!status) return false;
         }
-        const bool drawPart = MPlug(object, partAttributes.enabled).asBool(&status);
-        if (!status) return false;
         std::optional<PartSettings> part;
-        if (drawPart) {
-            auto& settings = part.emplace();
-            if (!partAttributes.read(object, settings)) return false;
-            if (settings.size == 0.0 || (settings.type == 1 && settings.primarySizeScale == 0.0 &&
-                settings.otherSizeScale == 0.0)) part.reset();
-        }
+        if (!readPartSettings(object, part)) return false;
         if (!(width > 1e-12) && !part) return true;
 
         MPoint bodyPositions[bodyVertexCount];
         for (unsigned int i = 0; i < bodyVertexCount; ++i) {
-            const auto& original = vertices[i];
-            const MPoint point(endpoints[0][original[0] > 0], endpoints[1][original[1] > 0], endpoints[2][original[2] > 0]);
-            bodyPositions[i] = warp.point(point);
+            bodyPositions[i] = bodyPoint(i, endpoints, warp);
         }
         lines = makeCubeLines(part ? &*part : nullptr, width, endpoints, warp.settings.faceScale,
             bodyPositions, finPositions, drawGuideLine, swapAxes);

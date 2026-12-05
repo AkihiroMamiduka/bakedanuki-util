@@ -935,8 +935,143 @@ def main():
                 c.setAttr(camera_shape + ".orthographic", True)
                 self._orbit(0)
                 c.disconnectAttr(driver + ".matrix", matrix_plug)
+            if meta["phase"] == "Product" and c.attributeQuery(
+                "geoOffsetX", node=shape, exists=True
+            ):
+                self._gate_static_shapes(parent, shape, check)
             self._mixed_culling(parent, normal, check)
             base._write(output / "results.json", self.result)
+
+        def _gate_static_shapes(self, parent, shape, check):
+            c = self.cmds
+
+            def set_shape(attribute, value):
+                c.setAttr(f"{shape}.{attribute}", value)
+
+            def paint():
+                c.select(clear=True)
+                return self._image()
+
+            def check_pixel(label, pixels, x, y, color):
+                check(label, self._sample(pixels, x, y), color)
+
+            def has_stroke(pixels, x, y):
+                # 1px 線を探す範囲は、投影座標の丸め誤差を含む。
+                px, py, visible = self.view.worldToView(
+                    self.om.MPoint(x, y, 0)
+                )
+                assert visible
+                width = self.view.portWidth()
+                offsets = (
+                    4 * (row * width + col)
+                    for row in range(py - 2, py + 3)
+                    for col in range(px - 2, px + 3)
+                )
+                return any(pixels[i : i + 3] == normal_rgb for i in offsets)
+
+            initial = paint()
+            normal = self._sample(initial, 0, 0)
+            normal_rgb = bytes.fromhex(normal)
+            background = self._sample(initial, -1.3, -1.3)
+            set_shape("geoOffsetX", 1.1)
+            offset = paint()
+            check_pixel("static_offset_face", offset, 1.1, 0, normal)
+            check_pixel("static_offset_old_face", offset, 0, 0, background)
+            check("static_offset_pick", self._click(1.1, 0.2), [parent])
+            check("static_offset_old_pick", self._click(0, 0.2), [])
+
+            set_shape("offsetLine", True)
+            check("offset_line_visible", has_stroke(paint(), 0.26, 0), True)
+            check("offset_line_pick", self._click(0.26, 0), [parent])
+            if c.attributeQuery("deformMatrix", node=shape, exists=True):
+                driver = c.createNode("transform", skipSelect=True)
+                matrix = f"{shape}.deformMatrix"
+                frame = c.currentTime(query=True)
+                c.connectAttr(f"{driver}.matrix", matrix)
+                c.setKeyframe(
+                    driver, attribute="translateY", time=frame, value=0
+                )
+                c.setKeyframe(
+                    driver, attribute="translateY", time=frame + 5, value=0.65
+                )
+                c.currentTime(frame + 5)
+                deformed = paint()
+                check_pixel(
+                    "static_deformed_face", deformed, 1.1, 0.65, normal
+                )
+                check(
+                    "static_deformed_line",
+                    has_stroke(deformed, 0.26, 0.65),
+                    True,
+                )
+                check(
+                    "static_deformed_pick", self._click(0.26, 0.65), [parent]
+                )
+                c.currentTime(frame)
+                c.disconnectAttr(f"{driver}.matrix", matrix)
+                c.delete(driver)
+            set_shape("offsetLine", False)
+            set_shape("geoOffsetX", 0)
+            check("static_offset_restore", paint() == initial, True)
+
+            set_shape("wide", True)
+            set_shape("wideWidth", 0.4)
+            wide = paint()
+            check_pixel("wide_hole", wide, 0.12, 0.16, background)
+            check("wide_hole_pick", self._click(0.12, 0.16), [])
+            check_pixel("wide_band", wide, 0.44, 0.16, normal)
+            check("wide_band_pick", self._click(0.44, 0.16), [parent])
+            set_shape("guideLine", True)
+            check("wide_guide_line", has_stroke(paint(), 0.12, 0), True)
+            set_shape("guideLine", False)
+            set_shape("wideWidth", 0)
+            edges = paint()
+            check_pixel("wide_zero_hole", edges, 0.44, 0.16, background)
+            check("wide_zero_edge", has_stroke(edges, 0.5, 0.16), True)
+            check("wide_zero_edge_pick", self._click(0.5, 0.16), [parent])
+            set_shape("wideWidth", 1.1)
+            check_pixel("wide_closed_hole", paint(), 0.12, 0.16, normal)
+            set_shape("wide", False)
+            set_shape("wideWidth", 0.05)
+
+            set_shape("fin", True)
+            fin_front = paint()
+            check_pixel("fin_front", fin_front, 0.13, 0.75, normal)
+            check_pixel("fin_front_side", fin_front, -0.36, 0.85, normal)
+            check("fin_pick", self._click(0.13, 0.75), [parent])
+            c.setAttr(f"{parent}.rotateY", 180)
+            check_pixel("fin_back", paint(), 0.13, 0.75, normal)
+            c.setAttr(f"{parent}.rotateY", 0)
+            set_shape("finScaleW", 0)
+            check("fin_collapsed_line", has_stroke(paint(), 0, 0.75), True)
+            set_shape("finScaleW", 1)
+            set_shape("fin", False)
+
+            c.setAttr(f"{parent}.rotate", 12, -18, 0)
+            body = paint()
+            set_shape("part", True)
+            set_shape("partOffset", 0.45)
+            set_shape("partSize", 2)
+            for part in range(11):
+                set_shape("partShape", part)
+                check(f"part_{part}_visible", paint() != body, True)
+            c.setAttr(f"{parent}.rotate", 0, 0, 0)
+            set_shape("partShape", 6)
+            check_pixel("part_cube_face", paint(), 0.95, 0, normal)
+            check("part_cube_pick", self._click(0.95, 0), [parent])
+            set_shape("wide", True)
+            set_shape("wideWidth", 0.4)
+            wide_part = paint()
+            check_pixel("wide_part_hole", wide_part, 0.12, 0.16, background)
+            check_pixel("wide_part_cube_face", wide_part, 0.95, 0, normal)
+            check("wide_part_cube_pick", self._click(0.95, 0), [parent])
+            set_shape("wide", False)
+            set_shape("wideWidth", 0.05)
+            set_shape("part", False)
+            set_shape("partOffset", 0)
+            set_shape("partSize", 1)
+            set_shape("partShape", 0)
+            check("static_restore_default", paint() == initial, True)
 
         def _mixed_culling(self, parent, normal, check):
             c = self.cmds

@@ -14,10 +14,16 @@ pytestmark = pytest.mark.maya
 _REGISTERED_NODE_ID_START = 0x00142680
 _REGISTERED_NODE_ID_END = 0x0014277F
 _FOCUS_BOX_TYPE = "bdCtrlShpL_FocusBoundingBox"
+_FIXED_CUBE_TYPE = "bdCtrlShpL_Cube"
 _DEFORMABLE_CUBE_TYPE = "bdCtrlShpL_DeformableCube"
+_FIXED_FILLED_CUBE_TYPE = "bdCtrlShpF_Cube"
 _DEFORMABLE_FILLED_CUBE_TYPE = "bdCtrlShpF_DeformableCube"
 _DEFORMABLE_SIMPLE_FILLED_CUBE_TYPE = "bdCtrlShpF_DeformableSimpleCube"
 _CUBE_BOUNDS = (-0.5, -0.5, -0.5, 0.5, 0.5, 0.5)
+_FILLED_CUBE_PAIRS = (
+    (_FIXED_FILLED_CUBE_TYPE, _FIXED_CUBE_TYPE),
+    (_DEFORMABLE_FILLED_CUBE_TYPE, _DEFORMABLE_CUBE_TYPE),
+)
 
 
 def _load_bd_util_nodes(maya_cmds) -> str:
@@ -98,21 +104,21 @@ def test_node_type_ids_are_unique_and_in_registered_block(maya_cmds, maya_om):
 
 
 @pytest.mark.parametrize(
-    ("node_type", "type_id", "draw_section", "extra_attributes"),
+    ("node_type", "type_id", "draw_section", "reference_type"),
     (
-        ("bdCtrlShpF_Cube", 0x00142726, "geometry", set()),
+        (_FIXED_FILLED_CUBE_TYPE, 0x00142726, "geometry", _FIXED_CUBE_TYPE),
         (
             _DEFORMABLE_FILLED_CUBE_TYPE,
             0x00142727,
             "subscene",
-            {"deformMatrix"},
+            _DEFORMABLE_CUBE_TYPE,
         ),
-        ("bdCtrlShpF_SimpleCube", 0x00142728, "geometry", set()),
+        ("bdCtrlShpF_SimpleCube", 0x00142728, "geometry", "locator"),
         (
             _DEFORMABLE_SIMPLE_FILLED_CUBE_TYPE,
             0x00142729,
             "subscene",
-            {"deformMatrix"},
+            "locator",
         ),
     ),
 )
@@ -123,7 +129,7 @@ def test_filled_cube_shape_contract(
     node_type,
     type_id,
     draw_section,
-    extra_attributes,
+    reference_type,
 ):
     _load_bd_util_nodes(maya_cmds)
     mod = bdu.ModifierManager()
@@ -139,13 +145,23 @@ def test_filled_cube_shape_contract(
     )
     assert type(shape) is bdu.node_types.resolve(node_type)
     assert bd_nodes.existing(shape.full_path).m_obj == shape.m_obj
-    locator = maya_cmds.createNode("locator")
-    assert (
-        set(maya_cmds.listAttr(shape.full_path)).difference(
-            maya_cmds.listAttr(locator)
+    reference = maya_cmds.createNode(reference_type)
+    expected_attributes = set(maya_cmds.listAttr(reference))
+    actual_attributes = set(maya_cmds.listAttr(shape.full_path))
+    if reference_type == "locator":
+        if node_type == _DEFORMABLE_SIMPLE_FILLED_CUBE_TYPE:
+            expected_attributes.add("deformMatrix")
+    else:
+        expected_attributes.difference_update(
+            {"drawOnTop", "drawWidth", "transparency"}
         )
-        == extra_attributes
-    )
+        expected_attributes = {
+            attr for attr in expected_attributes if not attr.startswith("_")
+        }
+        actual_attributes = {
+            attr for attr in actual_attributes if not attr.startswith("_")
+        }
+    assert actual_attributes == expected_attributes
     assert _local_bounds(maya_om, shape.full_path) == _CUBE_BOUNDS
     maya_cmds.setAttr(f"{transform.full_path}.translateX", 3.0)
     assert _local_bounds(maya_om, shape.full_path) == _CUBE_BOUNDS
@@ -157,6 +173,169 @@ def test_filled_cube_shape_contract(
     assert not maya_cmds.objExists("|fill_ctrl")
     mod.redo_it()
     assert maya_cmds.objExists(shape.full_path)
+
+
+@pytest.mark.parametrize(("node_type", "reference_type"), _FILLED_CUBE_PAIRS)
+def test_filled_cube_static_inputs_match_line_cube(
+    maya_cmds, maya_om, new_scene, node_type, reference_type
+):
+    """対応する線版と静的属性の定義・変換後の境界を照合する。"""
+    _load_bd_util_nodes(maya_cmds)
+    filled = maya_cmds.createNode(node_type)
+    reference = maya_cmds.createNode(reference_type)
+    for attr in (
+        "axis1",
+        "axis2",
+        "axisSwap",
+        "offset1P",
+        "scale1P2",
+        "size",
+        "rootSize",
+        "axisOffset1",
+        "geoScaleZ",
+        "wideWidth",
+        "partType",
+        "partShape",
+        "finType",
+        "guideLine",
+        "offsetLine",
+    ):
+        actual_plug = f"{filled}.{attr}"
+        reference_plug = f"{reference}.{attr}"
+        assert maya_cmds.attributeQuery(
+            attr, node=filled, shortName=True
+        ) == maya_cmds.attributeQuery(attr, node=reference, shortName=True)
+        attr_type = maya_cmds.getAttr(actual_plug, type=True)
+        assert attr_type == maya_cmds.getAttr(reference_plug, type=True)
+        assert maya_cmds.getAttr(actual_plug) == maya_cmds.getAttr(
+            reference_plug
+        )
+        assert not maya_cmds.getAttr(actual_plug, keyable=True)
+        assert not maya_cmds.attributeQuery(
+            attr, node=filled, connectable=True
+        )
+        assert maya_cmds.getAttr(actual_plug, channelBox=True)
+        if attr_type == "enum":
+            assert maya_cmds.attributeQuery(
+                attr, node=filled, listEnum=True
+            ) == maya_cmds.attributeQuery(attr, node=reference, listEnum=True)
+
+    for shape in (filled, reference):
+        for name, value in (
+            ("axis1", 4),
+            ("axis2", 1),
+            ("axisSwap", True),
+            ("offset1P", maya_om.MDistance.internalToUI(1.25)),
+            ("offset2N", maya_om.MDistance.internalToUI(0.75)),
+            ("scale1P2", -1.5),
+            ("scale2N3", 0.25),
+            ("size", -1.25),
+            ("axisScale3", -1.5),
+            ("axisRotate2", 19.0),
+            ("geoRotateZ", -32.0),
+            ("geoOffsetY", maya_om.MDistance.internalToUI(1.5)),
+            ("rootSize", 0.7),
+        ):
+            maya_cmds.setAttr(f"{shape}.{name}", value)
+        if node_type == _DEFORMABLE_FILLED_CUBE_TYPE:
+            matrix = maya_om.MMatrix(
+                (
+                    (-2.0, 0.5, 0.25, 0.0),
+                    (1.5, 3.0, -0.5, 0.0),
+                    (0.25, -0.5, 0.75, 0.0),
+                    (4.0, -5.0, 6.0, 1.0),
+                )
+            )
+            maya_cmds.setAttr(f"{shape}.dm", *list(matrix), type="matrix")
+    reference_bounds = _local_bounds(maya_om, reference)
+    assert reference_bounds != _CUBE_BOUNDS
+    assert _local_bounds(maya_om, filled) == pytest.approx(reference_bounds)
+
+
+@pytest.mark.parametrize(
+    "node_type", (_FIXED_FILLED_CUBE_TYPE, _DEFORMABLE_FILLED_CUBE_TYPE)
+)
+def test_filled_cube_extra_geometry_survives_undo_duplicate_and_save(
+    maya_cmds, maya_om, new_scene, tmp_path, node_type
+):
+    """幅0の枠、縮退した Fin と補助線を含む境界とシーン復元を確認する。"""
+    _load_bd_util_nodes(maya_cmds)
+    parent = maya_cmds.createNode("transform", name="fillCtrl")
+    shape = maya_cmds.createNode(node_type, parent=parent, name="fillShape")
+    deformed = node_type == _DEFORMABLE_FILLED_CUBE_TYPE
+    if deformed:
+        matrix = maya_om.MMatrix(
+            ((-2, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (4, 0, 0, 1))
+        )
+        maya_cmds.setAttr(f"{shape}.dm", *list(matrix), type="matrix")
+    initial_bounds = (
+        (3.0, -0.5, -0.5, 5.0, 0.5, 0.5) if deformed else _CUBE_BOUNDS
+    )
+    edited_bounds = (
+        (-1.0, -0.5, -0.5, 4.0, 1.25, 0.5)
+        if deformed
+        else (0.0, -0.5, -0.5, 2.5, 1.25, 0.5)
+    )
+    assert _local_bounds(maya_om, shape) == pytest.approx(initial_bounds)
+    original_undo = maya_cmds.undoInfo(query=True, state=True)
+    maya_cmds.undoInfo(stateWithoutFlush=True)
+    try:
+        maya_cmds.undoInfo(openChunk=True)
+        try:
+            for name, value in (
+                ("geoOffsetX", maya_om.MDistance.internalToUI(2.0)),
+                ("guideLine", True),
+                ("offsetLine", True),
+                ("wide", True),
+                ("wideWidth", 0.0),
+                ("fin", True),
+                ("finScaleW", 0.0),
+                ("finOffsetH", maya_om.MDistance.internalToUI(0.75)),
+            ):
+                maya_cmds.setAttr(f"{shape}.{name}", value)
+        finally:
+            maya_cmds.undoInfo(closeChunk=True)
+        assert _local_bounds(maya_om, shape) == pytest.approx(edited_bounds)
+        maya_cmds.undo()
+        assert _local_bounds(maya_om, shape) == pytest.approx(initial_bounds)
+        maya_cmds.redo()
+        assert _local_bounds(maya_om, shape) == pytest.approx(edited_bounds)
+    finally:
+        maya_cmds.undoInfo(stateWithoutFlush=original_undo)
+
+    maya_cmds.setAttr(f"{shape}.part", True)
+    maya_cmds.setAttr(f"{shape}.partShape", 6)
+    maya_cmds.setAttr(
+        f"{shape}.partOffset", maya_om.MDistance.internalToUI(0.75)
+    )
+    attached_bounds = _local_bounds(maya_om, shape)
+    if deformed:
+        assert attached_bounds[0] < edited_bounds[0]
+    else:
+        assert attached_bounds[3] > edited_bounds[3]
+
+    (duplicate,) = maya_cmds.duplicate(parent, name="duplicateFillCtrl")
+    (duplicate_shape,) = maya_cmds.listRelatives(
+        duplicate, shapes=True, fullPath=True
+    )
+    assert _local_bounds(maya_om, duplicate_shape) == pytest.approx(
+        attached_bounds
+    )
+    maya_cmds.setAttr(f"{duplicate_shape}.partSize", 0.0)
+    assert _local_bounds(maya_om, duplicate_shape) == pytest.approx(
+        edited_bounds
+    )
+
+    path = tmp_path / "filled_cube_extra.ma"
+    maya_cmds.file(rename=str(path))
+    maya_cmds.file(save=True, type="mayaAscii", force=True)
+    maya_cmds.file(str(path), open=True, force=True)
+    assert _local_bounds(maya_om, f"|{parent}|{shape}") == pytest.approx(
+        attached_bounds
+    )
+    assert _local_bounds(maya_om, duplicate_shape) == pytest.approx(
+        edited_bounds
+    )
 
 
 @pytest.mark.parametrize(
@@ -428,12 +607,20 @@ def test_deformable_cube_public_type_and_matrix_input(
     assert _local_bounds(maya_om, shape.full_path)[0] == pytest.approx(1.5)
 
 
-def test_deformable_cube_guide_rejects_inputs_and_keys(
-    maya_cmds, maya_om, new_scene
+@pytest.mark.parametrize(
+    "node_type",
+    (
+        _DEFORMABLE_CUBE_TYPE,
+        _FIXED_FILLED_CUBE_TYPE,
+        _DEFORMABLE_FILLED_CUBE_TYPE,
+    ),
+)
+def test_cube_guide_rejects_inputs_and_keys(
+    maya_cmds, maya_om, new_scene, node_type
 ):
     """ガイドは直接編集に限定し、modifier からも入力接続を拒否する。"""
     _load_bd_util_nodes(maya_cmds)
-    shape = maya_cmds.createNode(_DEFORMABLE_CUBE_TYPE)
+    shape = maya_cmds.createNode(node_type)
     source = maya_cmds.createNode("network")
     maya_cmds.addAttr(source, longName="enabled", attributeType="bool")
     source_plug = f"{source}.enabled"

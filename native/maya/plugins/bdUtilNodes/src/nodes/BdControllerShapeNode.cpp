@@ -63,7 +63,9 @@
 #include "bdUtilNodes/attributes/UnitAttribute.h"
 #include "bdUtilNodes/draw/CubeDisplayColor.h"
 #include "bdUtilNodes/draw/FixedCubeGeometry.h"
+#include "bdUtilNodes/nodes/BdShpFCubeNode.h"
 #include "bdUtilNodes/nodes/FixedCubePart.h"
+#include "bdUtilNodes/nodes/FixedCubeShape.h"
 
 #include "BdControllerShapeDrawData.inc"
 
@@ -2865,7 +2867,7 @@ private:
 };
 
 OptionHeads makeFixedCubePartHeads(ShapeSettings settings, const bdUtilNodes::fixedCube::PartSettings& part,
-    const PartGeometry& surface, const MPoint (&bodyPositions)[8]) {
+    const PartGeometry& surface, const MPoint (&bodyPositions)[8], bool clipAgainstBody = true) {
     namespace cube = bdUtilNodes::fixedCube;
     settings.part = true;
     settings.partShape = std::clamp<short>(part.shape, 0, 10);
@@ -2891,27 +2893,29 @@ OptionHeads makeFixedCubePartHeads(ShapeSettings settings, const bdUtilNodes::fi
     for (const auto& volume : heads.volumes) for (const auto& plane : volume) {
         if (!isFinite(plane.normal) || !std::isfinite(plane.distance)) return {};
     }
+    if (!clipAgainstBody) return heads;
 
     if (hasCageMapping(settings)) {
         const auto center = cageBodyPoint(MPoint::origin, settings);
         const auto volumes = cageAttachmentBodyVolumes(surface, true, center);
         // 四面体の先頭の面が Cube の外面。内部の分割面では根元線を保持しない。
-        trimOptionGeometry(heads.geometry, volumes, false, settings.partShape >= 6,
+        trimOptionGeometry(heads.geometry, volumes, settings.fill, settings.partShape >= 6,
             arrowRises, CoincidentLines::KeepOnFirstPlane);
     } else {
         auto volume = optionSolidVolume(surface);
-        if (!volume.empty()) trimOptionGeometry(heads.geometry, {std::move(volume)}, false,
+        if (!volume.empty()) trimOptionGeometry(heads.geometry, {std::move(volume)}, settings.fill,
             settings.partShape >= 6, arrowRises);
     }
     return heads;
 }
 
-PartGeometry makeFixedCubeWideLines(ShapeSettings settings, const PartGeometry& surface, double width) {
+PartGeometry makeFixedCubeWide(ShapeSettings settings, const PartGeometry& surface, double width) {
     PartGeometry result;
     ShapeSettings affine;
     if (!hasCageMapping(settings) || cageAffineSettings(settings, affine)) {
         // 実寸で並べた面を渡すので、基準空間の伸縮を重ねない。
         ShapeSettings physical;
+        physical.fill = settings.fill;
         physical.wideWidth = width;
         makeGenericWideSolidFaces(physical, result, &surface);
     } else {
@@ -2929,11 +2933,8 @@ PartGeometry makeFixedCubeWideLines(ShapeSettings settings, const PartGeometry& 
     return result;
 }
 
-}  // namespace
-
-bdUtilNodes::fixedCube::IndexedLines bdUtilNodes::fixedCube::makeCubeLines(const PartSettings* part,
-    double wideWidth, const double (&endpoints)[3][2], const std::array<double, 12>& faceScale,
-    const MPoint (&bodyPositions)[8], const MPoint* finPositions, bool guideLine, bool swapAxes) {
+ShapeSettings fixedCubeSettings(const double (&endpoints)[3][2], const std::array<double, 12>& faceScale,
+    bool swapAxes) {
     ShapeSettings settings;
     settings.axisSwap = swapAxes;
     settings.baseSpaceFaceScale = faceScale;
@@ -2941,7 +2942,10 @@ bdUtilNodes::fixedCube::IndexedLines bdUtilNodes::fixedCube::makeCubeLines(const
         settings.baseSpaceMinus[axis] = endpoints[axis][0];
         settings.baseSpacePlus[axis] = endpoints[axis][1];
     }
+    return settings;
+}
 
+PartGeometry makeFixedCubeSurface(const MPoint (&bodyPositions)[8], bool swapAxes) {
     // ねじれた面の三角分割を bdControllerShape の Cube と揃える。
     constexpr unsigned int faces[][4] = {
         {1, 2, 6, 5}, {4, 7, 3, 0}, {3, 7, 6, 2},
@@ -2957,19 +2961,113 @@ bdUtilNodes::fixedCube::IndexedLines bdUtilNodes::fixedCube::makeCubeLines(const
     for (const auto& face : faces) {
         surface.quad(corner(face[0]), corner(face[1]), corner(face[2]), corner(face[3]));
     }
-    const auto wide = wideWidth > 1e-12 ? makeFixedCubeWideLines(settings, surface.geometry, wideWidth) : PartGeometry{};
-    const auto heads = part ? makeFixedCubePartHeads(settings, *part, surface.geometry, bodyPositions) : OptionHeads{};
+    return std::move(surface.geometry);
+}
+
+std::array<MPoint, 6> fixedCubeFaceCenters(const MPoint (&bodyPositions)[8]) {
+    using namespace bdUtilNodes::fixedCube;
+    std::array<MPoint, 6> centers;
+    for (std::size_t i = 0; i < centers.size(); ++i) {
+        MVector center;
+        for (const auto corner : faceCorners[i]) center += bodyPositions[corner] - MPoint::origin;
+        centers[i] = MPoint::origin + center * 0.25;
+    }
+    return centers;
+}
+
+#if !defined(BD_CUBE_RESEARCH_LEGACY_NAMES) && !defined(BD_CUBE_RESEARCH_FIXED_BASE) && !defined(BD_CUBE_RESEARCH_FIN)
+class FilledCubeGeometryBuilder {
+public:
+    FilledCubeGeometryBuilder(bdUtilNodes::filledCube::ShapeGeometry& geometry,
+        const bdUtilNodes::fixedCube::AdjustmentTransform& transform)
+        : geometry_(geometry), transform_(transform) {
+        const auto& settings = transform.settings;
+        // 軸基底と回転は右手系。反転の有無は各スケールの符号だけで決まる。
+        for (const auto scale : {settings.size, settings.rootSize,
+            settings.axisScale.x, settings.axisScale.y, settings.axisScale.z,
+            settings.scale.x, settings.scale.y, settings.scale.z}) {
+            reverse_ ^= scale < 0.0;
+        }
+    }
+
+    bool appendFaces(const PartGeometry& geometry) {
+        const auto count = geometry_.triangles.size();
+        for (const auto& part : geometry.fillParts) {
+            for (unsigned int i = 0; i < part.triangles.length(); i += 3) {
+                const auto a = transform_.point(part.triangles[i]);
+                const auto b = transform_.point(part.triangles[i + 1]);
+                const auto c = transform_.point(part.triangles[i + 2]);
+                if (!validPoint(a) || !validPoint(b) || !validPoint(c)) continue;
+                const auto normal = (b - a) ^ (c - a);
+                if (normal == MVector::zero) continue;
+                const auto first = vertex(a), second = vertex(b), third = vertex(c);
+                if (part.singleSided && reverse_) geometry_.triangles.insert(geometry_.triangles.end(), {first, third, second});
+                else geometry_.triangles.insert(geometry_.triangles.end(), {first, second, third});
+                if (!part.singleSided) geometry_.triangles.insert(geometry_.triangles.end(), {first, third, second});
+            }
+        }
+        return geometry_.triangles.size() != count;
+    }
+
+    void appendLine(const OptionSegment& line) {
+        appendTransformedLine({transform_.point(line[0]), transform_.point(line[1])});
+    }
+
+    void appendTransformedLine(const OptionSegment& line) {
+        if (line[0] == line[1] || !validPoint(line[0]) || !validPoint(line[1])) return;
+        geometry_.lines.push_back(vertex(line[0]));
+        geometry_.lines.push_back(vertex(line[1]));
+    }
+
+    bool finish(const MPoint (&bodyPositions)[8]) {
+        // 描画する面も線も潰れた形状には有限な境界を残す。
+        // 空の頂点配列は共有バッファで描く既定形状にだけ使う。
+        if (geometry_.vertices.empty()) for (const auto& point : bodyPositions) {
+            const auto transformed = transform_.point(point);
+            if (validPoint(transformed)) vertex(transformed);
+        }
+        return !geometry_.vertices.empty();
+    }
+
+private:
+    static bool validPoint(const MPoint& point) {
+        constexpr auto limit = std::numeric_limits<float>::max();
+        return std::abs(point.x) <= limit && std::abs(point.y) <= limit && std::abs(point.z) <= limit;
+    }
+
+    unsigned int vertex(const MPoint& point) {
+        const auto entry = lookup_.emplace(drawPointBits(point), static_cast<unsigned int>(geometry_.vertices.size()));
+        if (entry.second) {
+            geometry_.vertices.push_back(point);
+            geometry_.box.expand(point);
+        }
+        return entry.first->second;
+    }
+
+    bdUtilNodes::filledCube::ShapeGeometry& geometry_;
+    const bdUtilNodes::fixedCube::AdjustmentTransform& transform_;
+    std::unordered_map<DrawPointBits, unsigned int, DrawPointBitsHash> lookup_;
+    bool reverse_ = false;
+};
+#endif
+
+}  // namespace
+
+bdUtilNodes::fixedCube::IndexedLines bdUtilNodes::fixedCube::makeCubeLines(const PartSettings* part,
+    double wideWidth, const double (&endpoints)[3][2], const std::array<double, 12>& faceScale,
+    const MPoint (&bodyPositions)[8], const MPoint* finPositions, bool guideLine, bool swapAxes) {
+    const auto settings = fixedCubeSettings(endpoints, faceScale, swapAxes);
+    const auto surface = makeFixedCubeSurface(bodyPositions, swapAxes);
+    const auto wide = wideWidth > 1e-12 ? makeFixedCubeWide(settings, surface, wideWidth) : PartGeometry{};
+    const auto heads = part ? makeFixedCubePartHeads(settings, *part, surface, bodyPositions) : OptionHeads{};
     if (wide.strokes.empty() && heads.geometry.strokes.empty() && heads.volumes.empty()) return {};
 
     IndexedLines result;
     result.hasPart = !heads.geometry.strokes.empty() || !heads.volumes.empty();
     result.vertices.assign(bodyPositions, bodyPositions + bodyVertexCount);
     if (guideLine) {
-        for (const auto& face : faceCorners) {
-            MVector center;
-            for (const auto corner : face) center += bodyPositions[corner] - MPoint::origin;
-            result.vertices.push_back(MPoint::origin + center * 0.25);
-        }
+        const auto centers = fixedCubeFaceCenters(bodyPositions);
+        result.vertices.insert(result.vertices.end(), centers.begin(), centers.end());
     }
     const auto finStart = static_cast<unsigned int>(result.vertices.size());
     if (finPositions) result.vertices.insert(result.vertices.end(), finPositions, finPositions + finVertexCount);
@@ -3024,6 +3122,101 @@ bdUtilNodes::fixedCube::IndexedLines bdUtilNodes::fixedCube::makeCubeLines(const
     if (!changed) return {};
     return result;
 }
+
+#if !defined(BD_CUBE_RESEARCH_LEGACY_NAMES) && !defined(BD_CUBE_RESEARCH_FIXED_BASE) && !defined(BD_CUBE_RESEARCH_FIN)
+bool bdUtilNodes::fixedCube::ShapeAttributes::readFilledGeometry(const MObject& object,
+    filledCube::ShapeGeometry& geometry) const {
+    geometry = {};
+    short first, second;
+    double endpoints[3][2];
+    bool drawGuideLine, drawFin;
+    AdjustmentSettings adjustment;
+    if (!readBaseSettings(object, first, second, endpoints, drawGuideLine, drawFin) ||
+        !adjustments.read(object, adjustment)) return false;
+
+    MStatus status;
+    const bool swapAxes = MPlug(object, axisSwap).asBool(&status);
+    if (!status) return false;
+    const bool drawWide = MPlug(object, wide).asBool(&status);
+    if (!status) return false;
+    double width = 0.0;
+    if (drawWide) {
+        width = MPlug(object, wideWidth).asMDistance(&status).asCentimeters();
+        if (!status) return false;
+    }
+    const bool drawOffsetLine = MPlug(object, offsetLine).asBool(&status);
+    if (!status) return false;
+
+    std::optional<PartSettings> part;
+    if (!readPartSettings(object, part)) return false;
+    FinSettings finSettings;
+    if (drawFin && !finAttributes.read(object, finSettings)) return false;
+    drawFin = drawFin && finSettings.height != 0.0;
+
+    const auto axes = resolveSignedShapeAxes(first, second);
+    const auto firstVector = axes.first.vector(), secondVector = axes.second.vector();
+    const FaceWarp warp(adjustment, endpoints);
+    const AdjustmentTransform transform(adjustment, firstVector, secondVector, firstVector ^ secondVector);
+    const auto center = transform.point(MPoint::origin + warp.center);
+    const bool hasOffset = drawOffsetLine && hasOffsetLine(center);
+    if (first == 0 && second == 2 && !swapAxes && !drawWide && !drawGuideLine && !hasOffset && !part && !drawFin &&
+        !warp.enabled && !transform.enabled && warp.center == MVector::zero && warp.span == MVector(1, 1, 1)) {
+        return true;
+    }
+
+    MPoint bodyPositions[bodyVertexCount];
+    for (unsigned int i = 0; i < bodyVertexCount; ++i) bodyPositions[i] = bodyPoint(i, endpoints, warp);
+    auto settings = fixedCubeSettings(endpoints, adjustment.faceScale, swapAxes);
+    settings.fill = true;
+    auto body = makeFixedCubeSurface(bodyPositions, swapAxes);
+    for (auto& face : body.fillParts) orientSolidFill(face, MPoint::origin + warp.center);
+    // Wide の開口から見える Part の裏側も残す。取り付け座標は Cube の面から求める。
+    const auto heads = part ? makeFixedCubePartHeads(settings, *part, body, bodyPositions, !drawWide) : OptionHeads{};
+
+    FilledCubeGeometryBuilder builder(geometry, transform);
+    const auto appendClipped = [&](const OptionSegment& segment, bool keepCoincident = false) {
+        visitOutsideOptionSegments(segment, heads.volumes, keepCoincident, [&](const auto& visible) {
+            builder.appendLine(visible);
+        });
+    };
+    if (drawWide && width <= 1e-12) {
+        for (unsigned int i = 0; i < indexCount; i += 2) {
+            appendClipped({bodyPositions[indices[i]], bodyPositions[indices[i + 1]]});
+        }
+    } else {
+        if (drawWide) body = makeFixedCubeWide(settings, body, width);
+        if (part && part->shape >= 6) trimOptionGeometry(body, heads.volumes, true);
+        builder.appendFaces(body);
+    }
+    builder.appendFaces(heads.geometry);
+
+    if (drawFin) {
+        MPoint points[finVertexCount];
+        writeWarpedFinPositions(points, finSettings, warp, endpoints, swapAxes);
+        PartBuilder finSurface(true);
+        finSurface.quad(points[0], points[1], points[2], points[3]);
+        const bool hadFaces = !finSurface.geometry.fillParts.empty();
+        trimOptionGeometry(finSurface.geometry, heads.volumes, true, true);
+        const bool hasFaces = !finSurface.geometry.fillParts.empty();
+        if (!builder.appendFaces(finSurface.geometry) && (!hadFaces || hasFaces)) {
+            for (unsigned int i = 0; i < finIndexCount; i += 2) {
+                const auto& a = points[finIndices[i]];
+                const auto& b = points[finIndices[i + 1]];
+                if (i == 4 && a == points[1] && b == points[0]) continue;
+                appendClipped({a, b}, true);
+            }
+        }
+    }
+    if (drawGuideLine) {
+        const auto faceCenters = fixedCubeFaceCenters(bodyPositions);
+        for (std::size_t i = 0; i < faceCenters.size(); i += 2) {
+            appendClipped({faceCenters[i], faceCenters[i + 1]});
+        }
+    }
+    if (hasOffset) builder.appendTransformedLine({MPoint::origin, center});
+    return builder.finish(bodyPositions);
+}
+#endif
 
 struct BdControllerShapeNode::GeometryCache {
     std::mutex mutex;

@@ -17,7 +17,9 @@ $product = "bakedanuki/bakedanuki-util/plug-ins/maya2025/bdUtilNodes.mll"
 .\native\maya\experiments\filled_cube\study.ps1 -PluginPath $product -Phase SimpleComparison -Counts 1000 -Reverse -OutputDirectory build/f_simple_cube/reverse
 ```
 
-`SimpleGate` は4種の登録、描画、選択、境界と、DLL のアンロード・再ロードを確認します。別の Maya バージョンを確認する場合は、対応する DLL と `-MayaVersion` を指定します。
+`SimpleGate` は4種の登録、描画、選択、境界と、DLL のアンロード・再ロードを確認します。標準 F 版では、静的編集から既定形状への復帰、Wide の開口・外周線・閉じた面、Part 11種、Wide と立体 Part の併用、Fin の両面と幅 0、補助線の選択、変形時の面と補助線の追従も検査します。別の Maya バージョンを確認する場合は、対応する DLL と `-MayaVersion` を指定します。
+
+配布版の検証では、対応する Maya バージョンの通常の配布先にある DLL を `-PluginPath` に指定します。Maya は指定されたパスから DLL を読み込み、出力先のコピーは計測記録として保存します。専用プロファイルの信頼場所は既存の手順で確認します。[ユーザーによる信頼場所のレビュー](../fixed_cube/README.md#ユーザーによる信頼場所のレビュー)
 
 初回の比較は Maya 2025.3.3、OpenGL、GeForce GTX 1660 SUPER で、Channel Box / Layer Editor を非表示にして行いました。同一 DLL から各型を1,000個ずつ別シーンに作成し、72フレームの再生を各条件5試行しました。各試行は71回描画し、対応する型の代表フレームの画素は一致しました。表の値は、比較用の型の中央値から対応する現行型の中央値を引いた差です。
 
@@ -30,6 +32,28 @@ $product = "bakedanuki/bakedanuki-util/plug-ins/maya2025/bdUtilNodes.mll"
 計測記録は `build/f_simple_cube/timing_forward_clean` と `build/f_simple_cube/timing_reverse` に保存しました。
 
 固定型のキャッシュ充填済みだけを、48フレーム・各5試行で交互に再測定しました。画素が一致した組の中央値の差は、起動順と計測順を変えると −0.42～+0.58 ms／実描画で、比較用の型が短くなる傾向は再現しませんでした。逆順の4シーン目では現行の `bdCtrlShpF_Cube` の面1個分が背景色になりました。この組は速度判定から除きました。既知の Geometry の表示欠落と同様の症状で、発生の仕組みは今回の比較からは分かりません。計測記録は `build/f_simple_cube/fixed_repeat_abab` と `build/f_simple_cube/fixed_repeat_baba` に保存しました。
+
+## 標準 F 版への静的形状属性の追加
+
+標準 F 版2種は、静的属性を編集した世代の面、線、境界をキャッシュします。親 transform や `deformMatrix` の再生には同じ形状を再利用します。既定形状は SimpleCube 2種と同じ8頂点・12三角形を使います。通常型は Geometry の面項目、変形型は SubScene の面項目1個で描画します。補助線の描画項目は必要な形状で作ります。
+
+Maya 2025.3.3 で最初の正順試行を行った際は、標準通常型1,000個の再生計測を終え、同じ Maya で次の `bdCtrlShpF_SimpleCube` 1,000個のシーンを初めて描画する `refresh` で異常終了しました。この試行のログは `build/f_shape_adjustment/timing_forward2025` にあります。
+
+障害後、変形型だけを通常の配布 DLL から起動する再試行では、計測パネル内で対象ビューをアクティブにできました。Windows の前面判定は異常終了した Maya の PID を返し続け、計測スクリプトは再生を始める前に終了しました。次の起動もウィンドウのアクティブ化で止まり、起動スクリプトの制限時間で終了しました。中断時の記録は `build/f_shape_adjustment/isolated_timing/production2025` にあります。
+
+### 通常の配布 DLL での再計測
+
+すべての Maya を終了してから、通常配布先の `bdUtilNodes.mll` を使い、Maya 2025.3.3、OpenGL、GeForce GTX 1660 SUPER で再計測しました。既定形状を各型1,000個、Channel Box / Layer Editor を閉じた状態で比較しました。通常型はシーン切り替え時の異常終了を避けるため、型ごとに別の Maya を起動しました。変形型は一度の起動で両型を順に計測しました。正順と逆順で、型の順と Cached Playback の計測順を反転しました。
+
+各条件は72フレームを5試行し、各試行で71回の実描画を確認しました。対応するフレーム2・36・72の画素とビューポート寸法は全組で一致し、6回の Maya 起動はすべて正常終了しました。表は標準 F 版の中央値から SimpleCube の中央値を引いた値です。正の値は標準型の処理時間が長いことを示します。
+
+| 再生条件 | 正順 OFF／充填済み（ms／実描画） | 逆順 OFF／充填済み（ms／実描画） |
+| --- | ---: | ---: |
+| 通常型の親を動かす | +0.16／−0.27 | −0.02／−0.29 |
+| 変形型の行列が未接続 | −0.27／+0.08 | +0.14／−0.61 |
+| 変形型1,000個の行列が変化 | +0.01／+0.41 | +0.03／−0.07 |
+
+全行列を動かした再生のキャッシュ OFF は、両順とも約15.8 ms／実描画で、型による差は +0.01～+0.03 ms でした。今回の条件では、静的形状属性の追加による一貫した再生速度の低下は観測されませんでした。各試行と集計の `comparison.json` は `build/f_shape_adjustment/isolated_timing/retest2025` と `build/f_shape_adjustment/isolated_timing/retest2025_reverse` にあります。
 
 ## 比較する条件
 

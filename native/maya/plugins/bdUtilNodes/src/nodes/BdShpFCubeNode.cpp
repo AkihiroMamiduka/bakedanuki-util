@@ -2,8 +2,13 @@
 #include "bdUtilNodes/draw/FixedCubeGeometry.h"
 #include "bdUtilNodes/nodes/CubeDeformEvaluation.h"
 #include "bdUtilNodes/nodes/LocatorChannelBox.h"
+#ifndef BD_FILLED_CUBE_RESEARCH
+#include "bdUtilNodes/nodes/FixedCubeShape.h"
+#endif
 
 #include <mutex>
+#include <type_traits>
+#include <utility>
 
 #include <maya/MCacheSchema.h>
 #include <maya/MFnDependencyNode.h>
@@ -31,6 +36,10 @@ const MTypeId Node::deformableSimpleId(0x00142729);
 namespace {
 MObject deformMatrix;
 MObject simpleDeformMatrix;
+#ifndef BD_FILLED_CUBE_RESEARCH
+fixedCube::ShapeAttributes fixedShapeAttributes;
+fixedCube::ShapeAttributes deformableShapeAttributes;
+#endif
 }
 
 #ifdef BD_FILLED_CUBE_RESEARCH
@@ -75,9 +84,7 @@ bool usesWireEdges() {
 #endif
 }
 
-void* Node::creator() { return new Node; }
-
-class MatrixNode final : public Node {
+class MatrixNode : public Node {
 public:
     explicit MatrixNode(const MObject& attribute) : deformMatrix_(attribute) {}
 
@@ -101,14 +108,8 @@ public:
     }
 
     bool setInternalValue(const MPlug& plug, const MDataHandle& data) override {
-        if (plug.attribute() != deformMatrix_) return Node::setInternalValue(plug, data);
-        const auto generation = revision.fetch_add(1, std::memory_order_release) + 1;
-        // 描画から接続値を取得する際のコールバックでは、再描画を要求しない。
-        if (!evaluated_.readActive()) {
-            if (connected() && MDGContext::current().isNormal()) evaluated_.stage(data, generation, revision);
-            MHWRender::MRenderer::setGeometryDrawDirty(thisMObject(), false);
-        }
-        return false;
+        if (!isDeformMatrix(plug.attribute())) return Node::setInternalValue(plug, data);
+        return updateDeformMatrix(data);
     }
 
     MStatus connectionMade(const MPlug& plug, const MPlug& other, bool asSrc) override {
@@ -164,6 +165,23 @@ public:
         return valid ? local : MMatrix::identity;
     }
 
+protected:
+    bool isDeformMatrix(const MObject& attribute) const { return attribute == deformMatrix_; }
+
+    bool updateDeformMatrix(const MDataHandle& data) {
+        const auto generation = revision.fetch_add(1, std::memory_order_release) + 1;
+        // 描画から接続値を取得する際のコールバックでは、再描画を要求しない。
+        if (!evaluated_.readActive()) {
+            if (connected() && MDGContext::current().isNormal()) evaluated_.stage(data, generation, revision);
+            MHWRender::MRenderer::setGeometryDrawDirty(thisMObject(), false);
+        }
+        return false;
+    }
+
+    MMatrix boundsMatrix() const {
+        return connected() || !MDGContext::current().isNormal() ? matrix() : unconnectedBoundsMatrix();
+    }
+
 private:
     bool connected() const { return connected_.load(std::memory_order_acquire); }
 
@@ -202,20 +220,149 @@ private:
     mutable MatrixSample cachedBoundsMatrix_;
 };
 
+#ifndef BD_FILLED_CUBE_RESEARCH
+class ShapeNodeState {
+public:
+    ShapeNodeState(const Node& owner, const fixedCube::ShapeAttributes& attributes)
+        : owner_(owner), attributes_(attributes) {}
+
+    std::uint64_t revision() const { return revision_.load(std::memory_order_acquire); }
+
+    void invalidate() { revision_.fetch_add(1, std::memory_order_release); }
+
+    bool sample(ShapeSample& output) const {
+        const auto current = revision();
+        if (output.revision == current) return true;
+        {
+            const std::lock_guard<std::mutex> lock(mutex_);
+            if (cached_.revision == current) {
+                output = cached_;
+                return true;
+            }
+        }
+
+        // プラグを読む間はロックを保持せず、編集中の形状をキャッシュに残さない。
+        auto geometry = std::make_shared<ShapeGeometry>();
+        if (!attributes_.readFilledGeometry(owner_.thisMObject(), *geometry)) return false;
+        const std::lock_guard<std::mutex> lock(mutex_);
+        if (revision() != current) return false;
+        if (geometry->vertices.empty()) geometry.reset();
+        cached_ = {current, std::move(geometry)};
+        output = cached_;
+        return true;
+    }
+
+    std::shared_ptr<const ShapeGeometry> geometryForBounds() const {
+        ShapeSample result;
+        if (sample(result)) return result.geometry;
+        const std::lock_guard<std::mutex> lock(mutex_);
+        return cached_.geometry;
+    }
+
+private:
+    const Node& owner_;
+    const fixedCube::ShapeAttributes& attributes_;
+    std::atomic<std::uint64_t> revision_{1};
+    mutable std::mutex mutex_;
+    mutable ShapeSample cached_{1, nullptr};
+};
+
+namespace {
+template<typename Base>
+class ShapedNode final : public Base {
+public:
+    template<typename... Args>
+    explicit ShapedNode(const fixedCube::ShapeAttributes& attributes, Args&&... args)
+        : Base(std::forward<Args>(args)...), attributes_(attributes), shape_(*this, attributes) {}
+
+    const ShapeNodeState* shapeState() const override { return &shape_; }
+
+    void postConstructor() override {
+        Base::postConstructor();
+        attributes_.lockSeparators(this->thisMObject());
+    }
+
+    void copyInternalData(MPxNode* source) override {
+        Base::copyInternalData(source);
+        shape_.invalidate();
+    }
+
+    MStatus legalConnection(const MPlug& plug, const MPlug& other, bool asSrc, bool& isLegal) const override {
+        if (!asSrc && attributes_.contains(plug.attribute())) {
+            isLegal = false;
+            return MS::kSuccess;
+        }
+        return Base::legalConnection(plug, other, asSrc, isLegal);
+    }
+
+    bool setInternalValue(const MPlug& plug, const MDataHandle& data) override {
+        const auto attribute = plug.attribute();
+        if constexpr (std::is_same_v<Base, MatrixNode>) {
+            if (this->isDeformMatrix(attribute)) return this->updateDeformMatrix(data);
+        }
+        if (attributes_.contains(attribute)) {
+            shape_.invalidate();
+            MHWRender::MRenderer::setGeometryDrawDirty(this->thisMObject(), false);
+            return false;
+        }
+        return Base::setInternalValue(plug, data);
+    }
+
+    MBoundingBox boundingBox() const override {
+        // 既定の形状は SimpleCube と同じ境界経路を使う。
+        if (shape_.revision() == 1) return Base::boundingBox();
+        const auto geometry = shape_.geometryForBounds();
+        if (!geometry) return Base::boundingBox();
+        const auto local = this->boundsMatrix();
+        if (local == MMatrix::identity) return geometry->box;
+        MBoundingBox result;
+        for (const auto& point : geometry->vertices) result.expand(point * local);
+        return result;
+    }
+
+private:
+    const fixedCube::ShapeAttributes& attributes_;
+    ShapeNodeState shape_;
+};
+}
+#endif
+
+void* Node::creator() {
+#ifdef BD_FILLED_CUBE_RESEARCH
+    return new Node;
+#else
+    return new ShapedNode<Node>(fixedShapeAttributes);
+#endif
+}
+
 void* Node::createDeformable() {
+#ifdef BD_FILLED_CUBE_RESEARCH
     return deformMatrix.isNull() ? creator() : new MatrixNode(deformMatrix);
+#else
+    return new ShapedNode<MatrixNode>(deformableShapeAttributes, deformMatrix);
+#endif
 }
 
 void* Node::createSimple() { return new Node; }
 void* Node::createDeformableSimple() { return new MatrixNode(simpleDeformMatrix); }
 
-MStatus Node::initializeFixed() { return MS::kSuccess; }
+MStatus Node::initializeFixed() {
+#ifdef BD_FILLED_CUBE_RESEARCH
+    return MS::kSuccess;
+#else
+    return fixedShapeAttributes.initialize(false);
+#endif
+}
+
 MStatus Node::initializeDeformable() {
 #ifdef BD_FILLED_CUBE_RESEARCH
     if (!researchSetting("BD_FILLED_CUBE_MATRIX", "1")) {
         deformMatrix = MObject::kNullObj;
         return MS::kSuccess;
     }
+#else
+    const auto shapeStatus = deformableShapeAttributes.initialize(false);
+    if (!shapeStatus) return shapeStatus;
 #endif
     const auto status = fixedCube::createDeformMatrixAttribute(deformMatrix);
     return status ? addAttribute(deformMatrix) : status;
@@ -256,6 +403,35 @@ MMatrix localMatrix(const MatrixNode& node, MatrixSample& sample) { return node.
 bool isCurrent(const MatrixNode& node, const MatrixSample& sample) {
     return sample.revision == node.revision.load(std::memory_order_acquire) &&
         (!sample.time || (MDGContext::current().isNormal() && MAnimControl::currentTime() == *sample.time));
+}
+
+const ShapeNodeState* shapeNode(const MObject& object) {
+#ifdef BD_FILLED_CUBE_RESEARCH
+    (void)object;
+    return nullptr;
+#else
+    const auto* node = dynamic_cast<const Node*>(MFnDependencyNode(object).userNode());
+    return node ? node->shapeState() : nullptr;
+#endif
+}
+
+std::uint64_t shapeRevision(const ShapeNodeState& shape) {
+#ifdef BD_FILLED_CUBE_RESEARCH
+    (void)shape;
+    return 0;
+#else
+    return shape.revision();
+#endif
+}
+
+bool readGeometry(const ShapeNodeState& shape, ShapeSample& sample) {
+#ifdef BD_FILLED_CUBE_RESEARCH
+    (void)shape;
+    (void)sample;
+    return false;
+#else
+    return shape.sample(sample);
+#endif
 }
 
 MBoundingBox bounds(const MMatrix& local) {

@@ -7,6 +7,7 @@
 #include <cstring>
 #include <memory>
 #include <mutex>
+#include <utility>
 
 #include <maya/MFnDagNode.h>
 #include <maya/MFrameContext.h>
@@ -26,21 +27,42 @@ struct Buffers {
     MVertexBuffer vertices;
     MIndexBuffer faces{MGeometry::kUnsignedInt32};
     MIndexBuffer edges{MGeometry::kUnsignedInt32};
+    std::shared_ptr<const ShapeGeometry> geometry;
 
-    explicit Buffers(MRenderer* value)
+    explicit Buffers(MRenderer* value, std::shared_ptr<const ShapeGeometry> shape = {})
         : renderer(value), manager(value->getShaderManager()), api(value->drawAPI()),
-          vertices(MVertexBufferDescriptor("", MGeometry::kPosition, MGeometry::kFloat, 3)) {}
+          vertices(MVertexBufferDescriptor("", MGeometry::kPosition, MGeometry::kFloat, 3)),
+          geometry(std::move(shape)) {}
 
     bool matches(MRenderer* value) const {
         return value && value == renderer && value->getShaderManager() == manager && value->drawAPI() == api;
     }
 
     bool initialize() {
+        if (geometry) return initializeShape();
         auto* positions = vertices.acquire(fixedCube::bodyVertexCount, true);
         if (!positions) return false;
         std::memcpy(positions, fixedCube::vertices, fixedCube::bodyVertexCount * 3 * sizeof(float));
         vertices.commit(positions);
         return upload(faces, triangles, 36) && (!usesWireEdges() || upload(edges, fixedCube::indices, 24));
+    }
+
+private:
+    bool initializeShape() {
+        const auto& shape = *geometry;
+        if (shape.triangles.empty() && shape.lines.empty()) return true;
+        auto* storage = vertices.acquire(static_cast<unsigned int>(shape.vertices.size()), true);
+        if (!storage) return false;
+        auto* values = static_cast<float*>(storage);
+        for (const auto& vertex : shape.vertices) {
+            *values++ = static_cast<float>(vertex.x);
+            *values++ = static_cast<float>(vertex.y);
+            *values++ = static_cast<float>(vertex.z);
+        }
+        vertices.commit(storage);
+        return (shape.triangles.empty() || upload(faces, shape.triangles.data(),
+                    static_cast<unsigned int>(shape.triangles.size()))) &&
+            (shape.lines.empty() || upload(edges, shape.lines.data(), static_cast<unsigned int>(shape.lines.size())));
     }
 
     static bool upload(MIndexBuffer& buffer, const unsigned int* source, unsigned int count) {
@@ -55,8 +77,12 @@ struct Buffers {
 std::weak_ptr<Buffers> sharedBuffers;
 std::mutex buffersMutex;
 
-std::shared_ptr<Buffers> buffersFor(MRenderer* renderer) {
+std::shared_ptr<Buffers> buffersFor(MRenderer* renderer, const std::shared_ptr<const ShapeGeometry>& geometry) {
     if (!renderer || !renderer->getShaderManager()) return {};
+    if (geometry) {
+        auto buffers = std::make_shared<Buffers>(renderer, geometry);
+        return buffers->initialize() ? buffers : nullptr;
+    }
     const std::lock_guard<std::mutex> lock(buffersMutex);
     auto buffers = sharedBuffers.lock();
     if (buffers && buffers->matches(renderer)) return buffers;
@@ -98,7 +124,7 @@ struct DrawState {
 class FilledCubeSubScene final : public MPxSubSceneOverride {
 public:
     explicit FilledCubeSubScene(const MObject& object)
-        : MPxSubSceneOverride(object), node_(object), matrixNode_(matrixNode(object)) {}
+        : MPxSubSceneOverride(object), node_(object), matrixNode_(matrixNode(object)), shapeNode_(shapeNode(object)) {}
 
     DrawAPI supportedDrawAPIs() const override { return kOpenGL | kOpenGLCoreProfile | kDirectX11; }
 
@@ -107,26 +133,32 @@ public:
 
     bool requiresUpdate(const MSubSceneContainer& container, const MFrameContext& frame) const override {
         pending_ = readState(frame);
+        if (shapeNode_ && shapeRevision(*shapeNode_) != shape_.revision) return true;
         if (!ready_ || !(pending_ == current_) || !buffers_ ||
             !buffers_->matches(MRenderer::theRenderer())) return true;
-        const auto* item = container.find(itemName(current_.edges));
-        return !item || item->InternalObjectId() != itemIds_[current_.edges] ||
-            item->isEnabled() != current_.display.visible;
+        const auto* geometry = shape_.geometry.get();
+        if (!geometry) return !itemIsCurrent(container, current_.edges);
+        return (!geometry->triangles.empty() && !itemIsCurrent(container, false)) ||
+            (!geometry->lines.empty() && !itemIsCurrent(container, true));
     }
 
     void update(MSubSceneContainer& container, const MFrameContext& frame) override {
+        if (shapeNode_ && shapeRevision(*shapeNode_) != shape_.revision && !readGeometry(*shapeNode_, shape_)) return;
         if (matrixNode_ && matrixSample_.revision && !isCurrent(*matrixNode_, matrixSample_))
             pending_ = readState(frame);
         auto* renderer = MRenderer::theRenderer();
-        if (!buffers_ || !buffers_->matches(renderer)) {
+        if (!buffers_ || buffers_->geometry != shape_.geometry || !buffers_->matches(renderer)) {
+            // 描画項目の幾何参照を解放してから、それまでのバッファを破棄する。
+            auto buffers = buffersFor(renderer, shape_.geometry);
             container.clear();
-            buffers_ = buffersFor(renderer);
+            buffers_ = std::move(buffers);
             itemIds_[0] = itemIds_[1] = 0;
+            bound_[0] = bound_[1] = false;
             ready_ = false;
         }
         if (!buffers_) return;
         const bool edges = pending_.edges;
-        const bool switched = ready_ && edges != current_.edges;
+        const bool switched = !shape_.geometry && ready_ && edges != current_.edges;
         if (switched) {
             const auto& previousName = itemName(current_.edges);
             if (auto* previous = container.find(previousName)) {
@@ -141,16 +173,55 @@ public:
                 }
             }
         }
+        const bool matrixChanged = !ready_ || current_.matrix != pending_.matrix;
+        const bool mirrored = matrixChanged ? pending_.matrix.det3x3() < 0.0 : mirrored_;
+        if (const auto* geometry = shape_.geometry.get()) {
+            if ((!geometry->triangles.empty() && !updateItem(container, false, false, matrixChanged, mirrored)) ||
+                (!geometry->lines.empty() && !updateItem(container, true, false, matrixChanged, mirrored))) {
+                for (const bool line : {false, true}) {
+                    if (auto* item = container.find(itemName(line))) item->enable(false);
+                }
+                ready_ = false;
+                return;
+            }
+        } else if (!updateItem(container, edges, switched, matrixChanged, mirrored)) {
+            ready_ = false;
+            return;
+        }
+        mirrored_ = mirrored;
+        current_ = pending_;
+        ready_ = true;
+    }
+
+    bool getSelectionPath(const MRenderItem& item, MDagPath& path) const override {
+        path = MDagPath();
+        if (ready_ && current_.display.selectable &&
+            (item.name() == itemName(current_.edges) ||
+                (shape_.geometry && item.name() == itemName(true)))) {
+            path = current_.path;
+            if (!path.pop()) path = MDagPath();
+        }
+        return true;
+    }
+
+private:
+    bool itemIsCurrent(const MSubSceneContainer& container, bool edges) const {
+        const auto* item = container.find(itemName(edges));
+        return item && item->InternalObjectId() == itemIds_[edges] &&
+            item->isEnabled() == current_.display.visible;
+    }
+
+    bool updateItem(MSubSceneContainer& container, bool edges, bool switched, bool matrixChanged, bool mirrored) {
         auto* item = container.find(itemName(edges));
         if (!item) {
             item = MRenderItem::Create(itemName(edges), MRenderItem::NonMaterialSceneItem,
                 edges ? MGeometry::kLines : MGeometry::kTriangles);
-            if (!item) { ready_ = false; return; }
+            if (!item) return false;
             configureItem(*item, edges);
+            if (shape_.geometry) item->setDrawMode(MGeometry::kAll);
             if (!container.add(item)) {
                 MRenderItem::Destroy(item);
-                ready_ = false;
-                return;
+                return false;
             }
             bound_[edges] = false;
         }
@@ -159,30 +230,25 @@ public:
         const bool applyAll = needsBinding || !ready_ || switched;
         const auto fail = [&] {
             item->enable(false);
-            ready_ = false;
+            return false;
         };
         const auto& display = pending_.display;
-        const bool matrixChanged = applyAll || current_.matrix != pending_.matrix;
-        const bool mirrored = matrixChanged ? pending_.matrix.det3x3() < 0.0 : mirrored_;
         if ((applyAll || current_.display.color != display.color || (!edges && mirrored != mirrored_)) &&
             !setItemShader(*item, display.color, edges, mirrored)) {
-            fail();
-            return;
+            return fail();
         }
         if (needsBinding) {
             MVertexBufferArray streams;
             streams.addBuffer("positions", &buffers_->vertices);
-            const auto box = bounds(MMatrix::identity);
+            const auto box = shape_.geometry ? shape_.geometry->box : bounds(MMatrix::identity);
             if (!setGeometryForRenderItem(*item, streams, edges ? buffers_->edges : buffers_->faces, &box)) {
-                fail();
-                return;
+                return fail();
             }
             bound_[edges] = true;
             itemIds_[edges] = id;
         }
-        if (matrixChanged && !item->setMatrix(&pending_.matrix)) {
-            fail();
-            return;
+        if ((applyAll || matrixChanged) && !item->setMatrix(&pending_.matrix)) {
+            return fail();
         }
         if (applyAll || current_.display.selectable != display.selectable) {
             item->setSelectionMask(display.selectable ? MSelectionMask(MSelectionMask::kSelectLocators)
@@ -191,21 +257,9 @@ public:
         if (applyAll || current_.display.hideOnPlayback != display.hideOnPlayback)
             item->setHideOnPlayback(display.hideOnPlayback);
         if (item->isEnabled() != display.visible) item->enable(display.visible);
-        mirrored_ = mirrored;
-        current_ = pending_;
-        ready_ = true;
-    }
-
-    bool getSelectionPath(const MRenderItem& item, MDagPath& path) const override {
-        path = MDagPath();
-        if (ready_ && current_.display.selectable && item.name() == itemName(current_.edges)) {
-            path = current_.path;
-            if (!path.pop()) path = MDagPath();
-        }
         return true;
     }
 
-private:
     DrawState readState(const MFrameContext& frame) const {
         DrawState result;
         MStatus status;
@@ -223,6 +277,8 @@ private:
 
     MObject node_;
     const MatrixNode* matrixNode_;
+    const ShapeNodeState* shapeNode_;
+    ShapeSample shape_;
     std::shared_ptr<Buffers> buffers_;
     MUint64 itemIds_[2]{};
     bool bound_[2]{};

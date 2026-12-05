@@ -2,11 +2,14 @@
 
 #include <atomic>
 #include <cstdint>
+#include <memory>
 #include <optional>
+#include <vector>
 #include <maya/MBoundingBox.h>
 #include <maya/MColor.h>
 #include <maya/MDagPath.h>
 #include <maya/MMatrix.h>
+#include <maya/MPoint.h>
 #include <maya/MPxLocatorNode.h>
 #include <maya/MTime.h>
 
@@ -39,6 +42,19 @@ struct MatrixSample {
 };
 
 class MatrixNode;
+class ShapeNodeState;
+
+struct ShapeGeometry {
+    std::vector<MPoint> vertices;
+    std::vector<unsigned int> triangles;
+    std::vector<unsigned int> lines;
+    MBoundingBox box;
+};
+
+struct ShapeSample {
+    std::uint64_t revision = 0;
+    std::shared_ptr<const ShapeGeometry> geometry;
+};
 
 class Node : public MPxLocatorNode {
 public:
@@ -58,8 +74,11 @@ public:
     bool isBounded() const override { return true; }
     bool excludeAsLocator() const override { return false; }
     MBoundingBox boundingBox() const override;
+    virtual const ShapeNodeState* shapeState() const { return nullptr; }
     void getCacheSetup(const MEvaluationNode&, MNodeCacheDisablingInfo&,
         MNodeCacheSetupInfo&, MObjectArray&) const override;
+protected:
+    MMatrix boundsMatrix() const { return MMatrix::identity; }
 };
 
 #ifdef BD_FILLED_CUBE_RESEARCH
@@ -75,6 +94,9 @@ MMatrix localMatrix(const MObject&);
 const MatrixNode* matrixNode(const MObject&);
 MMatrix localMatrix(const MatrixNode&, MatrixSample&);
 bool isCurrent(const MatrixNode&, const MatrixSample&);
+const ShapeNodeState* shapeNode(const MObject&);
+std::uint64_t shapeRevision(const ShapeNodeState&);
+bool readGeometry(const ShapeNodeState&, ShapeSample&);
 MBoundingBox bounds(const MMatrix&);
 DisplayState displayState(const MDagPath&, bool highlighting);
 void configureItem(MHWRender::MRenderItem&, bool edges);
