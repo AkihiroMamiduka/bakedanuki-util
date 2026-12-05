@@ -79,7 +79,7 @@ def test_node_type_ids_are_unique_and_in_registered_block(maya_cmds, maya_om):
     plugin_name = _load_bd_util_nodes(maya_cmds)
     node_types = maya_cmds.pluginInfo(plugin_name, query=True, dependNode=True)
 
-    assert len(node_types) == 165
+    assert len(node_types) == 167
     assert {
         "bdShpL_FocusBoundingCrossLine3Axis",
         "bdShpL_FocusBoundingCrossLine",
@@ -101,6 +101,109 @@ def test_node_type_ids_are_unique_and_in_registered_block(maya_cmds, maya_om):
         _REGISTERED_NODE_ID_START <= type_id <= _REGISTERED_NODE_ID_END
         for type_id in type_ids
     )
+
+
+@pytest.mark.parametrize(
+    ("kind", "section", "type_id"),
+    (
+        ("Cube", "geometry", 0x0014272A),
+        ("DeformableCube", "subscene", 0x0014272B),
+    ),
+)
+def test_unified_cube_switch_and_scene_round_trip(
+    maya_cmds, maya_om, new_scene, tmp_path, kind, section, type_id
+):
+    c = maya_cmds
+    _load_bd_util_nodes(c)
+    node_type = f"bdCtrlShp_{kind}"
+    line_type, fill_type = f"bdCtrlShpL_{kind}", f"bdCtrlShpF_{kind}"
+    mod = bdu.ModifierManager()
+    bd_nodes = bdu.Nodes(modifier_manager=mod)
+    parent, shape = bd_nodes.create.with_transform.create(
+        node_type, name="unified_ctrl"
+    )
+    mod.do_it_dag()
+    node = shape.full_path
+    line = c.createNode(line_type)
+    fill = c.createNode(fill_type)
+
+    assert maya_om.MNodeClass(node_type).typeId.id() == type_id
+    assert f"drawdb/{section}/{node_type}" in c.getClassification(node_type)
+    assert type(shape) is bdu.node_types.resolve(node_type)
+    assert bd_nodes.existing(node).m_obj == shape.m_obj
+    assert set(c.listAttr(node)) == {*c.listAttr(line), "drawStyle"}
+    assert c.attributeQuery("drawStyle", node=node, listEnum=True) == [
+        "Line:Fill"
+    ]
+    assert c.attributeQuery("dst", node=node, longName=True) == "drawStyle"
+    assert c.getAttr(f"{node}.drawStyle") == 0
+    assert c.getAttr(f"{node}.drawStyle", channelBox=True)
+    assert not c.getAttr(f"{node}.drawStyle", keyable=True)
+    assert not c.attributeQuery("drawStyle", node=node, connectable=True)
+
+    assert _local_bounds(maya_om, node) == _CUBE_BOUNDS
+    for target in (node, line, fill):
+        c.setAttr(f"{target}.geoOffsetX", 2.0)
+        c.setAttr(f"{target}.scale1P2", 1.5)
+        c.setAttr(f"{target}.fin", True)
+        if section == "subscene":
+            c.setAttr(
+                f"{target}.deformMatrix",
+                1,
+                0,
+                0,
+                0,
+                0,
+                2,
+                0,
+                0,
+                0,
+                0,
+                1,
+                0,
+                0,
+                3,
+                0,
+                1,
+                type="matrix",
+            )
+
+    def check_bounds(reference):
+        assert _local_bounds(maya_om, node) == pytest.approx(
+            _local_bounds(maya_om, reference)
+        )
+
+    check_bounds(line)
+    undo_enabled = c.undoInfo(query=True, state=True)
+    c.undoInfo(stateWithoutFlush=True)
+    try:
+        c.setAttr(f"{node}.drawStyle", 1)
+        check_bounds(fill)
+        c.undo()
+        assert c.getAttr(f"{node}.drawStyle") == 0
+        check_bounds(line)
+        c.redo()
+        assert c.getAttr(f"{node}.drawStyle") == 1
+        check_bounds(fill)
+    finally:
+        c.undoInfo(stateWithoutFlush=undo_enabled)
+
+    duplicate = c.duplicate(parent.full_path)[0]
+    duplicate_shape = c.listRelatives(duplicate, shapes=True, fullPath=True)[0]
+    assert c.getAttr(f"{duplicate_shape}.drawStyle") == 1
+    assert _local_bounds(maya_om, duplicate_shape) == pytest.approx(
+        _local_bounds(maya_om, fill)
+    )
+
+    scene = (tmp_path / "unified_cube.ma").as_posix()
+    c.file(rename=scene)
+    c.file(save=True, type="mayaAscii", force=True)
+    c.file(scene, open=True, force=True)
+    assert c.nodeType(node) == node_type
+    assert c.getAttr(f"{node}.drawStyle") == 1
+    check_bounds(fill)
+    c.setAttr(f"{node}.drawStyle", 0)
+    check_bounds(line)
 
 
 @pytest.mark.parametrize(

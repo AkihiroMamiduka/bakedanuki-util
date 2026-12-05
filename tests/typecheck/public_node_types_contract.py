@@ -163,6 +163,23 @@ def custom_cube_public_node_contract() -> None:
     assert_type(shape, bdu.node_types.maya2027_plus.BdCtrlShpLCube)
 
 
+def unified_cube_public_node_contract() -> None:
+    bd_nodes = bdu.Nodes()
+    parent, shape = bd_nodes.create.with_transform.bdCtrlShp_Cube()
+    assert_type(parent, bdu.node_types.Transform)
+    assert_type(shape, bdu.node_types.BdCtrlShpCube)
+    assert_type(shape.drawStyle.get(), int)
+    shape.dst.set(shape.drawStyle.FILL)
+    assert_type(shape.drawWidth, FloatPlugOperator)
+    assert_type(
+        bd_nodes.existing.bdCtrlShp_Cube("shape"), bdu.node_types.BdCtrlShpCube
+    )
+    deformable = bd_nodes.create.bdCtrlShp_DeformableCube(parent=parent)
+    assert_type(deformable, bdu.node_types.BdCtrlShpDeformableCube)
+    assert_type(deformable.deformMatrix, DataMatrixPlugOperator)
+    assert_type(deformable.drawStyle.get(), int)
+
+
 def filled_cube_public_node_contract() -> None:
     bd_nodes = bdu.Nodes()
     parent, fixed = bd_nodes.create.with_transform.bdCtrlShpF_Cube()

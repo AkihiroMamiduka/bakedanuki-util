@@ -42,6 +42,10 @@ from ..operator.node.dag.shape.bd_ctrl_shp_l_deformable_cube import (
 from ..operator.node.dag.shape.bd_ctrl_shp_l_focus_bounding_box import (
     BdCtrlShpLFocusBoundingBox,
 )
+from ..operator.node.dag.shape.bd_ctrl_shp_cube import BdCtrlShpCube
+from ..operator.node.dag.shape.bd_ctrl_shp_deformable_cube import (
+    BdCtrlShpDeformableCube,
+)
 from ..operator.node.dag.shape.bezier_curve import BezierCurve
 from ..operator.node.dag.shape.camera import Camera
 from ..operator.node.dag.shape.cluster_flexor_shape import ClusterFlexorShape
@@ -346,6 +350,24 @@ class ShapeWithTransformCreator:
         parent: DAG | None = None,
         namespace: str | None = None,
     ) -> tuple[Transform, BdCtrlShpLFocusBoundingBox]: ...
+    def bdCtrlShp_Cube(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        shape_name: str | None = None,
+        parent: DAG | None = None,
+        namespace: str | None = None,
+    ) -> tuple[Transform, BdCtrlShpCube]: ...
+    def bdCtrlShp_DeformableCube(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        shape_name: str | None = None,
+        parent: DAG | None = None,
+        namespace: str | None = None,
+    ) -> tuple[Transform, BdCtrlShpDeformableCube]: ...
     def bezierCurve(
         self,
         name: str | None = None,

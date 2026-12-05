@@ -24,7 +24,7 @@ namespace bdUtilNodes::fixedCube {
 struct ShapeAttributes;
 }
 
-class BdShpLCubeNode final : public MPxLocatorNode {
+class BdShpLCubeNode : public MPxLocatorNode {
 public:
     using Geometry = bdUtilNodes::fixedCube::Geometry;
 
@@ -73,6 +73,10 @@ public:
 #ifdef BD_CUBE_RESEARCH_SHAPE_MATRIX
     static MObject shapeTransformMatrix;
 #endif
+
+protected:
+    static const bdUtilNodes::fixedCube::ShapeAttributes& shapeAttributes() { return attributes_; }
+    const std::atomic<std::uint64_t>& geometryGeneration() const { return geometryRevision_; }
 
 private:
 #ifdef BD_CUBE_RESEARCH_SHAPE_MATRIX

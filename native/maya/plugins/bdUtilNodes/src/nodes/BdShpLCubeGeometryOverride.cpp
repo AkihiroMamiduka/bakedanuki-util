@@ -3,6 +3,11 @@
 #include "bdUtilNodes/draw/FixedCubeGeometry.h"
 #include "FixedCubePanelVisibility.h"
 
+#ifdef BD_CUBE_UNIFIED_DRAW
+#include "bdUtilNodes/nodes/BdShpFCubeNode.h"
+#include "bdUtilNodes/nodes/BdShpUnifiedCubeNode.h"
+#include <iterator>
+#endif
 #ifdef BD_FILLED_CUBE_L_REFERENCE
 #include "LineReference.h"
 #endif
@@ -244,6 +249,9 @@ public:
     explicit CubeGeometryOverride(const MObject& node)
         : MPxGeometryOverride(node),
           node_(static_cast<BdShpLCubeNode*>(MFnDependencyNode(node).userNode()))
+#ifdef BD_CUBE_UNIFIED_DRAW
+          , style_(bdUtilNodes::unifiedCube::styleNode(node))
+#endif
 #ifdef BD_CUBE_FRAME_TRACE
           , trace_(node, pendingBuffers_)
 #endif
@@ -269,22 +277,28 @@ public:
 #ifdef BD_CUBE_PROFILE
         cubeResearch::profiling::Scope scope(cubeResearch::profiling::Method::requiresGeometry);
 #endif
-        const bool required = pendingBuffers_.load(std::memory_order_relaxed) != 0 ||
+        bool required = pendingBuffers_.load(std::memory_order_relaxed) != 0 ||
             (node_ && (node_->geometryRevision() != geometryRevision_.load(std::memory_order_acquire) ||
                 node_->needsDrawSettingsUpdate(appliedDrawSettingsRevision_.load(std::memory_order_acquire))));
+#ifdef BD_CUBE_UNIFIED_DRAW
+        required = required || needsGeometryStyleUpdate();
+#endif
 #ifdef BD_CUBE_FRAME_TRACE
         trace_.count(required ? frameTrace::reqGeometryYes : frameTrace::reqGeometryNo);
 #endif
         return required;
     }
-    bool requiresUpdateRenderItems(const MDagPath&) const override {
+    bool requiresUpdateRenderItems([[maybe_unused]] const MDagPath& path) const override {
 #ifdef BD_CUBE_PROFILE
         cubeResearch::profiling::Scope scope(cubeResearch::profiling::Method::requiresRenderItems);
 #endif
-        const bool required = node_ && (node_->geometryRevision() != renderItemsRevision_.load(std::memory_order_acquire) ||
+        bool required = node_ && (node_->geometryRevision() != renderItemsRevision_.load(std::memory_order_acquire) ||
             node_->needsDrawSettingsUpdate(appliedDrawSettingsRevision_.load(std::memory_order_acquire)) ||
             (watchingPanels_.load(std::memory_order_relaxed) &&
              appliedMode_.load(std::memory_order_relaxed) != panelMode.load(std::memory_order_relaxed)));
+#ifdef BD_CUBE_UNIFIED_DRAW
+        required = required || needsRenderStyleUpdate(path);
+#endif
 #ifdef BD_CUBE_FRAME_TRACE
         trace_.count(required ? frameTrace::reqItemsYes : frameTrace::reqItemsNo);
 #endif
@@ -302,6 +316,23 @@ public:
 #endif
         if (!node_) return;
         node_->readDrawSettings(drawSettings_, drawSettingsRevision_);
+#ifdef BD_CUBE_UNIFIED_DRAW
+        if (const auto styleRevision = style_ ? style_->revision() : 0) {
+            if (bdUtilNodes::unifiedCube::StyleState::isFill(styleRevision)) {
+                updateFillGeometry(styleRevision);
+                return;
+            }
+            const auto previous = geometryStyleRevision_.load(std::memory_order_relaxed);
+            if (styleRevision != previous) {
+                if (bdUtilNodes::unifiedCube::StyleState::isFill(previous)) {
+                    fillSample_ = {};
+                    pendingBuffers_.store(kAllBuffers, std::memory_order_relaxed);
+                    geometryRevision_.store(0, std::memory_order_relaxed);
+                }
+                geometryStyleRevision_.store(styleRevision, std::memory_order_release);
+            }
+        }
+#endif
         if (node_->geometryRevision() == geometryRevision_.load(std::memory_order_relaxed)) return;
         const auto geometry = node_->geometry();
         const bool topologyChanged = !bdUtilNodes::fixedCube::sameDrawTopology(geometry, geometry_);
@@ -315,9 +346,16 @@ public:
     }
     void cleanUp() override {}
 
-    bool isIndexingDirty(const MHWRender::MRenderItem&) override {
+    bool isIndexingDirty([[maybe_unused]] const MHWRender::MRenderItem& item) override {
 #ifdef BD_CUBE_PROFILE
         cubeResearch::profiling::Scope scope(cubeResearch::profiling::Method::indexingDirty);
+#endif
+#ifdef BD_CUBE_UNIFIED_DRAW
+        if (style_ && bdUtilNodes::unifiedCube::StyleState::isFill(
+                geometryStyleRevision_.load(std::memory_order_acquire))) {
+            const auto mask = item.name() == fillFaceName() ? kFillFaces : kFillLines;
+            return (pendingBuffers_.load(std::memory_order_relaxed) & mask) != 0;
+        }
 #endif
         const bool dirty = (pendingBuffers_.load(std::memory_order_relaxed) & kIndices) != 0;
 #ifdef BD_CUBE_FRAME_TRACE
@@ -342,6 +380,21 @@ public:
     ) override {
 #ifdef BD_CUBE_PROFILE
         cubeResearch::profiling::Scope scope(cubeResearch::profiling::Method::updateRenderItems);
+#endif
+#ifdef BD_CUBE_UNIFIED_DRAW
+        const auto styleRevision = style_ ? geometryStyleRevision_.load(std::memory_order_acquire) : 0;
+        if (styleRevision) {
+            if (bdUtilNodes::unifiedCube::StyleState::isFill(styleRevision)) {
+                stopWatchingLineSelection();
+                const bool removedLine = removeRenderItem(list, itemName());
+                const bool removedHighlight = removeRenderItem(list, highlightItemName());
+                if (removedLine && removedHighlight) updateFillRenderItems(path, list, styleRevision);
+                return;
+            }
+            const bool removedFaces = removeRenderItem(list, fillFaceName());
+            const bool removedLines = removeRenderItem(list, fillLineName());
+            if (!removedFaces || !removedLines) return;
+        }
 #endif
         const auto status = MHWRender::MGeometryUtilities::displayStatus(path);
         const auto overrides = path.getDrawOverrideInfo();
@@ -369,6 +422,10 @@ public:
         if (!item) trace_.output(nullptr);
 #endif
         if (!item) return;
+#ifdef BD_CUBE_UNIFIED_DRAW
+        if (styleRevision && styleRevision != renderStyleRevision_.load(std::memory_order_relaxed))
+            renderStyleRevision_.store(styleRevision, std::memory_order_release);
+#endif
         if (item->isDrawLast() != drawSettings_.drawOnTop) item->setDrawLast(drawSettings_.drawOnTop);
         appliedDrawSettingsRevision_.store(drawSettingsRevision_, std::memory_order_release);
         if (item->setBoundingBox(bounds)) {
@@ -425,6 +482,157 @@ public:
     }
 
 private:
+#ifdef BD_CUBE_UNIFIED_DRAW
+    bool needsGeometryStyleUpdate() const {
+        // 世代 0 は描画方式を切り替えたことのない Line。
+        const auto styleRevision = style_ ? style_->revision() : 0;
+        return styleRevision && styleRevision != geometryStyleRevision_.load(std::memory_order_acquire);
+    }
+
+    bool needsRenderStyleUpdate(const MDagPath& path) const {
+        const auto styleRevision = style_ ? style_->revision() : 0;
+        return styleRevision && (styleRevision != renderStyleRevision_.load(std::memory_order_acquire) ||
+            (bdUtilNodes::unifiedCube::StyleState::isFill(styleRevision) &&
+             fillDisplayStatus_.load(std::memory_order_relaxed) != MHWRender::MGeometryUtilities::displayStatus(path)));
+    }
+
+    void updateFillGeometry(std::uint64_t styleRevision) {
+        const bool changedMode = styleRevision != geometryStyleRevision_.load(std::memory_order_relaxed);
+        if (changedMode || node_->geometryRevision() != geometryRevision_.load(std::memory_order_relaxed)) {
+            bdUtilNodes::filledCube::ShapeSample next;
+            if (!style_->readFillGeometry(next)) return;
+            if (changedMode || next.geometry != fillSample_.geometry)
+                pendingBuffers_.store(kAllFillBuffers, std::memory_order_relaxed);
+            fillSample_ = std::move(next);
+            geometryRevision_.store(fillSample_.revision, std::memory_order_release);
+        }
+        if (changedMode) geometryStyleRevision_.store(styleRevision, std::memory_order_release);
+    }
+
+    void stopWatchingLineSelection() {
+        if (!watchingPanels_.exchange(false, std::memory_order_relaxed)) return;
+        const std::lock_guard<std::mutex> lock(watchedMutex);
+        watchedCubes.erase(this);
+        panelVisibility.setInUse(!watchedCubes.empty());
+    }
+
+    static bool removeRenderItem(MHWRender::MRenderItemList& list, const MString& name) {
+        const int index = list.indexOf(name);
+        if (index < 0 || list.removeAt(index)) return true;
+        if (auto* item = list.itemAt(index)) {
+            item->enable(false);
+            item->setSelectionMask(MSelectionMask());
+        }
+        return false;
+    }
+
+    MHWRender::MRenderItem* ensureFillItem(MHWRender::MRenderItemList& list, bool lines) {
+        using namespace MHWRender;
+        const auto& name = lines ? fillLineName() : fillFaceName();
+        const int index = list.indexOf(name);
+        if (index >= 0) return list.itemAt(index);
+        auto* item = MRenderItem::Create(name, MRenderItem::NonMaterialSceneItem,
+            lines ? MGeometry::kLines : MGeometry::kTriangles);
+        if (!item) return nullptr;
+        bdUtilNodes::filledCube::configureItem(*item, lines);
+        if (lines) item->setDrawMode(MGeometry::kAll);
+        if (!list.append(item)) {
+            MRenderItem::Destroy(item);
+            return nullptr;
+        }
+        pendingBuffers_.fetch_or(kPositions | (lines ? kFillLines : kFillFaces), std::memory_order_relaxed);
+        return item;
+    }
+
+    void updateFillRenderItems(const MDagPath& path, MHWRender::MRenderItemList& list, std::uint64_t styleRevision) {
+        namespace filled = bdUtilNodes::filledCube;
+        const auto visible = filled::displayState(path, true);
+        const bool fullyTransparent = drawSettings_.transparency == 1.0f;
+        const bool selectable = visible.selectable && !fullyTransparent;
+        const auto color = bdUtilNodes::cubeDisplay::withTransparency(visible.color, drawSettings_.transparency);
+        const auto dormant = selectable ? bdUtilNodes::cubeDisplay::withTransparency(
+            filled::displayState(path, false).color, drawSettings_.transparency) : color;
+        const auto* geometry = fillSample_.geometry.get();
+        const auto bounds = geometry ? geometry->box : bdUtilNodes::fixedCube::bounds();
+        const bool drawFaces = !geometry || !geometry->triangles.empty();
+        const bool drawLines = geometry && !geometry->lines.empty();
+        const auto update = [&](bool lines, bool draw) {
+            if (!draw) return removeRenderItem(list, lines ? fillLineName() : fillFaceName());
+            auto* item = ensureFillItem(list, lines);
+            if (!item) return false;
+            const auto boundsStatus = item->setBoundingBox(bounds);
+            if (item->isDrawLast() != drawSettings_.drawOnTop) item->setDrawLast(drawSettings_.drawOnTop);
+            item->setSelectionMask(selectable ? MSelectionMask(MSelectionMask::kSelectLocators) : MSelectionMask());
+            item->setHideOnPlayback(visible.hideOnPlayback);
+            const bool show = visible.visible && !fullyTransparent;
+            const bool shaderReady = !show || filled::setItemShader(*item, color, lines, false, &dormant);
+            item->enable(show && shaderReady);
+            return boundsStatus && shaderReady;
+        };
+        const bool facesReady = update(false, drawFaces);
+        const bool linesReady = update(true, drawLines);
+        const auto mask = (drawFaces || drawLines ? kPositions : 0u) |
+            (drawFaces ? kFillFaces : 0u) | (drawLines ? kFillLines : 0u);
+        pendingBuffers_.fetch_and(mask, std::memory_order_relaxed);
+        renderItemsRevision_.store(facesReady && linesReady ? fillSample_.revision : 0, std::memory_order_release);
+        if (facesReady && linesReady && styleRevision != renderStyleRevision_.load(std::memory_order_relaxed))
+            renderStyleRevision_.store(styleRevision, std::memory_order_release);
+        appliedDrawSettingsRevision_.store(drawSettingsRevision_, std::memory_order_release);
+        fillDisplayStatus_.store(MHWRender::MGeometryUtilities::displayStatus(path), std::memory_order_relaxed);
+    }
+
+    void populateFillGeometry(const MHWRender::MGeometryRequirements& requirements,
+        const MHWRender::MRenderItemList& items, MHWRender::MGeometry& data) {
+        using namespace MHWRender;
+        namespace filled = bdUtilNodes::filledCube;
+        namespace fixed = bdUtilNodes::fixedCube;
+        const auto* geometry = fillSample_.geometry.get();
+        const auto vertexCount = geometry ? static_cast<unsigned int>(geometry->vertices.size()) : fixed::bodyVertexCount;
+        if (!vertexCount) return;
+        const auto& descriptors = requirements.vertexRequirements();
+        for (int i = 0; i < descriptors.length(); ++i) {
+            MVertexBufferDescriptor desc;
+            if (!descriptors.getDescriptor(i, desc)) return;
+            if (desc.semantic() != MGeometry::kPosition) continue;
+            if (desc.dataType() != MGeometry::kFloat || desc.dimension() != 3) return;
+            auto* buffer = data.createVertexBuffer(desc);
+            auto* points = buffer ? static_cast<float*>(buffer->acquire(vertexCount, true)) : nullptr;
+            if (!points) return;
+            if (geometry) {
+                for (unsigned int v = 0; v < vertexCount; ++v) {
+                    const auto& point = geometry->vertices[v];
+                    for (unsigned int axis = 0; axis < 3; ++axis)
+                        points[3 * v + axis] = static_cast<float>(point[axis]);
+                }
+            } else {
+                std::memcpy(points, fixed::vertices, sizeof(fixed::vertices));
+            }
+            buffer->commit(points);
+            pendingBuffers_.fetch_and(~kPositions, std::memory_order_relaxed);
+        }
+        for (int i = 0; i < items.length(); ++i) {
+            const auto* item = items.itemAt(i);
+            if (!item || (item->name() != fillFaceName() && item->name() != fillLineName())) continue;
+            const bool lines = item->name() == fillLineName();
+            const auto* source = filled::triangles;
+            auto count = static_cast<unsigned int>(std::size(filled::triangles));
+            if (geometry) {
+                const auto& indices = lines ? geometry->lines : geometry->triangles;
+                source = indices.data();
+                count = static_cast<unsigned int>(indices.size());
+            }
+            if (!count) continue;
+            auto* buffer = data.createIndexBuffer(MGeometry::kUnsignedInt32);
+            auto* values = buffer ? buffer->acquire(count, true) : nullptr;
+            if (!values) return;
+            std::memcpy(values, source, count * sizeof(unsigned int));
+            buffer->commit(values);
+            if (!item->associateWithIndexBuffer(buffer)) return;
+            pendingBuffers_.fetch_and(~(lines ? kFillLines : kFillFaces), std::memory_order_relaxed);
+        }
+    }
+#endif
+
     void watchPanelChanges(const MDagPath& path, bool selected) {
         const bool watching = watchingPanels_.load(std::memory_order_relaxed);
         if (watching == selected) return;
@@ -506,6 +714,13 @@ public:
 #endif
 #ifdef BD_CUBE_FRAME_TRACE
         trace_.count(frameTrace::populate);
+#endif
+#ifdef BD_CUBE_UNIFIED_DRAW
+        if (style_ && bdUtilNodes::unifiedCube::StyleState::isFill(
+                geometryStyleRevision_.load(std::memory_order_acquire))) {
+            populateFillGeometry(requirements, renderItems, data);
+            return;
+        }
 #endif
         // Maya が要求した位置ストリームと描画項目だけを、この更新用のバッファに書く。
         unsigned int uploaded = 0;
@@ -608,6 +823,24 @@ private:
     }
 
     BdShpLCubeNode* node_;
+#ifdef BD_CUBE_UNIFIED_DRAW
+    static constexpr unsigned int kFillFaces = 4, kFillLines = 8;
+    static constexpr unsigned int kAllFillBuffers = kPositions | kFillFaces | kFillLines;
+    static const MString& fillFaceName() {
+        static const MString name("bdFilledCubeFaces");
+        return name;
+    }
+    static const MString& fillLineName() {
+        static const MString name("bdFilledCubeEdges");
+        return name;
+    }
+
+    const bdUtilNodes::unifiedCube::StyleState* style_;
+    bdUtilNodes::filledCube::ShapeSample fillSample_;
+    std::atomic<std::uint64_t> geometryStyleRevision_{0};
+    std::atomic<std::uint64_t> renderStyleRevision_{0};
+    std::atomic<MHWRender::DisplayStatus> fillDisplayStatus_{MHWRender::kNoStatus};
+#endif
     std::atomic<bool> watchingPanels_{false};
     std::atomic<HighlightMode> appliedMode_{HighlightMode::mixed};
     BdShpLCubeNode::Geometry geometry_;

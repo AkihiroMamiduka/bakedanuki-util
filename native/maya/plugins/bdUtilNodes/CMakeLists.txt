@@ -9,6 +9,7 @@ add_library(
     src/nodes/BdShpLCubeGeometryOverride.cpp
     src/nodes/BdShpLDeformableCubeNode.cpp
     src/nodes/BdShpLDeformableCubeSubSceneOverride.cpp
+    src/nodes/BdShpUnifiedCubeNode.cpp
     src/nodes/BdCtrlShpLFocusBoundingBoxNode.cpp
     src/nodes/BdCtrlShpLFocusBoundingBoxGeometryOverride.cpp
     src/nodes/BdControllerShapeNode.cpp
@@ -220,6 +221,10 @@ target_compile_definitions(
 set_property(
     SOURCE src/nodes/BdShpLDeformableCubeSubSceneOverride.cpp
     APPEND PROPERTY COMPILE_DEFINITIONS BD_CUBE_CACHE_DISPLAY_STATE
+)
+set_property(
+    SOURCE src/nodes/BdShpLCubeGeometryOverride.cpp src/nodes/BdShpLDeformableCubeSubSceneOverride.cpp
+    APPEND PROPERTY COMPILE_DEFINITIONS BD_CUBE_UNIFIED_DRAW
 )
 
 target_compile_features(bdUtilNodes PRIVATE cxx_std_17)

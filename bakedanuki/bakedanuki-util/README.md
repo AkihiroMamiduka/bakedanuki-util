@@ -293,6 +293,14 @@ Windows 版 Maya 2025 / 2026 / 2027 向けの `bdUtilNodes.mll` に、線で描�
 形状・描画属性の長名は `scale1P2` や `drawOnTop` のように用途から始まります。
 L 版2種と `bdControllerShape` では、輪郭全体の変換に `geoOffset`・`geoRotate`・`geoScale` とその XYZ 子属性を使い、親 transform の変換と区別します。
 
+### 線・塗りつぶしを切り替える Cube（試作）
+
+`bdCtrlShp_Cube` は Geometry 方式、`bdCtrlShp_DeformableCube` は SubScene 方式です。
+各ノードの `drawStyle`（`dst`）で `Line`（既定）または `Fill` を選べます。Channel Box で編集する静的属性です。
+線幅 `drawWidth` は `Line` に適用し、`Fill` の補助線は固定幅で描画します。
+`drawOnTop`、`transparency` と形状調整は両モードで使え、変形型の `deformMatrix` は切り替え後も有効です。
+既存の L 版・F 版は描画と速度の比較に使えます。[統合型の描画・速度検証](../../native/maya/experiments/filled_cube/README.md#統合-cube-の試作)
+
 ### 塗りつぶし Cube
 
 F 版は標準の locator の表示色と選択色を使い、既定の形状は Shaded（5キー）と Wireframe（4キー）の両方で6面を単色で描きます。どちらの表示でも面の中央をクリックして親 transform を選択できます。

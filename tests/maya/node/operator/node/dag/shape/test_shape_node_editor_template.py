@@ -24,6 +24,8 @@ _DRAW_PORTS = (
 _FOCUS_BOX_TYPE = "bdCtrlShpL_FocusBoundingBox"
 _FILLED_DRAW_PORTS = (_DRAW_ON_TOP, _TRANSPARENCY)
 _SHAPE_PORTS = {
+    "bdCtrlShp_Cube": _DRAW_PORTS,
+    "bdCtrlShp_DeformableCube": (_DEFORM_MATRIX, *_DRAW_PORTS),
     "bdCtrlShpF_Cube": _FILLED_DRAW_PORTS,
     "bdCtrlShpF_DeformableCube": (_DEFORM_MATRIX, *_FILLED_DRAW_PORTS),
     "bdCtrlShpF_DeformableSimpleCube": (_DEFORM_MATRIX,),

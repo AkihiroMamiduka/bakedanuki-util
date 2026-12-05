@@ -278,6 +278,8 @@ NODE_TYPE_BY_CLASS_NAME: dict[str, str] = {
     "BdConditionDblLCaseCompose": "bdConditionDblLCase_Compose",
     "BdConditionDblLExtraCompose": "bdConditionDblLExtra_Compose",
     "BdControllerShape": "bdControllerShape",
+    "BdCtrlShpCube": "bdCtrlShp_Cube",
+    "BdCtrlShpDeformableCube": "bdCtrlShp_DeformableCube",
     "BdCtrlShpFCube": "bdCtrlShpF_Cube",
     "BdCtrlShpFDeformableCube": "bdCtrlShpF_DeformableCube",
     "BdCtrlShpFDeformableSimpleCube": "bdCtrlShpF_DeformableSimpleCube",

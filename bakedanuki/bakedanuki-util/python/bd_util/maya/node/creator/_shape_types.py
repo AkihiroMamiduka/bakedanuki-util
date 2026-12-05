@@ -25,6 +25,8 @@ CREATABLE_SHAPE_NODE_TYPES = frozenset(
         "bdCtrlShpL_Cube",
         "bdCtrlShpL_DeformableCube",
         "bdCtrlShpL_FocusBoundingBox",
+        "bdCtrlShp_Cube",
+        "bdCtrlShp_DeformableCube",
         "bezierCurve",
         "camera",
         "clusterFlexorShape",

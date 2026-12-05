@@ -52,6 +52,8 @@ BASELINE_ADDITIONAL_NODE_TYPES = (
     "bdCtrlShpL_Cube",
     "bdCtrlShpL_DeformableCube",
     "bdCtrlShpL_FocusBoundingBox",
+    "bdCtrlShp_Cube",
+    "bdCtrlShp_DeformableCube",
     "bifrostGraphShape",
     "bifrostRiggingContainer",
     "gpuCache",

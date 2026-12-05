@@ -9,6 +9,7 @@
 #include "bdUtilNodes/nodes/BdShpLCubeNode.h"
 #include "bdUtilNodes/nodes/BdShpFCubeNode.h"
 #include "bdUtilNodes/nodes/BdShpLDeformableCubeNode.h"
+#include "bdUtilNodes/nodes/BdShpUnifiedCubeNode.h"
 #include "bdUtilNodes/nodes/BdCtrlShpLFocusBoundingBoxNode.h"
 #include "bdUtilNodes/nodes/BdDeleteWithOwnerNode.h"
 #include "bdUtilNodes/nodes/BdAnyConditionDblLNode.h"
@@ -215,9 +216,10 @@ struct DrawOverrideRegistration {
 };
 
 namespace filled = bdUtilNodes::filledCube;
+namespace unified = bdUtilNodes::unifiedCube;
 
-const std::array<DrawOverrideRegistration, 8>& drawOverrides() {
-    static const std::array<DrawOverrideRegistration, 8> overrides = {{
+const std::array<DrawOverrideRegistration, 10>& drawOverrides() {
+    static const std::array<DrawOverrideRegistration, 10> overrides = {{
         {filled::classification(false), filled::Node::registrant, filled::createGeometryOverride},
         {filled::classification(true), filled::Node::registrant, nullptr, filled::createSubSceneOverride},
         {filled::simpleClassification(false), filled::Node::simpleRegistrant, filled::createGeometryOverride},
@@ -244,12 +246,15 @@ const std::array<DrawOverrideRegistration, 8>& drawOverrides() {
             nullptr,
             BdShpLDeformableCubeNode::createSubSceneOverride,
         },
+        {unified::fixedClassification, unified::registrant, BdShpLCubeNode::createGeometryOverride},
+        {unified::deformableClassification, unified::registrant, nullptr,
+            BdShpLDeformableCubeNode::createSubSceneOverride},
     }};
     return overrides;
 }
 
-const std::array<NodeRegistration, 165>& nodeRegistrations() {
-    static const std::array<NodeRegistration, 165> registrations = {{
+const std::array<NodeRegistration, 167>& nodeRegistrations() {
+    static const std::array<NodeRegistration, 167> registrations = {{
         {
             filled::Node::fixedName, filled::Node::fixedId, filled::Node::creator,
             filled::Node::initializeFixed, MPxNode::kLocatorNode, &filled::classification(false),
@@ -281,6 +286,14 @@ const std::array<NodeRegistration, 165>& nodeRegistrations() {
             BdShpLDeformableCubeNode::initialize,
             MPxNode::kLocatorNode,
             &BdShpLDeformableCubeNode::drawClassification,
+        },
+        {
+            unified::fixedName, unified::fixedId, unified::createFixed, unified::initializeFixed,
+            MPxNode::kLocatorNode, &unified::fixedClassification,
+        },
+        {
+            unified::deformableName, unified::deformableId, unified::createDeformable,
+            unified::initializeDeformable, MPxNode::kLocatorNode, &unified::deformableClassification,
         },
         {
             BdCtrlShpLFocusBoundingBoxNode::typeName,

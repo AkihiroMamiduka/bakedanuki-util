@@ -425,6 +425,10 @@ from .operator.node.dag.shape.bd_ctrl_shp_l_deformable_cube import (
 from .operator.node.dag.shape.bd_ctrl_shp_l_focus_bounding_box import (
     BdCtrlShpLFocusBoundingBox,
 )
+from .operator.node.dag.shape.bd_ctrl_shp_cube import BdCtrlShpCube
+from .operator.node.dag.shape.bd_ctrl_shp_deformable_cube import (
+    BdCtrlShpDeformableCube,
+)
 from .operator.node.dg.bd_dbl3_abs import BdDbl3Abs
 from .operator.node.dg.bd_dbl3_add import BdDbl3Add
 from .operator.node.dg.bd_dbl3_add_multi import BdDbl3AddMulti
@@ -3651,6 +3655,18 @@ class ExistingNode:
         modifier_manager: ModifierManager | None = None,
         auto_add_attr: bool = False,
     ) -> BdCtrlShpLFocusBoundingBox: ...
+    @staticmethod
+    def bdCtrlShp_Cube(
+        node: str | om.MObject,
+        modifier_manager: ModifierManager | None = None,
+        auto_add_attr: bool = False,
+    ) -> BdCtrlShpCube: ...
+    @staticmethod
+    def bdCtrlShp_DeformableCube(
+        node: str | om.MObject,
+        modifier_manager: ModifierManager | None = None,
+        auto_add_attr: bool = False,
+    ) -> BdCtrlShpDeformableCube: ...
     @staticmethod
     def bdDbl3_Abs(
         node: str | om.MObject,

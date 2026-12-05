@@ -38,6 +38,9 @@ def main():
     base.__file__ = __file__
     meta = config["run_metadata"]
     simple_comparison = meta.get("simple_comparison", False)
+    cube_style = meta.get("cube_style")
+    if cube_style not in (None, "Line", "Fill", "Mixed"):
+        raise ValueError(f"Unsupported Cube style: {cube_style}")
     normal_case = meta.get("normal_case")
     cadence = (normal_case or {}).get("cadence")
     first_redraw = (normal_case or {}).get("first_redraw", "forced")
@@ -115,6 +118,14 @@ def main():
 
     def is_deformable(node_type):
         return node_type.endswith(("DeformableCube", "DeformableSimpleCube"))
+
+    def is_unified(node_type):
+        return node_type in ("bdCtrlShp_Cube", "bdCtrlShp_DeformableCube")
+
+    def reference_type(node_type, fill):
+        family = "F" if fill else "L"
+        kind = "DeformableCube" if is_deformable(node_type) else "Cube"
+        return f"bdCtrlShp{family}_{kind}"
 
     class FillBenchmark(base.CubeBenchmark):
         def _journal(self, status, label, trial=None, **details):
@@ -205,11 +216,19 @@ def main():
 
         def _new_shape(self, parent, mode):
             c = self.cmds
+            node_type = self.node_type
+            fill = cube_style == "Fill" or (
+                cube_style == "Mixed" and len(self.shapes) % 2 == 1
+            )
+            if cube_style == "Mixed" and not is_unified(node_type):
+                node_type = reference_type(node_type, fill)
             shape = (
                 super()._new_shape(parent, "curve")
-                if self.node_type == "nurbsCurve"
-                else c.createNode(self.node_type, parent=parent)
+                if node_type == "nurbsCurve"
+                else c.createNode(node_type, parent=parent)
             )
+            if fill and is_unified(node_type):
+                c.setAttr(shape + ".drawStyle", 1)
             c.setAttr(shape + ".overrideEnabled", True)
             c.setAttr(shape + ".overrideRGBColors", True)
             c.setAttr(shape + ".overrideColorRGB", 0.8, 0.25, 0.1)
@@ -634,6 +653,162 @@ def main():
             return (
                 self.cmds.ls(selection=True, objectsOnly=True, long=True) or []
             )
+
+        def _gate_unified(self):
+            c = self.cmds
+            name = self.node_type
+            self._scene(1, name)
+            parent, shape = self.transforms[0], self.shapes[0]
+            references = [
+                c.createNode(
+                    reference_type(name, fill), parent=parent, skipSelect=True
+                )
+                for fill in (False, True)
+            ]
+            c.selectMode(object=True)
+            c.selectType(allObjects=True)
+            c.modelEditor(
+                self.panel,
+                edit=True,
+                manipulators=False,
+                displayAppearance="smoothShaded",
+            )
+            checks = self.result["checks"][name] = {}
+
+            def check(label, actual, expected):
+                checks[label] = dict(
+                    value=actual,
+                    expected=expected,
+                    **{"pass": actual == expected},
+                )
+                if actual != expected:
+                    self.result["failures"].append(name + "/" + label)
+
+            for reference in references:
+                c.setAttr(reference + ".overrideEnabled", True)
+                c.setAttr(reference + ".overrideRGBColors", True)
+                c.setAttr(reference + ".overrideColorRGB", 0.8, 0.25, 0.1)
+                c.setAttr(reference + ".visibility", False)
+
+            def show_node(node):
+                for candidate in [shape, *references]:
+                    c.setAttr(candidate + ".visibility", candidate == node)
+                c.select(clear=True)
+
+            def capture(label):
+                return hashlib.sha256(
+                    self._image(f"{name}_{label}")
+                ).hexdigest()
+
+            def compare_modes(label):
+                expected = []
+                for mode, reference in enumerate(references):
+                    show_node(reference)
+                    # 既存 F 型では透明な面と線の初回合成順が、非表示からの復帰後と異なる場合がある。
+                    self._image()
+                    c.setAttr(parent + ".visibility", False)
+                    self._image()
+                    c.setAttr(parent + ".visibility", True)
+                    self._image()
+                    expected.append(
+                        (
+                            capture(f"{label}_reference_{mode}"),
+                            c.exactWorldBoundingBox(reference),
+                        )
+                    )
+                show_node(shape)
+                # 各方向のモード変更で、切り替え前の形状が表示に残らないことを照合する。
+                for sequence, mode in enumerate((0, 1, 0, 1)):
+                    c.setAttr(shape + ".drawStyle", mode)
+                    key = f"{label}_{sequence}"
+                    check(key + "_image", capture(key), expected[mode][0])
+                    box = c.exactWorldBoundingBox(shape)
+                    check(
+                        key + "_bounds",
+                        [round(v, 8) for v in box],
+                        [round(v, 8) for v in expected[mode][1]],
+                    )
+
+            check("default_style", c.getAttr(shape + ".drawStyle"), 0)
+            compare_modes("default")
+            for appearance in ("wireframe", "smoothShaded"):
+                c.modelEditor(
+                    self.panel, edit=True, displayAppearance=appearance
+                )
+                for mode in (0, 1):
+                    c.setAttr(shape + ".drawStyle", mode)
+                    check(
+                        f"{appearance}_{mode}_center_pick",
+                        self._click(0.14, 0.21),
+                        [parent] if mode else [],
+                    )
+                    check(
+                        f"{appearance}_{mode}_edge_pick",
+                        self._click(0.5, 0.17),
+                        [parent],
+                    )
+            c.select(clear=True)
+
+            c.setAttr(shape + ".drawStyle", 0)
+            line_pixels = capture("before_undo")
+            c.undoInfo(stateWithoutFlush=True)
+            try:
+                c.setAttr(shape + ".drawStyle", 1)
+                fill_pixels = capture("before_redo")
+                c.undo()
+                check("undo_image", capture("undo"), line_pixels)
+                c.redo()
+                check("redo_image", capture("redo"), fill_pixels)
+            finally:
+                c.undoInfo(stateWithoutFlush=False)
+
+            for node in [shape, *references]:
+                for attribute, value in {
+                    "wide": True,
+                    "wideWidth": 0.15,
+                    "part": True,
+                    "partShape": 6,
+                    "fin": True,
+                    "finOffsetH": 0.7,
+                    "guideLine": True,
+                    "offsetLine": True,
+                    "geoOffsetX": 0.5,
+                    "offset1P": 0.8,
+                    "drawOnTop": True,
+                    "transparency": 0.35,
+                }.items():
+                    c.setAttr(node + "." + attribute, value)
+                # 線幅の値を変えても、塗りつぶしの補助線は既存の固定幅を使う。
+                if c.attributeQuery("drawWidth", node=node, exists=True):
+                    c.setAttr(node + ".drawWidth", 2.5)
+                if is_deformable(name):
+                    c.setAttr(
+                        node + ".deformMatrix",
+                        -1.2,
+                        0,
+                        0,
+                        0,
+                        0,
+                        1.3,
+                        0,
+                        0,
+                        0,
+                        0,
+                        1,
+                        0,
+                        0.25,
+                        0,
+                        0,
+                        1,
+                        type="matrix",
+                    )
+            compare_modes("adjusted")
+            c.setAttr(parent + ".visibility", False)
+            hidden = capture("hidden")
+            c.setAttr(shape + ".drawStyle", 0)
+            check("hidden_switch", capture("hidden_switch"), hidden)
+            c.setAttr(parent + ".visibility", True)
+            compare_modes("revealed")
 
         def _gate(self):
             c = self.cmds
@@ -1667,6 +1842,7 @@ def main():
                     isinstance(condition, int)
                     and frame == frames[-1]
                     and self.appearance == "smoothShaded"
+                    and cube_style not in ("Line", "Mixed")
                 ):
                     # 親の移動とは別に、変形を受けた個体の面幅が増えたことを検出する。
                     for index in sorted(
@@ -1781,7 +1957,23 @@ def main():
             camera = self.view.getCamera().fullPathName()
             width = c.getAttr(camera + ".orthographicWidth")
             c.setAttr(camera + ".orthographicWidth", max(12.0, width))
-            assert len(set(c.ls(type=self.node_type, uuid=True))) == count
+            if cube_style == "Mixed" and not is_unified(self.node_type):
+                assert len(self.shapes) == count
+                for fill, expected in (
+                    (False, (count + 1) // 2),
+                    (True, count // 2),
+                ):
+                    assert (
+                        len(
+                            c.ls(
+                                type=reference_type(self.node_type, fill),
+                                uuid=True,
+                            )
+                        )
+                        == expected
+                    )
+            else:
+                assert len(set(c.ls(type=self.node_type, uuid=True))) == count
             if view_case == "ShadedAfterWire" or meta.get("wire_history"):
                 c.modelEditor(
                     self.panel,
@@ -1913,12 +2105,11 @@ def main():
                     meta["matrix"] and is_deformable(self.node_type)
                 ), self.result["registrations"]
                 if meta["phase"] == "Product":
-                    section = {
-                        "bdCtrlShpF_Cube": "geometry",
-                        "bdCtrlShpF_SimpleCube": "geometry",
-                        "bdCtrlShpF_DeformableCube": "subscene",
-                        "bdCtrlShpF_DeformableSimpleCube": "subscene",
-                    }[self.node_type]
+                    section = (
+                        "subscene"
+                        if is_deformable(self.node_type)
+                        else "geometry"
+                    )
                     expected = f"drawdb/{section}/{self.node_type}"
                     assert expected in classifications, classifications
                 if normal_case:
@@ -1969,7 +2160,10 @@ def main():
                         "registrations"
                     ]
                 if meta["gate"]:
-                    self._gate()
+                    if meta.get("unified_gate"):
+                        self._gate_unified()
+                    else:
+                        self._gate()
                 if meta["timing"]:
                     for count in config["counts"]:
                         for view_case in meta.get("wire_views", [None]):

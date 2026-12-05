@@ -1,4 +1,4 @@
-#include "bdUtilNodes/nodes/BdShpFCubeNode.h"
+#include "BdShpFCubeSubSceneBuffers.h"
 #include "bdUtilNodes/draw/FixedCubeGeometry.h"
 
 #ifdef BD_FILLED_CUBE_ITEM_STUDY
@@ -16,66 +16,52 @@
 #include <maya/MSelectionMask.h>
 #include <maya/MViewport2Renderer.h>
 
-namespace bdUtilNodes::filledCube {
-namespace {
+namespace bdUtilNodes::filledCube::subScene {
 using namespace MHWRender;
 
-struct Buffers {
-    MRenderer* renderer;
-    const MShaderManager* manager;
-    DrawAPI api;
-    MVertexBuffer vertices;
-    MIndexBuffer faces{MGeometry::kUnsignedInt32};
-    MIndexBuffer edges{MGeometry::kUnsignedInt32};
-    std::shared_ptr<const ShapeGeometry> geometry;
+Buffers::Buffers(MRenderer* value, std::shared_ptr<const ShapeGeometry> shape)
+    : renderer(value), manager(value->getShaderManager()), api(value->drawAPI()),
+      vertices(MVertexBufferDescriptor("", MGeometry::kPosition, MGeometry::kFloat, 3)),
+      geometry(std::move(shape)) {}
 
-    explicit Buffers(MRenderer* value, std::shared_ptr<const ShapeGeometry> shape = {})
-        : renderer(value), manager(value->getShaderManager()), api(value->drawAPI()),
-          vertices(MVertexBufferDescriptor("", MGeometry::kPosition, MGeometry::kFloat, 3)),
-          geometry(std::move(shape)) {}
+bool Buffers::initialize() {
+    if (geometry) return initializeShape();
+    auto* positions = vertices.acquire(fixedCube::bodyVertexCount, true);
+    if (!positions) return false;
+    std::memcpy(positions, fixedCube::vertices, fixedCube::bodyVertexCount * 3 * sizeof(float));
+    vertices.commit(positions);
+    return upload(faces, triangles, 36) && (!usesWireEdges() || upload(edges, fixedCube::indices, 24));
+}
 
-    bool matches(MRenderer* value) const {
-        return value && value == renderer && value->getShaderManager() == manager && value->drawAPI() == api;
+bool Buffers::initializeShape() {
+    const auto& shape = *geometry;
+    if (shape.triangles.empty() && shape.lines.empty()) return true;
+    auto* storage = vertices.acquire(static_cast<unsigned int>(shape.vertices.size()), true);
+    if (!storage) return false;
+    auto* values = static_cast<float*>(storage);
+    for (const auto& vertex : shape.vertices) {
+        *values++ = static_cast<float>(vertex.x);
+        *values++ = static_cast<float>(vertex.y);
+        *values++ = static_cast<float>(vertex.z);
     }
+    vertices.commit(storage);
+    return (shape.triangles.empty() || upload(faces, shape.triangles.data(),
+                static_cast<unsigned int>(shape.triangles.size()))) &&
+        (shape.lines.empty() || upload(edges, shape.lines.data(), static_cast<unsigned int>(shape.lines.size())));
+}
 
-    bool initialize() {
-        if (geometry) return initializeShape();
-        auto* positions = vertices.acquire(fixedCube::bodyVertexCount, true);
-        if (!positions) return false;
-        std::memcpy(positions, fixedCube::vertices, fixedCube::bodyVertexCount * 3 * sizeof(float));
-        vertices.commit(positions);
-        return upload(faces, triangles, 36) && (!usesWireEdges() || upload(edges, fixedCube::indices, 24));
-    }
+bool Buffers::upload(MIndexBuffer& buffer, const unsigned int* source, unsigned int count) {
+    auto* indices = buffer.acquire(count, true);
+    if (!indices) return false;
+    std::memcpy(indices, source, count * sizeof(unsigned int));
+    buffer.commit(indices);
+    return true;
+}
 
-private:
-    bool initializeShape() {
-        const auto& shape = *geometry;
-        if (shape.triangles.empty() && shape.lines.empty()) return true;
-        auto* storage = vertices.acquire(static_cast<unsigned int>(shape.vertices.size()), true);
-        if (!storage) return false;
-        auto* values = static_cast<float*>(storage);
-        for (const auto& vertex : shape.vertices) {
-            *values++ = static_cast<float>(vertex.x);
-            *values++ = static_cast<float>(vertex.y);
-            *values++ = static_cast<float>(vertex.z);
-        }
-        vertices.commit(storage);
-        return (shape.triangles.empty() || upload(faces, shape.triangles.data(),
-                    static_cast<unsigned int>(shape.triangles.size()))) &&
-            (shape.lines.empty() || upload(edges, shape.lines.data(), static_cast<unsigned int>(shape.lines.size())));
-    }
-
-    static bool upload(MIndexBuffer& buffer, const unsigned int* source, unsigned int count) {
-        auto* indices = buffer.acquire(count, true);
-        if (!indices) return false;
-        std::memcpy(indices, source, count * sizeof(unsigned int));
-        buffer.commit(indices);
-        return true;
-    }
-};
-
+namespace {
 std::weak_ptr<Buffers> sharedBuffers;
 std::mutex buffersMutex;
+}
 
 std::shared_ptr<Buffers> buffersFor(MRenderer* renderer, const std::shared_ptr<const ShapeGeometry>& geometry) {
     if (!renderer || !renderer->getShaderManager()) return {};
@@ -91,6 +77,13 @@ std::shared_ptr<Buffers> buffersFor(MRenderer* renderer, const std::shared_ptr<c
     sharedBuffers = buffers;
     return buffers;
 }
+}
+
+namespace bdUtilNodes::filledCube {
+namespace {
+using namespace MHWRender;
+using subScene::Buffers;
+using subScene::buffersFor;
 
 const MString& itemName(bool edges) {
     static const MString facesName("bdFilledCubeSurface");
@@ -314,7 +307,7 @@ MHWRender::MPxSubSceneOverride* createSubSceneOverride(const MObject& object) {
 }
 
 void cleanupSubSceneResources() {
-    const std::lock_guard<std::mutex> lock(buffersMutex);
-    sharedBuffers.reset();
+    const std::lock_guard<std::mutex> lock(subScene::buffersMutex);
+    subScene::sharedBuffers.reset();
 }
 }

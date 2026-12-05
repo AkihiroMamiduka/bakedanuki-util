@@ -1,6 +1,11 @@
 #include "bdUtilNodes/nodes/BdShpLDeformableCubeNode.h"
 #include "bdUtilNodes/draw/CubeDisplayColor.h"
 #include "bdUtilNodes/draw/FixedCubeGeometry.h"
+#ifdef BD_CUBE_UNIFIED_DRAW
+#include "bdUtilNodes/nodes/BdShpUnifiedCubeNode.h"
+#include "BdShpFCubeSubSceneBuffers.h"
+#include <type_traits>
+#endif
 #ifdef BD_CUBE_PROFILE
 #include "CubeDiagnostics.h"
 #endif
@@ -235,11 +240,53 @@ struct DrawState : DisplayValues {
     }
 };
 
+#ifdef BD_CUBE_UNIFIED_DRAW
+namespace fill = bdUtilNodes::filledCube;
+namespace unified = bdUtilNodes::unifiedCube;
+
+const MString& fillItemName(bool lines) {
+    static const MString facesName("bdDeformableCubeFaces");
+    static const MString linesName("bdDeformableCubeFillLines");
+    return lines ? linesName : facesName;
+}
+
+struct FillModeState {
+    const unified::StyleState* style = nullptr;
+    std::uint64_t revision = 0;
+    bool active = false;
+    fill::ShapeSample shape;
+    std::shared_ptr<fill::subScene::Buffers> buffers;
+    MUint64 itemIds[2]{};
+    bool bound[2]{};
+    bool mirrored = false;
+
+    bool hasFaces() const { return !shape.geometry || !shape.geometry->triangles.empty(); }
+    bool hasLines() const { return shape.geometry && !shape.geometry->lines.empty(); }
+
+    void resetBuffers() {
+        buffers.reset();
+        itemIds[0] = itemIds[1] = 0;
+        bound[0] = bound[1] = false;
+    }
+};
+
+struct LineModeState {};
+#endif
+
+template<bool Unified = false>
 class DeformableCubeSubSceneOverride final : public MPxSubSceneOverride {
 public:
-    explicit DeformableCubeSubSceneOverride(const MObject& object)
+    explicit DeformableCubeSubSceneOverride(const MObject& object
+#ifdef BD_CUBE_UNIFIED_DRAW
+        , const unified::StyleState* style = nullptr
+#endif
+    )
         : MPxSubSceneOverride(object), object_(object),
-          node_(static_cast<BdShpLDeformableCubeNode*>(MFnDagNode(object).userNode())) {}
+          node_(static_cast<BdShpLDeformableCubeNode*>(MFnDagNode(object).userNode())) {
+#ifdef BD_CUBE_UNIFIED_DRAW
+        if constexpr (Unified) fill_.style = style;
+#endif
+    }
 
     DrawAPI supportedDrawAPIs() const override {
         return kOpenGL | kOpenGLCoreProfile | kDirectX11;
@@ -254,7 +301,7 @@ public:
 #ifdef BD_CUBE_CACHE_DISPLAY_STATE
         matrixUpdate_ = MatrixUpdate::none;
         transientRevision_ = 0;
-        if (settingsChanged) {
+        if (settingsChanged || modeChanged()) {
             readFullState(frame, nullptr, nullptr, graphRevision());
             return true;
         }
@@ -272,9 +319,8 @@ public:
         if (deformChanged) {
             std::optional<MMatrix> localForThisDraw;
             std::uint64_t connectedReadRevision = 0;
-            if (canSkip_ && haveWorld && ready_ && geometryReady_ && resources_ &&
-                resources_->matches(MRenderer::theRenderer()) && container.count() == 1 &&
-                node_->geometryRevision() == geometry_.revision &&
+            if (canSkip_ && haveWorld && ready_ && geometryReady_ && activeResourcesMatch(MRenderer::theRenderer()) &&
+                container.count() == 1 && activeGeometryIsCurrent() &&
                 current_.path == cachedPath_ && MDGContext::current().isNormal()) {
                 const auto displayStyle = frame.getDisplayStyle();
                 const auto displayRevision = displayMonitor->displayRevision();
@@ -308,13 +354,13 @@ public:
                             return true;
                         }
                         if (publicationTime) {
-                            const auto* item = container.find(itemName());
+                            const auto* item = container.find(activeItemName());
                             if (item && item->InternalObjectId() == lastItemId_ &&
                                 item->isEnabled() == current_.linesVisible &&
                                 MDGContext::current().isNormal() &&
                                 MAnimControl::currentTime() == *publicationTime &&
                                 node_->shapeMatrixRevision() == connectedReadRevision &&
-                                node_->geometryRevision() == geometry_.revision &&
+                                activeGeometryIsCurrent() &&
                                 graphRevision() == graph &&
                                 displayMonitor->displayRevision() == displayRevision &&
                                 frame.getDisplayStyle() == displayStyle) {
@@ -348,8 +394,8 @@ public:
                 }
             }
         } else {
-            const bool available = ready_ && resources_ && resources_->matches(MRenderer::theRenderer()) &&
-                container.count() == 1 && node_->geometryRevision() == geometry_.revision;
+            const bool available = ready_ && activeResourcesMatch(MRenderer::theRenderer()) &&
+                container.count() == activeItemCount() && activeGeometryIsCurrent();
             if (available && haveWorld && localAndDisplayUnchanged(frame)) {
                 if (world == lastWorld_) return false;
                 pendingMatrix_ = cachedLocal_ * world;
@@ -357,6 +403,15 @@ public:
                     lastWorld_ = world;
                     return false;
                 }
+#ifdef BD_CUBE_UNIFIED_DRAW
+                if constexpr (Unified) {
+                    // 面と付属線を同時に持つ場合は、通常の更新で両方の行列を更新する。
+                    if (container.count() != 1) {
+                        readFullState(frame, &cachedPath_, &world, graph);
+                        return !pending_.sameSceneState(current_);
+                    }
+                }
+#endif
                 pendingWorld_ = world;
                 pendingDisplayStyle_ = frame.getDisplayStyle();
                 pendingDisplayRevision_ = displayMonitor->displayRevision();
@@ -371,9 +426,9 @@ public:
 #else
         pending_ = readState(frame);
 #endif
-        return !ready_ || !resources_ || !resources_->matches(MRenderer::theRenderer()) ||
-            container.count() != 1 || settingsChanged || !pending_.sameSceneState(current_) ||
-            node_->geometryRevision() != geometry_.revision;
+        return !ready_ || !activeResourcesMatch(MRenderer::theRenderer()) ||
+            container.count() != activeItemCount() || settingsChanged || modeChanged() ||
+            !pending_.sameSceneState(current_) || !activeGeometryIsCurrent();
     }
 
     void update(MSubSceneContainer& container, const MFrameContext& frame) override {
@@ -382,10 +437,51 @@ public:
 #endif
 #ifdef BD_CUBE_CACHE_DISPLAY_STATE
         const auto transientRevision = std::exchange(transientRevision_, 0);
-        const auto matrixUpdate = std::exchange(matrixUpdate_, MatrixUpdate::none);
+        auto matrixUpdate = std::exchange(matrixUpdate_, MatrixUpdate::none);
 #endif
         if (!node_) return;
         auto* renderer = MRenderer::theRenderer();
+#ifdef BD_CUBE_UNIFIED_DRAW
+        if constexpr (Unified) {
+            if (modeChanged()) {
+                const auto revision = fill_.style->revision();
+                const bool active = unified::StyleState::isFill(revision);
+                if (active != fill_.active) {
+                    // 先に描画項目を除去し、それまで参照されていたバッファを解放する。
+                    container.clear();
+                    ownedVertices_.reset();
+                    sharedIndices_.reset();
+                    resources_.reset();
+                    geometry_ = {};
+                    fill_.shape = {};
+                    fill_.resetBuffers();
+                    fill_.active = active;
+                    geometryReady_ = ready_ = false;
+                }
+                fill_.revision = revision;
+#ifdef BD_CUBE_CACHE_DISPLAY_STATE
+                matrixUpdate = MatrixUpdate::none;
+                readFullState(frame, nullptr, nullptr, graphRevision());
+#else
+                pending_ = readState(frame);
+#endif
+            }
+            if (fill_.active) {
+#ifdef BD_CUBE_CACHE_DISPLAY_STATE
+                if (matrixUpdate != MatrixUpdate::none) {
+                    if (activeResourcesMatch(renderer)) {
+                        if (tryMatrixUpdate(container, frame, container.find(activeItemName()), false, matrixUpdate,
+                                transientRevision)) return;
+                    } else {
+                        readFullState(frame, nullptr, nullptr, graphRevision());
+                    }
+                }
+#endif
+                updateFill(container, renderer);
+                return;
+            }
+        }
+#endif
         if (!resources_ || !resources_->matches(renderer)) {
             container.clear();
             ownedVertices_.reset();
@@ -401,37 +497,8 @@ public:
         if (!item) return;
 
 #ifdef BD_CUBE_CACHE_DISPLAY_STATE
-        if (matrixUpdate != MatrixUpdate::none) {
-            const auto graph = graphRevision();
-            const bool deferred = matrixUpdate == MatrixUpdate::deferred;
-            const bool currentItem = ready_ && geometryReady_ && !created && container.count() == 1 &&
-                item->InternalObjectId() == lastItemId_ && graph != 0 && graph == cachedPathRevision_ &&
-                node_->geometryRevision() == geometry_.revision &&
-                displayMonitor->displayRevision() == pendingDisplayRevision_ &&
-                frame.getDisplayStyle() == pendingDisplayStyle_ && item->isEnabled() == current_.linesVisible;
-            const auto resolved = deferred && currentItem ? resolveDeferred(frame, transientRevision, graph)
-                                                         : DeferredResult::rejected;
-            if (resolved == DeferredResult::sameMatrix) return;
-            if (currentItem && (deferred ? resolved == DeferredResult::ready
-                : (transientRevision ? transientStillCurrent(frame, transientRevision)
-                    : (drawMatrixCache_.revision == node_->shapeMatrixRevision() &&
-                       drawMatrixCache_.validAtCurrentTime())))) {
-#ifdef BD_CUBE_PROFILE
-                Scope matrixScope(Method::subSceneSetMatrix);
-#endif
-                if (item->setMatrix(&pendingMatrix_)) {
-                    current_.matrix = pendingMatrix_;
-                    lastWorld_ = pendingWorld_;
-                } else {
-                    item->enable(false);
-                    ready_ = false;
-                    canSkip_ = false;
-                }
-                return;
-            }
-            // 判定後にコンテナや表示状態が変わった場合は、現在の状態で描画項目を構成する。
-            readFullState(frame, nullptr, nullptr, graphRevision());
-        }
+        if (matrixUpdate != MatrixUpdate::none &&
+            tryMatrixUpdate(container, frame, item, created, matrixUpdate, transientRevision)) return;
         const bool reinitialize = created || !ready_ || item->InternalObjectId() != lastItemId_;
 #else
         (void)frame;
@@ -504,10 +571,145 @@ public:
 
     bool getSelectionPath(const MRenderItem&, MDagPath& path) const override {
         path = ready_ && current_.linesSelectable ? current_.path : MDagPath();
+#ifdef BD_CUBE_UNIFIED_DRAW
+        if constexpr (Unified) {
+            if (modeChanged() || (fill_.active && path.isValid() && !path.pop())) path = MDagPath();
+        }
+#endif
         return true;
     }
 
 private:
+    bool modeChanged() const {
+#ifdef BD_CUBE_UNIFIED_DRAW
+        if constexpr (Unified) return fill_.revision != fill_.style->revision();
+#endif
+        return false;
+    }
+
+    bool activeResourcesMatch(MRenderer* renderer) const {
+#ifdef BD_CUBE_UNIFIED_DRAW
+        if constexpr (Unified) {
+            if (fill_.active) return fill_.buffers && fill_.buffers->matches(renderer);
+        }
+#endif
+        return resources_ && resources_->matches(renderer);
+    }
+
+    bool activeGeometryIsCurrent() const {
+#ifdef BD_CUBE_UNIFIED_DRAW
+        if constexpr (Unified) {
+            if (fill_.active) return node_->geometryRevision() == fill_.shape.revision;
+        }
+#endif
+        return node_->geometryRevision() == geometry_.revision;
+    }
+
+    unsigned int activeItemCount() const {
+#ifdef BD_CUBE_UNIFIED_DRAW
+        if constexpr (Unified) {
+            if (fill_.active) return static_cast<unsigned int>(fill_.hasFaces()) + fill_.hasLines();
+        }
+#endif
+        return 1;
+    }
+
+    const MString& activeItemName() const {
+#ifdef BD_CUBE_UNIFIED_DRAW
+        if constexpr (Unified) {
+            if (fill_.active) return fillItemName(!fill_.hasFaces());
+        }
+#endif
+        return itemName();
+    }
+
+#ifdef BD_CUBE_UNIFIED_DRAW
+    void updateFill(MSubSceneContainer& container, MRenderer* renderer) {
+        if (!geometryReady_ || !activeGeometryIsCurrent()) {
+            if (!fill_.style->readFillGeometry(fill_.shape)) {
+                ready_ = false;
+                return;
+            }
+            geometryReady_ = true;
+        }
+        if (!fill_.buffers || !fill_.buffers->matches(renderer) || fill_.buffers->geometry != fill_.shape.geometry) {
+            auto buffers = fill::subScene::buffersFor(renderer, fill_.shape.geometry);
+            container.clear();
+            fill_.resetBuffers();
+            fill_.buffers = std::move(buffers);
+            ready_ = false;
+        }
+        if (!fill_.buffers) return;
+
+        const bool matrixChanged = pending_.matrix != current_.matrix;
+        const bool mirrored = fill_.hasFaces() && (matrixChanged || !ready_ ? pending_.matrix.det3x3() < 0.0 : fill_.mirrored);
+        if ((fill_.hasFaces() && !updateFillItem(container, false, matrixChanged, mirrored)) ||
+            (fill_.hasLines() && !updateFillItem(container, true, matrixChanged, mirrored))) {
+            for (const bool lines : {false, true}) {
+                if (auto* item = container.find(fillItemName(lines))) item->enable(false);
+            }
+            ready_ = false;
+            return;
+        }
+
+        fill_.mirrored = mirrored;
+#ifdef BD_CUBE_CACHE_DISPLAY_STATE
+        lastItemId_ = fill_.itemIds[!fill_.hasFaces()];
+        canSkip_ = cachedPathRevision_ != 0;
+#endif
+        current_ = pending_;
+        drawSettings_.markApplied();
+        ready_ = true;
+    }
+
+    bool updateFillItem(MSubSceneContainer& container, bool lines, bool matrixChanged, bool mirrored) {
+        auto* item = container.find(fillItemName(lines));
+        if (!item) {
+            item = MRenderItem::Create(fillItemName(lines), MRenderItem::NonMaterialSceneItem,
+                lines ? MGeometry::kLines : MGeometry::kTriangles);
+            if (!item) return false;
+            fill::configureItem(*item, lines);
+            item->setDrawMode(MGeometry::kAll);
+            if (!container.add(item)) {
+                MRenderItem::Destroy(item);
+                return false;
+            }
+            fill_.bound[lines] = false;
+        }
+        const auto id = item->InternalObjectId();
+        const bool needsBinding = !fill_.bound[lines] || id != fill_.itemIds[lines];
+        const bool reinitialize = needsBinding || !ready_;
+        const bool orderChanged = pending_.settings.drawOnTop != current_.settings.drawOnTop;
+        if ((reinitialize || orderChanged) && item->isDrawLast() != pending_.settings.drawOnTop)
+            item->setDrawLast(pending_.settings.drawOnTop);
+
+        if (pending_.settings.transparency < 1.0f &&
+            (reinitialize || pending_.color != current_.color ||
+             pending_.settings.transparency != current_.settings.transparency || (!lines && mirrored != fill_.mirrored))) {
+            auto color = bdUtilNodes::cubeDisplay::withTransparency(pending_.color, pending_.settings.transparency);
+            if (!fill::setItemShader(*item, color, lines, mirrored)) return false;
+        }
+        if (needsBinding || orderChanged) {
+            MVertexBufferArray streams;
+            streams.addBuffer("positions", &fill_.buffers->vertices);
+            const auto bounds = fill_.shape.geometry ? fill_.shape.geometry->box : fill::bounds(MMatrix::identity);
+            auto& indices = lines ? fill_.buffers->edges : fill_.buffers->faces;
+            if (!setGeometryForRenderItem(*item, streams, indices, &bounds)) return false;
+            fill_.itemIds[lines] = id;
+            fill_.bound[lines] = true;
+        }
+        if ((reinitialize || matrixChanged) && !item->setMatrix(&pending_.matrix)) return false;
+        if (reinitialize || pending_.linesSelectable != current_.linesSelectable) {
+            item->setSelectionMask(pending_.linesSelectable ? MSelectionMask(MSelectionMask::kSelectLocators)
+                                                            : MSelectionMask());
+        }
+        if (reinitialize || pending_.hideOnPlayback != current_.hideOnPlayback)
+            item->setHideOnPlayback(pending_.hideOnPlayback);
+        if (item->isEnabled() != pending_.linesVisible) item->enable(pending_.linesVisible);
+        return true;
+    }
+#endif
+
     bool bindGeometry(MRenderItem& item, bool reuseBuffers) {
         std::unique_ptr<MVertexBuffer> replacement;
         auto sharedIndices = reuseBuffers ? sharedIndices_ : nullptr;
@@ -556,11 +758,48 @@ private:
     enum class MatrixUpdate { none, ready, deferred };
     enum class DeferredResult { rejected, sameMatrix, ready };
 
+    bool tryMatrixUpdate(MSubSceneContainer& container, const MFrameContext& frame, MRenderItem* item,
+        bool created, MatrixUpdate matrixUpdate, std::uint64_t transientRevision) {
+        const auto graph = graphRevision();
+        const bool deferred = matrixUpdate == MatrixUpdate::deferred;
+        const bool currentItem = item && ready_ && geometryReady_ && !created && container.count() == 1 &&
+            item->InternalObjectId() == lastItemId_ && graph != 0 && graph == cachedPathRevision_ &&
+            activeGeometryIsCurrent() && displayMonitor->displayRevision() == pendingDisplayRevision_ &&
+            frame.getDisplayStyle() == pendingDisplayStyle_ && item->isEnabled() == current_.linesVisible;
+        const auto resolved = deferred && currentItem ? resolveDeferred(frame, transientRevision, graph)
+                                                      : DeferredResult::rejected;
+        if (resolved == DeferredResult::sameMatrix) return true;
+        bool sameWinding = true;
+#ifdef BD_CUBE_UNIFIED_DRAW
+        if constexpr (Unified) {
+            if (fill_.active && fill_.hasFaces()) sameWinding = (pendingMatrix_.det3x3() < 0.0) == fill_.mirrored;
+        }
+#endif
+        if (currentItem && sameWinding && (deferred ? resolved == DeferredResult::ready
+            : (transientRevision ? transientStillCurrent(frame, transientRevision)
+                : (drawMatrixCache_.revision == node_->shapeMatrixRevision() && drawMatrixCache_.validAtCurrentTime())))) {
+#ifdef BD_CUBE_PROFILE
+            Scope matrixScope(Method::subSceneSetMatrix);
+#endif
+            if (item->setMatrix(&pendingMatrix_)) {
+                current_.matrix = pendingMatrix_;
+                lastWorld_ = pendingWorld_;
+            } else {
+                item->enable(false);
+                ready_ = false;
+                canSkip_ = false;
+            }
+            return true;
+        }
+        // 判定後にコンテナや表示状態が変わった場合は、現在の状態で描画項目を構成する。
+        readFullState(frame, nullptr, nullptr, graphRevision());
+        return false;
+    }
+
     bool prepareDeferred(const MSubSceneContainer& container, const MFrameContext& frame,
         std::uint64_t graph) const {
-        if (!canSkip_ || !ready_ || !geometryReady_ || !resources_ ||
-            !resources_->matches(MRenderer::theRenderer()) || container.count() != 1 ||
-            node_->geometryRevision() != geometry_.revision || !(current_.path == cachedPath_) ||
+        if (!canSkip_ || !ready_ || !geometryReady_ || !activeResourcesMatch(MRenderer::theRenderer()) ||
+            container.count() != 1 || !activeGeometryIsCurrent() || !(current_.path == cachedPath_) ||
             !MDGContext::current().isNormal()) return false;
         const auto displayStyle = frame.getDisplayStyle();
         const auto displayRevision = displayMonitor->displayRevision();
@@ -597,7 +836,7 @@ private:
                 [&] { return MGeometryUtilities::displayStatus(cachedPath_); }) ||
             !(displayCache_.cachedValue() == current_) ||
             !MDGContext::current().isNormal() || MAnimControl::currentTime() != transientTime_ ||
-            node_->shapeMatrixRevision() != revision || node_->geometryRevision() != geometry_.revision ||
+            node_->shapeMatrixRevision() != revision || !activeGeometryIsCurrent() ||
             graphRevision() != graph || displayMonitor->displayRevision() != pendingDisplayRevision_ ||
             frame.getDisplayStyle() != pendingDisplayStyle_) return DeferredResult::rejected;
 
@@ -623,7 +862,7 @@ private:
             displayCache_.canReuse(displayMonitor, frame.getDisplayStyle(),
                 [&] { return MGeometryUtilities::displayStatus(cachedPath_); }) &&
             displayCache_.cachedValue() == current_ && node_->shapeMatrixRevision() == revision &&
-            node_->geometryRevision() == geometry_.revision && graphRevision() == cachedPathRevision_ &&
+            activeGeometryIsCurrent() && graphRevision() == cachedPathRevision_ &&
             displayMonitor->displayRevision() == pendingDisplayRevision_;
     }
 
@@ -727,6 +966,9 @@ private:
     mutable DrawState pending_;
     mutable BdShpLDeformableCubeNode::DrawSettingsCache drawSettings_;
     mutable BdShpLDeformableCubeNode::DrawMatrixCache drawMatrixCache_;
+#ifdef BD_CUBE_UNIFIED_DRAW
+    std::conditional_t<Unified, FillModeState, LineModeState> fill_;
+#endif
 #ifdef BD_CUBE_CACHE_DISPLAY_STATE
     mutable display::DisplayCache<DisplayValues> displayCache_;
     mutable MDagPath cachedPath_;
@@ -751,7 +993,10 @@ private:
 }
 
 MHWRender::MPxSubSceneOverride* BdShpLDeformableCubeNode::createSubSceneOverride(const MObject& object) {
-    return new DeformableCubeSubSceneOverride(object);
+#ifdef BD_CUBE_UNIFIED_DRAW
+    if (const auto* style = unified::styleNode(object)) return new DeformableCubeSubSceneOverride<true>(object, style);
+#endif
+    return new DeformableCubeSubSceneOverride<>(object);
 }
 
 #ifdef BD_CUBE_CACHE_DISPLAY_STATE

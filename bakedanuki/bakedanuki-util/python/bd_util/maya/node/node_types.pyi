@@ -514,6 +514,12 @@ from .operator.node.dg.bd_condition_dbl_l_extra_compose import (
 from .operator.node.dag.shape.bd_controller_shape import (
     BdControllerShape as _BdControllerShape,
 )
+from .operator.node.dag.shape.bd_ctrl_shp_cube import (
+    BdCtrlShpCube as _BdCtrlShpCube,
+)
+from .operator.node.dag.shape.bd_ctrl_shp_deformable_cube import (
+    BdCtrlShpDeformableCube as _BdCtrlShpDeformableCube,
+)
 from .operator.node.dag.shape.bd_ctrl_shp_f_cube import (
     BdCtrlShpFCube as _BdCtrlShpFCube,
 )
@@ -3036,6 +3042,10 @@ class NodeTypes:
     ) -> type[_BdConditionDblLExtraCompose]: ...
     @property
     def BdControllerShape(self) -> type[_BdControllerShape]: ...
+    @property
+    def BdCtrlShpCube(self) -> type[_BdCtrlShpCube]: ...
+    @property
+    def BdCtrlShpDeformableCube(self) -> type[_BdCtrlShpDeformableCube]: ...
     @property
     def BdCtrlShpFCube(self) -> type[_BdCtrlShpFCube]: ...
     @property
