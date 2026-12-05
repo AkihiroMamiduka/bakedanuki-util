@@ -98,7 +98,7 @@ struct DrawState {
 class FilledCubeSubScene final : public MPxSubSceneOverride {
 public:
     explicit FilledCubeSubScene(const MObject& object)
-        : MPxSubSceneOverride(object), node_(object), deformable_(hasDeformMatrix(object)) {}
+        : MPxSubSceneOverride(object), node_(object), matrixNode_(matrixNode(object)) {}
 
     DrawAPI supportedDrawAPIs() const override { return kOpenGL | kOpenGLCoreProfile | kDirectX11; }
 
@@ -114,7 +114,9 @@ public:
             item->isEnabled() != current_.display.visible;
     }
 
-    void update(MSubSceneContainer& container, const MFrameContext&) override {
+    void update(MSubSceneContainer& container, const MFrameContext& frame) override {
+        if (matrixNode_ && matrixSample_.revision && !isCurrent(*matrixNode_, matrixSample_))
+            pending_ = readState(frame);
         auto* renderer = MRenderer::theRenderer();
         if (!buffers_ || !buffers_->matches(renderer)) {
             container.clear();
@@ -211,7 +213,7 @@ private:
         if (!status || !dag.getPath(result.path)) return result;
         const auto world = result.path.inclusiveMatrix(&status);
         if (!status) return result;
-        result.matrix = deformable_ ? localMatrix(node_) * world : world;
+        result.matrix = matrixNode_ ? localMatrix(*matrixNode_, matrixSample_) * world : world;
         const auto style = frame.getDisplayStyle();
         result.display = displayState(result.path, (style & MFrameContext::kSelectionHighlighting) != 0);
         result.edges = usesWireEdges() && (style & MFrameContext::kWireFrame) &&
@@ -220,12 +222,13 @@ private:
     }
 
     MObject node_;
-    bool deformable_;
+    const MatrixNode* matrixNode_;
     std::shared_ptr<Buffers> buffers_;
     MUint64 itemIds_[2]{};
     bool bound_[2]{};
     DrawState current_;
     mutable DrawState pending_;
+    mutable MatrixSample matrixSample_;
     bool mirrored_ = false;
     bool ready_ = false;
 };

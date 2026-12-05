@@ -82,6 +82,9 @@ Maya 2026 / 2027を対象にする場合は、対応するbuild scriptへ読み�
 
 `bdCtrlShpF_Cube` と `bdCtrlShpF_DeformableCube` は各軸 ±0.5 cm の locator shape です。
 Viewport 2.0 では通常型を Geometry、Deformable 型を SubScene に登録し、どちらも8頂点を使って外向きの6面を不透明色で描きます。
+Deformable 型は、単位行列が既定の `deformMatrix`（`dm`）で面と境界をローカル空間から変形します。VP2 の描画項目には `deformMatrix * 親のワールド行列` を設定し、行列だけが変わる間は頂点・インデックスバッファを共有します。
+Cached Playback では接続済みの入力行列を復元します。評価時に取得した行列は、その時刻と更新世代に対応する描画で再利用します。
+未接続の場合は、通常の評価コンテキストで同じ更新世代の行列を境界計算にも再利用します。単位行列なら基準の境界を返します。
 [公開 API と作成例](../../bakedanuki/bakedanuki-util/README.md#塗りつぶし-cube)・[描画方式の比較条件](experiments/filled_cube/README.md)
 
 ### 変形対応 Cube

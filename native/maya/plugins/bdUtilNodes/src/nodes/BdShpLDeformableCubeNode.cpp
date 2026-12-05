@@ -8,29 +8,10 @@
 #include <cstring>
 
 #include <maya/MCacheSchema.h>
-#include <maya/MDataBlock.h>
-#include <maya/MDataHandle.h>
-#include <maya/MEvaluationNode.h>
-#include <maya/MFnMatrixData.h>
-#include <maya/MFnTypedAttribute.h>
 #include <maya/MNodeCacheSetupInfo.h>
 #include <maya/MPlug.h>
 #include <maya/MViewport2Renderer.h>
 
-namespace {
-bool readAffineMatrix(const MObject& object, MMatrix& matrix) {
-    MStatus status;
-    MFnMatrixData matrixData(object, &status);
-    if (!status) return false;
-    matrix = matrixData.matrix(&status);
-    if (!status) return false;
-
-    // 描画と境界の両方に同じローカルのアフィン変換を適用する。
-    matrix[0][3] = matrix[1][3] = matrix[2][3] = 0.0;
-    matrix[3][3] = 1.0;
-    return true;
-}
-}
 
 #ifdef BD_CUBE_RESEARCH_FIN
 const MString BdShpLDeformableCubeNode::typeName("bdShpL_DeformableCubeWithFin");
@@ -70,21 +51,7 @@ MStatus BdShpLDeformableCubeNode::initialize() {
     MStatus status = attributes_.initialize();
     if (!status) return status;
 
-    MFnMatrixData matrixData;
-    const auto identity = matrixData.create(MMatrix::identity, &status);
-    if (!status) return status;
-    MFnTypedAttribute attribute;
-    matrixAttribute_ = attribute.create("deformMatrix", "dm", MFnData::kMatrix, identity, &status);
-    if (!status) return status;
-    status = attribute.setKeyable(false);
-    if (!status) return status;
-    status = attribute.setChannelBox(false);
-    if (!status) return status;
-    status = attribute.setInternal(true);
-    if (!status) return status;
-    status = attribute.setAffectsAppearance(true);
-    if (!status) return status;
-    status = attribute.setAffectsWorldSpace(true);
+    status = bdUtilNodes::fixedCube::createDeformMatrixAttribute(matrixAttribute_);
     if (!status) return status;
     return addAttribute(matrixAttribute_);
 }
@@ -129,51 +96,11 @@ MStatus BdShpLDeformableCubeNode::setDependentsDirty(const MPlug& plug, MPlugArr
 MStatus BdShpLDeformableCubeNode::postEvaluation(
     const MDGContext& context, const MEvaluationNode& evaluationNode, PostEvaluationType evalType
 ) {
-    std::uint64_t pendingRevision = 0;
-    std::uint64_t directRevision = 0;
-    if (matrixConnected_.load(std::memory_order_acquire) && context.isNormal()) {
-        MStatus status;
-        const bool dirty = evaluationNode.dirtyPlugExists(matrixAttribute_, &status);
-        if (dirty || !status || evalType == kLeaveDirty) {
-            const auto previous = matrixRevision_.fetch_add(1, std::memory_order_release);
-            if (dirty && status && evalType == kEvaluatedIndirectly && evaluationMatrixCache_.hasPending(previous)
-                && MDGContext::current().isNormal()) {
-                pendingRevision = previous;
-            } else {
-                evaluationMatrixCache_.discard(previous);
-                if (dirty && status && evalType == kEvaluatedDirectly && MDGContext::current().isNormal()) {
-                    directRevision = previous + 1;
-                }
-            }
-        } else {
-            evaluationMatrixCache_.discard(shapeMatrixRevision());
-        }
-    }
-
-    const auto result = MPxLocatorNode::postEvaluation(context, evaluationNode, evalType);
-    if (pendingRevision != 0 && (!result || !evaluationMatrixCache_.publishPending(pendingRevision, matrixRevision_))) {
-        evaluationMatrixCache_.discard(pendingRevision);
-    }
-    if (result && directRevision != 0 && matrixConnected_.load(std::memory_order_acquire)
-        && MDGContext::current().isNormal() && shapeMatrixRevision() == directRevision) {
-        const EvaluationMatrixCache::ReadScope read(evaluationMatrixCache_, true, true);
-        if (read.active()) {
-            // 評価済みの入力だけを取得し、読み取り中に時刻や世代が変わった値は使わない。
-            const auto time = MAnimControl::currentTime();
-            MStatus status;
-            auto block = forceCache();
-            if (block.isClean(matrixAttribute_, &status) && status) {
-                auto data = block.inputValue(matrixAttribute_, &status);
-                MMatrix deformMatrix;
-                const bool valid = status && readAffineMatrix(data.data(), deformMatrix);
-                if (shapeMatrixRevision() == directRevision && MAnimControl::currentTime() == time
-                    && MDGContext::current().isNormal() && valid) {
-                    evaluationMatrixCache_.publishDirect(deformMatrix, time, directRevision, matrixRevision_);
-                }
-            }
-        }
-    }
-    return result;
+    return bdUtilNodes::fixedCube::evaluateDeformMatrix(
+        context, evaluationNode, evalType, matrixAttribute_, matrixConnected_, evaluationMatrixCache_, matrixRevision_,
+        [&] { return MPxLocatorNode::postEvaluation(context, evaluationNode, evalType); },
+        [&] { return forceCache(); }
+    );
 }
 
 bool BdShpLDeformableCubeNode::setInternalValue(const MPlug& plug, const MDataHandle& data) {
@@ -347,7 +274,7 @@ bool BdShpLDeformableCubeNode::readShapeMatrix(MMatrix& deformMatrix) const {
 #endif
     MStatus status;
     const auto data = MPlug(thisMObject(), matrixAttribute_).asMObject(&status);
-    return status && readAffineMatrix(data, deformMatrix);
+    return status && bdUtilNodes::fixedCube::readAffineMatrix(data, deformMatrix);
 }
 
 bool BdShpLDeformableCubeNode::tryPublishedShapeMatrix(
@@ -413,77 +340,4 @@ MMatrix BdShpLDeformableCubeNode::shapeDrawMatrix(
         }
     }
     return deformMatrix;
-}
-
-BdShpLDeformableCubeNode::EvaluationMatrixCache::ReadScope::ReadScope(
-    EvaluationMatrixCache& cache, bool track, bool exclusive
-) : cache_(cache), active_(track) {
-    if (!active_) return;
-    if (exclusive) {
-        unsigned expected = 0;
-        active_ = cache_.activeReads_.compare_exchange_strong(expected, 1, std::memory_order_acq_rel);
-    } else {
-        cache_.activeReads_.fetch_add(1, std::memory_order_acq_rel);
-    }
-}
-
-BdShpLDeformableCubeNode::EvaluationMatrixCache::ReadScope::~ReadScope() {
-    if (active_) cache_.activeReads_.fetch_sub(1, std::memory_order_acq_rel);
-}
-
-bool BdShpLDeformableCubeNode::EvaluationMatrixCache::readActive() const {
-    return activeReads_.load(std::memory_order_acquire) != 0;
-}
-
-bool BdShpLDeformableCubeNode::EvaluationMatrixCache::hasPending(std::uint64_t revision) const {
-    return revision != 0 && pendingRevision_.load(std::memory_order_acquire) == revision;
-}
-
-void BdShpLDeformableCubeNode::EvaluationMatrixCache::stage(
-    MDataHandle data, std::uint64_t revision, const Revision& current
-) {
-    const auto time = MAnimControl::currentTime();
-    MMatrix deformMatrix;
-    if (!readAffineMatrix(data.data(), deformMatrix)) return;
-    // 評価のコールバックでは、同じノードを参照する描画のロックを待たない。
-    const std::unique_lock<std::mutex> lock(mutex_, std::try_to_lock);
-    if (!lock || revision == 0 || current.load(std::memory_order_acquire) != revision || readActive()) return;
-    pending_.matrix = deformMatrix;
-    pending_.time = time;
-    pendingRevision_.store(revision, std::memory_order_release);
-}
-
-void BdShpLDeformableCubeNode::EvaluationMatrixCache::discard(std::uint64_t revision) {
-    pendingRevision_.compare_exchange_strong(revision, 0, std::memory_order_acq_rel);
-}
-
-bool BdShpLDeformableCubeNode::EvaluationMatrixCache::publishPending(std::uint64_t previous, const Revision& current) {
-    const auto time = MAnimControl::currentTime();
-    const std::unique_lock<std::mutex> lock(mutex_, std::try_to_lock);
-    if (!lock) return false;
-    const auto revision = previous + 1;
-    if (!pendingRevision_.compare_exchange_strong(previous, 0, std::memory_order_acq_rel)) return false;
-    if (revision == 0 || current.load(std::memory_order_acquire) != revision || time != pending_.time) return false;
-    published_ = {pending_.matrix, time};
-    publishedRevision_.store(revision, std::memory_order_release);
-    return true;
-}
-
-void BdShpLDeformableCubeNode::EvaluationMatrixCache::publishDirect(
-    const MMatrix& deformMatrix, const MTime& time, std::uint64_t revision, const Revision& current
-) {
-    const std::unique_lock<std::mutex> lock(mutex_, std::try_to_lock);
-    if (!lock || revision == 0 || current.load(std::memory_order_acquire) != revision) return;
-    published_ = {deformMatrix, time};
-    publishedRevision_.store(revision, std::memory_order_release);
-}
-
-std::optional<BdShpLDeformableCubeNode::EvaluationMatrixCache::Value>
-BdShpLDeformableCubeNode::EvaluationMatrixCache::lookup(std::uint64_t revision, const Revision& current) const {
-    if (revision == 0 || publishedRevision_.load(std::memory_order_acquire) != revision) return {};
-    const auto time = MAnimControl::currentTime();
-    const std::lock_guard<std::mutex> lock(mutex_);
-    if (publishedRevision_.load(std::memory_order_relaxed) != revision
-        || current.load(std::memory_order_acquire) != revision || time != published_.time) return {};
-    return published_;
 }

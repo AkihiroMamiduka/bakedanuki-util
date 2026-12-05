@@ -11,7 +11,7 @@ param(
     [ValidateRange(6,720)][int]$Frames=72,
     [ValidateRange(1,20)][int]$Trials=5,
     [ValidateRange(60,86400)][int]$TimeoutSeconds=1800,
-    [switch]$ProductMatrix,
+    [switch]$ProductMatrix=$true,
     [switch]$ProductWireEdges,
     [switch]$PlanOnly
 )

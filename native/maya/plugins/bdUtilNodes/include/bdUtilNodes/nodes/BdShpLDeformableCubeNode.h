@@ -2,6 +2,7 @@
 
 #include "bdUtilNodes/draw/CubeDrawSettings.h"
 #include "bdUtilNodes/draw/FixedCubeGeometry.h"
+#include "bdUtilNodes/nodes/CubeDeformEvaluation.h"
 
 #include <atomic>
 #include <cstdint>
@@ -105,45 +106,7 @@ public:
     static const MString drawRegistrantId;
 
 private:
-    class EvaluationMatrixCache {
-    public:
-        using Revision = std::atomic<std::uint64_t>;
-
-        struct Value {
-            MMatrix matrix;
-            MTime time;
-        };
-
-        class ReadScope {
-        public:
-            ReadScope(EvaluationMatrixCache& cache, bool track, bool exclusive = false);
-            ~ReadScope();
-            ReadScope(const ReadScope&) = delete;
-            ReadScope& operator=(const ReadScope&) = delete;
-
-            bool active() const { return active_; }
-
-        private:
-            EvaluationMatrixCache& cache_;
-            bool active_;
-        };
-
-        bool readActive() const;
-        bool hasPending(std::uint64_t revision) const;
-        void stage(MDataHandle data, std::uint64_t revision, const Revision& current);
-        void discard(std::uint64_t revision);
-        bool publishPending(std::uint64_t previous, const Revision& current);
-        void publishDirect(const MMatrix& deformMatrix, const MTime& time, std::uint64_t revision, const Revision& current);
-        std::optional<Value> lookup(std::uint64_t revision, const Revision& current) const;
-
-    private:
-        std::atomic<unsigned> activeReads_{0};
-        Revision pendingRevision_{0};
-        Revision publishedRevision_{0};
-        mutable std::mutex mutex_;
-        Value pending_;
-        Value published_;
-    };
+    using EvaluationMatrixCache = bdUtilNodes::fixedCube::EvaluationMatrixCache;
 
     static bdUtilNodes::fixedCube::ShapeAttributes attributes_;
     static MObject matrixAttribute_;

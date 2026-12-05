@@ -2,11 +2,13 @@
 
 #include <atomic>
 #include <cstdint>
+#include <optional>
 #include <maya/MBoundingBox.h>
 #include <maya/MColor.h>
 #include <maya/MDagPath.h>
 #include <maya/MMatrix.h>
 #include <maya/MPxLocatorNode.h>
+#include <maya/MTime.h>
 
 namespace MHWRender {
 class MRenderItem;
@@ -30,6 +32,14 @@ struct DisplayState {
     bool hideOnPlayback;
 };
 
+struct MatrixSample {
+    MMatrix matrix;
+    std::uint64_t revision = 0;
+    std::optional<MTime> time;
+};
+
+class MatrixNode;
+
 class Node : public MPxLocatorNode {
 public:
     static const MString fixedName, deformableName, registrant;
@@ -44,7 +54,6 @@ public:
     MBoundingBox boundingBox() const override;
     void getCacheSetup(const MEvaluationNode&, MNodeCacheDisablingInfo&,
         MNodeCacheSetupInfo&, MObjectArray&) const override;
-    void configCache(const MEvaluationNode&, MCacheSchema&) const override;
     static MObject deformMatrix;
 };
 
@@ -57,6 +66,9 @@ bool usesWireEdges();
 bool hasDeformMatrix(const MObject&);
 const std::atomic<std::uint64_t>* matrixRevision(const MObject&);
 MMatrix localMatrix(const MObject&);
+const MatrixNode* matrixNode(const MObject&);
+MMatrix localMatrix(const MatrixNode&, MatrixSample&);
+bool isCurrent(const MatrixNode&, const MatrixSample&);
 MBoundingBox bounds(const MMatrix&);
 DisplayState displayState(const MDagPath&, bool highlighting);
 void configureItem(MHWRender::MRenderItem&, bool edges);

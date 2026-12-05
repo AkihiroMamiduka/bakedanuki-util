@@ -171,6 +171,8 @@ def filled_cube_public_node_contract() -> None:
     deformable = bd_nodes.create.bdCtrlShpF_DeformableCube(parent=parent)
     assert_type(deformable, bdu.node_types.BdCtrlShpFDeformableCube)
     assert_type(fixed.visibility, BoolPlugOperator)
+    assert_type(deformable.deformMatrix, DataMatrixPlugOperator)
+    assert_type(deformable.dm, DataMatrixPlugOperator)
     assert_type(
         bd_nodes.existing.bdCtrlShpF_Cube("fixed"),
         bdu.node_types.BdCtrlShpFCube,

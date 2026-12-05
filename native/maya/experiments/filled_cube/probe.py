@@ -837,8 +837,39 @@ def main():
             )
             c.delete(plate)
             if c.attributeQuery("deformMatrix", node=shape, exists=True):
+                matrix_plug = shape + ".deformMatrix"
+                selection = self.om.MSelectionList()
+                selection.add(shape)
+                dag = self.om.MFnDagNode(selection.getDagPath(0))
+
+                def local_x_bounds():
+                    bounds = dag.boundingBox
+                    return [round(bounds.min.x, 4), round(bounds.max.x, 4)]
+
+                unconnected = self._image()
+                local = self.om.MTransformationMatrix()
+                local.setTranslation(
+                    self.om.MVector(1.1, 0, 0), self.om.MSpace.kTransform
+                )
+                c.setAttr(matrix_plug, *local.asMatrix(), type="matrix")
+                direct = self._image()
+                check(
+                    "matrix_direct_face",
+                    self._sample(direct, 1.1, 0),
+                    normal,
+                )
+                check(
+                    "matrix_direct_cleared_old_face",
+                    self._sample(direct, 0, 0),
+                    self._sample(unconnected, -1, -1),
+                )
+                check("matrix_direct_bounds", local_x_bounds(), [0.6, 1.6])
+                c.undo()
+                check("matrix_undo_image", self._image() == unconnected, True)
+                check("matrix_undo_bounds", local_x_bounds(), [-0.5, 0.5])
+
                 driver = c.createNode("transform")
-                c.connectAttr(driver + ".matrix", shape + ".deformMatrix")
+                c.connectAttr(driver + ".matrix", matrix_plug)
                 c.setAttr(driver + ".translateX", 1.1)
                 c.select(clear=True)
                 moved = self._image(prefix + "_moved")
@@ -854,16 +885,29 @@ def main():
                     [parent],
                 )
                 check("matrix_old_pick", self._click(0, 0), [])
-                selection = self.om.MSelectionList()
-                selection.add(shape)
-                bounds = self.om.MFnDagNode(
-                    selection.getDagPath(0)
-                ).boundingBox
                 check(
                     "matrix_local_bounds",
-                    [round(bounds.min.x, 4), round(bounds.max.x, 4)],
+                    local_x_bounds(),
                     [0.6, 1.6],
                 )
+                width_plug = camera_shape + ".orthographicWidth"
+                old_width = c.getAttr(width_plug)
+                c.select(parent)
+                c.viewFit(self.camera, fitFactor=0.7, animate=False)
+                self._image()
+                px, py, visible = self.view.worldToView(
+                    self.om.MPoint(1.1, 0.0, 0.0)
+                )
+                check(
+                    "matrix_frame_center",
+                    visible
+                    and abs(px - self.view.portWidth() / 2) < 3
+                    and abs(py - self.view.portHeight() / 2) < 3,
+                    True,
+                )
+                c.select(clear=True)
+                c.setAttr(width_plug, old_width)
+                self._orbit(0)
                 c.setAttr(driver + ".translateX", 0)
                 c.setAttr(camera_shape + ".orthographic", False)
                 c.setAttr(self.camera + ".translate", 0, 0, 0)
@@ -886,7 +930,7 @@ def main():
                 c.setAttr(parent + ".scaleX", 1)
                 c.setAttr(camera_shape + ".orthographic", True)
                 self._orbit(0)
-                c.disconnectAttr(driver + ".matrix", shape + ".deformMatrix")
+                c.disconnectAttr(driver + ".matrix", matrix_plug)
             self._mixed_culling(parent, normal, check)
             base._write(output / "results.json", self.result)
 
