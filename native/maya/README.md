@@ -87,6 +87,8 @@ Cached Playback では接続済みの入力行列を復元します。評価時�
 未接続の場合は、通常の評価コンテキストで同じ更新世代の行列を境界計算にも再利用します。単位行列なら基準の境界を返します。
 [公開 API と作成例](../../bakedanuki/bakedanuki-util/README.md#塗りつぶし-cube)・[描画方式の比較条件](experiments/filled_cube/README.md)
 
+比較用の `bdCtrlShpF_SimpleCube` と `bdCtrlShpF_DeformableSimpleCube` は、同じ形状・描画方式で別の型として登録します。各型に専用の `MTypeId` と描画分類を割り当てます。固定型の独自属性はなく、変形型の独自属性は `deformMatrix` だけです。変形2種は個別に行列属性を登録し、評価と境界計算には共通処理を使います。
+
 ### 変形対応 Cube
 
 `bdCtrlShpL_DeformableCube` は、線の Cube を行列で変形する SubScene ノードです。

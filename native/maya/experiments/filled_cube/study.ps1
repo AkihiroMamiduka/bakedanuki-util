@@ -2,7 +2,7 @@ param(
     [Parameter(Mandatory=$true)][string]$PluginPath,
     [Parameter(Mandatory=$true)][string]$OutputDirectory,
     [ValidateSet('Geometry','SubScene','Draw')][string]$Backend='Geometry',
-    [ValidateSet('Gate','PanelGate','Fixed','Matrix','Edges','Product','ProductMatrix','Visibility','Mixed')][string]$Phase='Gate',
+    [ValidateSet('Gate','PanelGate','Fixed','Matrix','Edges','Product','ProductMatrix','SimpleGate','SimpleComparison','Visibility','Mixed')][string]$Phase='Gate',
     [ValidateSet('2025','2026','2027')][string]$MayaVersion='2025',
     [int[]]$Counts=@(1,1000),
     [ValidateRange(6,720)][int]$Frames=72,
@@ -23,8 +23,9 @@ $metadataPath=$output+'.json'
 if ((Test-Path -LiteralPath $metadataPath) -or (Test-Path -LiteralPath $output)) {
     throw 'Choose a new output directory to preserve previous observations.'
 }
-$isProduct=$Phase -in @('Product','ProductMatrix')
-$matrixEnabled=$Phase -eq 'Matrix' -or $Matrix -or ($isProduct -and -not $PSBoundParameters.ContainsKey('Matrix'))
+$simple=$Phase -in @('SimpleGate','SimpleComparison')
+$isProduct=$simple -or $Phase -in @('Product','ProductMatrix')
+$matrixEnabled=$simple -or $Phase -eq 'Matrix' -or $Matrix -or ($isProduct -and -not $PSBoundParameters.ContainsKey('Matrix'))
 $benchmarkScript=Join-Path $PSScriptRoot 'probe.py'
 if ($Phase -eq 'Visibility') {
     if (-not $PSBoundParameters.ContainsKey('Counts')) {$Counts=@(1000)}
@@ -32,6 +33,10 @@ if ($Phase -eq 'Visibility') {
 }
 $types=@('bdCtrlShpF_Cube','bdCtrlShpF_DeformableCube')
 if ($Phase -in @('Matrix','ProductMatrix')) {$types=@('bdCtrlShpF_DeformableCube')}
+if ($simple) {
+    $types=@('bdCtrlShpF_Cube','bdCtrlShpF_SimpleCube','bdCtrlShpF_DeformableCube','bdCtrlShpF_DeformableSimpleCube')
+    if (-not $PSBoundParameters.ContainsKey('Counts')) {$Counts=@(1000)}
+}
 if ($Phase -eq 'Mixed') {
     if (-not $PSBoundParameters.ContainsKey('Backend')) {$Backend='SubScene'}
     if (-not $PSBoundParameters.ContainsKey('Counts')) {$Counts=@(1000)}
@@ -57,8 +62,9 @@ $meta=[ordered]@{
     wire_history=[bool]$WireHistory
     reverse=[bool]$Reverse
     appearance=if ($Phase -eq 'Edges') {'wireframe'} else {'smoothShaded'}
-    gate=$Phase -in @('Gate','PanelGate','Product')
-    timing=$Phase -in @('Fixed','Matrix','Edges','ProductMatrix')
+    gate=$Phase -in @('Gate','PanelGate','Product','SimpleGate')
+    timing=$Phase -in @('Fixed','Matrix','Edges','ProductMatrix','SimpleComparison')
+    simple_comparison=$Phase -eq 'SimpleComparison'
 }
 if ($Phase -eq 'Mixed') {
     $meta.appearance='mixed'

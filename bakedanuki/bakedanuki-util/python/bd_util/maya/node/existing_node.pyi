@@ -412,6 +412,12 @@ from .operator.node.dag.shape.bd_ctrl_shp_f_cube import BdCtrlShpFCube
 from .operator.node.dag.shape.bd_ctrl_shp_f_deformable_cube import (
     BdCtrlShpFDeformableCube,
 )
+from .operator.node.dag.shape.bd_ctrl_shp_f_deformable_simple_cube import (
+    BdCtrlShpFDeformableSimpleCube,
+)
+from .operator.node.dag.shape.bd_ctrl_shp_f_simple_cube import (
+    BdCtrlShpFSimpleCube,
+)
 from .operator.node.dag.shape.bd_ctrl_shp_l_cube import BdCtrlShpLCube
 from .operator.node.dag.shape.bd_ctrl_shp_l_deformable_cube import (
     BdCtrlShpLDeformableCube,
@@ -3615,6 +3621,18 @@ class ExistingNode:
         modifier_manager: ModifierManager | None = None,
         auto_add_attr: bool = False,
     ) -> BdCtrlShpFDeformableCube: ...
+    @staticmethod
+    def bdCtrlShpF_DeformableSimpleCube(
+        node: str | om.MObject,
+        modifier_manager: ModifierManager | None = None,
+        auto_add_attr: bool = False,
+    ) -> BdCtrlShpFDeformableSimpleCube: ...
+    @staticmethod
+    def bdCtrlShpF_SimpleCube(
+        node: str | om.MObject,
+        modifier_manager: ModifierManager | None = None,
+        auto_add_attr: bool = False,
+    ) -> BdCtrlShpFSimpleCube: ...
     @staticmethod
     def bdCtrlShpL_Cube(
         node: str | om.MObject,

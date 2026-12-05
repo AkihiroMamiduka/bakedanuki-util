@@ -37,6 +37,7 @@ def main():
     base, cache = load("benchmark"), load("cached_playback_probe")
     base.__file__ = __file__
     meta = config["run_metadata"]
+    simple_comparison = meta.get("simple_comparison", False)
     normal_case = meta.get("normal_case")
     cadence = (normal_case or {}).get("cadence")
     first_redraw = (normal_case or {}).get("first_redraw", "forced")
@@ -111,6 +112,9 @@ def main():
             "REPLACE_ITEM": int(meta.get("replace_item", False)),
         }.items():
             os.environ["BD_FILLED_CUBE_" + key] = str(value)
+
+    def is_deformable(node_type):
+        return node_type.endswith(("DeformableCube", "DeformableSimpleCube"))
 
     class FillBenchmark(base.CubeBenchmark):
         def _journal(self, status, label, trial=None, **details):
@@ -653,7 +657,7 @@ def main():
             check(
                 "deformMatrix",
                 c.attributeQuery("deformMatrix", node=shape, exists=True),
-                meta["matrix"] and self.node_type.endswith("DeformableCube"),
+                meta["matrix"] and is_deformable(self.node_type),
             )
             for appearance in ("smoothShaded", "wireframe"):
                 c.select(clear=True)
@@ -1187,9 +1191,7 @@ def main():
 
         def _timing(self, count, view_case):
             c = self.cmds
-            deform = meta["matrix"] and self.node_type.endswith(
-                "DeformableCube"
-            )
+            deform = meta["matrix"] and is_deformable(self.node_type)
             self.expected_cache_enabled = False
             prefix = self.node_type + "/" + str(count)
             if view_case is not None:
@@ -1252,7 +1254,7 @@ def main():
                     not meta["edges"] or self.appearance != "wireframe"
                 ), (prefix, interior)
                 self.wire_reference = hashlib.sha256(px).hexdigest()
-            if not view_case or not deform:
+            if not simple_comparison and (not view_case or not deform):
                 for target, label in (
                     (self.group, "parent_drag"),
                     (chosen, "one_drag"),
@@ -1261,7 +1263,12 @@ def main():
             key(self.group + ".translateX", 0, 3)
             conditions = ["unconnected"]
             if deform:
-                conditions.extend(dict.fromkeys((0, min(100, count), count)))
+                if simple_comparison:
+                    conditions.append(count)
+                else:
+                    conditions.extend(
+                        dict.fromkeys((0, min(100, count), count))
+                    )
             if view_case and deform:
                 conditions = [count]
             drivers = []
@@ -1286,7 +1293,12 @@ def main():
                 key_label = prefix + "/play_" + str(condition)
                 for mode in modes:
                     self._play(key_label, mode, condition)
-                    if not view_case and deform and condition == count:
+                    if (
+                        not simple_comparison
+                        and not view_case
+                        and deform
+                        and condition == count
+                    ):
                         self._drag(
                             chosen,
                             prefix + "/after_stop/" + mode,
@@ -1322,13 +1334,14 @@ def main():
                     "deformMatrix": matrix,
                 }
                 assert matrix == (
-                    meta["matrix"]
-                    and self.node_type.endswith("DeformableCube")
+                    meta["matrix"] and is_deformable(self.node_type)
                 ), self.result["registrations"]
                 if meta["phase"] == "Product":
                     section = {
                         "bdCtrlShpF_Cube": "geometry",
+                        "bdCtrlShpF_SimpleCube": "geometry",
                         "bdCtrlShpF_DeformableCube": "subscene",
+                        "bdCtrlShpF_DeformableSimpleCube": "subscene",
                     }[self.node_type]
                     expected = f"drawdb/{section}/{self.node_type}"
                     assert expected in classifications, classifications
@@ -1548,7 +1561,7 @@ def main():
                 self.utils.processIdleEvents()
                 c.refresh(force=True)
                 plugin = Path(config["plugin_path"])
-                types = {"bdCtrlShpF_Cube", "bdCtrlShpF_DeformableCube"}
+                types = set(meta["types"])
                 report = self.result["plugin_lifecycle"] = {
                     "before_unload": sorted(types & set(c.allNodeTypes()))
                 }

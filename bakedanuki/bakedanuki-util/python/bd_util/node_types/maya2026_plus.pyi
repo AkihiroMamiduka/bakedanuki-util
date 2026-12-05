@@ -1114,6 +1114,14 @@ from ..maya.node._versioned_accessors import _BdCtrlShpFDeformableCube
 
 BdCtrlShpFDeformableCube: TypeAlias = _BdCtrlShpFDeformableCube
 
+from ..maya.node._versioned_accessors import _BdCtrlShpFDeformableSimpleCube
+
+BdCtrlShpFDeformableSimpleCube: TypeAlias = _BdCtrlShpFDeformableSimpleCube
+
+from ..maya.node._versioned_accessors import _BdCtrlShpFSimpleCube
+
+BdCtrlShpFSimpleCube: TypeAlias = _BdCtrlShpFSimpleCube
+
 from ..maya.node._versioned_accessors import _BdCtrlShpLCube
 
 BdCtrlShpLCube: TypeAlias = _BdCtrlShpLCube

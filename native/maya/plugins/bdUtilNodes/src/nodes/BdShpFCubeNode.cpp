@@ -22,7 +22,16 @@ const MString Node::deformableName("bdCtrlShpF_DeformableCube");
 const MString Node::registrant("bdCtrlShpFCubeOverride");
 const MTypeId Node::fixedId(0x00142726);
 const MTypeId Node::deformableId(0x00142727);
-MObject Node::deformMatrix;
+const MString Node::simpleName("bdCtrlShpF_SimpleCube");
+const MString Node::deformableSimpleName("bdCtrlShpF_DeformableSimpleCube");
+const MString Node::simpleRegistrant("bdCtrlShpFSimpleCubeOverride");
+const MTypeId Node::simpleId(0x00142728);
+const MTypeId Node::deformableSimpleId(0x00142729);
+
+namespace {
+MObject deformMatrix;
+MObject simpleDeformMatrix;
+}
 
 #ifdef BD_FILLED_CUBE_RESEARCH
 static bool researchSetting(const char* variable, const char* value) {
@@ -51,6 +60,12 @@ const MString& classification(bool deformable) {
     return deformable ? deformed : fixed;
 }
 
+const MString& simpleClassification(bool deformable) {
+    static const MString fixed = MString("drawdb/geometry/") + Node::simpleName;
+    static const MString deformed = MString("drawdb/subscene/") + Node::deformableSimpleName;
+    return deformable ? deformed : fixed;
+}
+
 bool usesWireEdges() {
 #ifdef BD_FILLED_CUBE_RESEARCH
     static const bool enabled = researchSetting("BD_FILLED_CUBE_WIRE_EDGES", "1");
@@ -64,6 +79,8 @@ void* Node::creator() { return new Node; }
 
 class MatrixNode final : public Node {
 public:
+    explicit MatrixNode(const MObject& attribute) : deformMatrix_(attribute) {}
+
     std::atomic<std::uint64_t> revision{1};
 
     void copyInternalData(MPxNode* source) override {
@@ -72,19 +89,19 @@ public:
     }
 
     MStatus setDependentsDirty(const MPlug& plug, MPlugArray& affected) override {
-        if (plug.attribute() == deformMatrix) dirty();
+        if (plug.attribute() == deformMatrix_) dirty();
         return Node::setDependentsDirty(plug, affected);
     }
 
     MStatus postEvaluation(const MDGContext& context, const MEvaluationNode& evaluation,
         PostEvaluationType type) override {
         return fixedCube::evaluateDeformMatrix(
-            context, evaluation, type, deformMatrix, connected_, evaluated_, revision,
+            context, evaluation, type, deformMatrix_, connected_, evaluated_, revision,
             [&] { return Node::postEvaluation(context, evaluation, type); }, [&] { return forceCache(); });
     }
 
     bool setInternalValue(const MPlug& plug, const MDataHandle& data) override {
-        if (plug.attribute() != deformMatrix) return Node::setInternalValue(plug, data);
+        if (plug.attribute() != deformMatrix_) return Node::setInternalValue(plug, data);
         const auto generation = revision.fetch_add(1, std::memory_order_release) + 1;
         // 描画から接続値を取得する際のコールバックでは、再描画を要求しない。
         if (!evaluated_.readActive()) {
@@ -95,19 +112,19 @@ public:
     }
 
     MStatus connectionMade(const MPlug& plug, const MPlug& other, bool asSrc) override {
-        if (!asSrc && plug.attribute() == deformMatrix) setConnection(true);
+        if (!asSrc && plug.attribute() == deformMatrix_) setConnection(true);
         return Node::connectionMade(plug, other, asSrc);
     }
 
     MStatus connectionBroken(const MPlug& plug, const MPlug& other, bool asSrc) override {
-        if (!asSrc && plug.attribute() == deformMatrix) setConnection(false);
+        if (!asSrc && plug.attribute() == deformMatrix_) setConnection(false);
         return Node::connectionBroken(plug, other, asSrc);
     }
 
     void configCache(const MEvaluationNode& evaluation, MCacheSchema& schema) const override {
         Node::configCache(evaluation, schema);
         if (connected()) {
-            const auto status = schema.add(deformMatrix);
+            const auto status = schema.add(deformMatrix_);
             if (!status) status.perror("Could not cache deformMatrix");
         }
     }
@@ -134,7 +151,7 @@ public:
         const fixedCube::EvaluationMatrixCache::ReadScope read(evaluated_, live);
         const auto time = useSample && live ? std::optional<MTime>(MAnimControl::currentTime()) : std::nullopt;
         MStatus status;
-        const auto data = MPlug(thisMObject(), deformMatrix).asMObject(&status);
+        const auto data = MPlug(thisMObject(), deformMatrix_).asMObject(&status);
         MMatrix local;
         const bool valid = status && fixedCube::readAffineMatrix(data, local);
         if (sample) {
@@ -178,13 +195,19 @@ private:
         MHWRender::MRenderer::setGeometryDrawDirty(thisMObject(), false);
     }
 
+    const MObject& deformMatrix_;
     std::atomic<bool> connected_{false};
     mutable fixedCube::EvaluationMatrixCache evaluated_;
     mutable std::mutex boundsMatrixMutex_;
     mutable MatrixSample cachedBoundsMatrix_;
 };
 
-void* Node::createDeformable() { return deformMatrix.isNull() ? creator() : new MatrixNode; }
+void* Node::createDeformable() {
+    return deformMatrix.isNull() ? creator() : new MatrixNode(deformMatrix);
+}
+
+void* Node::createSimple() { return new Node; }
+void* Node::createDeformableSimple() { return new MatrixNode(simpleDeformMatrix); }
 
 MStatus Node::initializeFixed() { return MS::kSuccess; }
 MStatus Node::initializeDeformable() {
@@ -198,13 +221,21 @@ MStatus Node::initializeDeformable() {
     return status ? addAttribute(deformMatrix) : status;
 }
 
+MStatus Node::initializeSimple() { return MS::kSuccess; }
+MStatus Node::initializeDeformableSimple() {
+    const auto status = fixedCube::createDeformMatrixAttribute(simpleDeformMatrix);
+    return status ? addAttribute(simpleDeformMatrix) : status;
+}
+
 void Node::postConstructor() {
     MPxLocatorNode::postConstructor();
     hideLocatorPositionAndScale(thisMObject());
 }
 
 const MatrixNode* matrixNode(const MObject& object) {
-    if (Node::deformMatrix.isNull()) return nullptr;
+#ifdef BD_FILLED_CUBE_RESEARCH
+    if (deformMatrix.isNull()) return nullptr;
+#endif
     return dynamic_cast<const MatrixNode*>(MFnDependencyNode(object).userNode());
 }
 

@@ -648,6 +648,12 @@ from .operator.node.dag.shape.bd_ctrl_shp_f_cube import (
 from .operator.node.dag.shape.bd_ctrl_shp_f_deformable_cube import (
     BdCtrlShpFDeformableCube as _BdCtrlShpFDeformableCube,
 )
+from .operator.node.dag.shape.bd_ctrl_shp_f_deformable_simple_cube import (
+    BdCtrlShpFDeformableSimpleCube as _BdCtrlShpFDeformableSimpleCube,
+)
+from .operator.node.dag.shape.bd_ctrl_shp_f_simple_cube import (
+    BdCtrlShpFSimpleCube as _BdCtrlShpFSimpleCube,
+)
 from .operator.node.dag.shape.bd_ctrl_shp_l_cube import (
     BdCtrlShpLCube as _BdCtrlShpLCube,
 )
@@ -3294,6 +3300,24 @@ class _ShapeWithTransformCreatorCommon:
         parent: DAG | None = None,
         namespace: str | None = None,
     ) -> tuple[Transform, _BdCtrlShpFDeformableCube]: ...
+    def bdCtrlShpF_DeformableSimpleCube(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        shape_name: str | None = None,
+        parent: DAG | None = None,
+        namespace: str | None = None,
+    ) -> tuple[Transform, _BdCtrlShpFDeformableSimpleCube]: ...
+    def bdCtrlShpF_SimpleCube(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        shape_name: str | None = None,
+        parent: DAG | None = None,
+        namespace: str | None = None,
+    ) -> tuple[Transform, _BdCtrlShpFSimpleCube]: ...
     def bdCtrlShpL_Cube(
         self,
         name: str | None = None,
@@ -7142,6 +7166,22 @@ class _NodeCreatorCommon:
         parent: Transform,
         namespace: str | None = None,
     ) -> _BdCtrlShpFDeformableCube: ...
+    def bdCtrlShpF_DeformableSimpleCube(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        parent: Transform,
+        namespace: str | None = None,
+    ) -> _BdCtrlShpFDeformableSimpleCube: ...
+    def bdCtrlShpF_SimpleCube(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        parent: Transform,
+        namespace: str | None = None,
+    ) -> _BdCtrlShpFSimpleCube: ...
     def bdCtrlShpL_Cube(
         self,
         name: str | None = None,
@@ -21430,6 +21470,16 @@ class _ExistingNodeAccessorCommon:
         node: str | om.MObject,
         auto_add_attr: bool = False,
     ) -> _BdCtrlShpFDeformableCube: ...
+    def bdCtrlShpF_DeformableSimpleCube(
+        self,
+        node: str | om.MObject,
+        auto_add_attr: bool = False,
+    ) -> _BdCtrlShpFDeformableSimpleCube: ...
+    def bdCtrlShpF_SimpleCube(
+        self,
+        node: str | om.MObject,
+        auto_add_attr: bool = False,
+    ) -> _BdCtrlShpFSimpleCube: ...
     def bdCtrlShpL_Cube(
         self,
         node: str | om.MObject,

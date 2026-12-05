@@ -16,6 +16,7 @@ _REGISTERED_NODE_ID_END = 0x0014277F
 _FOCUS_BOX_TYPE = "bdCtrlShpL_FocusBoundingBox"
 _DEFORMABLE_CUBE_TYPE = "bdCtrlShpL_DeformableCube"
 _DEFORMABLE_FILLED_CUBE_TYPE = "bdCtrlShpF_DeformableCube"
+_DEFORMABLE_SIMPLE_FILLED_CUBE_TYPE = "bdCtrlShpF_DeformableSimpleCube"
 _CUBE_BOUNDS = (-0.5, -0.5, -0.5, 0.5, 0.5, 0.5)
 
 
@@ -72,7 +73,7 @@ def test_node_type_ids_are_unique_and_in_registered_block(maya_cmds, maya_om):
     plugin_name = _load_bd_util_nodes(maya_cmds)
     node_types = maya_cmds.pluginInfo(plugin_name, query=True, dependNode=True)
 
-    assert len(node_types) == 163
+    assert len(node_types) == 165
     assert {
         "bdShpL_FocusBoundingCrossLine3Axis",
         "bdShpL_FocusBoundingCrossLine",
@@ -103,6 +104,13 @@ def test_node_type_ids_are_unique_and_in_registered_block(maya_cmds, maya_om):
         (
             _DEFORMABLE_FILLED_CUBE_TYPE,
             0x00142727,
+            "subscene",
+            {"deformMatrix"},
+        ),
+        ("bdCtrlShpF_SimpleCube", 0x00142728, "geometry", set()),
+        (
+            _DEFORMABLE_SIMPLE_FILLED_CUBE_TYPE,
+            0x00142729,
             "subscene",
             {"deformMatrix"},
         ),
@@ -151,20 +159,23 @@ def test_filled_cube_shape_contract(
     assert maya_cmds.objExists(shape.full_path)
 
 
+@pytest.mark.parametrize(
+    "node_type",
+    (_DEFORMABLE_FILLED_CUBE_TYPE, _DEFORMABLE_SIMPLE_FILLED_CUBE_TYPE),
+    ids=("filled", "simple"),
+)
 def test_deformable_filled_cube_matrix_input_and_undo_redo(
-    maya_cmds, maya_om, new_scene
+    maya_cmds, maya_om, new_scene, node_type
 ):
     """行列の型と既定値、親変換より先に形状に適用されることを確認する。"""
     _load_bd_util_nodes(maya_cmds)
     mod = bdu.ModifierManager()
     bd_nodes = bdu.Nodes(modifier_manager=mod)
-    parent, shape = bd_nodes.create.with_transform.bdCtrlShpF_DeformableCube(
+    parent, shape = getattr(bd_nodes.create.with_transform, node_type)(
         name="fillCtrl", shape_name="fillCubeShape"
     )
     mod.do_it_dag()
-    attribute = maya_om.MNodeClass(_DEFORMABLE_FILLED_CUBE_TYPE).attribute(
-        "deformMatrix"
-    )
+    attribute = maya_om.MNodeClass(node_type).attribute("deformMatrix")
     matrix_attribute = maya_om.MFnTypedAttribute(attribute)
     assert matrix_attribute.attrType() == maya_om.MFnData.kMatrix
     assert matrix_attribute.shortName == "dm"
@@ -184,7 +195,7 @@ def test_deformable_filled_cube_matrix_input_and_undo_redo(
     )
     edit_mod = bdu.ModifierManager()
     edit_nodes = bdu.Nodes(modifier_manager=edit_mod)
-    edit_shape = edit_nodes.existing.bdCtrlShpF_DeformableCube(shape.full_path)
+    edit_shape = getattr(edit_nodes.existing, node_type)(shape.full_path)
     edit_shape.deformMatrix.set(transform.asMatrix())
     assert _local_bounds(maya_om, shape.full_path) == _CUBE_BOUNDS
     edit_mod.do_it_dg()
@@ -207,14 +218,19 @@ def test_deformable_filled_cube_matrix_input_and_undo_redo(
     assert _local_bounds(maya_om, shape.full_path) == pytest.approx(expected)
 
 
+@pytest.mark.parametrize(
+    "node_type",
+    (_DEFORMABLE_FILLED_CUBE_TYPE, _DEFORMABLE_SIMPLE_FILLED_CUBE_TYPE),
+    ids=("filled", "simple"),
+)
 def test_deformable_filled_cube_affine_bounds_duplicate_and_save(
-    maya_cmds, maya_om, new_scene, tmp_path
+    maya_cmds, maya_om, new_scene, tmp_path, node_type
 ):
     """負スケールとシアーを含む形状の境界を、複製と再読込でも維持する。"""
     _load_bd_util_nodes(maya_cmds)
     parent = maya_cmds.createNode("transform", name="fillCtrl")
     shape = maya_cmds.createNode(
-        _DEFORMABLE_FILLED_CUBE_TYPE, parent=parent, name="fillCubeShape"
+        node_type, parent=parent, name="fillCubeShape"
     )
     matrix = maya_om.MMatrix(
         (
@@ -249,6 +265,38 @@ def test_deformable_filled_cube_affine_bounds_duplicate_and_save(
         expected
     )
     assert _local_bounds(maya_om, duplicate_shape) == pytest.approx(expected)
+
+
+def test_deformable_filled_cube_types_have_independent_matrix_attributes(
+    maya_cmds, maya_om, new_scene
+):
+    """通常型と比較用の型を同一シーンで独立して変形できることを確認する。"""
+    _load_bd_util_nodes(maya_cmds)
+    filled = maya_cmds.createNode(_DEFORMABLE_FILLED_CUBE_TYPE)
+    simple = maya_cmds.createNode(_DEFORMABLE_SIMPLE_FILLED_CUBE_TYPE)
+    filled_class = maya_om.MNodeClass(_DEFORMABLE_FILLED_CUBE_TYPE)
+    simple_class = maya_om.MNodeClass(_DEFORMABLE_SIMPLE_FILLED_CUBE_TYPE)
+    assert filled_class.attribute("deformMatrix") != simple_class.attribute(
+        "deformMatrix"
+    )
+
+    matrix = maya_om.MTransformationMatrix()
+    matrix.setTranslation(
+        maya_om.MVector(2.0, 0.0, 0.0), maya_om.MSpace.kTransform
+    )
+    maya_cmds.setAttr(f"{filled}.dm", *list(matrix.asMatrix()), type="matrix")
+    expected_filled = (1.5, -0.5, -0.5, 2.5, 0.5, 0.5)
+    assert _local_bounds(maya_om, filled) == pytest.approx(expected_filled)
+    assert _local_bounds(maya_om, simple) == _CUBE_BOUNDS
+
+    matrix.setTranslation(
+        maya_om.MVector(-3.0, 0.0, 0.0), maya_om.MSpace.kTransform
+    )
+    maya_cmds.setAttr(f"{simple}.dm", *list(matrix.asMatrix()), type="matrix")
+    assert _local_bounds(maya_om, simple) == pytest.approx(
+        (-3.5, -0.5, -0.5, -2.5, 0.5, 0.5)
+    )
+    assert _local_bounds(maya_om, filled) == pytest.approx(expected_filled)
 
 
 def test_fixed_cube_public_creator_and_existing_support_undo_redo(
@@ -527,8 +575,12 @@ def test_deformable_cube_affine_bounds_duplicate_and_save(
 
 @pytest.mark.parametrize(
     "node_type",
-    (_DEFORMABLE_CUBE_TYPE, _DEFORMABLE_FILLED_CUBE_TYPE),
-    ids=("line", "filled"),
+    (
+        _DEFORMABLE_CUBE_TYPE,
+        _DEFORMABLE_FILLED_CUBE_TYPE,
+        _DEFORMABLE_SIMPLE_FILLED_CUBE_TYPE,
+    ),
+    ids=("line", "filled", "simple"),
 )
 def test_deformable_cube_connected_matrix_follows_time_and_disconnects(
     maya_cmds, maya_om, new_scene, node_type

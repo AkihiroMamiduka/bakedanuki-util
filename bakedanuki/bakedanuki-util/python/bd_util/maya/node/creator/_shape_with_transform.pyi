@@ -29,6 +29,12 @@ from ..operator.node.dag.shape.bd_ctrl_shp_f_cube import BdCtrlShpFCube
 from ..operator.node.dag.shape.bd_ctrl_shp_f_deformable_cube import (
     BdCtrlShpFDeformableCube,
 )
+from ..operator.node.dag.shape.bd_ctrl_shp_f_deformable_simple_cube import (
+    BdCtrlShpFDeformableSimpleCube,
+)
+from ..operator.node.dag.shape.bd_ctrl_shp_f_simple_cube import (
+    BdCtrlShpFSimpleCube,
+)
 from ..operator.node.dag.shape.bd_ctrl_shp_l_cube import BdCtrlShpLCube
 from ..operator.node.dag.shape.bd_ctrl_shp_l_deformable_cube import (
     BdCtrlShpLDeformableCube,
@@ -295,6 +301,24 @@ class ShapeWithTransformCreator:
         parent: DAG | None = None,
         namespace: str | None = None,
     ) -> tuple[Transform, BdCtrlShpFDeformableCube]: ...
+    def bdCtrlShpF_DeformableSimpleCube(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        shape_name: str | None = None,
+        parent: DAG | None = None,
+        namespace: str | None = None,
+    ) -> tuple[Transform, BdCtrlShpFDeformableSimpleCube]: ...
+    def bdCtrlShpF_SimpleCube(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        shape_name: str | None = None,
+        parent: DAG | None = None,
+        namespace: str | None = None,
+    ) -> tuple[Transform, BdCtrlShpFSimpleCube]: ...
     def bdCtrlShpL_Cube(
         self,
         name: str | None = None,

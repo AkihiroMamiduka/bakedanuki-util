@@ -287,6 +287,8 @@ Windows 版 Maya 2025 / 2026 / 2027 向けの `bdUtilNodes.mll` に、線で描�
 | `bdCtrlShpL_DeformableCube` | 軸・軸交換、面位置・面スケール、静的変換、Wide、Part、Fin、GuideLine、OffsetLine | 対応 |
 | `bdCtrlShpF_Cube` | 各軸 ±0.5 cm の不透明な Cube | — |
 | `bdCtrlShpF_DeformableCube` | 同じ6面を使う塗りつぶし版 | 対応 |
+| `bdCtrlShpF_SimpleCube` | 固定 F 版の速度比較用。Geometry | — |
+| `bdCtrlShpF_DeformableSimpleCube` | 変形 F 版の速度比較用。SubScene | 対応 |
 
 形状・描画属性の長名は `scale1P2` や `drawOnTop` のように用途から始まります。
 L 版2種と `bdControllerShape` では、輪郭全体の変換に `geoOffset`・`geoRotate`・`geoScale` とその XYZ 子属性を使い、親 transform の変換と区別します。
@@ -317,6 +319,18 @@ driver = bd_nodes.create.transform(name="shape_driver")
 mod.do_it_dag()
 shape.deformMatrix.connect_from(driver.matrix)
 mod.do_it_dg()
+```
+
+### 速度比較用の塗りつぶし Cube
+
+`bdCtrlShpF_SimpleCube` と `bdCtrlShpF_DeformableSimpleCube` は各軸 ±0.5 cm の基準形状を持つ独立したノード型です。今後 F 版に属性を追加したとき、同じ配置・表示条件で比較できます。変形型の独自属性は `deformMatrix`（`dm`）だけで、未接続時の境界計算の高速化も含みます。 [速度比較の手順](../../native/maya/experiments/filled_cube/README.md#速度比較用の-simplecube)
+
+```python
+ctrl, shape = bd_nodes.create.with_transform.bdCtrlShpF_SimpleCube(name="fill_reference")
+deform_ctrl, deform_shape = bd_nodes.create.with_transform.bdCtrlShpF_DeformableSimpleCube(
+    name="deform_fill_reference"
+)
+mod.do_it_dag()
 ```
 
 ### 固定 Cube
@@ -663,7 +677,7 @@ plug-ins: plug-ins/maya2025
 Node Editor の Custom Mode（`4` キー）では、`bdControllerShape` に `transformMatrix` を表示します。
 標準 Cube 2種には `drawOnTop`、`drawWidth`、`transparency` の接続ポートを表示します。
 `bdCtrlShpL_DeformableCube` はその先頭に `deformMatrix` を表示します。
-`bdCtrlShpF_DeformableCube` は `deformMatrix` の接続ポートを表示します。
+`bdCtrlShpF_DeformableCube` と `bdCtrlShpF_DeformableSimpleCube` は `deformMatrix` の接続ポートを表示します。
 `bdCtrlShpL_FocusBoundingBox` はノード名だけを表示します。
 ユーザーの `prefs` に同名のテンプレートがある場合はそちらを優先し、
 テンプレート保存先と既定表示モードのpreferenceは変更しません。

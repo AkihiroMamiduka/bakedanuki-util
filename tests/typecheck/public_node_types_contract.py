@@ -183,6 +183,25 @@ def filled_cube_public_node_contract() -> None:
     )
 
 
+def simple_filled_cube_public_node_contract() -> None:
+    bd_nodes = bdu.Nodes()
+    parent, fixed = bd_nodes.create.with_transform.bdCtrlShpF_SimpleCube()
+    assert_type(parent, bdu.node_types.Transform)
+    assert_type(fixed, bdu.node_types.BdCtrlShpFSimpleCube)
+    deformable = bd_nodes.create.bdCtrlShpF_DeformableSimpleCube(parent=parent)
+    assert_type(deformable, bdu.node_types.BdCtrlShpFDeformableSimpleCube)
+    assert_type(deformable.deformMatrix, DataMatrixPlugOperator)
+    assert_type(deformable.dm, DataMatrixPlugOperator)
+    assert_type(
+        bd_nodes.existing.bdCtrlShpF_SimpleCube("fixed"),
+        bdu.node_types.BdCtrlShpFSimpleCube,
+    )
+    assert_type(
+        bd_nodes.existing.bdCtrlShpF_DeformableSimpleCube("deformable"),
+        bdu.node_types.BdCtrlShpFDeformableSimpleCube,
+    )
+
+
 def deformable_custom_cube_public_node_contract() -> None:
     bd_nodes = bdu.Nodes()
     transform, paired_shape = (

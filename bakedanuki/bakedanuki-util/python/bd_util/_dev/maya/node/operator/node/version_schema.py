@@ -37,9 +37,9 @@ BASE_PROFILE_PLUGIN_REQUESTS = (
 )
 
 INVENTORY_COUNTS = {
-    2025: {"registered": 1418, "generated": 1298, "skipped": 120},
-    2026: {"registered": 1477, "generated": 1357, "skipped": 120},
-    2027: {"registered": 1486, "generated": 1366, "skipped": 120},
+    2025: {"registered": 1420, "generated": 1300, "skipped": 120},
+    2026: {"registered": 1479, "generated": 1359, "skipped": 120},
+    2027: {"registered": 1488, "generated": 1368, "skipped": 120},
 }
 
 # 初回の Maya 2025 snapshot にない対応ノードも、後続版の差分判定の基準へ含める。
@@ -47,6 +47,8 @@ BASELINE_ADDITIONAL_NODE_TYPES = (
     "aiOpenPBRSurface",
     "bdCtrlShpF_Cube",
     "bdCtrlShpF_DeformableCube",
+    "bdCtrlShpF_DeformableSimpleCube",
+    "bdCtrlShpF_SimpleCube",
     "bdCtrlShpL_Cube",
     "bdCtrlShpL_DeformableCube",
     "bdCtrlShpL_FocusBoundingBox",

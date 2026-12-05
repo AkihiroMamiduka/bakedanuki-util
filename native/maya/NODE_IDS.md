@@ -170,6 +170,8 @@
 | `bdShpL_DeformableCubeWithFin` | `0x00142725` | Fin の比較研究用 |
 | `bdCtrlShpF_Cube` | `0x00142726` | 不透明な面で描く固定 Cube |
 | `bdCtrlShpF_DeformableCube` | `0x00142727` | 不透明な面で描く Deformable Cube |
+| `bdCtrlShpF_SimpleCube` | `0x00142728` | 固定 F 版の速度比較用 |
+| `bdCtrlShpF_DeformableSimpleCube` | `0x00142729` | 行列変形 F 版の速度比較用 |
 
 2026-08-14 に
 [Autodesk Maya Developer Network](https://adn.autodesk.io/maya) から、次の固有 ID block
@@ -184,7 +186,7 @@
 標準の変形対応 Cube に `0x00142723` を使用しています。
 Fin 寸法固定版と静的属性版は、研究用 DLL の比較条件を揃えるため `0x00142724` と `0x00142725` を共有します。
 未使用 ID は `0x001426AA`、`0x001426AB`、および
-`0x00142728` から `0x0014277F` までです。
+`0x0014272A` から `0x0014277F` までです。
 
 新しい node type は未使用 ID から割り当て、この表へ登録します。
 公開済みの `MTypeId` は、そのノードの廃止後も予約します。

@@ -44,17 +44,22 @@ class Node : public MPxLocatorNode {
 public:
     static const MString fixedName, deformableName, registrant;
     static const MTypeId fixedId, deformableId;
+    static const MString simpleName, deformableSimpleName, simpleRegistrant;
+    static const MTypeId simpleId, deformableSimpleId;
     static void* creator();
     static void* createDeformable();
+    static void* createSimple();
+    static void* createDeformableSimple();
     static MStatus initializeFixed();
     static MStatus initializeDeformable();
+    static MStatus initializeSimple();
+    static MStatus initializeDeformableSimple();
     void postConstructor() override;
     bool isBounded() const override { return true; }
     bool excludeAsLocator() const override { return false; }
     MBoundingBox boundingBox() const override;
     void getCacheSetup(const MEvaluationNode&, MNodeCacheDisablingInfo&,
         MNodeCacheSetupInfo&, MObjectArray&) const override;
-    static MObject deformMatrix;
 };
 
 #ifdef BD_FILLED_CUBE_RESEARCH
@@ -62,6 +67,7 @@ enum class Backend { geometry, subScene, draw };
 Backend backend();
 #endif
 const MString& classification(bool deformable);
+const MString& simpleClassification(bool deformable);
 bool usesWireEdges();
 bool hasDeformMatrix(const MObject&);
 const std::atomic<std::uint64_t>* matrixRevision(const MObject&);

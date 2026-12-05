@@ -4,6 +4,33 @@
 
 現在の `bdUtilNodes` では、通常型に Geometry、Deformable 型に SubScene を採用しています。Deformable 型は `deformMatrix`（`dm`）で8頂点をローカル空間から変形します。「配布 F SubScene」と記した過去の測定には、通常型も SubScene に登録していた開発時の DLL を使いました。[通常型の採用判断](#fixed-fill-decision)
 
+## 速度比較用の SimpleCube
+
+`bdCtrlShpF_SimpleCube` は固定型の Geometry 描画、`bdCtrlShpF_DeformableSimpleCube` は `deformMatrix` を持つ SubScene 描画の比較基準です。どちらも各軸 ±0.5 cm の不透明な6面です。変形型は行列の再利用と未接続時の境界計算の高速化を含みます。比較用の2種は独立した型として同じ `bdUtilNodes.mll` に登録し、既存の F 版2種に属性を追加するときは比較用の属性と描画経路を固定します。
+
+同じ DLL で、固定型の2種は親を動かす再生を、変形型の2種は行列未接続と全個体を変形させる再生を比較します。各条件で Cached Playback の OFF と充填済み ON を計測し、代表フレームの画素と実描画数を照合します。2回目は `-Reverse` で型とキャッシュ条件の順序を反転させます。
+
+```powershell
+$product = "bakedanuki/bakedanuki-util/plug-ins/maya2025/bdUtilNodes.mll"
+.\native\maya\experiments\filled_cube\study.ps1 -PluginPath $product -Phase SimpleGate -OutputDirectory build/f_simple_cube/gate
+.\native\maya\experiments\filled_cube\study.ps1 -PluginPath $product -Phase SimpleComparison -Counts 1000 -OutputDirectory build/f_simple_cube/forward
+.\native\maya\experiments\filled_cube\study.ps1 -PluginPath $product -Phase SimpleComparison -Counts 1000 -Reverse -OutputDirectory build/f_simple_cube/reverse
+```
+
+`SimpleGate` は4種の登録、描画、選択、境界と、DLL のアンロード・再ロードを確認します。別の Maya バージョンを確認する場合は、対応する DLL と `-MayaVersion` を指定します。
+
+初回の比較は Maya 2025.3.3、OpenGL、GeForce GTX 1660 SUPER で、Channel Box / Layer Editor を非表示にして行いました。同一 DLL から各型を1,000個ずつ別シーンに作成し、72フレームの再生を各条件5試行しました。各試行は71回描画し、対応する型の代表フレームの画素は一致しました。表の値は、比較用の型の中央値から対応する現行型の中央値を引いた差です。
+
+| 再生条件 | 正順 OFF／充填済み（ms／実描画） | 逆順 OFF／充填済み（ms／実描画） |
+| --- | ---: | ---: |
+| 固定型の親を動かす | −0.49／−0.96 | +0.60／−0.60 |
+| 変形型の行列が未接続 | −0.31／+0.04 | +0.20／+0.85 |
+| 変形型1,000個の行列が変化 | +0.03／+0.40 | +0.06／+0.08 |
+
+計測記録は `build/f_simple_cube/timing_forward_clean` と `build/f_simple_cube/timing_reverse` に保存しました。
+
+固定型のキャッシュ充填済みだけを、48フレーム・各5試行で交互に再測定しました。画素が一致した組の中央値の差は、起動順と計測順を変えると −0.42～+0.58 ms／実描画で、比較用の型が短くなる傾向は再現しませんでした。逆順の4シーン目では現行の `bdCtrlShpF_Cube` の面1個分が背景色になりました。この組は速度判定から除きました。既知の Geometry の表示欠落と同様の症状で、発生の仕組みは今回の比較からは分かりません。計測記録は `build/f_simple_cube/fixed_repeat_abab` と `build/f_simple_cube/fixed_repeat_baba` に保存しました。
+
 ## 比較する条件
 
 同じ研究 DLL が起動時の設定に応じて Geometry、SubScene、Draw のいずれかを登録します。DLL は配布プラグインと同じ2個のノード名・IDを使うため、各方式は `bdUtilNodes` をロードしていない別の Maya で実行します。

@@ -520,6 +520,12 @@ from .operator.node.dag.shape.bd_ctrl_shp_f_cube import (
 from .operator.node.dag.shape.bd_ctrl_shp_f_deformable_cube import (
     BdCtrlShpFDeformableCube as _BdCtrlShpFDeformableCube,
 )
+from .operator.node.dag.shape.bd_ctrl_shp_f_deformable_simple_cube import (
+    BdCtrlShpFDeformableSimpleCube as _BdCtrlShpFDeformableSimpleCube,
+)
+from .operator.node.dag.shape.bd_ctrl_shp_f_simple_cube import (
+    BdCtrlShpFSimpleCube as _BdCtrlShpFSimpleCube,
+)
 from .operator.node.dag.shape.bd_ctrl_shp_l_cube import (
     BdCtrlShpLCube as _BdCtrlShpLCube,
 )
@@ -3034,6 +3040,12 @@ class NodeTypes:
     def BdCtrlShpFCube(self) -> type[_BdCtrlShpFCube]: ...
     @property
     def BdCtrlShpFDeformableCube(self) -> type[_BdCtrlShpFDeformableCube]: ...
+    @property
+    def BdCtrlShpFDeformableSimpleCube(
+        self,
+    ) -> type[_BdCtrlShpFDeformableSimpleCube]: ...
+    @property
+    def BdCtrlShpFSimpleCube(self) -> type[_BdCtrlShpFSimpleCube]: ...
     @property
     def BdCtrlShpLCube(self) -> type[_BdCtrlShpLCube]: ...
     @property

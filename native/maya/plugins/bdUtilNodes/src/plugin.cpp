@@ -216,10 +216,12 @@ struct DrawOverrideRegistration {
 
 namespace filled = bdUtilNodes::filledCube;
 
-const std::array<DrawOverrideRegistration, 6>& drawOverrides() {
-    static const std::array<DrawOverrideRegistration, 6> overrides = {{
+const std::array<DrawOverrideRegistration, 8>& drawOverrides() {
+    static const std::array<DrawOverrideRegistration, 8> overrides = {{
         {filled::classification(false), filled::Node::registrant, filled::createGeometryOverride},
         {filled::classification(true), filled::Node::registrant, nullptr, filled::createSubSceneOverride},
+        {filled::simpleClassification(false), filled::Node::simpleRegistrant, filled::createGeometryOverride},
+        {filled::simpleClassification(true), filled::Node::simpleRegistrant, nullptr, filled::createSubSceneOverride},
         {
             BdControllerShapeNode::drawClassification,
             BdControllerShapeNode::drawRegistrantId,
@@ -246,8 +248,8 @@ const std::array<DrawOverrideRegistration, 6>& drawOverrides() {
     return overrides;
 }
 
-const std::array<NodeRegistration, 163>& nodeRegistrations() {
-    static const std::array<NodeRegistration, 163> registrations = {{
+const std::array<NodeRegistration, 165>& nodeRegistrations() {
+    static const std::array<NodeRegistration, 165> registrations = {{
         {
             filled::Node::fixedName, filled::Node::fixedId, filled::Node::creator,
             filled::Node::initializeFixed, MPxNode::kLocatorNode, &filled::classification(false),
@@ -255,6 +257,14 @@ const std::array<NodeRegistration, 163>& nodeRegistrations() {
         {
             filled::Node::deformableName, filled::Node::deformableId, filled::Node::createDeformable,
             filled::Node::initializeDeformable, MPxNode::kLocatorNode, &filled::classification(true),
+        },
+        {
+            filled::Node::simpleName, filled::Node::simpleId, filled::Node::createSimple,
+            filled::Node::initializeSimple, MPxNode::kLocatorNode, &filled::simpleClassification(false),
+        },
+        {
+            filled::Node::deformableSimpleName, filled::Node::deformableSimpleId, filled::Node::createDeformableSimple,
+            filled::Node::initializeDeformableSimple, MPxNode::kLocatorNode, &filled::simpleClassification(true),
         },
         {
             BdShpLCubeNode::typeName,

@@ -177,7 +177,7 @@ DG / DAG / node_attrを再生成した場合は、再生成後に`format.cmd`を
 そのファイルを追加flagなしで実行できます。
 
 `bdControllerShape` 自体を変更する場合は、変更対象に対応する専用テストを明示して
-確認してください。`bdUtilNodes` に含む線・塗りつぶしのコントローラー用 Cube 4種の契約は通常の検証対象です。
+確認してください。`bdUtilNodes` に含む線・塗りつぶしのコントローラー用 Cube と速度比較用 SimpleCube の契約は通常の検証対象です。
 固定Cube研究の代替 DLL / Module ロードの契約テストは別の検証範囲で、
 `verify.cmd -IncludeCubeResearch`によって追加します。
 
