@@ -161,12 +161,83 @@ void drawState(MDrawContext& context, const MRenderItemList& items, MShaderInsta
     }
 }
 
+struct SavedDepth {
+    const MDepthStencilState* previous = nullptr;
+    const MDepthStencilState* blocked = nullptr;
+    bool retry = false;
+};
+
+thread_local std::vector<SavedDepth> suppressedPasses;
+
+bool restoreDepth(MStateManager* manager) {
+    auto& saved = suppressedPasses.back();
+    if (saved.blocked) {
+        if (!manager || !manager->setDepthStencilState(saved.previous)) {
+            saved.retry = true;
+            return false;
+        }
+        MStateManager::releaseDepthStencilState(saved.blocked);
+        MStateManager::releaseDepthStencilState(saved.previous);
+        activeReplacements.fetch_sub(1, std::memory_order_release);
+    }
+    suppressedPasses.pop_back();
+    return true;
+}
+
+void suppressDepth(MStateManager* manager) {
+    suppressedPasses.push_back({});
+    if (!manager) return;
+    const auto* previous = manager->getDepthStencilState();
+    if (!previous) return;
+    MDepthStencilStateDesc description;
+    description.depthEnable = true;
+    description.depthWriteEnable = false;
+    description.depthFunc = MStateManager::kCompareNever;
+    description.stencilEnable = false;
+    const auto* blocked = MStateManager::acquireDepthStencilState(description);
+    if (blocked && manager->setDepthStencilState(blocked)) {
+        suppressedPasses.back() = {previous, blocked, false};
+        activeReplacements.fetch_add(1, std::memory_order_release);
+    } else {
+        if (blocked) MStateManager::releaseDepthStencilState(blocked);
+        MStateManager::releaseDepthStencilState(previous);
+    }
+}
+
+template<bool mirrored, bool changeColor, bool restore, bool dagGeometry>
+void drawTranslucentFace(MDrawContext& context, const MRenderItemList& items, MShaderInstance* shader) {
+    auto* manager = context.getStateManager();
+    if constexpr (!restore) {
+        while (!suppressedPasses.empty() && suppressedPasses.back().retry && restoreDepth(manager)) {}
+    }
+    const auto& semantics = context.getPassContext().passSemantics();
+    for (unsigned int index = 0; index < semantics.length(); ++index) {
+        if (semantics[index] != MPassContext::kCullFrontSemantic) continue;
+        // 前面と背面の分割描画で、表面だけを合成する。
+        if constexpr (restore) {
+            if (!suppressedPasses.empty()) restoreDepth(manager);
+        } else {
+            suppressDepth(manager);
+        }
+        return;
+    }
+    drawState<false, mirrored, changeColor, restore, dagGeometry>(context, items, shader);
+}
+
 template<bool edges, bool mirrored, bool dagGeometry = false>
-MShaderInstance* createShader(const MShaderManager& manager, bool changeColor) {
-    if (changeColor) return manager.getStockShader(MShaderManager::k3dSolidShader,
+MShaderInstance* createShader(const MShaderManager& manager, bool changeColor, bool translucent) {
+    const auto shader = edges && translucent ? MShaderManager::k3dThickLineShader : MShaderManager::k3dSolidShader;
+    if constexpr (!edges) {
+        if (translucent) return manager.getStockShader(shader,
+            changeColor ? drawTranslucentFace<mirrored, true, false, dagGeometry>
+                        : drawTranslucentFace<mirrored, false, false, dagGeometry>,
+            changeColor ? drawTranslucentFace<mirrored, true, true, dagGeometry>
+                        : drawTranslucentFace<mirrored, false, true, dagGeometry>);
+    }
+    if (changeColor) return manager.getStockShader(shader,
         drawState<edges, mirrored, true, false, dagGeometry>, drawState<edges, mirrored, true, true, dagGeometry>);
     if constexpr (edges) {
-        return manager.getStockShader(MShaderManager::k3dSolidShader);
+        return manager.getStockShader(shader);
     } else {
         return manager.getStockShader(MShaderManager::k3dSolidShader,
             drawState<false, mirrored, false, false, dagGeometry>, drawState<false, mirrored, false, true, dagGeometry>);
@@ -175,6 +246,10 @@ MShaderInstance* createShader(const MShaderManager& manager, bool changeColor) {
 
 std::mutex shaderMutex;
 std::vector<MSharedPtr<ShaderData>> shaderCache;
+
+MColor premultiplied(const MColor& color) {
+    return MColor(color.r * color.a, color.g * color.a, color.b * color.a, color.a);
+}
 }
 
 bool setItemShader(MRenderItem& item, const MColor& color, bool edges, bool mirrored, const MColor* dormantColor) {
@@ -183,11 +258,14 @@ bool setItemShader(MRenderItem& item, const MColor& color, bool edges, bool mirr
     if (!manager) return false;
     const auto api = renderer->drawAPI();
     const auto& dormant = dormantColor ? *dormantColor : color;
+    const bool translucent = color.a < 1.0f;
+    const auto solidColor = translucent && !edges ? premultiplied(color) : color;
+    const auto dormantSolidColor = translucent && !edges ? premultiplied(dormant) : dormant;
     const bool dagGeometry = !edges && dormantColor != nullptr;
     mirrored = !edges && mirrored;
     const auto match = [&](const ShaderData& s) {
         return s.renderer == renderer && s.manager == manager && s.api == api &&
-            s.color == color && s.dormant == dormant && s.edges == edges && s.mirrored == mirrored &&
+            s.color == solidColor && s.dormant == dormantSolidColor && s.edges == edges && s.mirrored == mirrored &&
             s.dagGeometry == dagGeometry;
     };
     const auto applied = MSharedPtr<ShaderData>::dynamic_pointer_cast(item.getCustomData());
@@ -203,20 +281,24 @@ bool setItemShader(MRenderItem& item, const MColor& color, bool edges, bool mirr
         entry->edges = edges;
         entry->mirrored = mirrored;
         entry->dagGeometry = dagGeometry;
-        entry->color = color;
-        entry->dormant = dormant;
-        const bool changeColor = color != dormant;
-        if (edges) entry->shader = createShader<true, false>(*manager, changeColor);
-        else if (dagGeometry) entry->shader = mirrored ? createShader<false, true, true>(*manager, changeColor)
-                                                      : createShader<false, false, true>(*manager, changeColor);
-        else entry->shader = mirrored ? createShader<false, true>(*manager, changeColor)
-                                     : createShader<false, false>(*manager, changeColor);
-        if (!entry->shader || !entry->shader->setParameter("solidColor", &color.r)) return false;
+        entry->color = solidColor;
+        entry->dormant = dormantSolidColor;
+        const bool changeColor = solidColor != dormantSolidColor;
+        if (edges) entry->shader = createShader<true, false>(*manager, changeColor, translucent);
+        else if (dagGeometry) entry->shader = mirrored ? createShader<false, true, true>(*manager, changeColor, translucent)
+                                                      : createShader<false, false, true>(*manager, changeColor, translucent);
+        else entry->shader = mirrored ? createShader<false, true>(*manager, changeColor, translucent)
+                                     : createShader<false, false>(*manager, changeColor, translucent);
+        const float lineWidth[] = {1.0f, 1.0f};
+        if (!entry->shader || !entry->shader->setParameter("solidColor", &solidColor.r) ||
+            (translucent && (!entry->shader->setIsTransparent(true) ||
+                (edges && !entry->shader->setParameter("lineWidth", lineWidth))))) return false;
         // アニメーションする色が履歴として残り続けないよう、検索用の参照に上限を設ける。
         if (shaderCache.size() == 128) shaderCache.erase(shaderCache.begin());
         shaderCache.push_back(entry);
     }
     if (!item.setShader(entry->shader)) return false;
+    if (translucent || (applied && applied->color.a < 1.0f)) item.setTreatAsTransparent(translucent);
     item.setCustomData(MSharedPtr<MUserData>(entry));
     return true;
 }

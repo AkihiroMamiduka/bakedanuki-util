@@ -14,14 +14,18 @@ _PACKAGE_ROOT = _REPOSITORY_ROOT / "bakedanuki" / "bakedanuki-util"
 _TEMPLATE_DIRECTORY = _PACKAGE_ROOT / "templates" / "node_editor"
 _TRANSFORM_MATRIX = ("transformMatrix", "tm", "matrix")
 _DEFORM_MATRIX = ("deformMatrix", "dm", "matrix")
+_DRAW_ON_TOP = ("drawOnTop", "dot", "bool")
+_TRANSPARENCY = ("transparency", "tp", "float")
 _DRAW_PORTS = (
-    ("drawOnTop", "dot", "bool"),
+    _DRAW_ON_TOP,
     ("drawWidth", "dw", "float"),
-    ("transparency", "tp", "float"),
+    _TRANSPARENCY,
 )
 _FOCUS_BOX_TYPE = "bdCtrlShpL_FocusBoundingBox"
+_FILLED_DRAW_PORTS = (_DRAW_ON_TOP, _TRANSPARENCY)
 _SHAPE_PORTS = {
-    "bdCtrlShpF_DeformableCube": (_DEFORM_MATRIX,),
+    "bdCtrlShpF_Cube": _FILLED_DRAW_PORTS,
+    "bdCtrlShpF_DeformableCube": (_DEFORM_MATRIX, *_FILLED_DRAW_PORTS),
     "bdCtrlShpF_DeformableSimpleCube": (_DEFORM_MATRIX,),
     "bdCtrlShpL_Cube": _DRAW_PORTS,
     "bdCtrlShpL_DeformableCube": (_DEFORM_MATRIX, *_DRAW_PORTS),

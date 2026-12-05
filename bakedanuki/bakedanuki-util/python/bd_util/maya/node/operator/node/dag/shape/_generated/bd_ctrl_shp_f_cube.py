@@ -457,6 +457,35 @@ class AttrEnumField(EnumField[AttrEnumAttrOperator, AttrEnumPlugOperator]):
     PLUG_CLS = AttrEnumPlugOperator
 
 
+class AttrEnumPlugOperator(EnumPlugOperator["AttrEnumAttrOperator"]):
+    __slots__ = ()
+
+    MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS = (
+        0
+    )
+
+
+class AttrEnumAttrOperator(EnumAttrOperator[AttrEnumPlugOperator]):
+    __slots__ = ()
+
+    MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS = (
+        0
+    )
+
+    NAME_MAP = {
+        MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS_MINUS: (
+            "-----------------------------------"
+        ),
+    }
+
+
+class AttrEnumField(EnumField[AttrEnumAttrOperator, AttrEnumPlugOperator]):
+    __slots__ = ()
+
+    ATTR_CLS = AttrEnumAttrOperator
+    PLUG_CLS = AttrEnumPlugOperator
+
+
 class GeneratedBdCtrlShpFCube(Shape):
     __slots__ = ()
 
@@ -783,3 +812,13 @@ class GeneratedBdCtrlShpFCube(Shape):
 
     size = DoubleField(default_value=1.0)
     s = size
+
+    attr = AttrEnumField(
+        default_value=0, long_name="_________", short_name="_________"
+    )
+
+    drawOnTop = BoolField(default_value=False)
+    dot = drawOnTop
+
+    transparency = FloatField(default_value=0.0, min_value=0.0, max_value=1.0)
+    tp = transparency

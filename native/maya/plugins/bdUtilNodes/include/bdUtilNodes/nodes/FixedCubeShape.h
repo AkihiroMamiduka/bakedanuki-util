@@ -147,9 +147,9 @@ struct ShapeAttributes {
     FinAttributes finAttributes;
 #endif
 
-    MStatus initialize(bool includeDrawSettings = true) {
+    MStatus initialize(bool includeDrawWidth = true) {
 #ifdef BD_CUBE_RESEARCH_FIXED_BASE
-        (void)includeDrawSettings;
+        (void)includeDrawWidth;
         return MS::kSuccess;
 #else
         auto status = baseSpace.create();
@@ -159,32 +159,33 @@ struct ShapeAttributes {
 #ifndef BD_CUBE_RESEARCH_LEGACY_NAMES
         axisSwap = numeric.create("axisSwap", "asw", MFnNumericData::kBoolean, false, &status);
         if (!status) return status;
-        if (includeDrawSettings) {
-            drawOnTop = numeric.create("drawOnTop", "dot", MFnNumericData::kBoolean, false, &status);
-            if (!status) return status;
+        drawOnTop = numeric.create("drawOnTop", "dot", MFnNumericData::kBoolean, false, &status);
+        if (!status) return status;
+        if (includeDrawWidth) {
             lineWidth = numeric.create("drawWidth", "dw", MFnNumericData::kFloat, 1.0f, &status);
             if (!status) return status;
             status = numeric.setMin(1.0f);
             if (!status) return status;
-            transparency = numeric.create("transparency", "tp", MFnNumericData::kFloat, 0.0f, &status);
+        }
+        transparency = numeric.create("transparency", "tp", MFnNumericData::kFloat, 0.0f, &status);
+        if (!status) return status;
+        status = numeric.setMin(0.0f);
+        if (!status) return status;
+        status = numeric.setMax(1.0f);
+        if (!status) return status;
+        for (const auto& attribute : {drawOnTop, lineWidth, transparency}) {
+            if (attribute.isNull()) continue;
+            MFnNumericAttribute display(attribute, &status);
             if (!status) return status;
-            status = numeric.setMin(0.0f);
+            status = display.setChannelBox(true);
             if (!status) return status;
-            status = numeric.setMax(1.0f);
+            status = display.setInternal(true);
             if (!status) return status;
-            for (const auto& attribute : {drawOnTop, lineWidth, transparency}) {
-                MFnNumericAttribute display(attribute, &status);
-                if (!status) return status;
-                status = display.setChannelBox(true);
-                if (!status) return status;
-                status = display.setInternal(true);
-                if (!status) return status;
-                status = display.setAffectsAppearance(true);
-                if (!status) return status;
-            }
+            status = display.setAffectsAppearance(true);
+            if (!status) return status;
         }
 #else
-        (void)includeDrawSettings;
+        (void)includeDrawWidth;
 #endif
         guideLine = numeric.create("guideLine", "gl", MFnNumericData::kBoolean, false, &status);
         if (!status) return status;
@@ -214,11 +215,7 @@ struct ShapeAttributes {
         if (!status) return status;
         MFnEnumAttribute enumAttribute;
         const char* separatorNames[] = {"_", "__", "___", "____", "_____", "______", "_______", "________", "_________"};
-        auto separatorCount = std::size(separators);
-#ifndef BD_CUBE_RESEARCH_LEGACY_NAMES
-        if (!includeDrawSettings) --separatorCount;
-#endif
-        for (std::size_t i = 0; i < separatorCount; ++i) {
+        for (std::size_t i = 0; i < std::size(separators); ++i) {
             separators[i] = enumAttribute.create(separatorNames[i], separatorNames[i], 0, &status);
             if (!status) return status;
             status = enumAttribute.addField("-----------------------------------", 0);
@@ -298,14 +295,13 @@ struct ShapeAttributes {
             if (!status) return status;
         }
 #ifndef BD_CUBE_RESEARCH_LEGACY_NAMES
-        if (includeDrawSettings) {
-            status = addSeparator();
+        status = addSeparator();
+        if (!status) return status;
+        // 表示入力は接続とキー設定を許可し、静的形状の更新対象から独立させる。
+        for (const auto& attribute : {drawOnTop, lineWidth, transparency}) {
+            if (attribute.isNull()) continue;
+            status = MPxNode::addAttribute(attribute);
             if (!status) return status;
-            // 表示入力は接続とキー設定を許可し、静的形状の更新対象から独立させる。
-            for (const auto& attribute : {drawOnTop, lineWidth, transparency}) {
-                status = MPxNode::addAttribute(attribute);
-                if (!status) return status;
-            }
         }
 #endif
         return MS::kSuccess;

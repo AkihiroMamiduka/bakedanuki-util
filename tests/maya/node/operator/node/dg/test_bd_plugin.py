@@ -152,9 +152,7 @@ def test_filled_cube_shape_contract(
         if node_type == _DEFORMABLE_SIMPLE_FILLED_CUBE_TYPE:
             expected_attributes.add("deformMatrix")
     else:
-        expected_attributes.difference_update(
-            {"drawOnTop", "drawWidth", "transparency"}
-        )
+        expected_attributes.remove("drawWidth")
         expected_attributes = {
             attr for attr in expected_attributes if not attr.startswith("_")
         }
@@ -173,6 +171,71 @@ def test_filled_cube_shape_contract(
     assert not maya_cmds.objExists("|fill_ctrl")
     mod.redo_it()
     assert maya_cmds.objExists(shape.full_path)
+
+
+@pytest.mark.parametrize(
+    "node_type", (_FIXED_FILLED_CUBE_TYPE, _DEFORMABLE_FILLED_CUBE_TYPE)
+)
+@pytest.mark.parametrize(
+    ("name", "short", "kind", "default", "edited"),
+    (
+        ("drawOnTop", "dot", "bool", False, True),
+        ("transparency", "tp", "float", 0.0, 1.0),
+    ),
+)
+def test_filled_cube_animatable_draw_input(
+    maya_cmds,
+    maya_om,
+    new_scene,
+    tmp_path,
+    node_type,
+    name,
+    short,
+    kind,
+    default,
+    edited,
+):
+    """表示入力の接続、キー設定、シーン復元と境界を確認する。"""
+    _load_bd_util_nodes(maya_cmds)
+    shape = maya_cmds.createNode(node_type)
+    plug = f"{shape}.{name}"
+    assert maya_cmds.attributeQuery(name, node=shape, shortName=True) == short
+    assert maya_cmds.getAttr(plug, type=True) == kind
+    assert maya_cmds.getAttr(plug) == default
+    assert maya_cmds.getAttr(plug, channelBox=True)
+    assert not maya_cmds.getAttr(plug, keyable=True)
+    for flag in ("readable", "writable", "connectable", "storable"):
+        assert maya_cmds.attributeQuery(short, node=shape, **{flag: True})
+    if name == "transparency":
+        value_range = maya_cmds.attributeQuery(short, node=shape, range=True)
+        assert value_range == [0.0, 1.0]
+
+    maya_cmds.setAttr(f"{shape}.fin", True)
+    original_bounds = _local_bounds(maya_om, shape)
+    maya_cmds.setAttr(f"{shape}.{short}", edited)
+    assert maya_cmds.getAttr(plug) == edited
+    assert _local_bounds(maya_om, shape) == original_bounds
+    maya_cmds.undo()
+    assert maya_cmds.getAttr(plug) == default
+
+    for frame, value in ((1, default), (5, edited)):
+        assert (
+            maya_cmds.setKeyframe(
+                shape, attribute=short, time=frame, value=value
+            )
+            == 1
+        )
+    driven = maya_cmds.createNode(node_type)
+    driven_plug = f"{driven}.{short}"
+    maya_cmds.connectAttr(plug, driven_plug)
+    maya_cmds.file(rename=str(tmp_path / "filled_draw_input.ma"))
+    path = maya_cmds.file(save=True, type="mayaAscii")
+    maya_cmds.file(path, open=True, force=True)
+    for frame, expected in ((5, edited), (1, default), (5, edited)):
+        maya_cmds.currentTime(frame)
+        assert maya_cmds.getAttr(plug) == expected
+        assert maya_cmds.getAttr(driven_plug) == expected
+        assert _local_bounds(maya_om, shape) == original_bounds
 
 
 @pytest.mark.parametrize(("node_type", "reference_type"), _FILLED_CUBE_PAIRS)

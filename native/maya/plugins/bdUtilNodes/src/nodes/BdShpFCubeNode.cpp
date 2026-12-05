@@ -3,6 +3,7 @@
 #include "bdUtilNodes/nodes/CubeDeformEvaluation.h"
 #include "bdUtilNodes/nodes/LocatorChannelBox.h"
 #ifndef BD_FILLED_CUBE_RESEARCH
+#include "bdUtilNodes/draw/CubeDrawSettings.h"
 #include "bdUtilNodes/nodes/FixedCubeShape.h"
 #endif
 
@@ -230,6 +231,53 @@ public:
 
     void invalidate() { revision_.fetch_add(1, std::memory_order_release); }
 
+    std::uint64_t drawStamp() const { return drawStamp_.load(std::memory_order_acquire); }
+
+    static constexpr std::uint64_t drawOnTopInput = 1;
+    static constexpr std::uint64_t transparencyInput = 2;
+    static constexpr std::uint64_t drawInputMask = drawOnTopInput | transparencyInput;
+
+    std::uint64_t drawInput(const MObject& attribute) const {
+        if (attribute == attributes_.drawOnTop) return drawOnTopInput;
+        if (attribute == attributes_.transparency) return transparencyInput;
+        return 0;
+    }
+
+    void invalidateDrawSettings() { drawStamp_.fetch_add(drawGenerationStep, std::memory_order_release); }
+
+    void setDrawConnection(std::uint64_t input, bool connected) {
+        auto current = drawStamp_.load(std::memory_order_relaxed);
+        std::uint64_t next;
+        do {
+            const auto inputs = connected ? current | input : current & ~input;
+            next = inputs + drawGenerationStep;
+        } while (!drawStamp_.compare_exchange_weak(current, next, std::memory_order_release));
+    }
+
+    bool readDrawSettings(DrawSettingsSample& output) const {
+        const auto current = drawStamp();
+        const auto inputs = current == output.stamp ? current & drawInputMask : drawInputMask;
+        if (!inputs) return true;
+        if (current == drawGenerationStep) {
+            output = {{}, current};
+            return true;
+        }
+        auto settings = output.settings;
+        MStatus status;
+        if (inputs & drawOnTopInput) {
+            settings.drawOnTop = MPlug(owner_.thisMObject(), attributes_.drawOnTop).asBool(&status);
+            if (!status) return false;
+        }
+        if (inputs & transparencyInput) {
+            const float transparency = MPlug(owner_.thisMObject(), attributes_.transparency).asFloat(&status);
+            if (!status) return false;
+            settings.transparency = fixedCube::validTransparency(transparency);
+        }
+        if (drawStamp() != current) return false;
+        output = {settings, current};
+        return true;
+    }
+
     bool sample(ShapeSample& output) const {
         const auto current = revision();
         if (output.revision == current) return true;
@@ -260,9 +308,12 @@ public:
     }
 
 private:
+    // 編集世代と接続状態を同じ読み取りで取得する。
+    static constexpr std::uint64_t drawGenerationStep = drawInputMask + 1;
     const Node& owner_;
     const fixedCube::ShapeAttributes& attributes_;
     std::atomic<std::uint64_t> revision_{1};
+    std::atomic<std::uint64_t> drawStamp_{drawGenerationStep};
     mutable std::mutex mutex_;
     mutable ShapeSample cached_{1, nullptr};
 };
@@ -285,6 +336,7 @@ public:
     void copyInternalData(MPxNode* source) override {
         Base::copyInternalData(source);
         shape_.invalidate();
+        shape_.invalidateDrawSettings();
     }
 
     MStatus legalConnection(const MPlug& plug, const MPlug& other, bool asSrc, bool& isLegal) const override {
@@ -300,12 +352,43 @@ public:
         if constexpr (std::is_same_v<Base, MatrixNode>) {
             if (this->isDeformMatrix(attribute)) return this->updateDeformMatrix(data);
         }
+        if (const auto input = shape_.drawInput(attribute)) {
+            // 接続値の取得は描画を再要求せず、未接続の編集だけを通知する。
+            if (!(shape_.drawStamp() & input)) {
+                shape_.invalidateDrawSettings();
+                MHWRender::MRenderer::setGeometryDrawDirty(this->thisMObject(), false);
+            }
+            return false;
+        }
         if (attributes_.contains(attribute)) {
             shape_.invalidate();
             MHWRender::MRenderer::setGeometryDrawDirty(this->thisMObject(), false);
             return false;
         }
         return Base::setInternalValue(plug, data);
+    }
+
+    MStatus connectionMade(const MPlug& plug, const MPlug& other, bool asSrc) override {
+        if (!asSrc) setDrawConnection(plug.attribute(), true);
+        return Base::connectionMade(plug, other, asSrc);
+    }
+
+    MStatus connectionBroken(const MPlug& plug, const MPlug& other, bool asSrc) override {
+        if (!asSrc) setDrawConnection(plug.attribute(), false);
+        return Base::connectionBroken(plug, other, asSrc);
+    }
+
+    void configCache(const MEvaluationNode& evaluation, MCacheSchema& schema) const override {
+        Base::configCache(evaluation, schema);
+        const auto inputs = shape_.drawStamp() & ShapeNodeState::drawInputMask;
+        if (inputs & ShapeNodeState::drawOnTopInput) {
+            const auto status = schema.add(attributes_.drawOnTop);
+            if (!status) status.perror("Could not cache drawOnTop");
+        }
+        if (inputs & ShapeNodeState::transparencyInput) {
+            const auto status = schema.add(attributes_.transparency);
+            if (!status) status.perror("Could not cache transparency");
+        }
     }
 
     MBoundingBox boundingBox() const override {
@@ -321,6 +404,13 @@ public:
     }
 
 private:
+    void setDrawConnection(const MObject& attribute, bool connected) {
+        if (const auto input = shape_.drawInput(attribute)) {
+            shape_.setDrawConnection(input, connected);
+            MHWRender::MRenderer::setGeometryDrawDirty(this->thisMObject(), false);
+        }
+    }
+
     const fixedCube::ShapeAttributes& attributes_;
     ShapeNodeState shape_;
 };
@@ -431,6 +521,37 @@ bool readGeometry(const ShapeNodeState& shape, ShapeSample& sample) {
     return false;
 #else
     return shape.sample(sample);
+#endif
+}
+
+bool needsDrawSettingsUpdate(const ShapeNodeState& shape, std::uint64_t appliedStamp) {
+#ifdef BD_FILLED_CUBE_RESEARCH
+    (void)shape;
+    (void)appliedStamp;
+    return false;
+#else
+    const auto current = shape.drawStamp();
+    return current != appliedStamp || (current & ShapeNodeState::drawInputMask) != 0;
+#endif
+}
+
+bool drawSettingsStampIsCurrent(const ShapeNodeState& shape, std::uint64_t sampledStamp) {
+#ifdef BD_FILLED_CUBE_RESEARCH
+    (void)shape;
+    (void)sampledStamp;
+    return true;
+#else
+    return shape.drawStamp() == sampledStamp;
+#endif
+}
+
+bool readDrawSettings(const ShapeNodeState& shape, DrawSettingsSample& sample) {
+#ifdef BD_FILLED_CUBE_RESEARCH
+    (void)shape;
+    (void)sample;
+    return false;
+#else
+    return shape.readDrawSettings(sample);
 #endif
 }
 

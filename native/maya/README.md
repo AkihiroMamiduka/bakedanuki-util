@@ -81,13 +81,15 @@ Maya 2026 / 2027を対象にする場合は、対応するbuild scriptへ読み�
 ### 塗りつぶし Cube
 
 `bdCtrlShpF_Cube` と `bdCtrlShpF_DeformableCube` は各軸 ±0.5 cm の locator shape です。
-Viewport 2.0 では通常型を Geometry、Deformable 型を SubScene に登録し、どちらも8頂点を使って外向きの6面を不透明色で描きます。
+Viewport 2.0 では通常型を Geometry、Deformable 型を SubScene に登録します。既定形状は8頂点を使い、外向きの6面を不透明色で描きます。
 Deformable 型は、単位行列が既定の `deformMatrix`（`dm`）で面と境界をローカル空間から変形します。VP2 の描画項目には `deformMatrix * 親のワールド行列` を設定し、行列だけが変わる間は頂点・インデックスバッファを共有します。
 Cached Playback では接続済みの入力行列を復元します。評価時に取得した行列は、その時刻と更新世代に対応する描画で再利用します。
 未接続の場合は、通常の評価コンテキストで同じ更新世代の行列を境界計算にも再利用します。単位行列なら基準の境界を返します。
 [公開 API と作成例](../../bakedanuki/bakedanuki-util/README.md#塗りつぶし-cube)・[描画方式の比較条件](experiments/filled_cube/README.md)
 
 標準 F 版2種は L 版と同じ軸、面調整、静的変換と、Wide・Part・Fin・GuideLine・OffsetLine を持ちます。静的属性が変わると形状を作り直します。親のワールド行列や `deformMatrix` の変化では、その形状を再利用します。既定の形状では8頂点と12三角形の描画経路を使い、補助線を描く条件で線の描画項目を作ります。
+
+`drawOnTop` と `transparency` は形状キャッシュと独立して扱います。未接続値は編集まで再利用し、接続した表示属性は Cached Playback で復元します。既定の OFF・不透明では通常の描画項目とバッファを使います。
 
 比較用の `bdCtrlShpF_SimpleCube` と `bdCtrlShpF_DeformableSimpleCube` は、同じ形状・描画方式で別の型として登録します。各型に専用の `MTypeId` と描画分類を割り当てます。固定型の独自属性はなく、変形型の独自属性は `deformMatrix` だけです。変形2種は個別に行列属性を登録し、評価と境界計算には共通処理を使います。
 

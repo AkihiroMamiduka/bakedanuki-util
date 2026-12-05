@@ -113,9 +113,11 @@ struct DrawState {
     MMatrix matrix;
     DisplayState display{};
     bool edges = false;
+    DrawSettings settings;
 
     bool operator==(const DrawState& other) const {
         return path == other.path && matrix == other.matrix && edges == other.edges &&
+            settings.drawOnTop == other.settings.drawOnTop && settings.transparency == other.settings.transparency &&
             display.color == other.display.color && display.visible == other.display.visible &&
             display.selectable == other.display.selectable && display.hideOnPlayback == other.display.hideOnPlayback;
     }
@@ -132,8 +134,10 @@ public:
     bool enableUpdateForSelection() const override { return usesWireEdges(); }
 
     bool requiresUpdate(const MSubSceneContainer& container, const MFrameContext& frame) const override {
+        const bool drawReadFailed = shapeNode_ && needsDrawSettingsUpdate(*shapeNode_, drawSample_.stamp) &&
+            !readDrawSettings(*shapeNode_, drawSample_);
         pending_ = readState(frame);
-        if (shapeNode_ && shapeRevision(*shapeNode_) != shape_.revision) return true;
+        if (drawReadFailed || (shapeNode_ && shapeRevision(*shapeNode_) != shape_.revision)) return true;
         if (!ready_ || !(pending_ == current_) || !buffers_ ||
             !buffers_->matches(MRenderer::theRenderer())) return true;
         const auto* geometry = shape_.geometry.get();
@@ -144,7 +148,9 @@ public:
 
     void update(MSubSceneContainer& container, const MFrameContext& frame) override {
         if (shapeNode_ && shapeRevision(*shapeNode_) != shape_.revision && !readGeometry(*shapeNode_, shape_)) return;
-        if (matrixNode_ && matrixSample_.revision && !isCurrent(*matrixNode_, matrixSample_))
+        const bool drawSettingsChanged = shapeNode_ && !drawSettingsStampIsCurrent(*shapeNode_, drawSample_.stamp);
+        if (drawSettingsChanged && !readDrawSettings(*shapeNode_, drawSample_)) return;
+        if (drawSettingsChanged || (matrixNode_ && matrixSample_.revision && !isCurrent(*matrixNode_, matrixSample_)))
             pending_ = readState(frame);
         auto* renderer = MRenderer::theRenderer();
         if (!buffers_ || buffers_->geometry != shape_.geometry || !buffers_->matches(renderer)) {
@@ -233,11 +239,18 @@ private:
             return false;
         };
         const auto& display = pending_.display;
-        if ((applyAll || current_.display.color != display.color || (!edges && mirrored != mirrored_)) &&
-            !setItemShader(*item, display.color, edges, mirrored)) {
-            return fail();
+        const auto& settings = pending_.settings;
+        const bool orderChanged = current_.settings.drawOnTop != settings.drawOnTop;
+        if ((orderChanged || (applyAll && settings.drawOnTop)) && item->isDrawLast() != settings.drawOnTop)
+            item->setDrawLast(settings.drawOnTop);
+        if (settings.transparency < 1.0f && (applyAll || current_.display.color != display.color ||
+            current_.settings.transparency != settings.transparency || (!edges && mirrored != mirrored_))) {
+            auto color = display.color;
+            if (settings.transparency > 0.0f) color.a = 1.0f - settings.transparency;
+            if (!setItemShader(*item, color, edges, mirrored)) return fail();
         }
-        if (needsBinding) {
+        // 描画順を切り替えるときだけ、既存のバッファを再関連付けする。
+        if (needsBinding || orderChanged) {
             MVertexBufferArray streams;
             streams.addBuffer("positions", &buffers_->vertices);
             const auto box = shape_.geometry ? shape_.geometry->box : bounds(MMatrix::identity);
@@ -270,6 +283,11 @@ private:
         result.matrix = matrixNode_ ? localMatrix(*matrixNode_, matrixSample_) * world : world;
         const auto style = frame.getDisplayStyle();
         result.display = displayState(result.path, (style & MFrameContext::kSelectionHighlighting) != 0);
+        result.settings = drawSample_.settings;
+        if (result.settings.transparency == 1.0f) {
+            result.display.visible = false;
+            result.display.selectable = false;
+        }
         result.edges = usesWireEdges() && (style & MFrameContext::kWireFrame) &&
             !(style & (MFrameContext::kGouraudShaded | MFrameContext::kFlatShaded | MFrameContext::kTextured));
         return result;
@@ -285,6 +303,7 @@ private:
     DrawState current_;
     mutable DrawState pending_;
     mutable MatrixSample matrixSample_;
+    mutable DrawSettingsSample drawSample_;
     bool mirrored_ = false;
     bool ready_ = false;
 };

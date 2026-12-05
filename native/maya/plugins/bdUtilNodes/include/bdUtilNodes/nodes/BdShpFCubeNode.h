@@ -56,6 +56,16 @@ struct ShapeSample {
     std::shared_ptr<const ShapeGeometry> geometry;
 };
 
+struct DrawSettings {
+    bool drawOnTop = false;
+    float transparency = 0.0f;
+};
+
+struct DrawSettingsSample {
+    DrawSettings settings;
+    std::uint64_t stamp = 0;
+};
+
 class Node : public MPxLocatorNode {
 public:
     static const MString fixedName, deformableName, registrant;
@@ -97,6 +107,9 @@ bool isCurrent(const MatrixNode&, const MatrixSample&);
 const ShapeNodeState* shapeNode(const MObject&);
 std::uint64_t shapeRevision(const ShapeNodeState&);
 bool readGeometry(const ShapeNodeState&, ShapeSample&);
+bool needsDrawSettingsUpdate(const ShapeNodeState&, std::uint64_t appliedStamp);
+bool drawSettingsStampIsCurrent(const ShapeNodeState&, std::uint64_t sampledStamp);
+bool readDrawSettings(const ShapeNodeState&, DrawSettingsSample&);
 MBoundingBox bounds(const MMatrix&);
 DisplayState displayState(const MDagPath&, bool highlighting);
 void configureItem(MHWRender::MRenderItem&, bool edges);

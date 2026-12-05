@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates>
+    <using package="maya"/>
+    <template name="NEbdCtrlShpF_Cube">
+        <attribute name="drawOnTop" type="maya.bool">
+            <label>Draw On Top</label>
+        </attribute>
+        <attribute name="transparency" type="maya.float">
+            <label>Transparency</label>
+        </attribute>
+    </template>
+    <view name="NEDefault" template="NEbdCtrlShpF_Cube">
+        <property name="drawOnTop"/>
+        <property name="transparency"/>
+    </view>
+</templates>

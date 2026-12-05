@@ -37,13 +37,14 @@ public:
         if (onDemandWire_)
             return (dirty_.load() & positions) != 0 || retryIndices_.load() != 0 || matrixChanged();
 #endif
-        return dirty_.load() != 0 || matrixChanged() || shapeChanged();
+        return dirty_.load() != 0 || matrixChanged() || shapeChanged() || drawSettingsChanged();
     }
     bool requiresUpdateRenderItems(const MDagPath& path) const override {
-        return updateBounds_.load() || matrixChanged() || shapeChanged() ||
+        return updateBounds_.load() || matrixChanged() || shapeChanged() || drawSettingsChanged() ||
             appliedStatus_.load() != MGeometryUtilities::displayStatus(path);
     }
     void updateDG() override {
+        if (drawSettingsChanged()) readDrawSettings(*shapeState_, drawSample_);
         if (shapeChanged()) {
             ShapeSample next;
             if (readGeometry(*shapeState_, next)) {
@@ -72,7 +73,12 @@ public:
     }
     void updateRenderItems(const MDagPath& path, MRenderItemList& items) override {
         const auto visible = displayState(path, true);
-        const auto dormant = visible.selectable ? displayState(path, false).color : visible.color;
+        auto color = visible.color;
+        auto dormant = visible.selectable ? displayState(path, false).color : color;
+        const bool fullyTransparent = drawSample_.settings.transparency == 1.0f;
+        const bool selectable = visible.selectable && !fullyTransparent;
+        if (drawSample_.settings.transparency > 0.0f)
+            color.a = dormant.a = 1.0f - drawSample_.settings.transparency;
         const auto* shape = shape_.geometry.get();
         const auto box = shape ? shape->box : bounds(matrix_);
         const bool drawFaces = !shape || !shape->triangles.empty();
@@ -114,9 +120,12 @@ public:
             if (edge && shape) usedShapeEdges_ = true;
             // geometry が未構築でもシェーダーは設定し、位置ストリームの初回要求を受ける。
             const auto boundsStatus = item->setBoundingBox(box);
-            item->setSelectionMask(visible.selectable ? MSelectionMask(MSelectionMask::kSelectLocators) : MSelectionMask());
+            if (shapeState_ && item->isDrawLast() != drawSample_.settings.drawOnTop)
+                item->setDrawLast(drawSample_.settings.drawOnTop);
+            item->setSelectionMask(selectable ? MSelectionMask(MSelectionMask::kSelectLocators) : MSelectionMask());
             item->setHideOnPlayback(visible.hideOnPlayback);
-            const bool enabled = visible.visible && setItemShader(*item, visible.color, edge, mirrored, &dormant);
+            const bool enabled = visible.visible && !fullyTransparent &&
+                setItemShader(*item, color, edge, mirrored, &dormant);
             item->enable(enabled);
             if (!boundsStatus) {
 #ifdef BD_FILLED_CUBE_ON_DEMAND_WIRE
@@ -134,6 +143,7 @@ public:
             dirty_.fetch_and(remaining);
             usedShapeEdges_ = shape && drawEdges;
         }
+        appliedDrawStamp_.store(drawSample_.stamp, std::memory_order_release);
         appliedStatus_.store(MGeometryUtilities::displayStatus(path));
         updateBounds_.store(!allBoundsApplied);
     }
@@ -216,14 +226,19 @@ private:
     bool shapeChanged() const {
         return shapeState_ && shapeRevision(*shapeState_) != appliedShapeRevision_.load(std::memory_order_acquire);
     }
+    bool drawSettingsChanged() const {
+        return shapeState_ && needsDrawSettingsUpdate(*shapeState_, appliedDrawStamp_.load(std::memory_order_acquire));
+    }
     MObject object_;
     const std::atomic<std::uint64_t>* revision_;
     const ShapeNodeState* shapeState_;
     std::atomic<std::uint64_t> appliedRevision_{0};
     std::atomic<std::uint64_t> appliedShapeRevision_{0};
+    std::atomic<std::uint64_t> appliedDrawStamp_{0};
     std::atomic<DisplayStatus> appliedStatus_{kNoStatus};
     MMatrix matrix_;
     ShapeSample shape_;
+    DrawSettingsSample drawSample_;
     bool usedShapeEdges_ = false;
     std::atomic<unsigned int> dirty_{positions | faces};
     std::atomic<bool> updateBounds_{true};

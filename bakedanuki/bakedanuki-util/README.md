@@ -311,6 +311,9 @@ F 版の軸指定、面の位置とスケール、静的 TRS とサイズには�
 
 本体と追加形状は同じ静的変換に従い、変形型では `deformMatrix` にも追従します。境界には追加形状の頂点と補助線の端点を含め、描画した面や線から親 transform を選択できます。[L 版の形状属性](#固定-cube)
 
+標準 F 版2種の `drawOnTop`（`dot`、既定 `False`）を有効にすると、本体と付属形状の面・線を遮蔽物の前に表示します。クリック選択は通常の奥行き判定に従います。
+`transparency`（`tp`、既定 `0.0`）は、面と線の透明度を `0.0`（不透明）から `1.0`（完全透明）まで指定します。選択色にも同じ透明度が適用されます。`1.0` ではクリック選択と描画の対象から外れ、境界と Outliner での選択を保ちます。どちらも Channel Box での編集、キー設定、外部入力の接続に対応します。
+
 ```python
 from maya import cmds
 import bd_util as bdu
@@ -684,9 +687,8 @@ plug-ins: plug-ins/maya2025
 ```
 
 Node Editor の Custom Mode（`4` キー）では、`bdControllerShape` に `transformMatrix` を表示します。
-標準 Cube 2種には `drawOnTop`、`drawWidth`、`transparency` の接続ポートを表示します。
-`bdCtrlShpL_DeformableCube` はその先頭に `deformMatrix` を表示します。
-`bdCtrlShpF_DeformableCube` と `bdCtrlShpF_DeformableSimpleCube` は `deformMatrix` の接続ポートを表示します。
+標準 L 版には `drawOnTop`、`drawWidth`、`transparency`、標準 F 版には `drawOnTop`、`transparency` の接続ポートを表示します。
+それぞれの変形型では `deformMatrix` を先頭に表示します。`bdCtrlShpF_DeformableSimpleCube` は `deformMatrix` の接続ポートを表示します。
 `bdCtrlShpL_FocusBoundingBox` はノード名だけを表示します。
 ユーザーの `prefs` に同名のテンプレートがある場合はそちらを優先し、
 テンプレート保存先と既定表示モードのpreferenceは変更しません。

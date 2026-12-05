@@ -939,6 +939,23 @@ def main():
                 "geoOffsetX", node=shape, exists=True
             ):
                 self._gate_static_shapes(parent, shape, check)
+            if meta["phase"] == "Product":
+                draw_settings = {
+                    name
+                    for name in ("drawOnTop", "transparency")
+                    if c.attributeQuery(name, node=shape, exists=True)
+                }
+                expected = meta.get("expected_draw_settings")
+                if expected is not None:
+                    check(
+                        "registered_draw_settings",
+                        sorted(draw_settings),
+                        [] if "SimpleCube" in prefix else sorted(expected),
+                    )
+                if "drawOnTop" in draw_settings:
+                    self._gate_display_settings(
+                        parent, shape, check, "transparency" in draw_settings
+                    )
             self._mixed_culling(parent, normal, check)
             base._write(output / "results.json", self.result)
 
@@ -1072,6 +1089,430 @@ def main():
             set_shape("partSize", 1)
             set_shape("partShape", 0)
             check("static_restore_default", paint() == initial, True)
+
+        def _gate_display_settings(
+            self, parent, shape, check, has_transparency
+        ):
+            c = self.cmds
+            on_top = shape + ".drawOnTop"
+            transparency = shape + ".transparency"
+            face = (0.95, 0.17)
+            line = (0.23, 0.0)
+            initial_time = c.currentTime(query=True)
+            plate = c.ls(
+                c.polyCube(
+                    width=3.6, height=2.4, depth=0.1, constructionHistory=False
+                )[0],
+                long=True,
+            )[0]
+
+            def paint(label=None):
+                c.select(clear=True)
+                return self._image(label and f"{self.node_type}_{label}")
+
+            def color(pixels):
+                return self._sample(pixels, *face)
+
+            def distance(first, second):
+                return sum(
+                    abs(a - b)
+                    for a, b in zip(
+                        bytes.fromhex(first), bytes.fromhex(second)
+                    )
+                )
+
+            def fades(colors, background):
+                contrast = [distance(sample, background) for sample in colors]
+                return all(a > b + 2 for a, b in zip(contrast, contrast[1:]))
+
+            def line_pixels(pixels):
+                x, y, visible = self.view.worldToView(self.om.MPoint(*line, 0))
+                assert visible, line
+                width = self.view.portWidth()
+                return {
+                    pixels[i : i + 3]
+                    for i in (
+                        4 * (row * width + x) for row in range(y - 2, y + 3)
+                    )
+                }
+
+            try:
+                check("draw_on_top_default", c.getAttr(on_top), False)
+                c.setAttr(shape + ".geoOffsetX", 0.95)
+                c.setAttr(shape + ".offsetLine", True)
+                c.setAttr(plate + ".translateZ", 2)
+                c.setAttr(parent + ".translateZ", 3)
+                front = paint("display_physical_front")
+                c.select(parent)
+                selected_front = color(self._image())
+                c.setAttr(parent + ".translateZ", 0)
+                bounds = c.exactWorldBoundingBox(shape)
+                c.setAttr(shape + ".visibility", False)
+                mesh = paint("display_mesh_only")
+                c.setAttr(shape + ".visibility", True)
+                ordinary = paint()
+                check("draw_on_top_off_face", color(ordinary), color(mesh))
+                check(
+                    "draw_on_top_off_line",
+                    line_pixels(ordinary) == line_pixels(mesh),
+                    True,
+                )
+                check(
+                    "draw_on_top_front_reference",
+                    color(front) != color(mesh),
+                    True,
+                )
+                check(
+                    "draw_on_top_line_reference",
+                    bool(line_pixels(front) - line_pixels(mesh)),
+                    True,
+                )
+
+                c.setAttr(on_top, True)
+                top = paint("display_on_top")
+                check("draw_on_top_face", color(top), color(front))
+                check(
+                    "draw_on_top_line",
+                    line_pixels(top) == line_pixels(front),
+                    True,
+                )
+                c.select(parent)
+                check(
+                    "draw_on_top_highlight",
+                    color(self._image()),
+                    selected_front,
+                )
+                check("draw_on_top_occluded_pick", self._click(*face), [plate])
+                check(
+                    "draw_on_top_occluded_line_pick",
+                    self._click(*line),
+                    [plate],
+                )
+                c.setAttr(plate + ".visibility", False)
+                check("draw_on_top_clear_pick", self._click(*face), [parent])
+                check(
+                    "draw_on_top_clear_line_pick", self._click(*line), [parent]
+                )
+                c.setAttr(plate + ".visibility", True)
+                check(
+                    "draw_on_top_bounds",
+                    c.exactWorldBoundingBox(shape),
+                    bounds,
+                )
+                c.setAttr(on_top, False)
+                check("draw_on_top_restore", color(paint()), color(mesh))
+                self._gate_draw_animation(
+                    parent,
+                    on_top,
+                    face,
+                    (0, 1, 0),
+                    (color(mesh), color(front), color(mesh)),
+                    check,
+                )
+
+                if not has_transparency:
+                    return
+                check("transparency_default", c.getAttr(transparency), 0.0)
+                c.setAttr(parent + ".translateZ", 3)
+                amounts = (0.0, 0.25, 0.5, 0.75, 1.0)
+                ramp = {}
+                for amount in amounts:
+                    c.setAttr(transparency, amount)
+                    ramp[amount] = paint()
+                display_samples = self.result.setdefault(
+                    "display_samples", {}
+                )[self.node_type] = {
+                    "mesh": color(mesh),
+                    "transparency_on_mesh": {
+                        amount: color(image) for amount, image in ramp.items()
+                    },
+                }
+                # VP2 の色管理を含めた実画素が、順に背面メッシュの色へ近づくことを確認する。
+                check(
+                    "transparency_ramp",
+                    fades(
+                        display_samples["transparency_on_mesh"].values(),
+                        color(mesh),
+                    ),
+                    True,
+                )
+                check("transparency_one_face", color(ramp[1.0]), color(mesh))
+                check(
+                    "transparency_one_line",
+                    line_pixels(ramp[1.0]) == line_pixels(mesh),
+                    True,
+                )
+                check(
+                    "transparency_half_line",
+                    line_pixels(ramp[0.5])
+                    not in (line_pixels(mesh), line_pixels(front)),
+                    True,
+                )
+                c.setAttr(transparency, 0.5)
+                check("transparency_half_pick", self._click(*face), [parent])
+                check(
+                    "transparency_half_line_pick", self._click(*line), [parent]
+                )
+                c.setAttr(transparency, 1.0)
+                c.select(parent)
+                check(
+                    "transparency_one_selected",
+                    color(self._image()),
+                    color(mesh),
+                )
+                check("transparency_one_pick", self._click(*face), [plate])
+                check(
+                    "transparency_one_line_pick", self._click(*line), [plate]
+                )
+                c.setAttr(plate + ".visibility", False)
+                check("transparency_one_empty_pick", self._click(*face), [])
+                empty = color(paint())
+                c.setAttr(transparency, 0.5)
+                half_on_empty = color(paint())
+                display_samples.update(
+                    empty=empty, half_on_empty=half_on_empty
+                )
+                check(
+                    "transparency_two_backgrounds", empty != color(mesh), True
+                )
+                check(
+                    "transparency_half_blends_over_empty",
+                    2
+                    < distance(half_on_empty, empty)
+                    < distance(color(front), empty) - 2,
+                    True,
+                )
+                check(
+                    "transparency_half_uses_background",
+                    half_on_empty != color(ramp[0.5]),
+                    True,
+                )
+                c.setAttr(plate + ".visibility", True)
+
+                c.setAttr(parent + ".translateZ", 0)
+                c.setAttr(transparency, 0.5)
+                check(
+                    "transparency_half_occluded", color(paint()), color(mesh)
+                )
+                c.setAttr(on_top, True)
+                top_ramps = {}
+                half_lines = {}
+                for pose, z in (("front", 3), ("behind", 0)):
+                    c.setAttr(parent + ".translateZ", z)
+                    samples = top_ramps[pose] = {}
+                    for amount in amounts:
+                        c.setAttr(transparency, amount)
+                        is_behind_half = pose == "behind" and amount == 0.5
+                        pixels = paint(
+                            "display_transparent_on_top"
+                            if is_behind_half
+                            else None
+                        )
+                        samples[amount] = color(pixels)
+                        if amount == 0.5:
+                            half_lines[pose] = line_pixels(pixels)
+                    check(
+                        f"transparency_on_top_{pose}_ramp",
+                        fades(samples.values(), color(mesh)),
+                        True,
+                    )
+                    check(
+                        f"transparency_on_top_{pose}_opaque",
+                        samples[0.0],
+                        color(front),
+                    )
+                    check(
+                        f"transparency_on_top_{pose}_invisible",
+                        samples[1.0],
+                        color(mesh),
+                    )
+                display_samples["transparency_on_top_mesh"] = top_ramps
+                top_behind = top_ramps["behind"]
+                display_samples["half_on_top"] = top_behind[0.5]
+                check(
+                    "transparency_on_top_front_behind_parity",
+                    top_behind,
+                    top_ramps["front"],
+                )
+                check(
+                    "transparency_on_top_line_front_behind_parity",
+                    half_lines["behind"] == half_lines["front"],
+                    True,
+                )
+                check(
+                    "transparency_half_on_top",
+                    top_behind[0.5],
+                    color(ramp[0.5]),
+                )
+                check(
+                    "transparency_half_on_top_line",
+                    half_lines["behind"] == line_pixels(ramp[0.5]),
+                    True,
+                )
+                c.setAttr(transparency, 0.5)
+                check(
+                    "transparency_half_on_top_occluded_pick",
+                    self._click(*face),
+                    [plate],
+                )
+                c.setAttr(transparency, 1.0)
+                check("transparency_one_on_top", color(paint()), color(mesh))
+                check(
+                    "transparency_one_on_top_pick", self._click(*face), [plate]
+                )
+                check(
+                    "transparency_bounds",
+                    c.exactWorldBoundingBox(shape),
+                    bounds,
+                )
+                c.setAttr(transparency, 0.0)
+                self._gate_draw_animation(
+                    parent,
+                    transparency,
+                    face,
+                    (0.0, 1.0, 0.5),
+                    (top_behind[0.0], top_behind[1.0], top_behind[0.5]),
+                    check,
+                )
+                c.setAttr(on_top, False)
+                c.setAttr(parent + ".translateZ", 3)
+                check("transparency_restore", color(paint()), color(front))
+                c.setAttr(transparency, 0.5)
+                c.setAttr(shape + ".fin", True)
+                fin_front = self._sample(paint(), 1.08, 0.75)
+                c.setAttr(parent + ".rotateY", 180)
+                fin_back = self._sample(paint(), -1.08, 0.75)
+                display_samples.update(fin_front=fin_front, fin_back=fin_back)
+                body_rgb = bytes.fromhex(color(ramp[0.5]))
+                for side, fin_color in (
+                    ("front", fin_front),
+                    ("back", fin_back),
+                ):
+                    fin_rgb = bytes.fromhex(fin_color)
+                    # Maya 2026 の 8 bit 出力で観測した差に合わせ、各成分に 1 階調を許容する。
+                    check(
+                        f"transparency_fin_{side}",
+                        all(
+                            abs(a - b) <= 1 for a, b in zip(fin_rgb, body_rgb)
+                        ),
+                        True,
+                    )
+            finally:
+                c.setAttr(on_top, False)
+                if has_transparency:
+                    c.setAttr(transparency, 0.0)
+                    c.setAttr(shape + ".fin", False)
+                    c.setAttr(parent + ".rotateY", 0)
+                c.setAttr(parent + ".translateZ", 0)
+                c.setAttr(shape + ".offsetLine", False)
+                c.setAttr(shape + ".geoOffsetX", 0)
+                c.setAttr(shape + ".visibility", True)
+                c.delete(plate)
+                c.currentTime(initial_time)
+                c.select(clear=True)
+
+        def _gate_draw_animation(
+            self, parent, plug, point, values, colors, check
+        ):
+            c = self.cmds
+            name = plug.rsplit(".", 1)[1]
+            translate = parent + ".translateY"
+            cache._playback_range(c, 4)
+            # 画素サンプルは面の内側のまま、親の移動も同時にキャッシュさせる。
+            for frame, value in ((1, 0), (3, 0.02), (4, 0)):
+                c.setKeyframe(
+                    translate, time=frame, value=value, outTangentType="step"
+                )
+            frames = (2, 3, 4)
+            expected = dict(zip(frames, colors))
+            try:
+                for source in ("direct", "connected"):
+                    driver = None
+                    target = plug
+                    if source == "connected":
+                        driver = c.createNode("network", skipSelect=True)
+                        kind = "bool" if name == "drawOnTop" else "float"
+                        c.addAttr(
+                            driver,
+                            longName="value",
+                            attributeType=kind,
+                            keyable=True,
+                        )
+                        target = driver + ".value"
+                        c.connectAttr(target, plug)
+                    try:
+                        for frame, value in zip((1, 3, 4), values):
+                            c.setKeyframe(
+                                target,
+                                time=frame,
+                                value=value,
+                                outTangentType="step",
+                            )
+                        c.select(clear=True)
+                        for mode in ("off", "evaluation"):
+                            label = f"{name}_{source}_{mode}"
+                            cache._configure_cache(self, mode, "syncOnly")
+                            self._activate()
+                            if mode == "evaluation":
+                                c.currentTime(1)
+                                self._refresh()
+                                c.play(forward=True, wait=True)
+                            c.currentTime(1)
+                            self._refresh()
+                            if mode == "evaluation":
+                                check(
+                                    label + "_covered",
+                                    cache._covered(
+                                        cache._cache_state(self), frames
+                                    ),
+                                    True,
+                                )
+                            observed = {}
+
+                            def posted(*_):
+                                frame = int(c.currentTime(query=True))
+                                if frame in expected:
+                                    observed[frame] = self._sample(
+                                        self._pixels(), *point
+                                    )
+
+                            callback = self.omui.MUiMessage.add3dViewPostRenderMsgCallback(
+                                self.panel, posted
+                            )
+                            try:
+                                c.play(forward=True, wait=True)
+                            finally:
+                                self.om.MMessage.removeCallback(callback)
+                            check(label + "_pixels", observed, expected)
+                    finally:
+                        cache._configure_cache(self, "off", "syncOnly")
+                        curves = (
+                            c.listConnections(
+                                target,
+                                source=True,
+                                destination=False,
+                                type="animCurve",
+                            )
+                            or []
+                        )
+                        for node in [*curves, driver]:
+                            if node and c.objExists(node):
+                                c.delete(node)
+                        c.setAttr(plug, values[0])
+            finally:
+                curves = (
+                    c.listConnections(
+                        translate,
+                        source=True,
+                        destination=False,
+                        type="animCurve",
+                    )
+                    or []
+                )
+                for curve in curves:
+                    if c.objExists(curve):
+                        c.delete(curve)
+                c.setAttr(translate, 0)
 
         def _mixed_culling(self, parent, normal, check):
             c = self.cmds
