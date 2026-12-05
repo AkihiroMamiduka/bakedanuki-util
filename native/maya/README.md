@@ -78,6 +78,12 @@ Maya 2026 / 2027を対象にする場合は、対応するbuild scriptへ読み�
 利用例と制約は[固定 Cube の速度研究](experiments/fixed_cube/README.md)を参照してください。
 固定 Cube とフォーカス用シェイプの仕様は[静的シェイプの設計方針](experiments/fixed_cube/README.md#静的シェイプの設計方針)にまとめています。
 
+### 塗りつぶし Cube
+
+`bdCtrlShpF_Cube` と `bdCtrlShpF_DeformableCube` は各軸 ±0.5 cm の locator shape です。
+Viewport 2.0 では通常型を Geometry、Deformable 型を SubScene に登録し、どちらも8頂点を使って外向きの6面を不透明色で描きます。
+[公開 API と作成例](../../bakedanuki/bakedanuki-util/README.md#塗りつぶし-cube)・[描画方式の比較条件](experiments/filled_cube/README.md)
+
 ### 変形対応 Cube
 
 `bdCtrlShpL_DeformableCube` は、線の Cube を行列で変形する SubScene ノードです。

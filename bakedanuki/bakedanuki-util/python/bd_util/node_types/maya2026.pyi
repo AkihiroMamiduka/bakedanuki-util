@@ -1081,6 +1081,14 @@ from ..maya.node._versioned_accessors import _BdControllerShape
 
 BdControllerShape: TypeAlias = _BdControllerShape
 
+from ..maya.node._versioned_accessors import _BdCtrlShpFCube
+
+BdCtrlShpFCube: TypeAlias = _BdCtrlShpFCube
+
+from ..maya.node._versioned_accessors import _BdCtrlShpFDeformableCube
+
+BdCtrlShpFDeformableCube: TypeAlias = _BdCtrlShpFDeformableCube
+
 from ..maya.node._versioned_accessors import _BdCtrlShpLCube
 
 BdCtrlShpLCube: TypeAlias = _BdCtrlShpLCube

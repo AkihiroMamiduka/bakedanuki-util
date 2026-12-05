@@ -133,7 +133,11 @@ def test_shape_with_transform_stub_uses_only_creatable_shapes():
         python_root
     )
 
-    assert len(definitions) == 84
+    assert len(definitions) == 86
+    assert {
+        ("bdCtrlShpF_Cube", "BdCtrlShpFCube"),
+        ("bdCtrlShpF_DeformableCube", "BdCtrlShpFDeformableCube"),
+    }.issubset((item.node_type, item.class_name) for item in definitions)
     assert any(definition.node_type == "mesh" for definition in definitions)
     assert any(
         definition.node_type == "bdCtrlShpL_Cube"

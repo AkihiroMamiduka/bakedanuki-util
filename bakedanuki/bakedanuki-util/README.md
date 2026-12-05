@@ -279,15 +279,36 @@ multi.input[3].set((5.0, 6.0, 7.0))
 
 ### コントローラー用 Cube
 
-線描画の Cube 2種を、Windows版 Maya 2025 / 2026 / 2027 向けの `bdUtilNodes.mll` に収録しています。
+Windows 版 Maya 2025 / 2026 / 2027 向けの `bdUtilNodes.mll` に、線で描く L 版と面で描く F 版を収録しています。
 
 | ノード | 形状調整 | `deformMatrix` |
 | --- | --- | --- |
 | `bdCtrlShpL_Cube` | 軸・軸交換、面位置・面スケール、静的変換、Wide、Part、Fin、GuideLine、OffsetLine | — |
 | `bdCtrlShpL_DeformableCube` | 軸・軸交換、面位置・面スケール、静的変換、Wide、Part、Fin、GuideLine、OffsetLine | 対応 |
+| `bdCtrlShpF_Cube` | 各軸 ±0.5 cm の不透明な Cube | — |
+| `bdCtrlShpF_DeformableCube` | 同じ6面を使う塗りつぶし版 | — |
 
 形状・描画属性の長名は `scale1P2` や `drawOnTop` のように用途から始まります。
-標準 Cube 2種と `bdControllerShape` では、輪郭全体の変換に `geoOffset`・`geoRotate`・`geoScale` とその XYZ 子属性を使い、親 transform の変換と区別します。
+L 版2種と `bdControllerShape` では、輪郭全体の変換に `geoOffset`・`geoRotate`・`geoScale` とその XYZ 子属性を使い、親 transform の変換と区別します。
+
+### 塗りつぶし Cube
+
+F 版は標準の locator の表示色と選択色を使い、Shaded（5キー）と Wireframe（4キー）の両方で6面を単色で描きます。どちらの表示でも面の中央をクリックして親 transform を選択できます。
+各面を2枚の三角形に分け、対角線や輪郭線は表示しません。位置・回転・スケールは親 transform で調整できます。
+両型とも独自属性はありません。通常型の `bdCtrlShpF_Cube` は、多数のコントローラーを表示したリグでのドラッグと再生の速度を優先し、Geometry 方式で描きます。Maya 2025 では、1,000個をまとめて繰り返し再表示した過去の Geometry 比較試験で、1個の表示欠落や Maya の異常終了を記録しています。[通常型の採用理由と実画面](../../native/maya/experiments/filled_cube/README.md#fixed-fill-decision)
+
+`bdCtrlShpF_DeformableCube` は SubScene 方式で描きます。変形用の `deformMatrix` は研究用 DLL で計測した段階です。[変形行列の実測](../../native/maya/experiments/filled_cube/README.md#変形行列を追加した場合の実測)
+
+```python
+from maya import cmds
+import bd_util as bdu
+
+cmds.loadPlugin("bdUtilNodes", quiet=True)
+mod = bdu.ModifierManager()
+bd_nodes = bdu.Nodes(modifier_manager=mod)
+ctrl, shape = bd_nodes.create.with_transform.bdCtrlShpF_Cube(name="fill_ctrl")
+mod.do_it_dag()
+```
 
 ### 固定 Cube
 

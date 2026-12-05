@@ -71,7 +71,7 @@ def test_node_type_ids_are_unique_and_in_registered_block(maya_cmds, maya_om):
     plugin_name = _load_bd_util_nodes(maya_cmds)
     node_types = maya_cmds.pluginInfo(plugin_name, query=True, dependNode=True)
 
-    assert len(node_types) == 161
+    assert len(node_types) == 163
     assert {
         "bdShpL_FocusBoundingCrossLine3Axis",
         "bdShpL_FocusBoundingCrossLine",
@@ -93,6 +93,47 @@ def test_node_type_ids_are_unique_and_in_registered_block(maya_cmds, maya_om):
         _REGISTERED_NODE_ID_START <= type_id <= _REGISTERED_NODE_ID_END
         for type_id in type_ids
     )
+
+
+@pytest.mark.parametrize(
+    ("node_type", "type_id", "draw_section"),
+    (
+        ("bdCtrlShpF_Cube", 0x00142726, "geometry"),
+        ("bdCtrlShpF_DeformableCube", 0x00142727, "subscene"),
+    ),
+)
+def test_filled_cube_shape_contract(
+    maya_cmds, maya_om, new_scene, node_type, type_id, draw_section
+):
+    _load_bd_util_nodes(maya_cmds)
+    mod = bdu.ModifierManager()
+    bd_nodes = bdu.Nodes(modifier_manager=mod)
+    transform, shape = bd_nodes.create.with_transform.create(
+        node_type, name="fill_ctrl"
+    )
+    mod.do_it_dag()
+
+    assert maya_om.MNodeClass(node_type).typeId.id() == type_id
+    assert f"drawdb/{draw_section}/{node_type}" in maya_cmds.getClassification(
+        node_type
+    )
+    assert type(shape) is bdu.node_types.resolve(node_type)
+    assert bd_nodes.existing(shape.full_path).m_obj == shape.m_obj
+    locator = maya_cmds.createNode("locator")
+    assert not set(maya_cmds.listAttr(shape.full_path)).difference(
+        maya_cmds.listAttr(locator)
+    )
+    assert _local_bounds(maya_om, shape.full_path) == _CUBE_BOUNDS
+    maya_cmds.setAttr(f"{transform.full_path}.translateX", 3.0)
+    assert _local_bounds(maya_om, shape.full_path) == _CUBE_BOUNDS
+    half = maya_om.MDistance.internalToUI(0.5)
+    assert maya_cmds.exactWorldBoundingBox(shape.full_path) == pytest.approx(
+        (3.0 - half, -half, -half, 3.0 + half, half, half)
+    )
+    mod.undo_it()
+    assert not maya_cmds.objExists("|fill_ctrl")
+    mod.redo_it()
+    assert maya_cmds.objExists(shape.full_path)
 
 
 def test_fixed_cube_public_creator_and_existing_support_undo_redo(

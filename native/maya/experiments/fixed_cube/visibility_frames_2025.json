@@ -1,0 +1,31 @@
+[
+  {
+    "name": "shipped_frames",
+    "node_type": "bdCtrlShpL_Cube",
+    "plugin": "bakedanuki/bakedanuki-util/plug-ins/maya2025/bdUtilNodes.mll",
+    "backend": "Geometry",
+    "appearance": "line",
+    "cadence": "idle",
+    "inspect_reveal_frames": true
+  },
+  {
+    "name": "geometry_frames",
+    "node_type": "bdCtrlShpL_Cube",
+    "plugin": "build/fixed_cube/maya2025/Release/bdShpCubeGeometryResearchFrameTrace.mll",
+    "backend": "Geometry",
+    "appearance": "line",
+    "cadence": "idle",
+    "inspect_reveal_frames": true,
+    "native_frame_trace": true
+  },
+  {
+    "name": "draw_frames",
+    "node_type": "bdCtrlShpL_Cube",
+    "plugin": "build/fixed_cube/maya2025/Release/bdShpCubeGeometryResearchFrameDrawTrace.mll",
+    "backend": "Geometry",
+    "appearance": "line",
+    "cadence": "idle",
+    "inspect_reveal_frames": true,
+    "native_frame_trace": true
+  }
+]

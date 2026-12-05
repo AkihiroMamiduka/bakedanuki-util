@@ -174,7 +174,7 @@ print(bd_util.__file__)
 通常の Maya Module 設定で `cmds.loadPlugin("bdUtilNodes")` を実行して使用できます。
 `bdCtrlShpL_Cube` は軸・面位置・面スケールや GuideLine、Fin を調整できます。
 `bdCtrlShpL_DeformableCube` では同じ形状調整に加え、`deformMatrix` で変形できます。
-[2種の仕様と作成例](bakedanuki-util/README.md#コントローラー用-cube)を参照してください。
+塗りつぶし版は `bdCtrlShpF_Cube` と `bdCtrlShpF_DeformableCube` です。[Cube の仕様と作成例](bakedanuki-util/README.md#コントローラー用-cube)を参照してください。
 
 ## Package Docs
 

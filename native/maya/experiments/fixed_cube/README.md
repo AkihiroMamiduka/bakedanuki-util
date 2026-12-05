@@ -7,6 +7,8 @@ Wide、Part、Fin、GuideLine、OffsetLine で形状を調整できます。
 offsetParentMatrix を Maya 標準の計算へ委譲します。
 頂点を TRS に分解した値で作り直す処理はありません。
 
+配布版の通常型で親を隠して戻す操作は、[表示間隔と個数を変えた再表示試験](visibility_cadence.md) にまとめています。
+
 <a id="cube-extension-guide"></a>
 
 ## 次のコントローラー形状を開発するときに
@@ -1040,7 +1042,7 @@ Preferences の Save 後に専用 Maya を閉じます。
 
 速度測定前に、非空描画、親変換後の描画、復元、選択・非表示の基本動作を確認します。
 親変換の契約テストと、実際の画像に正しく変換が反映されたことは別の検証です。
-Fill 専用 `bdShpF_Cube` と Fill + Line `bdShpFL_Cube` は線の研究後に検討します。
+塗りつぶし専用の2型は、[塗りつぶし Cube の描画比較](../filled_cube/README.md)で扱います。
 
 ## 2026-11-17 の自動検証
 

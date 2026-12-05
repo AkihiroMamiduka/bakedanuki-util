@@ -1,0 +1,72 @@
+#pragma once
+
+#include <atomic>
+#include <cstdint>
+#include <maya/MBoundingBox.h>
+#include <maya/MColor.h>
+#include <maya/MDagPath.h>
+#include <maya/MMatrix.h>
+#include <maya/MPxLocatorNode.h>
+
+namespace MHWRender {
+class MRenderItem;
+class MPxDrawOverride;
+class MPxGeometryOverride;
+class MPxSubSceneOverride;
+}
+
+namespace bdUtilNodes::filledCube {
+
+inline constexpr unsigned int triangles[] = {
+    1, 2, 6, 1, 6, 5, 4, 7, 3, 4, 3, 0,
+    3, 7, 6, 3, 6, 2, 4, 0, 1, 4, 1, 5,
+    4, 5, 6, 4, 6, 7, 1, 0, 3, 1, 3, 2,
+};
+
+struct DisplayState {
+    MColor color;
+    bool visible;
+    bool selectable;
+    bool hideOnPlayback;
+};
+
+class Node : public MPxLocatorNode {
+public:
+    static const MString fixedName, deformableName, registrant;
+    static const MTypeId fixedId, deformableId;
+    static void* creator();
+    static void* createDeformable();
+    static MStatus initializeFixed();
+    static MStatus initializeDeformable();
+    void postConstructor() override;
+    bool isBounded() const override { return true; }
+    bool excludeAsLocator() const override { return false; }
+    MBoundingBox boundingBox() const override;
+    void getCacheSetup(const MEvaluationNode&, MNodeCacheDisablingInfo&,
+        MNodeCacheSetupInfo&, MObjectArray&) const override;
+    void configCache(const MEvaluationNode&, MCacheSchema&) const override;
+    static MObject deformMatrix;
+};
+
+#ifdef BD_FILLED_CUBE_RESEARCH
+enum class Backend { geometry, subScene, draw };
+Backend backend();
+#endif
+const MString& classification(bool deformable);
+bool usesWireEdges();
+bool hasDeformMatrix(const MObject&);
+const std::atomic<std::uint64_t>* matrixRevision(const MObject&);
+MMatrix localMatrix(const MObject&);
+MBoundingBox bounds(const MMatrix&);
+DisplayState displayState(const MDagPath&, bool highlighting);
+void configureItem(MHWRender::MRenderItem&, bool edges);
+bool setItemShader(MHWRender::MRenderItem&, const MColor&, bool edges, bool mirrored,
+    const MColor* dormantColor = nullptr);
+
+MHWRender::MPxGeometryOverride* createGeometryOverride(const MObject&);
+MHWRender::MPxSubSceneOverride* createSubSceneOverride(const MObject&);
+MHWRender::MPxDrawOverride* createDrawOverride(const MObject&);
+void cleanupShaders();
+bool drawStatesReadyForUnload();
+void cleanupSubSceneResources();
+}

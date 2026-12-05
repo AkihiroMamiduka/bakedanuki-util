@@ -1,6 +1,12 @@
 #include "bdUtilNodes/nodes/BdShpLCubeNode.h"
+#ifdef BD_FILLED_CUBE_L_REFERENCE
+#include "bdUtilNodes/nodes/BdShpFCubeNode.h"
+#endif
 #ifdef BD_CUBE_PROFILE
 #include "CubeDiagnostics.h"
+#endif
+#ifdef BD_CUBE_FRAME_TRACE
+#include "CubeFrameTrace.h"
 #endif
 
 #include <maya/MDrawRegistry.h>
@@ -42,10 +48,15 @@ MStatus initializePlugin(MObject object) {
         classification, registrant, BdShpLCubeNode::createGeometryOverride);
 #endif
     if (!status) plugin.deregisterNode(typeId);
-#ifdef BD_CUBE_PROFILE
+#if defined(BD_CUBE_PROFILE) || defined(BD_CUBE_FRAME_TRACE)
     if (status) {
+#ifdef BD_CUBE_FRAME_TRACE
+        status = plugin.registerCommand("bdCubeFrameTrace",
+            cubeResearch::frameTrace::Command::creator, cubeResearch::frameTrace::Command::syntaxCreator);
+#else
         status = plugin.registerCommand("bdCubeProfile",
             cubeResearch::profiling::Command::creator, cubeResearch::profiling::Command::syntaxCreator);
+#endif
         if (!status) {
 #ifdef BD_CUBE_SUBSCENE
             MHWRender::MDrawRegistry::deregisterSubSceneOverrideCreator(classification, registrant);
@@ -65,6 +76,9 @@ MStatus initializePlugin(MObject object) {
 }
 
 MStatus uninitializePlugin(MObject object) {
+#ifdef BD_FILLED_CUBE_L_REFERENCE
+    if (!bdUtilNodes::filledCube::drawStatesReadyForUnload()) return MS::kFailure;
+#endif
     MFnPlugin plugin(object);
 #ifdef BD_CUBE_SUBSCENE
     MStatus status = MHWRender::MDrawRegistry::deregisterSubSceneOverrideCreator(
@@ -94,8 +108,15 @@ MStatus uninitializePlugin(MObject object) {
 #elif !defined(BD_CUBE_DRAW_OVERRIDE)
     BdShpLCubeNode::cleanupDrawResources();
 #endif
+#ifdef BD_FILLED_CUBE_L_REFERENCE
+    bdUtilNodes::filledCube::cleanupShaders();
+#endif
 #ifdef BD_CUBE_PROFILE
     status = plugin.deregisterCommand("bdCubeProfile");
 #endif
+#ifdef BD_CUBE_FRAME_TRACE
+    return plugin.deregisterCommand("bdCubeFrameTrace");
+#else
     return MS::kSuccess;
+#endif
 }

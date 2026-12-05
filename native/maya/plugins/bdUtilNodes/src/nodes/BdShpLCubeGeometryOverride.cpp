@@ -3,8 +3,15 @@
 #include "bdUtilNodes/draw/FixedCubeGeometry.h"
 #include "FixedCubePanelVisibility.h"
 
+#ifdef BD_FILLED_CUBE_L_REFERENCE
+#include "LineReference.h"
+#endif
 #ifdef BD_CUBE_PROFILE
 #include "CubeDiagnostics.h"
+#endif
+#ifdef BD_CUBE_FRAME_TRACE
+#include "CubeFrameTrace.h"
+namespace frameTrace = cubeResearch::frameTrace;
 #endif
 
 #include <atomic>
@@ -114,6 +121,9 @@ struct PanelColors final : public MUserData {
 template<bool baseHighlighting, bool restore>
 void usePanelColor(MHWRender::MDrawContext& context, const MHWRender::MRenderItemList& items,
                    MHWRender::MShaderInstance* shader) {
+#ifdef BD_CUBE_FRAME_DRAW_TRACE
+    if constexpr (!restore) cubeResearch::frameDrawTrace::capture(context, items, shader);
+#endif
 #ifdef BD_CUBE_DRAW_PROFILE
     if constexpr (!restore) cubeResearch::profiling::recordDraw(context, items, shader);
 #endif
@@ -179,8 +189,20 @@ std::shared_ptr<CubeShader> cubeShader(
     const auto type = styled ? MHWRender::MShaderManager::k3dThickLineShader
                              : MHWRender::MShaderManager::k3dSolidShader;
     MHWRender::MShaderInstance* shader = nullptr;
+#ifdef BD_FILLED_CUBE_L_REFERENCE
+    using namespace bdUtilNodes::lineReference;
+    if (mode() == Mode::cull) {
+        if (color == alternate) shader = manager->getStockShader(type, beginCull, endCull);
+        else if (baseHighlighting) shader = manager->getStockShader(type,
+            cullAndColor<usePanelColor<true, false>, false>, cullAndColor<usePanelColor<true, true>, true>);
+        else shader = manager->getStockShader(type,
+            cullAndColor<usePanelColor<false, false>, false>, cullAndColor<usePanelColor<false, true>, true>);
+    } else
+#endif
     if (color == alternate) {
-#ifdef BD_CUBE_DRAW_PROFILE
+#ifdef BD_CUBE_FRAME_DRAW_TRACE
+        shader = manager->getStockShader(type, cubeResearch::frameDrawTrace::capture, nullptr);
+#elif defined(BD_CUBE_DRAW_PROFILE)
         shader = manager->getStockShader(type, cubeResearch::profiling::recordDraw, nullptr);
 #else
         shader = manager->getStockShader(type);
@@ -221,7 +243,11 @@ class CubeGeometryOverride final : public MHWRender::MPxGeometryOverride {
 public:
     explicit CubeGeometryOverride(const MObject& node)
         : MPxGeometryOverride(node),
-          node_(static_cast<BdShpLCubeNode*>(MFnDependencyNode(node).userNode())) {
+          node_(static_cast<BdShpLCubeNode*>(MFnDependencyNode(node).userNode()))
+#ifdef BD_CUBE_FRAME_TRACE
+          , trace_(node, pendingBuffers_)
+#endif
+    {
         std::memcpy(geometry_.vertices, bdUtilNodes::fixedCube::vertices, sizeof(geometry_.vertices));
         geometry_.bounds = bdUtilNodes::fixedCube::bounds();
     }
@@ -243,23 +269,34 @@ public:
 #ifdef BD_CUBE_PROFILE
         cubeResearch::profiling::Scope scope(cubeResearch::profiling::Method::requiresGeometry);
 #endif
-        return pendingBuffers_.load(std::memory_order_relaxed) != 0 ||
+        const bool required = pendingBuffers_.load(std::memory_order_relaxed) != 0 ||
             (node_ && (node_->geometryRevision() != geometryRevision_.load(std::memory_order_acquire) ||
                 node_->needsDrawSettingsUpdate(appliedDrawSettingsRevision_.load(std::memory_order_acquire))));
+#ifdef BD_CUBE_FRAME_TRACE
+        trace_.count(required ? frameTrace::reqGeometryYes : frameTrace::reqGeometryNo);
+#endif
+        return required;
     }
     bool requiresUpdateRenderItems(const MDagPath&) const override {
 #ifdef BD_CUBE_PROFILE
         cubeResearch::profiling::Scope scope(cubeResearch::profiling::Method::requiresRenderItems);
 #endif
-        return node_ && (node_->geometryRevision() != renderItemsRevision_.load(std::memory_order_acquire) ||
+        const bool required = node_ && (node_->geometryRevision() != renderItemsRevision_.load(std::memory_order_acquire) ||
             node_->needsDrawSettingsUpdate(appliedDrawSettingsRevision_.load(std::memory_order_acquire)) ||
             (watchingPanels_.load(std::memory_order_relaxed) &&
              appliedMode_.load(std::memory_order_relaxed) != panelMode.load(std::memory_order_relaxed)));
+#ifdef BD_CUBE_FRAME_TRACE
+        trace_.count(required ? frameTrace::reqItemsYes : frameTrace::reqItemsNo);
+#endif
+        return required;
     }
     bool supportsEvaluationManagerParallelUpdate() const override { return true; }
     bool supportsVP2CustomCaching() const override { return false; }
 
     void updateDG() override {
+#ifdef BD_CUBE_FRAME_TRACE
+        trace_.count(frameTrace::updateDG);
+#endif
 #ifdef BD_CUBE_PROFILE
         cubeResearch::profiling::Scope scope(cubeResearch::profiling::Method::updateDG);
 #endif
@@ -282,14 +319,22 @@ public:
 #ifdef BD_CUBE_PROFILE
         cubeResearch::profiling::Scope scope(cubeResearch::profiling::Method::indexingDirty);
 #endif
-        return (pendingBuffers_.load(std::memory_order_relaxed) & kIndices) != 0;
+        const bool dirty = (pendingBuffers_.load(std::memory_order_relaxed) & kIndices) != 0;
+#ifdef BD_CUBE_FRAME_TRACE
+        trace_.count(dirty ? frameTrace::indexDirty : frameTrace::indexClean);
+#endif
+        return dirty;
     }
 
     bool isStreamDirty(const MHWRender::MVertexBufferDescriptor&) override {
 #ifdef BD_CUBE_PROFILE
         cubeResearch::profiling::Scope scope(cubeResearch::profiling::Method::streamDirty);
 #endif
-        return (pendingBuffers_.load(std::memory_order_relaxed) & kPositions) != 0;
+        const bool dirty = (pendingBuffers_.load(std::memory_order_relaxed) & kPositions) != 0;
+#ifdef BD_CUBE_FRAME_TRACE
+        trace_.count(dirty ? frameTrace::streamDirty : frameTrace::streamClean);
+#endif
+        return dirty;
     }
 
     void updateRenderItems(
@@ -311,8 +356,18 @@ public:
         const bool visible = path.isVisible() && status != MHWRender::kInvisible &&
             status != MHWRender::kIntermediateObject &&
             (!overrides.fOverrideEnabled || overrides.fEnableVisible);
+#ifdef BD_CUBE_FRAME_TRACE
+        trace_.count(frameTrace::itemUpdates);
+        trace_.count(visible ? frameTrace::visible : frameTrace::invisible);
+        if (fullyTransparent) trace_.count(frameTrace::transparent);
+        const int inputIndex = list.indexOf(itemName());
+        trace_.input(inputIndex >= 0 ? list.itemAt(inputIndex) : nullptr);
+#endif
         const auto bounds = bdUtilNodes::fixedCube::transformedBounds(geometry_, MMatrix::identity);
         auto* item = ensureItem(list, false);
+#ifdef BD_CUBE_FRAME_TRACE
+        if (!item) trace_.output(nullptr);
+#endif
         if (!item) return;
         if (item->isDrawLast() != drawSettings_.drawOnTop) item->setDrawLast(drawSettings_.drawOnTop);
         appliedDrawSettingsRevision_.store(drawSettingsRevision_, std::memory_order_release);
@@ -328,6 +383,9 @@ public:
             watchPanelChanges(path, false);
             item->enable(false);
             if (highlight) highlight->enable(false);
+#ifdef BD_CUBE_FRAME_TRACE
+            trace_.output(item);
+#endif
             return;
         }
         const bool selected = selectable && bdUtilNodes::cubeDisplay::selected(status);
@@ -360,6 +418,9 @@ public:
         } else if (highlight) {
             highlight->enable(false);
         }
+#ifdef BD_CUBE_FRAME_TRACE
+        trace_.output(item);
+#endif
         // 親階層の最終行列はMayaが適用し、ローカル頂点を変換しない。
     }
 
@@ -386,7 +447,12 @@ private:
         const auto& name = highlight ? highlightItemName() : itemName();
         const int index = list.indexOf(name);
         if (index >= 0) return list.itemAt(index);
-        auto* item = MRenderItem::Create(name, MRenderItem::NonMaterialSceneItem, MGeometry::kLines);
+        auto primitive = MGeometry::kLines;
+#ifdef BD_FILLED_CUBE_L_REFERENCE
+        if (bdUtilNodes::lineReference::mode() != bdUtilNodes::lineReference::Mode::line)
+            primitive = MGeometry::kTriangles;
+#endif
+        auto* item = MRenderItem::Create(name, MRenderItem::NonMaterialSceneItem, primitive);
         if (!item) return nullptr;
         // 同じ Cube を映す各パネルのハイライト設定は VP2 が描画時に反映する。
         item->setDrawMode(highlight ? static_cast<MGeometry::DrawMode>(MGeometry::kAll | MGeometry::kSelectionHighlighting)
@@ -438,6 +504,9 @@ public:
 #ifdef BD_CUBE_PROFILE
         cubeResearch::profiling::Scope scope(cubeResearch::profiling::Method::populateGeometry);
 #endif
+#ifdef BD_CUBE_FRAME_TRACE
+        trace_.count(frameTrace::populate);
+#endif
         // Maya が要求した位置ストリームと描画項目だけを、この更新用のバッファに書く。
         unsigned int uploaded = 0;
         unsigned int failed = 0;
@@ -454,18 +523,30 @@ public:
                 break;
             }
             auto* buffer = data.createVertexBuffer(descriptor);
-            auto* values = buffer ? buffer->acquire(bdUtilNodes::fixedCube::drawVertexCount(geometry_), true) : nullptr;
+            auto vertexCount = bdUtilNodes::fixedCube::drawVertexCount(geometry_);
+#ifdef BD_FILLED_CUBE_L_REFERENCE
+            const bool bodyOnly = bdUtilNodes::lineReference::needsBodyVertices(geometry_);
+            if (bodyOnly) vertexCount = bdUtilNodes::fixedCube::bodyVertexCount;
+#endif
+            auto* values = buffer ? buffer->acquire(vertexCount, true) : nullptr;
             if (!values) {
                 failed |= kPositions;
                 break;
             }
-            bdUtilNodes::fixedCube::writeDrawVertices(geometry_, values);
+#ifdef BD_FILLED_CUBE_L_REFERENCE
+            if (bodyOnly) std::memcpy(values, geometry_.vertices, sizeof(geometry_.vertices));
+            else
+#endif
+                bdUtilNodes::fixedCube::writeDrawVertices(geometry_, values);
             {
 #ifdef BD_CUBE_PROFILE
                 cubeResearch::profiling::Scope commitScope(cubeResearch::profiling::Method::geometryVertexCommit);
 #endif
                 buffer->commit(values);
             }
+#ifdef BD_CUBE_FRAME_TRACE
+            trace_.count(frameTrace::vertexCommitted);
+#endif
             uploaded |= kPositions;
         }
         MHWRender::MIndexBuffer* buffer = nullptr;
@@ -474,12 +555,21 @@ public:
             if (!item || (item->name() != itemName() && item->name() != highlightItemName())) continue;
             if (!buffer) {
                 buffer = data.createIndexBuffer(MHWRender::MGeometry::kUnsignedInt32);
-                auto* values = buffer ? buffer->acquire(bdUtilNodes::fixedCube::drawIndexCount(geometry_), true) : nullptr;
+#ifdef BD_FILLED_CUBE_L_REFERENCE
+                const auto count = bdUtilNodes::lineReference::indexCount(geometry_);
+#else
+                const auto count = bdUtilNodes::fixedCube::drawIndexCount(geometry_);
+#endif
+                auto* values = buffer ? buffer->acquire(count, true) : nullptr;
                 if (!values) {
                     failed |= kIndices;
                     break;
                 }
+#ifdef BD_FILLED_CUBE_L_REFERENCE
+                bdUtilNodes::lineReference::writeIndices(geometry_, values);
+#else
                 bdUtilNodes::fixedCube::writeDrawIndices(geometry_, values);
+#endif
 #ifdef BD_CUBE_PROFILE
                 cubeResearch::profiling::Scope commitScope(cubeResearch::profiling::Method::geometryIndexCommit);
 #endif
@@ -489,10 +579,17 @@ public:
                 failed |= kIndices;
                 break;
             }
+#ifdef BD_CUBE_FRAME_TRACE
+            trace_.count(frameTrace::indexAssociated);
+#endif
             uploaded |= kIndices;
         }
         // 頂点だけを要求される場合もある。要求された同種の転送がすべて成功した時だけ完了にする。
         const auto completed = uploaded & ~failed;
+#ifdef BD_CUBE_FRAME_TRACE
+        if (failed & kPositions) trace_.count(frameTrace::vertexFailure);
+        if (failed & kIndices) trace_.count(frameTrace::indexFailure);
+#endif
         if (failed) pendingBuffers_.fetch_or(failed, std::memory_order_relaxed);
         if (completed) pendingBuffers_.fetch_and(~completed, std::memory_order_relaxed);
     }
@@ -523,6 +620,9 @@ private:
     const MHWRender::MShaderManager* manager_ = nullptr;
     MHWRender::DrawAPI api_ = MHWRender::kNone;
     std::atomic<unsigned int> pendingBuffers_{kAllBuffers};
+#ifdef BD_CUBE_FRAME_TRACE
+    frameTrace::Record trace_;
+#endif
 };
 
 }  // namespace

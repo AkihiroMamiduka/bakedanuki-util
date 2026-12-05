@@ -1,0 +1,49 @@
+[
+  {
+    "name": "progress_group",
+    "node_type": "bdCtrlShpL_Cube",
+    "plugin": "build/fixed_cube/maya2025/Release/bdShpCubeGeometryResearchFrameProgress.mll",
+    "backend": "Geometry",
+    "appearance": "line",
+    "visibility_group_count": 50,
+    "cadence": "idle",
+    "first_redraw": "idle",
+    "inspect_reveal_frames": true,
+    "native_frame_trace": true,
+    "native_progress": true
+  },
+  {
+    "name": "shipped_group",
+    "node_type": "bdCtrlShpL_Cube",
+    "plugin": "bakedanuki/bakedanuki-util/plug-ins/maya2025/bdUtilNodes.mll",
+    "backend": "Geometry",
+    "appearance": "line",
+    "visibility_group_count": 50,
+    "cadence": "idle",
+    "first_redraw": "idle",
+    "inspect_reveal_frames": true
+  },
+  {
+    "name": "curve_group",
+    "node_type": "nurbsCurve",
+    "backend": "Native",
+    "appearance": "line",
+    "visibility_group_count": 50,
+    "cadence": "idle",
+    "first_redraw": "idle",
+    "inspect_reveal_frames": true
+  },
+  {
+    "name": "progress_group_forced",
+    "node_type": "bdCtrlShpL_Cube",
+    "plugin": "build/fixed_cube/maya2025/Release/bdShpCubeGeometryResearchFrameProgress.mll",
+    "backend": "Geometry",
+    "appearance": "line",
+    "visibility_group_count": 50,
+    "cadence": "idle",
+    "first_redraw": "forced",
+    "inspect_reveal_frames": true,
+    "native_frame_trace": true,
+    "native_progress": true
+  }
+]

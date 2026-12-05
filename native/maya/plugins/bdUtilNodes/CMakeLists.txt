@@ -2,6 +2,10 @@ add_library(
     bdUtilNodes
     SHARED
     src/nodes/BdShpLCubeNode.cpp
+    src/nodes/BdShpFCubeNode.cpp
+    src/nodes/BdShpFCubeDisplay.cpp
+    src/nodes/BdShpFCubeGeometryOverride.cpp
+    src/nodes/BdShpFCubeSubSceneOverride.cpp
     src/nodes/BdShpLCubeGeometryOverride.cpp
     src/nodes/BdShpLDeformableCubeNode.cpp
     src/nodes/BdShpLDeformableCubeSubSceneOverride.cpp

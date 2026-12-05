@@ -1,0 +1,7 @@
+[
+  {"name":"rapid","node_type":"bdCtrlShpL_Cube","plugin":"bakedanuki/bakedanuki-util/plug-ins/maya2025/bdUtilNodes.mll","backend":"Geometry","appearance":"line","research":false,"cadence":"rapid"},
+  {"name":"idle","node_type":"bdCtrlShpL_Cube","plugin":"bakedanuki/bakedanuki-util/plug-ins/maya2025/bdUtilNodes.mll","backend":"Geometry","appearance":"line","research":false,"cadence":"idle"},
+  {"name":"orbit","node_type":"bdCtrlShpL_Cube","plugin":"bakedanuki/bakedanuki-util/plug-ins/maya2025/bdUtilNodes.mll","backend":"Geometry","appearance":"line","research":false,"cadence":"orbit"},
+  {"name":"orbit_deferred","node_type":"bdCtrlShpL_Cube","plugin":"bakedanuki/bakedanuki-util/plug-ins/maya2025/bdUtilNodes.mll","backend":"Geometry","appearance":"line","research":false,"cadence":"orbit","first_redraw":"idle"},
+  {"name":"idle_deferred","node_type":"bdCtrlShpL_Cube","plugin":"bakedanuki/bakedanuki-util/plug-ins/maya2025/bdUtilNodes.mll","backend":"Geometry","appearance":"line","research":false,"cadence":"idle","first_redraw":"idle","snapshot_first_frame":true}
+]

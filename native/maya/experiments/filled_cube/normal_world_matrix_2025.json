@@ -1,0 +1,4 @@
+[
+  {"name":"fill_geometry","node_type":"bdCtrlShpF_Cube","plugin":"build/fixed_cube/maya2025/Release/bdFilledCubeSerialGeometryStudy.mll","backend":"Geometry","appearance":"fill","research":true},
+  {"name":"fill_world_matrix","node_type":"bdCtrlShpF_Cube","plugin":"build/fixed_cube/maya2025/Release/bdFilledCubeWorldMatrixStudy.mll","backend":"Geometry","appearance":"fill","research":true}
+]

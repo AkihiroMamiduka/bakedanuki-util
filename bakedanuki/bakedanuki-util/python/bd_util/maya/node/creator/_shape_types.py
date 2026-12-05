@@ -18,6 +18,8 @@ CREATABLE_SHAPE_NODE_TYPES = frozenset(
         "areaLight",
         "baseLattice",
         "bdControllerShape",
+        "bdCtrlShpF_Cube",
+        "bdCtrlShpF_DeformableCube",
         "bdCtrlShpL_Cube",
         "bdCtrlShpL_DeformableCube",
         "bdCtrlShpL_FocusBoundingBox",

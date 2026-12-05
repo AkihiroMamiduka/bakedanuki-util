@@ -642,6 +642,12 @@ from .operator.node.dg.bd_condition_dbl_l_extra_compose import (
 from .operator.node.dag.shape.bd_controller_shape import (
     BdControllerShape as _BdControllerShape,
 )
+from .operator.node.dag.shape.bd_ctrl_shp_f_cube import (
+    BdCtrlShpFCube as _BdCtrlShpFCube,
+)
+from .operator.node.dag.shape.bd_ctrl_shp_f_deformable_cube import (
+    BdCtrlShpFDeformableCube as _BdCtrlShpFDeformableCube,
+)
 from .operator.node.dag.shape.bd_ctrl_shp_l_cube import (
     BdCtrlShpLCube as _BdCtrlShpLCube,
 )
@@ -3270,6 +3276,24 @@ class _ShapeWithTransformCreatorCommon:
         parent: DAG | None = None,
         namespace: str | None = None,
     ) -> tuple[Transform, _BdControllerShape]: ...
+    def bdCtrlShpF_Cube(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        shape_name: str | None = None,
+        parent: DAG | None = None,
+        namespace: str | None = None,
+    ) -> tuple[Transform, _BdCtrlShpFCube]: ...
+    def bdCtrlShpF_DeformableCube(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        shape_name: str | None = None,
+        parent: DAG | None = None,
+        namespace: str | None = None,
+    ) -> tuple[Transform, _BdCtrlShpFDeformableCube]: ...
     def bdCtrlShpL_Cube(
         self,
         name: str | None = None,
@@ -7102,6 +7126,22 @@ class _NodeCreatorCommon:
         parent: Transform,
         namespace: str | None = None,
     ) -> _BdControllerShape: ...
+    def bdCtrlShpF_Cube(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        parent: Transform,
+        namespace: str | None = None,
+    ) -> _BdCtrlShpFCube: ...
+    def bdCtrlShpF_DeformableCube(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        parent: Transform,
+        namespace: str | None = None,
+    ) -> _BdCtrlShpFDeformableCube: ...
     def bdCtrlShpL_Cube(
         self,
         name: str | None = None,
@@ -21380,6 +21420,16 @@ class _ExistingNodeAccessorCommon:
         node: str | om.MObject,
         auto_add_attr: bool = False,
     ) -> _BdControllerShape: ...
+    def bdCtrlShpF_Cube(
+        self,
+        node: str | om.MObject,
+        auto_add_attr: bool = False,
+    ) -> _BdCtrlShpFCube: ...
+    def bdCtrlShpF_DeformableCube(
+        self,
+        node: str | om.MObject,
+        auto_add_attr: bool = False,
+    ) -> _BdCtrlShpFDeformableCube: ...
     def bdCtrlShpL_Cube(
         self,
         node: str | om.MObject,

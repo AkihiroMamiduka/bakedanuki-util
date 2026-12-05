@@ -163,6 +163,24 @@ def custom_cube_public_node_contract() -> None:
     assert_type(shape, bdu.node_types.maya2027_plus.BdCtrlShpLCube)
 
 
+def filled_cube_public_node_contract() -> None:
+    bd_nodes = bdu.Nodes()
+    parent, fixed = bd_nodes.create.with_transform.bdCtrlShpF_Cube()
+    assert_type(parent, bdu.node_types.Transform)
+    assert_type(fixed, bdu.node_types.BdCtrlShpFCube)
+    deformable = bd_nodes.create.bdCtrlShpF_DeformableCube(parent=parent)
+    assert_type(deformable, bdu.node_types.BdCtrlShpFDeformableCube)
+    assert_type(fixed.visibility, BoolPlugOperator)
+    assert_type(
+        bd_nodes.existing.bdCtrlShpF_Cube("fixed"),
+        bdu.node_types.BdCtrlShpFCube,
+    )
+    assert_type(
+        bd_nodes.existing.bdCtrlShpF_DeformableCube("deformable"),
+        bdu.node_types.BdCtrlShpFDeformableCube,
+    )
+
+
 def deformable_custom_cube_public_node_contract() -> None:
     bd_nodes = bdu.Nodes()
     transform, paired_shape = (

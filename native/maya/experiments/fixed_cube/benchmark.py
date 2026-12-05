@@ -246,10 +246,47 @@ class CubeBenchmark:
 
     def _scene(self, count: int, label: str | None = None) -> dict:
         c = self.cmds
+        case = (self.config.get("run_metadata") or {}).get("normal_case") or {}
+        self.visibility_group_count = case.get("visibility_group_count", count)
+        if (
+            type(self.visibility_group_count) is not int
+            or not 1 <= self.visibility_group_count <= count
+        ):
+            raise ValueError(
+                "visibility_group_count must be between 1 and the scene count"
+            )
+        for key in ("consolidate_world", "keep_panel"):
+            if key in case and type(case[key]) is not bool:
+                raise ValueError(f"{key} must be a JSON boolean")
+        keep = case.get("keep_panel", False)
+        reuse = keep and self.window is not None
+        self.scene_controls = None
         self._remove_callbacks()
-        if self.window and c.window(self.window, exists=True):
+        if reuse:
+            if not c.window(self.window, exists=True) or not c.modelPanel(
+                self.panel, exists=True
+            ):
+                raise RuntimeError(
+                    "Retained window or model panel was destroyed"
+                )
+            c.modelPanel(self.panel, edit=True, camera="persp")
+        elif self.window and c.window(self.window, exists=True):
             c.deleteUI(self.window, window=True)
         c.file(new=True, force=True)
+        if keep or "consolidate_world" in case:
+            attr = "hardwareRenderingGlobals.consolidateWorld"
+            initial = bool(c.getAttr(attr))
+            requested = case.get("consolidate_world")
+            if requested is not None:
+                c.setAttr(attr, requested)
+            self.scene_controls = dict(
+                scene=label or str(count),
+                keep_panel=keep,
+                reused_panel=reuse,
+                initial_consolidate_world=initial,
+                requested_consolidate_world=requested,
+            )
+            self._record_scene_controls("before_creation")
         c.currentUnit(linear="cm", angle="deg", time="film")
         c.undoInfo(state=False)
         c.evaluationManager(mode="parallel")
@@ -258,10 +295,21 @@ class CubeBenchmark:
         c.setAttr("hardwareRenderingGlobals.multiSampleEnable", False)
         c.setAttr("hardwareRenderingGlobals.lineAAEnable", False)
         self.group = c.createNode("transform", name="cubeBenchmarkGroup")
+        self.background_group = None
+        if self.visibility_group_count < count:
+            background = c.createNode(
+                "transform", name="cubeBenchmarkBackgroundGroup"
+            )
+            self.background_group = c.ls(background, long=True)[0]
         side = math.ceil(math.sqrt(count))
         self.transforms, self.shapes = [], []
         for index in range(count):
-            node = c.createNode("transform", parent=self.group)
+            parent = (
+                self.group
+                if index < self.visibility_group_count
+                else self.background_group
+            )
+            node = c.createNode("transform", parent=parent)
             c.setAttr(
                 node + ".translate",
                 (index % side - (side - 1) / 2) * 1.8,
@@ -275,12 +323,15 @@ class CubeBenchmark:
         self.distance = max(100.0, side * 8.0)
         c.setAttr(camera_shape + ".farClipPlane", self.distance * 4)
         self._orbit(0)
-        self.window = c.window(
-            title=f"Fixed Cube {self.config['mode']} {count}",
-            widthHeight=(960, 720),
-        )
-        c.paneLayout()
-        self.panel = c.modelPanel(camera=self.camera, menuBarVisible=False)
+        if reuse:
+            c.modelPanel(self.panel, edit=True, camera=self.camera)
+        else:
+            self.window = c.window(
+                title=f"Fixed Cube {self.config['mode']} {count}",
+                widthHeight=(960, 720),
+            )
+            c.paneLayout()
+            self.panel = c.modelPanel(camera=self.camera, menuBarVisible=False)
         c.modelEditor(
             self.panel,
             edit=True,
@@ -314,6 +365,35 @@ class CubeBenchmark:
             int(self.ui1.MQtUtil.findWindow(self.window)),
             self.QtWidgets.QWidget,
         )
+        if keep:
+            view_widget = self.wrap(
+                int(self.view.widget()), self.QtWidgets.QWidget
+            )
+            identity = {
+                "window": self.window,
+                "panel": self.panel,
+                "window_ptr": int(self.ui1.MQtUtil.findWindow(self.window)),
+                "view_ptr": int(self.view.widget()),
+            }
+            camera = self.view.getCamera().fullPathName()
+            same = not reuse or (
+                self._kept_identity == identity
+                and self._kept_view is view_widget
+                and self._kept_window is self.widget
+            )
+            self.scene_controls.update(
+                panel_identity=identity, camera=camera, identity_valid=same
+            )
+            self._record_scene_controls("panel_ready")
+            if not same or camera != c.ls(camera_shape, long=True)[0]:
+                raise RuntimeError(
+                    f"Retained model panel or camera changed unexpectedly: {identity}, {camera}"
+                )
+            self._kept_identity, self._kept_view, self._kept_window = (
+                identity,
+                view_widget,
+                self.widget,
+            )
         self.application = self.QtWidgets.QApplication.instance()
         self.widget.show()
         self.widget.raise_()
@@ -330,6 +410,7 @@ class CubeBenchmark:
         c.setAttr(self.group + ".visibility", False)
         scene_label = label or str(count)
         blank = self._capture(f"{scene_label}_blank", blank=True)
+        self._record_scene_controls("before_reveal")
         c.setAttr(self.group + ".visibility", True)
         self._refresh()
         info = {
@@ -350,7 +431,35 @@ class CubeBenchmark:
             "image": self._capture(f"{scene_label}_initial"),
         }
         self.result["scenes"].append(info)
+        if self.background_group is not None:
+            info["visibility_groups"] = {
+                "toggled_parent": self.group,
+                "toggled_count": self.visibility_group_count,
+                "visible_parent": self.background_group,
+                "visible_count": count - self.visibility_group_count,
+            }
+        if self.scene_controls is not None:
+            info["scene_controls"] = dict(self.scene_controls)
         return info
+
+    def _record_scene_controls(self, stage: str) -> None:
+        if self.scene_controls is None:
+            return
+        value = bool(
+            self.cmds.getAttr("hardwareRenderingGlobals.consolidateWorld")
+        )
+        self.scene_controls[stage + "_consolidate_world"] = value
+        with (self.output / "scene_controls.jsonl").open(
+            "a", encoding="utf-8"
+        ) as stream:
+            stream.write(
+                json.dumps({"stage": stage, **self.scene_controls}) + "\n"
+            )
+        requested = self.scene_controls["requested_consolidate_world"]
+        if requested is not None and value != requested:
+            raise RuntimeError(
+                f"consolidateWorld at {stage}: requested {requested}, got {value}"
+            )
 
     def _refresh(self) -> None:
         self.cmds.refresh(currentView=True, force=True)

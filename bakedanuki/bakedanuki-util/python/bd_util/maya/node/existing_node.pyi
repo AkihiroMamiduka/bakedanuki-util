@@ -408,6 +408,10 @@ from .operator.node.dg.bd_condition_dbl_l_extra_compose import (
     BdConditionDblLExtraCompose,
 )
 from .operator.node.dag.shape.bd_controller_shape import BdControllerShape
+from .operator.node.dag.shape.bd_ctrl_shp_f_cube import BdCtrlShpFCube
+from .operator.node.dag.shape.bd_ctrl_shp_f_deformable_cube import (
+    BdCtrlShpFDeformableCube,
+)
 from .operator.node.dag.shape.bd_ctrl_shp_l_cube import BdCtrlShpLCube
 from .operator.node.dag.shape.bd_ctrl_shp_l_deformable_cube import (
     BdCtrlShpLDeformableCube,
@@ -3599,6 +3603,18 @@ class ExistingNode:
         modifier_manager: ModifierManager | None = None,
         auto_add_attr: bool = False,
     ) -> BdControllerShape: ...
+    @staticmethod
+    def bdCtrlShpF_Cube(
+        node: str | om.MObject,
+        modifier_manager: ModifierManager | None = None,
+        auto_add_attr: bool = False,
+    ) -> BdCtrlShpFCube: ...
+    @staticmethod
+    def bdCtrlShpF_DeformableCube(
+        node: str | om.MObject,
+        modifier_manager: ModifierManager | None = None,
+        auto_add_attr: bool = False,
+    ) -> BdCtrlShpFDeformableCube: ...
     @staticmethod
     def bdCtrlShpL_Cube(
         node: str | om.MObject,

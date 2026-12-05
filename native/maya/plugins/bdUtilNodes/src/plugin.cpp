@@ -7,6 +7,7 @@
 
 #include "bdUtilNodes/nodes/BdControllerShapeNode.h"
 #include "bdUtilNodes/nodes/BdShpLCubeNode.h"
+#include "bdUtilNodes/nodes/BdShpFCubeNode.h"
 #include "bdUtilNodes/nodes/BdShpLDeformableCubeNode.h"
 #include "bdUtilNodes/nodes/BdCtrlShpLFocusBoundingBoxNode.h"
 #include "bdUtilNodes/nodes/BdDeleteWithOwnerNode.h"
@@ -213,8 +214,12 @@ struct DrawOverrideRegistration {
     }
 };
 
-const std::array<DrawOverrideRegistration, 4>& drawOverrides() {
-    static const std::array<DrawOverrideRegistration, 4> overrides = {{
+namespace filled = bdUtilNodes::filledCube;
+
+const std::array<DrawOverrideRegistration, 6>& drawOverrides() {
+    static const std::array<DrawOverrideRegistration, 6> overrides = {{
+        {filled::classification(false), filled::Node::registrant, filled::createGeometryOverride},
+        {filled::classification(true), filled::Node::registrant, nullptr, filled::createSubSceneOverride},
         {
             BdControllerShapeNode::drawClassification,
             BdControllerShapeNode::drawRegistrantId,
@@ -241,8 +246,16 @@ const std::array<DrawOverrideRegistration, 4>& drawOverrides() {
     return overrides;
 }
 
-const std::array<NodeRegistration, 161>& nodeRegistrations() {
-    static const std::array<NodeRegistration, 161> registrations = {{
+const std::array<NodeRegistration, 163>& nodeRegistrations() {
+    static const std::array<NodeRegistration, 163> registrations = {{
+        {
+            filled::Node::fixedName, filled::Node::fixedId, filled::Node::creator,
+            filled::Node::initializeFixed, MPxNode::kLocatorNode, &filled::classification(false),
+        },
+        {
+            filled::Node::deformableName, filled::Node::deformableId, filled::Node::createDeformable,
+            filled::Node::initializeDeformable, MPxNode::kLocatorNode, &filled::classification(true),
+        },
         {
             BdShpLCubeNode::typeName,
             BdShpLCubeNode::typeId,
@@ -1307,6 +1320,11 @@ MStatus uninitializePlugin(MObject pluginObject) {
         return status;
     }
 
+    if (!bdUtilNodes::filledCube::drawStatesReadyForUnload()) {
+        MStatus failure(MS::kFailure);
+        failure.perror("Filled Cube rasterizer state is still active");
+        return failure;
+    }
     status = BdControllerShapeNode::canCleanupDrawResources();
     if (!status) {
         status.perror("Controller drawing resources are still in use");
@@ -1368,5 +1386,7 @@ MStatus uninitializePlugin(MObject pluginObject) {
 
     BdShpLCubeNode::cleanupDrawResources();
     BdShpLDeformableCubeNode::cleanupDrawResources();
+    filled::cleanupSubSceneResources();
+    bdUtilNodes::filledCube::cleanupShaders();
     return MS::kSuccess;
 }

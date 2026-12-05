@@ -1,0 +1,10 @@
+[
+  {"name":"shipped_line","node_type":"bdCtrlShpL_Cube","plugin":"bakedanuki/bakedanuki-util/plug-ins/maya2025/bdUtilNodes.mll","backend":"Geometry","appearance":"line","research":false},
+  {"name":"shipped_fill","node_type":"bdCtrlShpF_Cube","plugin":"bakedanuki/bakedanuki-util/plug-ins/maya2025/bdUtilNodes.mll","backend":"Geometry","appearance":"fill","research":false},
+  {"name":"fill_geometry","node_type":"bdCtrlShpF_Cube","plugin":"build/fixed_cube/maya2025/Release/bdFilledCubeSerialGeometryStudy.mll","backend":"Geometry","appearance":"fill","research":true},
+  {"name":"ref_line","node_type":"bdCtrlShpL_Cube","plugin":"build/fixed_cube/maya2025/Release/bdFilledCubeLineReferenceStudy.mll","backend":"Geometry","appearance":"line","research":false,"line_reference":"Line"},
+  {"name":"ref_triangles","node_type":"bdCtrlShpL_Cube","plugin":"build/fixed_cube/maya2025/Release/bdFilledCubeLineReferenceStudy.mll","backend":"Geometry","appearance":"fill","research":false,"line_reference":"Triangles"},
+  {"name":"ref_cull","node_type":"bdCtrlShpL_Cube","plugin":"build/fixed_cube/maya2025/Release/bdFilledCubeLineReferenceStudy.mll","backend":"Geometry","appearance":"fill","research":false,"line_reference":"Cull"},
+  {"name":"maya_curve","node_type":"nurbsCurve","plugin":null,"backend":"Native","appearance":"line","research":false},
+  {"name":"maya_locator","node_type":"locator","plugin":null,"backend":"Native","appearance":"axes","research":false}
+]
