@@ -245,6 +245,29 @@ def deformable_cube_public_node_contract() -> None:
     assert_type(shape, bdu.node_types.maya2025_plus.BdCtrlShpDeformableCube)
 
 
+def square_public_node_contract() -> None:
+    bd_nodes = bdu.Nodes()
+    transform, shape = bd_nodes.create.with_transform.bdCtrlShp_Square()
+    assert_type(transform, bdu.node_types.Transform)
+    assert_type(shape, bdu.node_types.BdCtrlShpSquare)
+    assert_type(shape.visibility, BoolPlugOperator)
+    assert_type(shape, bdu.node_types.maya2025.BdCtrlShpSquare)
+    assert_type(shape, bdu.node_types.maya2026.BdCtrlShpSquare)
+    assert_type(shape, bdu.node_types.maya2027.BdCtrlShpSquare)
+    assert_type(
+        bd_nodes.create.bdCtrlShp_DeformableSquare(parent=transform),
+        bdu.node_types.BdCtrlShpDeformableSquare,
+    )
+    assert_type(
+        bd_nodes.create.with_transform.bdCtrlShp_SimpleSquare(),
+        tuple[bdu.node_types.Transform, bdu.node_types.BdCtrlShpSimpleSquare],
+    )
+    assert_type(
+        bd_nodes.existing.bdCtrlShp_DeformableSimpleSquare("squareShape"),
+        bdu.node_types.BdCtrlShpDeformableSimpleSquare,
+    )
+
+
 def focus_bounding_box_public_node_contract() -> None:
     bd_nodes = bdu.Nodes()
     transform, paired_shape = (

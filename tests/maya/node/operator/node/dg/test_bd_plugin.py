@@ -18,6 +18,13 @@ _FIXED_CUBE_TYPE = "bdCtrlShp_Cube"
 _DEFORMABLE_CUBE_TYPE = "bdCtrlShp_DeformableCube"
 _CUBE_TYPES = (_FIXED_CUBE_TYPE, _DEFORMABLE_CUBE_TYPE)
 _CUBE_BOUNDS = (-0.5, -0.5, -0.5, 0.5, 0.5, 0.5)
+_SQUARE_TYPES = {
+    "bdCtrlShp_Square": ("geometry", 0x0014272C),
+    "bdCtrlShp_DeformableSquare": ("subscene", 0x0014272D),
+    "bdCtrlShp_SimpleSquare": ("geometry", 0x0014272E),
+    "bdCtrlShp_DeformableSimpleSquare": ("subscene", 0x0014272F),
+}
+_SQUARE_BOUNDS = (-0.5, 0.0, -0.5, 0.5, 0.0, 0.5)
 
 
 def _load_bd_util_nodes(maya_cmds) -> str:
@@ -73,10 +80,13 @@ def test_node_type_ids_are_unique_and_in_registered_block(maya_cmds, maya_om):
     plugin_name = _load_bd_util_nodes(maya_cmds)
     node_types = maya_cmds.pluginInfo(plugin_name, query=True, dependNode=True)
 
-    assert len(node_types) == 161
-    assert {*_CUBE_TYPES, _FOCUS_BOX_TYPE, "bdCtrlShp_Gallery"}.issubset(
-        node_types
-    )
+    assert len(node_types) == 165
+    assert {
+        *_CUBE_TYPES,
+        *_SQUARE_TYPES,
+        _FOCUS_BOX_TYPE,
+        "bdCtrlShp_Gallery",
+    }.issubset(node_types)
     assert {
         "bdControllerShape",
         "bdCtrlShpL_Cube",
@@ -115,6 +125,50 @@ def test_node_type_ids_are_unique_and_in_registered_block(maya_cmds, maya_om):
         _REGISTERED_NODE_ID_START <= type_id <= _REGISTERED_NODE_ID_END
         for type_id in type_ids
     )
+
+
+@pytest.mark.parametrize("node_type", _SQUARE_TYPES)
+def test_square_planar_bounds_and_scene_round_trip(
+    maya_cmds, maya_om, new_scene, tmp_path, node_type
+):
+    c = maya_cmds
+    _load_bd_util_nodes(c)
+    section, type_id = _SQUARE_TYPES[node_type]
+    mod = bdu.ModifierManager()
+    bd_nodes = bdu.Nodes(modifier_manager=mod)
+    parent, shape = getattr(bd_nodes.create.with_transform, node_type)(
+        name="square_ctrl"
+    )
+    mod.do_it_dag()
+    node = shape.full_path
+
+    assert maya_om.MNodeClass(node_type).typeId.id() == type_id
+    assert f"drawdb/{section}/{node_type}" in c.getClassification(node_type)
+    assert type(shape) is bdu.node_types.resolve(node_type)
+    assert getattr(bd_nodes.existing, node_type)(node).m_obj == shape.m_obj
+    assert set(c.listAttr(node)) <= set(c.listAttr(c.createNode("locator")))
+    assert _local_bounds(maya_om, node) == _SQUARE_BOUNDS
+
+    c.setAttr(f"{parent.full_path}.translate", 3, 4, 5)
+    c.setAttr(f"{parent.full_path}.scale", 2, 3, 4)
+    half = maya_om.MDistance.internalToUI(0.5)
+    expected_world = (
+        3 - 2 * half,
+        4,
+        5 - 4 * half,
+        3 + 2 * half,
+        4,
+        5 + 4 * half,
+    )
+    assert c.exactWorldBoundingBox(node) == pytest.approx(expected_world)
+
+    path = (tmp_path / "square.ma").as_posix()
+    c.file(rename=path)
+    c.file(save=True, type="mayaAscii", force=True)
+    c.file(path, open=True, force=True)
+    assert c.nodeType(node) == node_type
+    assert _local_bounds(maya_om, node) == _SQUARE_BOUNDS
+    assert c.exactWorldBoundingBox(node) == pytest.approx(expected_world)
 
 
 @pytest.mark.parametrize(

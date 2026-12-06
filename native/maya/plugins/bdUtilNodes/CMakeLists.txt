@@ -8,6 +8,7 @@ add_library(
     src/nodes/BdShpLDeformableCubeNode.cpp
     src/nodes/BdShpLDeformableCubeSubSceneOverride.cpp
     src/nodes/BdShpUnifiedCubeNode.cpp
+    src/nodes/SquareShape.cpp
     src/nodes/BdCtrlShpFocusBoundingBoxNode.cpp
     src/nodes/BdCtrlShpFocusBoundingBoxGeometryOverride.cpp
     src/nodes/BdControllerShapeNode.cpp

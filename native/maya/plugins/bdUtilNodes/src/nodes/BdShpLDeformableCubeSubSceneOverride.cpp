@@ -1000,6 +1000,10 @@ MHWRender::MPxSubSceneOverride* BdShpLDeformableCubeNode::createSubSceneOverride
 }
 
 #ifdef BD_CUBE_CACHE_DISPLAY_STATE
+display::DisplayMonitor* display::activeSubSceneDisplayMonitor() {
+    return displayMonitor;
+}
+
 void BdShpLDeformableCubeNode::startDisplayStateMonitoring() {
     displayMonitor = new display::DisplayMonitor();
 }

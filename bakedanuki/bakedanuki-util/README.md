@@ -494,6 +494,37 @@ shape.deformMatrix.connect_from(driver.matrix)
 mod.do_it_dg()
 ```
 
+### コントローラー用 Square
+
+Square はローカル XZ 平面上で X と Z が `±0.5 cm` の4頂点を結んだ正方形です。4辺を標準の細線で表示します。
+この段階では全型が Maya 標準の locator 属性で構成され、位置・向き・大きさは親 transform で調整します。
+
+| 開発対象 | 速度基準として保存する型 | 描画方式 |
+| --- | --- | --- |
+| `bdCtrlShp_Square` | `bdCtrlShp_SimpleSquare` | Geometry |
+| `bdCtrlShp_DeformableSquare` | `bdCtrlShp_DeformableSimpleSquare` | SubScene |
+
+Simple 版は追加属性ゼロの形状を別のノード型として保存します。
+
+```python
+ctrl, shape = bd_nodes.create.with_transform.bdCtrlShp_Square(name="square_ctrl")
+mod.do_it_dag()
+```
+
+#### Square の再生速度の基準
+
+Maya 2026.3.3、OpenGL、GeForce GTX 1660 SUPER、Parallel Evaluation で計測しました。
+956 × 676 の Shaded パネルで Channel Box を閉じ、各型1,000個の共通親を X 方向に 0 から 3 cm まで移動させました。
+1〜72フレームの再生を暖機の後に5回行い、各試行の所要時間を71実描画で割った値の中央値を記録しました。
+
+| ノード | キャッシュ OFF（ms／実描画） | Evaluation Cache 充填済み（ms／実描画） |
+| --- | ---: | ---: |
+| `bdCtrlShp_Square` | 2.965 | 3.609 |
+| `bdCtrlShp_DeformableSquare` | 6.821 | 7.405 |
+
+各条件で再生中のフレーム2・36・72の画像が静止参照と一致しました。計測条件と試行ごとの値は
+`build/square_baseline/geometry_baseline/results.json` と `build/square_baseline/subscene_baseline/results.json` に記録しています。
+
 ### コントローラー形状の Gallery
 
 `bdCtrlShp_Gallery` は、複数の本体形状や Part、Fin、表示設定の組み合わせをビューポートで閲覧するシェイプです。

@@ -174,6 +174,10 @@
 | `bdCtrlShpF_DeformableSimpleCube` | `0x00142729` | 配布終了・再割り当て不可。旧変形型の速度比較用 |
 | `bdCtrlShp_Cube` | `0x0014272A` | Line・Fill 統合版の固定 Cube |
 | `bdCtrlShp_DeformableCube` | `0x0014272B` | Line・Fill 統合版の行列変形 Cube |
+| `bdCtrlShp_Square` | `0x0014272C` | 固定 Square |
+| `bdCtrlShp_DeformableSquare` | `0x0014272D` | 変形型 Square。初期仕様では親 transform に追従 |
+| `bdCtrlShp_SimpleSquare` | `0x0014272E` | 固定 Square の速度比較用 |
+| `bdCtrlShp_DeformableSimpleSquare` | `0x0014272F` | 変形型 Square の速度比較用 |
 
 2026-08-14 に
 [Autodesk Maya Developer Network](https://adn.autodesk.io/maya) から、次の固有 ID block
@@ -187,7 +191,7 @@
 現在の Cube 2種は `0x0014272A` と `0x0014272B`、フォーカス用 Box は `0x00142721` を使用します。
 Fin 寸法固定版と静的属性版は、研究用 DLL の比較条件を揃えるため `0x00142724` と `0x00142725` を共有します。
 未使用 ID は `0x001426AA`、`0x001426AB`、および
-`0x0014272C` から `0x0014277F` までです。
+`0x00142730` から `0x0014277F` までです。
 
 新しい node type は未使用 ID から割り当て、この表へ登録します。
 公開済みの `MTypeId` は、そのノードの廃止後も予約します。

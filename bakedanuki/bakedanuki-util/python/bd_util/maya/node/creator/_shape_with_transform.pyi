@@ -28,10 +28,20 @@ from ..operator.node.dag.shape.bd_ctrl_shp_cube import BdCtrlShpCube
 from ..operator.node.dag.shape.bd_ctrl_shp_deformable_cube import (
     BdCtrlShpDeformableCube,
 )
+from ..operator.node.dag.shape.bd_ctrl_shp_deformable_simple_square import (
+    BdCtrlShpDeformableSimpleSquare,
+)
+from ..operator.node.dag.shape.bd_ctrl_shp_deformable_square import (
+    BdCtrlShpDeformableSquare,
+)
 from ..operator.node.dag.shape.bd_ctrl_shp_focus_bounding_box import (
     BdCtrlShpFocusBoundingBox,
 )
 from ..operator.node.dag.shape.bd_ctrl_shp_gallery import BdCtrlShpGallery
+from ..operator.node.dag.shape.bd_ctrl_shp_simple_square import (
+    BdCtrlShpSimpleSquare,
+)
+from ..operator.node.dag.shape.bd_ctrl_shp_square import BdCtrlShpSquare
 from ..operator.node.dag.shape.bezier_curve import BezierCurve
 from ..operator.node.dag.shape.camera import Camera
 from ..operator.node.dag.shape.cluster_flexor_shape import ClusterFlexorShape
@@ -282,6 +292,24 @@ class ShapeWithTransformCreator:
         parent: DAG | None = None,
         namespace: str | None = None,
     ) -> tuple[Transform, BdCtrlShpDeformableCube]: ...
+    def bdCtrlShp_DeformableSimpleSquare(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        shape_name: str | None = None,
+        parent: DAG | None = None,
+        namespace: str | None = None,
+    ) -> tuple[Transform, BdCtrlShpDeformableSimpleSquare]: ...
+    def bdCtrlShp_DeformableSquare(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        shape_name: str | None = None,
+        parent: DAG | None = None,
+        namespace: str | None = None,
+    ) -> tuple[Transform, BdCtrlShpDeformableSquare]: ...
     def bdCtrlShp_FocusBoundingBox(
         self,
         name: str | None = None,
@@ -300,6 +328,24 @@ class ShapeWithTransformCreator:
         parent: DAG | None = None,
         namespace: str | None = None,
     ) -> tuple[Transform, BdCtrlShpGallery]: ...
+    def bdCtrlShp_SimpleSquare(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        shape_name: str | None = None,
+        parent: DAG | None = None,
+        namespace: str | None = None,
+    ) -> tuple[Transform, BdCtrlShpSimpleSquare]: ...
+    def bdCtrlShp_Square(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        shape_name: str | None = None,
+        parent: DAG | None = None,
+        namespace: str | None = None,
+    ) -> tuple[Transform, BdCtrlShpSquare]: ...
     def bezierCurve(
         self,
         name: str | None = None,

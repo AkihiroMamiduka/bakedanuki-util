@@ -18,7 +18,10 @@ namespace bdUtilNodes::filledCube {
 using namespace MHWRender;
 
 DisplayState displayState(const MDagPath& path, bool highlighting) {
-    const auto status = MGeometryUtilities::displayStatus(path);
+    return displayState(path, highlighting, MGeometryUtilities::displayStatus(path));
+}
+
+DisplayState displayState(const MDagPath& path, bool highlighting, DisplayStatus status) {
     const auto overrides = path.getDrawOverrideInfo();
     const bool templated = path.isTemplated() || status == kTemplate || status == kActiveTemplate;
     const auto type = templated ? MDAGDrawOverrideInfo::kDisplayTypeTemplate :

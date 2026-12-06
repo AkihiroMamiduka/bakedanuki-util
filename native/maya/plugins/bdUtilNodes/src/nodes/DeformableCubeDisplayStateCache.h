@@ -125,6 +125,8 @@ private:
     std::size_t nextPrune_ = 1024;
 };
 
+DisplayMonitor* activeSubSceneDisplayMonitor();
+
 class NodeWatch {
 public:
     NodeWatch(DisplayMonitor& monitor, MObject object) : monitor_(monitor), handle_(object) {

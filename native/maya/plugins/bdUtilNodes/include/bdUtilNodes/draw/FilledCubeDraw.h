@@ -6,6 +6,7 @@
 #include <maya/MBoundingBox.h>
 #include <maya/MColor.h>
 #include <maya/MDagPath.h>
+#include <maya/MHWGeometryUtilities.h>
 #include <maya/MPoint.h>
 
 namespace MHWRender {
@@ -46,6 +47,7 @@ inline constexpr bool usesWireEdges() { return false; }
 #endif
 
 DisplayState displayState(const MDagPath&, bool highlighting);
+DisplayState displayState(const MDagPath&, bool highlighting, MHWRender::DisplayStatus status);
 void configureItem(MHWRender::MRenderItem&, bool edges);
 bool setItemShader(MHWRender::MRenderItem&, const MColor&, bool edges, bool mirrored,
     const MColor* dormantColor = nullptr);
