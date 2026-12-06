@@ -517,9 +517,6 @@ from .operator.node.dag.shape.bd_ctrl_shp_cube import (
 from .operator.node.dag.shape.bd_ctrl_shp_deformable_cube import (
     BdCtrlShpDeformableCube as _BdCtrlShpDeformableCube,
 )
-from .operator.node.dag.shape.bd_ctrl_shp_deformable_simple_square import (
-    BdCtrlShpDeformableSimpleSquare as _BdCtrlShpDeformableSimpleSquare,
-)
 from .operator.node.dag.shape.bd_ctrl_shp_deformable_square import (
     BdCtrlShpDeformableSquare as _BdCtrlShpDeformableSquare,
 )
@@ -528,9 +525,6 @@ from .operator.node.dag.shape.bd_ctrl_shp_focus_bounding_box import (
 )
 from .operator.node.dag.shape.bd_ctrl_shp_gallery import (
     BdCtrlShpGallery as _BdCtrlShpGallery,
-)
-from .operator.node.dag.shape.bd_ctrl_shp_simple_square import (
-    BdCtrlShpSimpleSquare as _BdCtrlShpSimpleSquare,
 )
 from .operator.node.dag.shape.bd_ctrl_shp_square import (
     BdCtrlShpSquare as _BdCtrlShpSquare,
@@ -3039,10 +3033,6 @@ class NodeTypes:
     @property
     def BdCtrlShpDeformableCube(self) -> type[_BdCtrlShpDeformableCube]: ...
     @property
-    def BdCtrlShpDeformableSimpleSquare(
-        self,
-    ) -> type[_BdCtrlShpDeformableSimpleSquare]: ...
-    @property
     def BdCtrlShpDeformableSquare(
         self,
     ) -> type[_BdCtrlShpDeformableSquare]: ...
@@ -3052,8 +3042,6 @@ class NodeTypes:
     ) -> type[_BdCtrlShpFocusBoundingBox]: ...
     @property
     def BdCtrlShpGallery(self) -> type[_BdCtrlShpGallery]: ...
-    @property
-    def BdCtrlShpSimpleSquare(self) -> type[_BdCtrlShpSimpleSquare]: ...
     @property
     def BdCtrlShpSquare(self) -> type[_BdCtrlShpSquare]: ...
     @property

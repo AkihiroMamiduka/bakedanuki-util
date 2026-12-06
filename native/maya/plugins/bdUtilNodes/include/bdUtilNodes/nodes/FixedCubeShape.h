@@ -2,6 +2,7 @@
 
 #include "bdUtilNodes/draw/FixedCubeGeometry.h"
 #include "bdUtilNodes/nodes/FixedCubeAdjustment.h"
+#include "bdUtilNodes/nodes/FixedCubeAttributeNames.h"
 #include "bdUtilNodes/nodes/FixedCubeBaseSpace.h"
 #include "bdUtilNodes/nodes/FixedCubeFin.h"
 #ifndef BD_CUBE_RESEARCH_LEGACY_NAMES
@@ -55,11 +56,11 @@ struct PartAttributes {
     MStatus create() {
         MStatus status;
         MFnNumericAttribute numeric;
-        enabled = numeric.create("part", "pt", MFnNumericData::kBoolean, false, &status);
+        enabled = numeric.create("part", attributeShortName("part", "pt"), MFnNumericData::kBoolean, false, &status);
         if (!status) return status;
 
         MFnEnumAttribute enumeration;
-        shape = enumeration.create("partShape", "psh", 0, &status);
+        shape = enumeration.create("partShape", attributeShortName("partShape", "psh"), 0, &status);
         if (!status) return status;
         constexpr const char* shapes[] = {
             "Arrow2D", "Arrow3D", "Triangle", "Square", "Diamond", "Circle", "Cube", "Octahedron", "Sphere",
@@ -69,7 +70,7 @@ struct PartAttributes {
             status = enumeration.addField(shapes[index], index);
             if (!status) return status;
         }
-        type = enumeration.create("partType", "ptp", 0, &status);
+        type = enumeration.create("partType", attributeShortName("partType", "ptp"), 0, &status);
         if (!status) return status;
         constexpr const char* types[] = {"AtEnd", "AtEnds"};
         for (short index = 0; index < 2; ++index) {
@@ -78,7 +79,8 @@ struct PartAttributes {
         }
 
         MFnUnitAttribute unit;
-        offset = unit.create("partOffset", "po", MDistance(0, MDistance::kCentimeters), &status);
+        offset = unit.create("partOffset", attributeShortName("partOffset", "po"),
+            MDistance(0, MDistance::kCentimeters), &status);
         if (!status) return status;
         struct DoubleInput {
             MObject& attribute;
@@ -95,7 +97,7 @@ struct PartAttributes {
             {heightScale, "partScaleH", "psch", 1.0},
         };
         for (const auto& value : values) {
-            value.attribute = numeric.create(value.name, value.shortName, MFnNumericData::kDouble,
+            value.attribute = numeric.create(value.name, attributeShortName(value.name, value.shortName), MFnNumericData::kDouble,
                 value.defaultValue, &status);
             if (!status) return status;
         }
@@ -159,17 +161,21 @@ struct ShapeAttributes {
 
         MFnNumericAttribute numeric;
 #ifndef BD_CUBE_RESEARCH_LEGACY_NAMES
-        axisSwap = numeric.create("axisSwap", "asw", MFnNumericData::kBoolean, false, &status);
+        axisSwap = numeric.create("axisSwap", attributeShortName("axisSwap", "asw"),
+            MFnNumericData::kBoolean, false, &status);
         if (!status) return status;
-        drawOnTop = numeric.create("drawOnTop", "dot", MFnNumericData::kBoolean, false, &status);
+        drawOnTop = numeric.create("drawOnTop", attributeShortName("drawOnTop", "dot"),
+            MFnNumericData::kBoolean, false, &status);
         if (!status) return status;
         if (includeDrawWidth) {
-            lineWidth = numeric.create("drawWidth", "dw", MFnNumericData::kFloat, 1.0f, &status);
+            lineWidth = numeric.create("drawWidth", attributeShortName("drawWidth", "dw"),
+                MFnNumericData::kFloat, 1.0f, &status);
             if (!status) return status;
             status = numeric.setMin(1.0f);
             if (!status) return status;
         }
-        transparency = numeric.create("transparency", "tp", MFnNumericData::kFloat, 0.0f, &status);
+        transparency = numeric.create("transparency", attributeShortName("transparency", "tp"),
+            MFnNumericData::kFloat, 0.0f, &status);
         if (!status) return status;
         status = numeric.setMin(0.0f);
         if (!status) return status;
@@ -190,16 +196,19 @@ struct ShapeAttributes {
         (void)includeDrawWidth;
         (void)drawStyle;
 #endif
-        guideLine = numeric.create("guideLine", "gl", MFnNumericData::kBoolean, false, &status);
+        guideLine = numeric.create("guideLine", attributeShortName("guideLine", "gl"),
+            MFnNumericData::kBoolean, false, &status);
         if (!status) return status;
-        offsetLine = numeric.create("offsetLine", "ol", MFnNumericData::kBoolean, false, &status);
+        offsetLine = numeric.create("offsetLine", attributeShortName("offsetLine", "ol"),
+            MFnNumericData::kBoolean, false, &status);
         if (!status) return status;
 
 #ifndef BD_CUBE_RESEARCH_LEGACY_NAMES
-        wide = numeric.create("wide", "wd", MFnNumericData::kBoolean, false, &status);
+        wide = numeric.create("wide", attributeShortName("wide", "wd"), MFnNumericData::kBoolean, false, &status);
         if (!status) return status;
         MFnUnitAttribute unit;
-        wideWidth = unit.create("wideWidth", "ww", MDistance(0.05, MDistance::kCentimeters), &status);
+        wideWidth = unit.create("wideWidth", attributeShortName("wideWidth", "ww"),
+            MDistance(0.05, MDistance::kCentimeters), &status);
         if (!status) return status;
         status = unit.setMin(0.0);
         if (!status) return status;
@@ -207,7 +216,7 @@ struct ShapeAttributes {
         if (!status) return status;
 #endif
 #ifndef BD_CUBE_RESEARCH_FIN
-        fin = numeric.create("fin", "fn", MFnNumericData::kBoolean, false, &status);
+        fin = numeric.create("fin", attributeShortName("fin", "fn"), MFnNumericData::kBoolean, false, &status);
         if (!status) return status;
 #endif
 #if !defined(BD_CUBE_RESEARCH_FIN) || defined(BD_CUBE_RESEARCH_FIN_ATTRIBUTES)

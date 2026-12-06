@@ -17,7 +17,6 @@ FACE_SCALES = tuple(
         side,
         component,
         f"scale{axis}{side}{other}",
-        f"s{axis}{side.lower()}{other}",
     )
     for normal, axis in enumerate(AXES)
     for side in ("P", "N")
@@ -29,7 +28,6 @@ FACE_SCALE_PARENTS = tuple(
         normal,
         side,
         f"scale{axis}{side}",
-        f"s{axis}{side.lower()}",
         tuple(component for component in range(3) if component != normal),
         tuple(item[3] for item in FACE_SCALES if item[:2] == (normal, side)),
     )
@@ -46,11 +44,9 @@ def _face_bounds(components, values):
     return tuple(bounds)
 
 
-@pytest.mark.parametrize(
-    "normal,side,component,attribute,short_name", FACE_SCALES
-)
+@pytest.mark.parametrize("normal,side,component,attribute", FACE_SCALES)
 def test_face_scale_children_keep_schema_and_belong_to_the_face_parent(
-    maya_cmds, new_scene, normal, side, component, attribute, short_name
+    maya_cmds, new_scene, normal, side, component, attribute
 ):
     _load_bd_util_nodes(maya_cmds)
     shape = _controller(maya_cmds, "scaleSchema", "Cube")
@@ -61,7 +57,7 @@ def test_face_scale_children_keep_schema_and_belong_to_the_face_parent(
     ) == [1.0]
     assert (
         maya_cmds.attributeQuery(attribute, node=shape, shortName=True)
-        == short_name
+        == attribute
     )
     assert not maya_cmds.attributeQuery(attribute, node=shape, minExists=True)
     assert not maya_cmds.attributeQuery(attribute, node=shape, maxExists=True)
@@ -80,12 +76,12 @@ def test_face_scale_children_keep_schema_and_belong_to_the_face_parent(
     channels = maya_cmds.listAttr(shape, channelBox=True)
     start = channels.index(parent)
     assert channels[start : start + 3] == [parent, *face]
-    maya_cmds.setAttr(f"{shape}.{short_name}", -1.25)
+    maya_cmds.setAttr(f"{shape}.{attribute}", -1.25)
     assert maya_cmds.getAttr(f"{shape}.{attribute}") == -1.25
 
 
 @pytest.mark.parametrize(
-    "normal,side,parent,short_name,components,children", FACE_SCALE_PARENTS
+    "normal,side,parent,components,children", FACE_SCALE_PARENTS
 )
 def test_face_scale_parents_are_numeric_double2_with_ordered_children(
     maya_cmds,
@@ -94,7 +90,6 @@ def test_face_scale_parents_are_numeric_double2_with_ordered_children(
     normal,
     side,
     parent,
-    short_name,
     components,
     children,
 ):
@@ -107,8 +102,7 @@ def test_face_scale_parents_are_numeric_double2_with_ordered_children(
         1,
     ]
     assert (
-        maya_cmds.attributeQuery(parent, node=shape, shortName=True)
-        == short_name
+        maya_cmds.attributeQuery(parent, node=shape, shortName=True) == parent
     )
     assert maya_cmds.attributeQuery(
         parent, node=shape, numberOfChildren=True
@@ -139,11 +133,10 @@ def test_face_scale_parents_are_numeric_double2_with_ordered_children(
         )
         == children
     )
-    assert maya_cmds.getAttr(f"{shape}.{short_name}")[0] == (1, 1)
 
 
 @pytest.mark.parametrize(
-    "normal,side,parent,short_name,components,children", FACE_SCALE_PARENTS
+    "normal,side,parent,components,children", FACE_SCALE_PARENTS
 )
 @pytest.mark.parametrize("filled", (False, True))
 def test_face_scale_parent_bulk_set_updates_both_children_and_invalidates_bounds(
@@ -153,7 +146,6 @@ def test_face_scale_parent_bulk_set_updates_both_children_and_invalidates_bounds
     normal,
     side,
     parent,
-    short_name,
     components,
     children,
     filled,
@@ -162,7 +154,7 @@ def test_face_scale_parent_bulk_set_updates_both_children_and_invalidates_bounds
     shape = _controller(maya_cmds, "bulkScale", "Cube", fill=filled)
     assert _bounds(maya_om, shape) == (-0.5,) * 3 + (0.5,) * 3
     for pair in ((2, 3), (-2, 0.25), (0, 0), (1, 1)):
-        maya_cmds.setAttr(f"{shape}.{short_name}", *pair, type="double2")
+        maya_cmds.setAttr(f"{shape}.{parent}", *pair, type="double2")
         assert maya_cmds.getAttr(f"{shape}.{parent}")[0] == pair
         assert (
             tuple(maya_cmds.getAttr(f"{shape}.{child}") for child in children)
@@ -174,7 +166,7 @@ def test_face_scale_parent_bulk_set_updates_both_children_and_invalidates_bounds
 
 
 @pytest.mark.parametrize(
-    "normal,side,parent,short_name,components,children", FACE_SCALE_PARENTS
+    "normal,side,parent,components,children", FACE_SCALE_PARENTS
 )
 def test_face_scale_parent_api_bulk_set_supports_modifier_undo_redo(
     maya_cmds,
@@ -183,7 +175,6 @@ def test_face_scale_parent_api_bulk_set_supports_modifier_undo_redo(
     normal,
     side,
     parent,
-    short_name,
     components,
     children,
 ):
@@ -211,7 +202,7 @@ def test_face_scale_parent_api_bulk_set_supports_modifier_undo_redo(
 
 
 @pytest.mark.parametrize(
-    "normal,side,parent,short_name,components,children", FACE_SCALE_PARENTS
+    "normal,side,parent,components,children", FACE_SCALE_PARENTS
 )
 def test_face_scale_parent_and_single_child_direct_edits_both_dirty_geometry(
     maya_cmds,
@@ -221,7 +212,6 @@ def test_face_scale_parent_and_single_child_direct_edits_both_dirty_geometry(
     normal,
     side,
     parent,
-    short_name,
     components,
     children,
 ):
@@ -265,7 +255,7 @@ def test_face_scale_parent_and_single_child_direct_edits_both_dirty_geometry(
 
 
 @pytest.mark.parametrize(
-    "normal,side,parent,short_name,components,children", FACE_SCALE_PARENTS
+    "normal,side,parent,components,children", FACE_SCALE_PARENTS
 )
 def test_face_scale_parent_and_child_direct_edits_survive_scene_reload(
     maya_cmds,
@@ -275,7 +265,6 @@ def test_face_scale_parent_and_child_direct_edits_survive_scene_reload(
     normal,
     side,
     parent,
-    short_name,
     components,
     children,
 ):
@@ -288,9 +277,7 @@ def test_face_scale_parent_and_child_direct_edits_survive_scene_reload(
                 maya_cmds.setAttr(f"{shape}.{child}", value)
         else:
             maya_cmds.setAttr(f"{shape}.{parent}", *pair, type="double2")
-        assert maya_cmds.getAttr(f"{shape}.{short_name}")[0] == pytest.approx(
-            pair
-        )
+        assert maya_cmds.getAttr(f"{shape}.{parent}")[0] == pytest.approx(pair)
         assert _bounds(maya_om, shape) == pytest.approx(
             _face_bounds(components, pair), abs=1e-9
         )
@@ -318,9 +305,7 @@ def test_face_scale_parent_and_child_direct_edits_survive_scene_reload(
         )
 
 
-@pytest.mark.parametrize(
-    "normal,side,component,attribute,short_name", FACE_SCALES
-)
+@pytest.mark.parametrize("normal,side,component,attribute", FACE_SCALES)
 @pytest.mark.parametrize("filled", (False, True))
 def test_every_face_scale_invalidates_cached_body_and_keeps_signed_values(
     maya_cmds,
@@ -330,7 +315,6 @@ def test_every_face_scale_invalidates_cached_body_and_keeps_signed_values(
     side,
     component,
     attribute,
-    short_name,
     filled,
 ):
     _load_bd_util_nodes(maya_cmds)
@@ -372,14 +356,14 @@ def test_face_scales_are_unitless_when_scene_distance_units_change(
     try:
         maya_cmds.currentUnit(linear="mm")
         shape = _controller(maya_cmds, "unitlessFaces", "Cube")
-        for _, _, _, attribute, _ in FACE_SCALES:
+        for _, _, _, attribute in FACE_SCALES:
             maya_cmds.setAttr(f"{shape}.{attribute}", 1.5)
         expected = (-1.125,) * 3 + (1.125,) * 3
         assert _bounds(maya_om, shape) == pytest.approx(expected, abs=1e-9)
         for unit in ("m", "cm"):
             maya_cmds.currentUnit(linear=unit)
             assert _bounds(maya_om, shape) == pytest.approx(expected, abs=1e-9)
-            for _, _, _, attribute, _ in FACE_SCALES:
+            for _, _, _, attribute in FACE_SCALES:
                 assert maya_cmds.getAttr(f"{shape}.{attribute}") == 1.5
     finally:
         maya_cmds.currentUnit(linear=previous_unit)
@@ -392,7 +376,7 @@ def test_face_scale_api_direct_edits_undo_and_scene_reload(
     shape = _controller(maya_cmds, "directFaces", "Cube")
     mod = bdu.ModifierManager()
     node = bdu.Nodes(modifier_manager=mod).existing(shape)
-    for _, _, _, attribute, _ in FACE_SCALES:
+    for _, _, _, attribute in FACE_SCALES:
         getattr(node, attribute).set(1.5)
     mod.do_it_dg()
     expected = (-1.125,) * 3 + (1.125,) * 3
@@ -402,7 +386,7 @@ def test_face_scale_api_direct_edits_undo_and_scene_reload(
     mod.redo_it()
     assert _bounds(maya_om, shape) == pytest.approx(expected, abs=1e-9)
     for value in (0.75, 1.0, 1.5):
-        for _, _, _, attribute, _ in FACE_SCALES:
+        for _, _, _, attribute in FACE_SCALES:
             maya_cmds.setAttr(f"{shape}.{attribute}", value)
         extent = 0.5 * value * value
         assert _bounds(maya_om, shape) == pytest.approx(
@@ -414,7 +398,7 @@ def test_face_scale_api_direct_edits_undo_and_scene_reload(
     maya_cmds.file(new=True, force=True)
     maya_cmds.file(str(scene), open=True, force=True)
     assert _bounds(maya_om, shape) == pytest.approx(expected, abs=1e-9)
-    for _, _, _, attribute, _ in FACE_SCALES:
+    for _, _, _, attribute in FACE_SCALES:
         assert maya_cmds.getAttr(f"{shape}.{attribute}") == 1.5
         assert not maya_cmds.listConnections(
             f"{shape}.{attribute}", source=True, destination=False
@@ -426,7 +410,7 @@ def test_custom_bounds_remain_independent_of_all_face_scales(
 ):
     _load_bd_util_nodes(maya_cmds)
     shape = _controller(maya_cmds, "separateFaceBounds", "Cube", boundsMode=2)
-    for _, _, _, attribute, _ in FACE_SCALES:
+    for _, _, _, attribute in FACE_SCALES:
         maya_cmds.setAttr(f"{shape}.{attribute}", 4.0)
     maya_cmds.setAttr(f"{shape}.showBoundsPreview", True)
     assert _bounds(maya_om, shape) == pytest.approx((-0.5,) * 3 + (0.5,) * 3)

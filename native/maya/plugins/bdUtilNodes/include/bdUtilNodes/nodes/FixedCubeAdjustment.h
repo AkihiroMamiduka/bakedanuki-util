@@ -1,5 +1,7 @@
 #pragma once
 
+#include "bdUtilNodes/nodes/FixedCubeAttributeNames.h"
+
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -174,15 +176,17 @@ struct AdjustmentAttributes {
             for (unsigned int axis = 0; axis < 3; ++axis) {
                 const auto name = std::string(longName) + longSuffixes[axis];
                 const auto shortChild = std::string(shortName) + shortSuffixes[axis];
+                const auto* brief = attributeShortName(name.c_str(), shortChild.c_str());
                 children[axis] = kind == Kind::number
-                    ? numeric.create(name.c_str(), shortChild.c_str(), MFnNumericData::kDouble, 1.0, &status)
-                    : unit.create(name.c_str(), shortChild.c_str(),
+                    ? numeric.create(name.c_str(), brief, MFnNumericData::kDouble, 1.0, &status)
+                    : unit.create(name.c_str(), brief,
                         kind == Kind::distance ? MFnUnitAttribute::kDistance : MFnUnitAttribute::kAngle, 0.0, &status);
                 if (!status) return status;
                 status = configureStaticShapeAttribute(children[axis]);
                 if (!status) return status;
             }
-            parent = numeric.create(longName, shortName, children[0], children[1], children[2], &status);
+            parent = numeric.create(longName, attributeShortName(longName, shortName),
+                children[0], children[1], children[2], &status);
             return status;
         }
         bool contains(const MObject& attribute) const {
@@ -219,17 +223,19 @@ struct AdjustmentAttributes {
                 auto& object = faceChildren[index * 2 + child++];
                 const auto childName = name + axisNumbers[axis];
                 const auto childShort = shortName + axisNumbers[axis];
-                object = numeric.create(childName.c_str(), childShort.c_str(), MFnNumericData::kDouble, 1.0, &status);
+                object = numeric.create(childName.c_str(), attributeShortName(childName.c_str(), childShort.c_str()),
+                    MFnNumericData::kDouble, 1.0, &status);
                 if (!status) return status;
                 status = configureStaticShapeAttribute(object);
                 if (!status) return status;
             }
-            faceParents[index] = numeric.create(name.c_str(), shortName.c_str(), faceChildren[index * 2], faceChildren[index * 2 + 1], MObject::kNullObj, &status);
+            faceParents[index] = numeric.create(name.c_str(), attributeShortName(name.c_str(), shortName.c_str()),
+                faceChildren[index * 2], faceChildren[index * 2 + 1], MObject::kNullObj, &status);
             if (!status) return status;
         }
-        rootSize = numeric.create("rootSize", "rs", MFnNumericData::kDouble, 1.0, &status);
+        rootSize = numeric.create("rootSize", attributeShortName("rootSize", "rs"), MFnNumericData::kDouble, 1.0, &status);
         if (!status) return status;
-        size = numeric.create("size", "s", MFnNumericData::kDouble, 1.0, &status);
+        size = numeric.create("size", attributeShortName("size", "s"), MFnNumericData::kDouble, 1.0, &status);
         if (!status) return status;
         for (const auto result : {
             translate.create("geoOffset", "go", Kind::distance), rotate.create("geoRotate", "gr", Kind::angle),

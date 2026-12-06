@@ -3776,22 +3776,22 @@ MStatus BdControllerShapeNode::initialize() {
     MFnEnumAttribute enumAttributeFn;
 
     for (const auto& attribute : {
-             std::pair<MObject*, std::pair<const char*, const char*>>{&shapeAxisSwap, {"axisSwap", "asw"}},
-             {&shapeWide, {"wide", "wd"}},
-             {&shapeTemplateLine, {"templateLine", "tl"}},
-             {&shapeTemplateFill, {"templateFill", "tf"}},
-             {&shapeTemplateLineInvert, {"templateLineInvert", "tli"}},
-             {&shapePartTemplate, {"partTemplate", "ptpl"}},
-             {&shapeFinTemplate, {"finTemplate", "ft"}},
+             std::pair<MObject*, const char*>{&shapeAxisSwap, "axisSwap"},
+             {&shapeWide, "wide"},
+             {&shapeTemplateLine, "templateLine"},
+             {&shapeTemplateFill, "templateFill"},
+             {&shapeTemplateLineInvert, "templateLineInvert"},
+             {&shapePartTemplate, "partTemplate"},
+             {&shapeFinTemplate, "finTemplate"},
          }) {
         status = bd_util_nodes::createBooleanAttribute(
-            numericAttributeFn, *attribute.first, attribute.second.first, attribute.second.second, false);
+            numericAttributeFn, *attribute.first, attribute.second, attribute.second, false);
         if (!status) return status;
         status = bd_util_nodes::configureInputNumericAttribute(numericAttributeFn);
         if (!status) return status;
     }
     status = bd_util_nodes::createDoubleAttribute(
-        numericAttributeFn, shapeTemplateLineRate, "templateLineRate", "tlr", 0.7);
+        numericAttributeFn, shapeTemplateLineRate, "templateLineRate", "templateLineRate", 0.7);
     if (!status) return status;
     status = numericAttributeFn.setMin(0.0);
     if (!status) return status;
@@ -3800,7 +3800,7 @@ MStatus BdControllerShapeNode::initialize() {
     status = bd_util_nodes::configureInputNumericAttribute(numericAttributeFn);
     if (!status) return status;
 
-    shape = enumAttributeFn.create("shape", "sh", cubePresetIndex(), &status);
+    shape = enumAttributeFn.create("shape", "shape", cubePresetIndex(), &status);
     if (!status) {
         return status;
     }
@@ -3814,7 +3814,7 @@ MStatus BdControllerShapeNode::initialize() {
     }
 
     status = bd_util_nodes::createDoubleLinearAttribute(
-        unitAttributeFn, shapeWideWidth, "wideWidth", "ww", 0.05
+        unitAttributeFn, shapeWideWidth, "wideWidth", "wideWidth", 0.05
     );
     if (!status) return status;
     status = unitAttributeFn.setMin(0.0);
@@ -3823,12 +3823,12 @@ MStatus BdControllerShapeNode::initialize() {
     if (!status) return status;
 
     status = bd_util_nodes::createBooleanAttribute(
-        numericAttributeFn, shapePart, "part", "pt", false
+        numericAttributeFn, shapePart, "part", "part", false
     );
     if (!status) return status;
     status = bd_util_nodes::configureInputNumericAttribute(numericAttributeFn);
     if (!status) return status;
-    shapePartShape = enumAttributeFn.create("partShape", "psh", 0, &status);
+    shapePartShape = enumAttributeFn.create("partShape", "partShape", 0, &status);
     if (!status) return status;
     const std::array<const char*, 11> partShapes = {{
         "Arrow2D", "Arrow3D", "Triangle", "Square", "Diamond", "Circle",
@@ -3838,7 +3838,7 @@ MStatus BdControllerShapeNode::initialize() {
         status = enumAttributeFn.addField(partShapes[index], static_cast<short>(index));
         if (!status) return status;
     }
-    shapePartType = enumAttributeFn.create("partType", "ptp", 0, &status);
+    shapePartType = enumAttributeFn.create("partType", "partType", 0, &status);
     if (!status) return status;
     for (const auto& field : {
              std::pair<const char*, short>{"AtEnd", 0},
@@ -3850,47 +3850,47 @@ MStatus BdControllerShapeNode::initialize() {
     }
 
     status = bd_util_nodes::createBooleanAttribute(
-        numericAttributeFn, shapeFin, "fin", "fn", false
+        numericAttributeFn, shapeFin, "fin", "fin", false
     );
     if (!status) return status;
     status = bd_util_nodes::configureInputNumericAttribute(numericAttributeFn);
     if (!status) return status;
-    shapeFinType = enumAttributeFn.create("finType", "fnt", 0, &status);
+    shapeFinType = enumAttributeFn.create("finType", "finType", 0, &status);
     if (!status) return status;
     status = enumAttributeFn.addField("Standard", 0);
     if (!status) return status;
     status = enumAttributeFn.addField("Tapered", 1);
     if (!status) return status;
     status = bd_util_nodes::createDoubleAttribute(
-        numericAttributeFn, shapeFinWidthScale, "finScaleW", "fsw", 1.0
+        numericAttributeFn, shapeFinWidthScale, "finScaleW", "finScaleW", 1.0
     );
     if (!status) return status;
     status = bd_util_nodes::configureInputNumericAttribute(numericAttributeFn);
     if (!status) return status;
 
     status = bd_util_nodes::createBooleanAttribute(
-        numericAttributeFn, shapeGuideLine, "guideLine", "gl", false
+        numericAttributeFn, shapeGuideLine, "guideLine", "guideLine", false
     );
     if (!status) return status;
     status = bd_util_nodes::configureInputNumericAttribute(numericAttributeFn);
     if (!status) return status;
     status = bd_util_nodes::createBooleanAttribute(
-        numericAttributeFn, shapeGuideLineTemplate, "guideLineTemplate", "glt", false
+        numericAttributeFn, shapeGuideLineTemplate, "guideLineTemplate", "guideLineTemplate", false
     );
     if (!status) return status;
     status = bd_util_nodes::configureInputNumericAttribute(numericAttributeFn);
     if (!status) return status;
 
     for (const auto& axisAttribute : {
-             std::pair<MObject*, std::pair<const char*, const char*>>{
-                 &shape1stAxis, {"axis1", "a1"}},
-             std::pair<MObject*, std::pair<const char*, const char*>>{
-                 &shape2ndAxis, {"axis2", "a2"}},
+             std::pair<MObject*, const char*>{
+                 &shape1stAxis, "axis1"},
+             std::pair<MObject*, const char*>{
+                 &shape2ndAxis, "axis2"},
          }) {
         const short defaultAxis = axisAttribute.first == &shape1stAxis ? 0 : 2;
         *axisAttribute.first = enumAttributeFn.create(
-            axisAttribute.second.first,
-            axisAttribute.second.second,
+            axisAttribute.second,
+            axisAttribute.second,
             defaultAxis,
             &status
         );
@@ -3919,7 +3919,7 @@ MStatus BdControllerShapeNode::initialize() {
     }
     shapeTransformMatrix = typedAttributeFn.create(
         "transformMatrix",
-        "tm",
+        "transformMatrix",
         MFnData::kMatrix,
         identityMatrix,
         &status
@@ -3933,7 +3933,7 @@ MStatus BdControllerShapeNode::initialize() {
     }
 
     status = bd_util_nodes::createDoubleAttribute(
-        numericAttributeFn, shapeRootSize, "rootSize", "rs", 1.0
+        numericAttributeFn, shapeRootSize, "rootSize", "rootSize", 1.0
     );
     if (!status) {
         return status;
@@ -3951,13 +3951,13 @@ MStatus BdControllerShapeNode::initialize() {
         shapeTranslateY,
         shapeTranslateZ,
         "geoOffset",
-        "go",
+        "geoOffset",
         "geoOffsetX",
-        "gox",
+        "geoOffsetX",
         "geoOffsetY",
-        "goy",
+        "geoOffsetY",
         "geoOffsetZ",
-        "goz",
+        "geoOffsetZ",
         0.0
     );
     if (!status) {
@@ -3976,13 +3976,13 @@ MStatus BdControllerShapeNode::initialize() {
         shapeRotateY,
         shapeRotateZ,
         "geoRotate",
-        "gr",
+        "geoRotate",
         "geoRotateX",
-        "grx",
+        "geoRotateX",
         "geoRotateY",
-        "gry",
+        "geoRotateY",
         "geoRotateZ",
-        "grz"
+        "geoRotateZ"
     );
     if (!status) {
         return status;
@@ -3999,13 +3999,13 @@ MStatus BdControllerShapeNode::initialize() {
         shapeScaleY,
         shapeScaleZ,
         "geoScale",
-        "gs",
+        "geoScale",
         "geoScaleX",
-        "gsx",
+        "geoScaleX",
         "geoScaleY",
-        "gsy",
+        "geoScaleY",
         "geoScaleZ",
-        "gsz",
+        "geoScaleZ",
         1.0
     );
     if (!status) {
@@ -4025,13 +4025,13 @@ MStatus BdControllerShapeNode::initialize() {
         shapeAxisTranslateY,
         shapeAxisTranslateZ,
         "axisOffset",
-        "ao",
+        "axisOffset",
         "axisOffset1",
-        "ao1",
+        "axisOffset1",
         "axisOffset2",
-        "ao2",
+        "axisOffset2",
         "axisOffset3",
-        "ao3",
+        "axisOffset3",
         0.0
     );
     if (!status) {
@@ -4050,13 +4050,13 @@ MStatus BdControllerShapeNode::initialize() {
         shapeAxisRotateY,
         shapeAxisRotateZ,
         "axisRotate",
-        "ar",
+        "axisRotate",
         "axisRotate1",
-        "ar1",
+        "axisRotate1",
         "axisRotate2",
-        "ar2",
+        "axisRotate2",
         "axisRotate3",
-        "ar3"
+        "axisRotate3"
     );
     if (!status) {
         return status;
@@ -4073,13 +4073,13 @@ MStatus BdControllerShapeNode::initialize() {
         shapeAxisScaleY,
         shapeAxisScaleZ,
         "axisScale",
-        "asc",
+        "axisScale",
         "axisScale1",
-        "asc1",
+        "axisScale1",
         "axisScale2",
-        "asc2",
+        "axisScale2",
         "axisScale3",
-        "asc3",
+        "axisScale3",
         1.0
     );
     if (!status) {
@@ -4091,7 +4091,7 @@ MStatus BdControllerShapeNode::initialize() {
     }
 
     status = bd_util_nodes::createDoubleAttribute(
-        numericAttributeFn, shapeSize, "size", "s", 1.0
+        numericAttributeFn, shapeSize, "size", "size", 1.0
     );
     if (!status) {
         return status;
@@ -4104,20 +4104,19 @@ MStatus BdControllerShapeNode::initialize() {
     struct BaseSpaceAttribute {
         MObject* object;
         const char* longName;
-        const char* shortName;
         double defaultValue;
     };
     for (const auto& attribute : {
-             BaseSpaceAttribute{&shapeFaceOffset1N, "offset1N", "o1n", 0.5},
-             BaseSpaceAttribute{&shapeFaceOffset1P, "offset1P", "o1p", 0.5},
-             BaseSpaceAttribute{&shapeFaceOffset2N, "offset2N", "o2n", 0.5},
-             BaseSpaceAttribute{&shapeFaceOffset2P, "offset2P", "o2p", 0.5},
-             BaseSpaceAttribute{&shapeFaceOffset3N, "offset3N", "o3n", 0.5},
-             BaseSpaceAttribute{&shapeFaceOffset3P, "offset3P", "o3p", 0.5},
+             BaseSpaceAttribute{&shapeFaceOffset1N, "offset1N", 0.5},
+             BaseSpaceAttribute{&shapeFaceOffset1P, "offset1P", 0.5},
+             BaseSpaceAttribute{&shapeFaceOffset2N, "offset2N", 0.5},
+             BaseSpaceAttribute{&shapeFaceOffset2P, "offset2P", 0.5},
+             BaseSpaceAttribute{&shapeFaceOffset3N, "offset3N", 0.5},
+             BaseSpaceAttribute{&shapeFaceOffset3P, "offset3P", 0.5},
          }) {
         status = bd_util_nodes::createDoubleLinearAttribute(
             unitAttributeFn, *attribute.object, attribute.longName,
-            attribute.shortName, attribute.defaultValue
+            attribute.longName, attribute.defaultValue
         );
         if (!status) return status;
         status = bd_util_nodes::configureInputUnitAttribute(unitAttributeFn);
@@ -4125,22 +4124,22 @@ MStatus BdControllerShapeNode::initialize() {
     }
 
     for (const auto& attribute : {
-             BaseSpaceAttribute{&shapeFaceScale1P2, "scale1P2", "s1p2", 1.0},
-             BaseSpaceAttribute{&shapeFaceScale1P3, "scale1P3", "s1p3", 1.0},
-             BaseSpaceAttribute{&shapeFaceScale1N2, "scale1N2", "s1n2", 1.0},
-             BaseSpaceAttribute{&shapeFaceScale1N3, "scale1N3", "s1n3", 1.0},
-             BaseSpaceAttribute{&shapeFaceScale2P1, "scale2P1", "s2p1", 1.0},
-             BaseSpaceAttribute{&shapeFaceScale2P3, "scale2P3", "s2p3", 1.0},
-             BaseSpaceAttribute{&shapeFaceScale2N1, "scale2N1", "s2n1", 1.0},
-             BaseSpaceAttribute{&shapeFaceScale2N3, "scale2N3", "s2n3", 1.0},
-             BaseSpaceAttribute{&shapeFaceScale3P1, "scale3P1", "s3p1", 1.0},
-             BaseSpaceAttribute{&shapeFaceScale3P2, "scale3P2", "s3p2", 1.0},
-             BaseSpaceAttribute{&shapeFaceScale3N1, "scale3N1", "s3n1", 1.0},
-             BaseSpaceAttribute{&shapeFaceScale3N2, "scale3N2", "s3n2", 1.0},
+             BaseSpaceAttribute{&shapeFaceScale1P2, "scale1P2", 1.0},
+             BaseSpaceAttribute{&shapeFaceScale1P3, "scale1P3", 1.0},
+             BaseSpaceAttribute{&shapeFaceScale1N2, "scale1N2", 1.0},
+             BaseSpaceAttribute{&shapeFaceScale1N3, "scale1N3", 1.0},
+             BaseSpaceAttribute{&shapeFaceScale2P1, "scale2P1", 1.0},
+             BaseSpaceAttribute{&shapeFaceScale2P3, "scale2P3", 1.0},
+             BaseSpaceAttribute{&shapeFaceScale2N1, "scale2N1", 1.0},
+             BaseSpaceAttribute{&shapeFaceScale2N3, "scale2N3", 1.0},
+             BaseSpaceAttribute{&shapeFaceScale3P1, "scale3P1", 1.0},
+             BaseSpaceAttribute{&shapeFaceScale3P2, "scale3P2", 1.0},
+             BaseSpaceAttribute{&shapeFaceScale3N1, "scale3N1", 1.0},
+             BaseSpaceAttribute{&shapeFaceScale3N2, "scale3N2", 1.0},
          }) {
         status = bd_util_nodes::createDoubleAttribute(
             numericAttributeFn, *attribute.object, attribute.longName,
-            attribute.shortName, attribute.defaultValue
+            attribute.longName, attribute.defaultValue
         );
         if (!status) return status;
         status = bd_util_nodes::configureInputNumericAttribute(numericAttributeFn);
@@ -4150,19 +4149,18 @@ MStatus BdControllerShapeNode::initialize() {
     struct BaseSpaceFaceScaleAttribute {
         MObject* parent;
         const char* longName;
-        const char* shortName;
         MObject* first;
         MObject* second;
     };
     for (const auto& attribute : {
-             BaseSpaceFaceScaleAttribute{&shapeFaceScale1P, "scale1P", "s1p", &shapeFaceScale1P2, &shapeFaceScale1P3},
-             BaseSpaceFaceScaleAttribute{&shapeFaceScale1N, "scale1N", "s1n", &shapeFaceScale1N2, &shapeFaceScale1N3},
-             BaseSpaceFaceScaleAttribute{&shapeFaceScale2P, "scale2P", "s2p", &shapeFaceScale2P1, &shapeFaceScale2P3},
-             BaseSpaceFaceScaleAttribute{&shapeFaceScale2N, "scale2N", "s2n", &shapeFaceScale2N1, &shapeFaceScale2N3},
-             BaseSpaceFaceScaleAttribute{&shapeFaceScale3P, "scale3P", "s3p", &shapeFaceScale3P1, &shapeFaceScale3P2},
-             BaseSpaceFaceScaleAttribute{&shapeFaceScale3N, "scale3N", "s3n", &shapeFaceScale3N1, &shapeFaceScale3N2},
+             BaseSpaceFaceScaleAttribute{&shapeFaceScale1P, "scale1P", &shapeFaceScale1P2, &shapeFaceScale1P3},
+             BaseSpaceFaceScaleAttribute{&shapeFaceScale1N, "scale1N", &shapeFaceScale1N2, &shapeFaceScale1N3},
+             BaseSpaceFaceScaleAttribute{&shapeFaceScale2P, "scale2P", &shapeFaceScale2P1, &shapeFaceScale2P3},
+             BaseSpaceFaceScaleAttribute{&shapeFaceScale2N, "scale2N", &shapeFaceScale2N1, &shapeFaceScale2N3},
+             BaseSpaceFaceScaleAttribute{&shapeFaceScale3P, "scale3P", &shapeFaceScale3P1, &shapeFaceScale3P2},
+             BaseSpaceFaceScaleAttribute{&shapeFaceScale3N, "scale3N", &shapeFaceScale3N1, &shapeFaceScale3N2},
          }) {
-        *attribute.parent = numericAttributeFn.create(attribute.longName, attribute.shortName,
+        *attribute.parent = numericAttributeFn.create(attribute.longName, attribute.longName,
             *attribute.first, *attribute.second, MObject::kNullObj, &status);
         if (!status) return status;
         status = bd_util_nodes::configureInputNumericAttribute(numericAttributeFn);
@@ -4170,14 +4168,14 @@ MStatus BdControllerShapeNode::initialize() {
     }
 
     status = bd_util_nodes::createDoubleLinearAttribute(
-        unitAttributeFn, shapePartOffset, "partOffset", "po", 0.0
+        unitAttributeFn, shapePartOffset, "partOffset", "partOffset", 0.0
     );
     if (!status) return status;
     status = bd_util_nodes::configureInputUnitAttribute(unitAttributeFn);
     if (!status) return status;
 
     shapeArcAngle = unitAttributeFn.create(
-        "arcAngle", "aa", MAngle(180.0, MAngle::kDegrees), &status
+        "arcAngle", "arcAngle", MAngle(180.0, MAngle::kDegrees), &status
     );
     if (!status) return status;
     status = bd_util_nodes::configureInputUnitAttribute(unitAttributeFn);
@@ -4188,49 +4186,49 @@ MStatus BdControllerShapeNode::initialize() {
     if (!status) return status;
 
     status = bd_util_nodes::createDoubleLinearAttribute(
-        unitAttributeFn, shapeFinHeight, "finOffsetH", "foh", 0.5
+        unitAttributeFn, shapeFinHeight, "finOffsetH", "finOffsetH", 0.5
     );
     if (!status) return status;
     status = bd_util_nodes::configureInputUnitAttribute(unitAttributeFn);
     if (!status) return status;
 
     status = bd_util_nodes::createDoubleAttribute(
-        numericAttributeFn, shapePartLengthScale, "partScaleL", "pscl", 1.0
+        numericAttributeFn, shapePartLengthScale, "partScaleL", "partScaleL", 1.0
     );
     if (!status) return status;
     status = bd_util_nodes::configureInputNumericAttribute(numericAttributeFn);
     if (!status) return status;
 
     status = bd_util_nodes::createDoubleAttribute(
-        numericAttributeFn, shapePartWidthScale, "partScaleW", "pscw", 1.0
+        numericAttributeFn, shapePartWidthScale, "partScaleW", "partScaleW", 1.0
     );
     if (!status) return status;
     status = bd_util_nodes::configureInputNumericAttribute(numericAttributeFn);
     if (!status) return status;
 
     status = bd_util_nodes::createDoubleAttribute(
-        numericAttributeFn, shapePartHeightScale, "partScaleH", "psch", 1.0
+        numericAttributeFn, shapePartHeightScale, "partScaleH", "partScaleH", 1.0
     );
     if (!status) return status;
     status = bd_util_nodes::configureInputNumericAttribute(numericAttributeFn);
     if (!status) return status;
 
     status = bd_util_nodes::createDoubleAttribute(
-        numericAttributeFn, shapePartSize, "partSize", "ps", 1.0
+        numericAttributeFn, shapePartSize, "partSize", "partSize", 1.0
     );
     if (!status) return status;
     status = bd_util_nodes::configureInputNumericAttribute(numericAttributeFn);
     if (!status) return status;
 
     status = bd_util_nodes::createDoubleAttribute(
-        numericAttributeFn, shapePartPrimarySize, "partMainSize", "pms", 1.0
+        numericAttributeFn, shapePartPrimarySize, "partMainSize", "partMainSize", 1.0
     );
     if (!status) return status;
     status = bd_util_nodes::configureInputNumericAttribute(numericAttributeFn);
     if (!status) return status;
 
     status = bd_util_nodes::createDoubleAttribute(
-        numericAttributeFn, shapePartOtherSize, "partSubSize", "pss", 0.5
+        numericAttributeFn, shapePartOtherSize, "partSubSize", "partSubSize", 0.5
     );
     if (!status) return status;
     status = bd_util_nodes::configureInputNumericAttribute(numericAttributeFn);
@@ -4240,7 +4238,7 @@ MStatus BdControllerShapeNode::initialize() {
         numericAttributeFn,
         shapeOffsetLine,
         "offsetLine",
-        "ol",
+        "offsetLine",
         false
     );
     if (!status) {
@@ -4255,7 +4253,7 @@ MStatus BdControllerShapeNode::initialize() {
         numericAttributeFn,
         shapeOffsetLineTemplate,
         "offsetLineTemplate",
-        "olt",
+        "offsetLineTemplate",
         false
     );
     if (!status) {
@@ -4267,7 +4265,7 @@ MStatus BdControllerShapeNode::initialize() {
     }
 
     shapeLineWidth = numericAttributeFn.create(
-        "drawWidth", "dw", MFnNumericData::kFloat, 1.0f, &status
+        "drawWidth", "drawWidth", MFnNumericData::kFloat, 1.0f, &status
     );
     if (!status) {
         return status;
@@ -4282,7 +4280,7 @@ MStatus BdControllerShapeNode::initialize() {
     }
 
     shapeLineTransparency = numericAttributeFn.create(
-        "lineTransparency", "lt", MFnNumericData::kFloat, 0.0f, &status
+        "lineTransparency", "lineTransparency", MFnNumericData::kFloat, 0.0f, &status
     );
     if (!status) {
         return status;
@@ -4301,14 +4299,14 @@ MStatus BdControllerShapeNode::initialize() {
     }
 
     status = bd_util_nodes::createBooleanAttribute(
-        numericAttributeFn, shapeFill, "fill", "fl", false
+        numericAttributeFn, shapeFill, "fill", "fill", false
     );
     if (!status) return status;
     status = bd_util_nodes::configureInputNumericAttribute(numericAttributeFn);
     if (!status) return status;
 
     shapeFillTransparency = numericAttributeFn.create(
-        "fillTransparency", "ftp", MFnNumericData::kFloat, 0.0f, &status
+        "fillTransparency", "fillTransparency", MFnNumericData::kFloat, 0.0f, &status
     );
     if (!status) {
         return status;
@@ -4330,7 +4328,7 @@ MStatus BdControllerShapeNode::initialize() {
         numericAttributeFn,
         shapeDrawOnTop,
         "drawOnTop",
-        "dot",
+        "drawOnTop",
         false
     );
     if (!status) {
@@ -4341,7 +4339,7 @@ MStatus BdControllerShapeNode::initialize() {
         return status;
     }
 
-    boundsMode = enumAttributeFn.create("boundsMode", "bdm", 0, &status);
+    boundsMode = enumAttributeFn.create("boundsMode", "boundsMode", 0, &status);
     if (!status) {
         return status;
     }
@@ -4360,7 +4358,7 @@ MStatus BdControllerShapeNode::initialize() {
         numericAttributeFn,
         showBoundsPreview,
         "showBoundsPreview",
-        "sbp",
+        "showBoundsPreview",
         false
     );
     if (!status) {
@@ -4372,16 +4370,16 @@ MStatus BdControllerShapeNode::initialize() {
     }
 
     for (const auto& attribute : {
-             BaseSpaceAttribute{&customBoundsBaseSpaceXPlus, "customBoundsBaseSpaceXPlus", "cbbsxp", 0.5},
-             BaseSpaceAttribute{&customBoundsBaseSpaceXMinus, "customBoundsBaseSpaceXMinus", "cbbsxm", 0.5},
-             BaseSpaceAttribute{&customBoundsBaseSpaceYPlus, "customBoundsBaseSpaceYPlus", "cbbsyp", 0.5},
-             BaseSpaceAttribute{&customBoundsBaseSpaceYMinus, "customBoundsBaseSpaceYMinus", "cbbsym", 0.5},
-             BaseSpaceAttribute{&customBoundsBaseSpaceZPlus, "customBoundsBaseSpaceZPlus", "cbbszp", 0.5},
-             BaseSpaceAttribute{&customBoundsBaseSpaceZMinus, "customBoundsBaseSpaceZMinus", "cbbszm", 0.5},
+             BaseSpaceAttribute{&customBoundsBaseSpaceXPlus, "customBoundsBaseSpaceXPlus", 0.5},
+             BaseSpaceAttribute{&customBoundsBaseSpaceXMinus, "customBoundsBaseSpaceXMinus", 0.5},
+             BaseSpaceAttribute{&customBoundsBaseSpaceYPlus, "customBoundsBaseSpaceYPlus", 0.5},
+             BaseSpaceAttribute{&customBoundsBaseSpaceYMinus, "customBoundsBaseSpaceYMinus", 0.5},
+             BaseSpaceAttribute{&customBoundsBaseSpaceZPlus, "customBoundsBaseSpaceZPlus", 0.5},
+             BaseSpaceAttribute{&customBoundsBaseSpaceZMinus, "customBoundsBaseSpaceZMinus", 0.5},
          }) {
         status = bd_util_nodes::createDoubleLinearAttribute(
             unitAttributeFn, *attribute.object, attribute.longName,
-            attribute.shortName, attribute.defaultValue
+            attribute.longName, attribute.defaultValue
         );
         if (!status) return status;
         status = bd_util_nodes::configureInputUnitAttribute(unitAttributeFn);

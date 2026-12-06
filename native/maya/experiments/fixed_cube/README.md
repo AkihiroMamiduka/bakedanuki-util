@@ -16,7 +16,7 @@ offsetParentMatrix を Maya 標準の計算へ委譲します。
 ## 次のコントローラー形状を開発するときに
 
 2026-11-25 時点で、線の Cube 2型の速度改善を一区切りとしました。次の形状・機能を評価するときは、その時点の配布版 `bdUtilNodes` を基準にします。後続の節には、採用前の試作や取り下げた属性の計測も時系列で残しています。
-計測記録中の属性名は当時の DLL のものです。現行の長名と短縮名は[コントローラー用 Cube の属性表](../../../../bakedanuki/bakedanuki-util/README.md#固定-cube)を参照してください。
+計測記録中の属性名は当時の DLL のものです。現行の属性名は[コントローラー用 Cube の属性表](../../../../bakedanuki/bakedanuki-util/README.md#固定-cube)を参照してください。
 
 | リグで実現したい動作 | 実装を参照する型 | 拡張時に引き継ぐ点 |
 | --- | --- | --- |
@@ -882,7 +882,7 @@ Part ON は同じ新版 DLL の全個体接続シーンで比較しました。�
 | `bdShpCubeGeometry.mll` | MPxLocatorNode + MPxGeometryOverride |
 | `bdShpCubeSubScene.mll` | MPxLocatorNode + MPxSubSceneOverride |
 
-どちらも研究用の型名 `bdShpL_Cube` と `MTypeId=0x00142720` を使う代替実装です。
+どちらも研究用の型名 `bdShpL_Cube` を使う代替実装です。現行ソースからビルドすると `MTypeId=0x00142770` になります。
 採用した Geometry 版は `bdUtilNodes` に統合しています。本体と研究用 Geometry は
 同じノード・描画ソースをコンパイルします。上記の研究用 DLL と本体は同じ ID を
 登録するため、同じ Maya process に同時ロードしません。

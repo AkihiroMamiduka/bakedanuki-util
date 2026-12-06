@@ -219,28 +219,19 @@ class GeneratedBdCtrlShpFocusBoundingBox(Shape):
     lsz = localScaleZ
 
     showShape = BoolField(default_value=False)
-    ss = showShape
 
     axis1 = Axis1EnumField(default_value=0)
-    a1 = axis1
 
     axis2 = Axis2EnumField(default_value=2)
-    a2 = axis2
 
     offset1P = DoubleLinearField(default_value=0.5)
-    o1p = offset1P
 
     offset1N = DoubleLinearField(default_value=0.5)
-    o1n = offset1N
 
     offset2P = DoubleLinearField(default_value=0.5)
-    o2p = offset2P
 
     offset2N = DoubleLinearField(default_value=0.5)
-    o2n = offset2N
 
     offset3P = DoubleLinearField(default_value=0.5)
-    o3p = offset3P
 
     offset3N = DoubleLinearField(default_value=0.5)
-    o3n = offset3N

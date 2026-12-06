@@ -220,8 +220,8 @@ namespace filled = bdUtilNodes::filledCube;
 namespace unified = bdUtilNodes::unifiedCube;
 namespace square = bdUtilNodes::squareShape;
 
-const std::array<DrawOverrideRegistration, 8>& drawOverrides() {
-    static const std::array<DrawOverrideRegistration, 8> overrides = {{
+const std::array<DrawOverrideRegistration, 6>& drawOverrides() {
+    static const std::array<DrawOverrideRegistration, 6> overrides = {{
         {
             BdControllerShapeNode::drawClassification,
             BdControllerShapeNode::drawRegistrantId,
@@ -238,14 +238,12 @@ const std::array<DrawOverrideRegistration, 8>& drawOverrides() {
             BdShpLDeformableCubeNode::createSubSceneOverride},
         {square::fixed.classification, square::registrant, square::createFixedGeometryOverride},
         {square::deformable.classification, square::registrant, nullptr, square::createDeformableSubSceneOverride},
-        {square::simple.classification, square::registrant, square::createGeometryOverride},
-        {square::deformableSimple.classification, square::registrant, nullptr, square::createSubSceneOverride},
     }};
     return overrides;
 }
 
-const std::array<NodeRegistration, 165>& nodeRegistrations() {
-    static const std::array<NodeRegistration, 165> registrations = {{
+const std::array<NodeRegistration, 163>& nodeRegistrations() {
+    static const std::array<NodeRegistration, 163> registrations = {{
         {
             unified::fixedName, unified::fixedId, unified::createFixed, unified::initializeFixed,
             MPxNode::kLocatorNode, &unified::fixedClassification,
@@ -261,14 +259,6 @@ const std::array<NodeRegistration, 165>& nodeRegistrations() {
         {
             square::deformable.name, square::deformable.id, square::createDeformableNode,
             square::initializeDeformableNode, MPxNode::kLocatorNode, &square::deformable.classification,
-        },
-        {
-            square::simple.name, square::simple.id, square::createNode, square::initializeNode,
-            MPxNode::kLocatorNode, &square::simple.classification,
-        },
-        {
-            square::deformableSimple.name, square::deformableSimple.id, square::createNode,
-            square::initializeNode, MPxNode::kLocatorNode, &square::deformableSimple.classification,
         },
         {
             BdCtrlShpFocusBoundingBoxNode::typeName,

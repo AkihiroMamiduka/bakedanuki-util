@@ -20,8 +20,8 @@ const MString deformableName("bdCtrlShp_DeformableCube");
 const MString fixedClassification("drawdb/geometry/bdCtrlShp_Cube");
 const MString deformableClassification("drawdb/subscene/bdCtrlShp_DeformableCube");
 const MString registrant("bdCtrlShpCubeOverride");
-const MTypeId fixedId(0x0014272A);
-const MTypeId deformableId(0x0014272B);
+const MTypeId fixedId(0x00142721);
+const MTypeId deformableId(0x00142722);
 
 StyleState::StyleState(const MPxLocatorNode& owner, const fixedCube::ShapeAttributes& attributes,
     const std::atomic<std::uint64_t>& shapeRevision)
@@ -80,7 +80,7 @@ public:
     static MStatus initialize() {
         MStatus status;
         MFnEnumAttribute attribute;
-        styleAttribute_ = attribute.create("drawStyle", "dst", 0, &status);
+        styleAttribute_ = attribute.create("drawStyle", "drawStyle", 0, &status);
         if (!status) return status;
         status = attribute.addField("Line", 0);
         if (!status) return status;

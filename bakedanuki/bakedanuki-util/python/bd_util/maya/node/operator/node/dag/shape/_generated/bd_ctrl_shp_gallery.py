@@ -499,264 +499,169 @@ class GeneratedBdCtrlShpGallery(Shape):
     lsz = localScaleZ
 
     transformMatrix = DataMatrixField()
-    tm = transformMatrix
 
     axis1 = Axis1EnumField(default_value=0)
-    a1 = axis1
 
     axis2 = Axis2EnumField(default_value=2)
-    a2 = axis2
 
     axisSwap = BoolField(default_value=False)
-    asw = axisSwap
 
     shape = ShapeEnumField(default_value=16)
-    sh = shape
 
     offset1P = DoubleLinearField(default_value=0.5)
-    o1p = offset1P
 
     offset1N = DoubleLinearField(default_value=0.5)
-    o1n = offset1N
 
     offset2P = DoubleLinearField(default_value=0.5)
-    o2p = offset2P
 
     offset2N = DoubleLinearField(default_value=0.5)
-    o2n = offset2N
 
     offset3P = DoubleLinearField(default_value=0.5)
-    o3p = offset3P
 
     offset3N = DoubleLinearField(default_value=0.5)
-    o3n = offset3N
 
     scale1P = Scale1PField(default_value=(1.0, 1.0))
-    s1p = scale1P
     scale1P2 = scale1P.scale1P2
-    s1p2 = scale1P2
     scale1P3 = scale1P.scale1P3
-    s1p3 = scale1P3
 
     scale1N = Scale1NField(default_value=(1.0, 1.0))
-    s1n = scale1N
     scale1N2 = scale1N.scale1N2
-    s1n2 = scale1N2
     scale1N3 = scale1N.scale1N3
-    s1n3 = scale1N3
 
     scale2P = Scale2PField(default_value=(1.0, 1.0))
-    s2p = scale2P
     scale2P1 = scale2P.scale2P1
-    s2p1 = scale2P1
     scale2P3 = scale2P.scale2P3
-    s2p3 = scale2P3
 
     scale2N = Scale2NField(default_value=(1.0, 1.0))
-    s2n = scale2N
     scale2N1 = scale2N.scale2N1
-    s2n1 = scale2N1
     scale2N3 = scale2N.scale2N3
-    s2n3 = scale2N3
 
     scale3P = Scale3PField(default_value=(1.0, 1.0))
-    s3p = scale3P
     scale3P1 = scale3P.scale3P1
-    s3p1 = scale3P1
     scale3P2 = scale3P.scale3P2
-    s3p2 = scale3P2
 
     scale3N = Scale3NField(default_value=(1.0, 1.0))
-    s3n = scale3N
     scale3N1 = scale3N.scale3N1
-    s3n1 = scale3N1
     scale3N2 = scale3N.scale3N2
-    s3n2 = scale3N2
 
     drawOnTop = BoolField(default_value=False)
-    dot = drawOnTop
 
     drawWidth = FloatField(default_value=1.0, min_value=1.0)
-    dw = drawWidth
 
     lineTransparency = FloatField(
         default_value=0.0, min_value=0.0, max_value=1.0
     )
-    lt = lineTransparency
 
     fill = BoolField(default_value=False)
-    fl = fill
 
     fillTransparency = FloatField(
         default_value=0.0, min_value=0.0, max_value=1.0
     )
-    ftp = fillTransparency
 
     wide = BoolField(default_value=False)
-    wd = wide
 
     wideWidth = DoubleLinearField(default_value=0.05, min_value=0.0)
-    ww = wideWidth
 
     arcAngle = DoubleAngleField(
         default_value=180.0, min_value=0.0, max_value=360.0
     )
-    aa = arcAngle
 
     templateLine = BoolField(default_value=False)
-    tl = templateLine
 
     templateLineRate = DoubleField(
         default_value=0.7, min_value=0.0, max_value=1.0
     )
-    tlr = templateLineRate
 
     templateLineInvert = BoolField(default_value=False)
-    tli = templateLineInvert
 
     templateFill = BoolField(default_value=False)
-    tf = templateFill
 
     partTemplate = BoolField(default_value=False)
-    ptpl = partTemplate
 
     finTemplate = BoolField(default_value=False)
-    ft = finTemplate
 
     guideLineTemplate = BoolField(default_value=False)
-    glt = guideLineTemplate
 
     offsetLineTemplate = BoolField(default_value=False)
-    olt = offsetLineTemplate
 
     part = BoolField(default_value=False)
-    pt = part
 
     partShape = PartShapeEnumField(default_value=0)
-    psh = partShape
 
     partType = PartTypeEnumField(default_value=0)
-    ptp = partType
 
     partOffset = DoubleLinearField(default_value=0.0)
-    po = partOffset
 
     partSize = DoubleField(default_value=1.0)
-    ps = partSize
 
     partMainSize = DoubleField(default_value=1.0)
-    pms = partMainSize
 
     partSubSize = DoubleField(default_value=0.5)
-    pss = partSubSize
 
     partScaleL = DoubleField(default_value=1.0)
-    pscl = partScaleL
 
     partScaleW = DoubleField(default_value=1.0)
-    pscw = partScaleW
 
     partScaleH = DoubleField(default_value=1.0)
-    psch = partScaleH
 
     fin = BoolField(default_value=False)
-    fn = fin
 
     finType = FinTypeEnumField(default_value=0)
-    fnt = finType
 
     finOffsetH = DoubleLinearField(default_value=0.5)
-    foh = finOffsetH
 
     finScaleW = DoubleField(default_value=1.0)
-    fsw = finScaleW
 
     guideLine = BoolField(default_value=False)
-    gl = guideLine
 
     offsetLine = BoolField(default_value=False)
-    ol = offsetLine
 
     rootSize = DoubleField(default_value=1.0)
-    rs = rootSize
 
     geoOffset = GeoOffsetField(default_value=(0.0, 0.0, 0.0))
-    go = geoOffset
     geoOffsetX = geoOffset.geoOffsetX
-    gox = geoOffsetX
     geoOffsetY = geoOffset.geoOffsetY
-    goy = geoOffsetY
     geoOffsetZ = geoOffset.geoOffsetZ
-    goz = geoOffsetZ
 
     geoRotate = GeoRotateField(default_value=(0.0, 0.0, 0.0))
-    gr = geoRotate
     geoRotateX = geoRotate.geoRotateX
-    grx = geoRotateX
     geoRotateY = geoRotate.geoRotateY
-    gry = geoRotateY
     geoRotateZ = geoRotate.geoRotateZ
-    grz = geoRotateZ
 
     geoScale = GeoScaleField(default_value=(1.0, 1.0, 1.0))
-    gs = geoScale
     geoScaleX = geoScale.geoScaleX
-    gsx = geoScaleX
     geoScaleY = geoScale.geoScaleY
-    gsy = geoScaleY
     geoScaleZ = geoScale.geoScaleZ
-    gsz = geoScaleZ
 
     axisOffset = AxisOffsetField(default_value=(0.0, 0.0, 0.0))
-    ao = axisOffset
     axisOffset1 = axisOffset.axisOffset1
-    ao1 = axisOffset1
     axisOffset2 = axisOffset.axisOffset2
-    ao2 = axisOffset2
     axisOffset3 = axisOffset.axisOffset3
-    ao3 = axisOffset3
 
     axisRotate = AxisRotateField(default_value=(0.0, 0.0, 0.0))
-    ar = axisRotate
     axisRotate1 = axisRotate.axisRotate1
-    ar1 = axisRotate1
     axisRotate2 = axisRotate.axisRotate2
-    ar2 = axisRotate2
     axisRotate3 = axisRotate.axisRotate3
-    ar3 = axisRotate3
 
     axisScale = AxisScaleField(default_value=(1.0, 1.0, 1.0))
-    asc = axisScale
     axisScale1 = axisScale.axisScale1
-    asc1 = axisScale1
     axisScale2 = axisScale.axisScale2
-    asc2 = axisScale2
     axisScale3 = axisScale.axisScale3
-    asc3 = axisScale3
 
     size = DoubleField(default_value=1.0)
-    s = size
 
     boundsMode = BoundsModeEnumField(default_value=0)
-    bdm = boundsMode
 
     showBoundsPreview = BoolField(default_value=False)
-    sbp = showBoundsPreview
 
     customBoundsBaseSpaceXPlus = DoubleLinearField(default_value=0.5)
-    cbbsxp = customBoundsBaseSpaceXPlus
 
     customBoundsBaseSpaceXMinus = DoubleLinearField(default_value=0.5)
-    cbbsxm = customBoundsBaseSpaceXMinus
 
     customBoundsBaseSpaceYPlus = DoubleLinearField(default_value=0.5)
-    cbbsyp = customBoundsBaseSpaceYPlus
 
     customBoundsBaseSpaceYMinus = DoubleLinearField(default_value=0.5)
-    cbbsym = customBoundsBaseSpaceYMinus
 
     customBoundsBaseSpaceZPlus = DoubleLinearField(default_value=0.5)
-    cbbszp = customBoundsBaseSpaceZPlus
 
     customBoundsBaseSpaceZMinus = DoubleLinearField(default_value=0.5)
-    cbbszm = customBoundsBaseSpaceZMinus

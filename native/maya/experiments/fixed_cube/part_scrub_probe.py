@@ -81,8 +81,8 @@ def main():
                     parent=transform,
                     name=f"partScrubShape{index}",
                 )
-                cmds.setAttr(f"{shape}.pt", True)
-                cmds.setAttr(f"{shape}.pscl", 3.0)
+                cmds.setAttr(f"{shape}.part", True)
+                cmds.setAttr(f"{shape}.partScaleL", 3.0)
                 if driver:
                     cmds.connectAttr(
                         f"{driver}.outputMatrix", f"{shape}.deformMatrix"
@@ -180,8 +180,8 @@ def main():
         def _verify_part(self, enabled, length):
             cmds = self.cmds
             if any(
-                cmds.getAttr(f"{shape}.pt") != enabled
-                or cmds.getAttr(f"{shape}.pscl") != length
+                cmds.getAttr(f"{shape}.part") != enabled
+                or cmds.getAttr(f"{shape}.partScaleL") != length
                 for shape in self.shapes
             ):
                 raise RuntimeError(
@@ -352,11 +352,11 @@ def main():
                     label = f"{mode}_{fill}_{name}"
                     for shape in self.shapes:
                         for attribute, value in (
-                            ("psh", 6),
-                            ("pscl", 2),
-                            ("psch", height),
-                            ("pscw", width),
-                            ("po", offset),
+                            ("partShape", 6),
+                            ("partScaleL", 2),
+                            ("partScaleH", height),
+                            ("partScaleW", width),
+                            ("partOffset", offset),
                         ):
                             self.cmds.setAttr(f"{shape}.{attribute}", value)
                     self._refresh()
@@ -405,8 +405,8 @@ def main():
                     (True, 3.0),
                 ):
                     for shape in self.shapes:
-                        self.cmds.setAttr(f"{shape}.pt", enabled)
-                        self.cmds.setAttr(f"{shape}.pscl", length)
+                        self.cmds.setAttr(f"{shape}.part", enabled)
+                        self.cmds.setAttr(f"{shape}.partScaleL", length)
                     self._refresh()
                     tip = self._verify_part(enabled, length)
                     label = (

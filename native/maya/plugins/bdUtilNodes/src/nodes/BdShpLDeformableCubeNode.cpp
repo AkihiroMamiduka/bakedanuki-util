@@ -15,17 +15,17 @@
 
 #ifdef BD_CUBE_RESEARCH_FIN
 const MString BdShpLDeformableCubeNode::typeName("bdShpL_DeformableCubeWithFin");
-const MTypeId BdShpLDeformableCubeNode::typeId(0x00142725);
+const MTypeId BdShpLDeformableCubeNode::typeId(0x00142773);
 const MString BdShpLDeformableCubeNode::drawClassification("drawdb/subscene/bdShpL_DeformableCubeWithFin");
 const MString BdShpLDeformableCubeNode::drawRegistrantId("bdShpLDeformableCubeWithFinSubSceneOverride");
 #elif defined(BD_CUBE_RESEARCH_LEGACY_NAMES)
 const MString BdShpLDeformableCubeNode::typeName("bdShpL_DeformableCube");
-const MTypeId BdShpLDeformableCubeNode::typeId(0x00142723);
+const MTypeId BdShpLDeformableCubeNode::typeId(0x00142771);
 const MString BdShpLDeformableCubeNode::drawClassification("drawdb/subscene/bdShpL_DeformableCube");
 const MString BdShpLDeformableCubeNode::drawRegistrantId("bdShpLDeformableCubeSubSceneOverride");
 #else
 const MString BdShpLDeformableCubeNode::typeName("bdCtrlShpL_DeformableCube");
-const MTypeId BdShpLDeformableCubeNode::typeId(0x00142723);
+const MTypeId BdShpLDeformableCubeNode::typeId(0x00142771);
 const MString BdShpLDeformableCubeNode::drawClassification("drawdb/subscene/bdCtrlShpL_DeformableCube");
 const MString BdShpLDeformableCubeNode::drawRegistrantId("bdCtrlShpLDeformableCubeSubSceneOverride");
 #endif

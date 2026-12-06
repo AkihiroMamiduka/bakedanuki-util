@@ -34,16 +34,16 @@ PART_SHAPES = (
 )
 PART_TYPES = ("AtEnd", "AtEnds")
 PART_SPECS = (
-    ("part", "pt", "bool", False),
-    ("partShape", "psh", "enum", 0),
-    ("partType", "ptp", "enum", 0),
-    ("partOffset", "po", "doubleLinear", 0.0),
-    ("partSize", "ps", "double", 1.0),
-    ("partMainSize", "pms", "double", 1.0),
-    ("partSubSize", "pss", "double", 0.5),
-    ("partScaleL", "pscl", "double", 1.0),
-    ("partScaleW", "pscw", "double", 1.0),
-    ("partScaleH", "psch", "double", 1.0),
+    ("part", "bool", False),
+    ("partShape", "enum", 0),
+    ("partType", "enum", 0),
+    ("partOffset", "doubleLinear", 0.0),
+    ("partSize", "double", 1.0),
+    ("partMainSize", "double", 1.0),
+    ("partSubSize", "double", 0.5),
+    ("partScaleL", "double", 1.0),
+    ("partScaleW", "double", 1.0),
+    ("partScaleH", "double", 1.0),
 )
 
 
@@ -56,12 +56,11 @@ def _set_settings(shape, **settings):
 def test_part_static_attribute_contract(node_type):
     _, shape = _create(node_type)
     _, source = _create(node_type)
-    for name, short, kind, default in PART_SPECS:
+    for name, kind, default in PART_SPECS:
         plug = f"{shape}.{name}"
-        assert cmds.attributeQuery(name, node=shape, shortName=True) == short
+        assert cmds.attributeQuery(name, node=shape, shortName=True) == name
         assert cmds.getAttr(plug, type=True) == kind
         assert cmds.getAttr(plug) == default
-        assert cmds.getAttr(f"{shape}.{short}") == default
         assert cmds.getAttr(plug, channelBox=True)
         assert not cmds.getAttr(plug, keyable=True)
         assert not cmds.attributeQuery(name, node=shape, connectable=True)
@@ -86,17 +85,25 @@ def test_part_dimensions_are_independent_of_face_positions(node_type, part):
     _, shape = _create(node_type)
     _set_settings(
         shape,
-        o1n=-1.0,
-        o1p=3.0,
-        o2n=-0.99,
-        o2p=1.01,
-        o3n=-5.485,
-        o3p=5.515,
+        offset1N=-1.0,
+        offset1P=3.0,
+        offset2N=-0.99,
+        offset2P=1.01,
+        offset3N=-5.485,
+        offset3P=5.515,
     )
     body = _bounds(shape)
-    _set_settings(shape, psh=part, ps=1.3, pscl=1.7, pscw=1.8, psch=0.8, po=4)
+    _set_settings(
+        shape,
+        partShape=part,
+        partSize=1.3,
+        partScaleL=1.7,
+        partScaleW=1.8,
+        partScaleH=0.8,
+        partOffset=4,
+    )
     assert _bounds(shape) == body
-    _set_settings(shape, pt=True)
+    _set_settings(shape, part=True)
 
     length, width, height = 1.3 * 1.7, 1.3 * 1.8, 1.3 * 0.8
     if part <= 1:
@@ -118,43 +125,43 @@ def test_part_dimensions_are_independent_of_face_positions(node_type, part):
         ),
         abs=1e-9,
     )
-    _set_settings(shape, pt=False)
+    _set_settings(shape, part=False)
     assert _bounds(shape) == body
-    assert cmds.getAttr(f"{shape}.psh") == part
+    assert cmds.getAttr(f"{shape}.partShape") == part
 
 
 @pytest.mark.parametrize("node_type", NODE_TYPES)
 def test_part_modes_and_zero_multipliers(node_type):
     _, shape = _create(node_type)
     body = _bounds(shape)
-    _set_settings(shape, pt=True, psh=6, ps=2, po=0.5)
+    _set_settings(shape, part=True, partShape=6, partSize=2, partOffset=0.5)
     at_end = _bounds(shape)
     assert at_end == pytest.approx((-0.5, -0.5, -0.5, 1.1, 0.5, 0.5))
-    _set_settings(shape, pms=0.0, pss=0.5)
+    _set_settings(shape, partMainSize=0.0, partSubSize=0.5)
     assert _bounds(shape) == at_end
-    _set_settings(shape, ptp=1, pms=1.0)
+    _set_settings(shape, partType=1, partMainSize=1.0)
     assert _bounds(shape) == pytest.approx(
         (-1.05, -1.05, -1.05, 1.1, 1.05, 1.05)
     )
-    _set_settings(shape, pms=0.0)
+    _set_settings(shape, partMainSize=0.0)
     assert _bounds(shape) == pytest.approx(
         (-1.05, -1.05, -1.05, 0.5, 1.05, 1.05)
     )
-    _set_settings(shape, pss=0.0)
+    _set_settings(shape, partSubSize=0.0)
     assert _bounds(shape) == body
-    _set_settings(shape, ptp=0, ps=0)
+    _set_settings(shape, partType=0, partSize=0)
     assert _bounds(shape) == body
-    _set_settings(shape, asw=True, ps=2, ptp=1, pms=1)
+    _set_settings(shape, axisSwap=True, partSize=2, partType=1, partMainSize=1)
     swapped_primary = _bounds(shape)
     assert swapped_primary == pytest.approx((-0.5, -0.5, -0.5, 0.5, 1.1, 0.5))
-    _set_settings(shape, ptp=0, pms=0)
+    _set_settings(shape, partType=0, partMainSize=0)
     assert _bounds(shape) == swapped_primary
 
 
 def test_part_uses_the_same_static_and_deform_transforms_as_the_body():
     _, shape = _create(NODE_TYPES[1])
-    _set_settings(shape, pt=True, psh=6, po=0.5, gox=2)
-    cmds.setAttr(f"{shape}.dm", *AFFINE, type="matrix")
+    _set_settings(shape, part=True, partShape=6, partOffset=0.5, geoOffsetX=2)
+    cmds.setAttr(f"{shape}.deformMatrix", *AFFINE, type="matrix")
     part_extents = ((0.95, 1.05), (-0.05, 0.05), (-0.05, 0.05))
     expected = om.MBoundingBox()
     for limits in (DEFAULT, part_extents):
@@ -168,9 +175,9 @@ def test_part_uses_the_same_static_and_deform_transforms_as_the_body():
 @pytest.mark.parametrize("node_type", NODE_TYPES)
 def test_part_hidden_edit_undo_duplicate_and_reload(node_type, tmp_path):
     parent, shape = _create(node_type)
-    _set_settings(shape, psh=1, po=1.0, visibility=False)
+    _set_settings(shape, partShape=1, partOffset=1.0, visibility=False)
     body = _bounds(shape)
-    _set_settings(shape, pt=True)
+    _set_settings(shape, part=True)
     enabled = _bounds(shape)
     assert enabled[3] == pytest.approx(1.625)
     cmds.undo()
@@ -183,7 +190,7 @@ def test_part_hidden_edit_undo_duplicate_and_reload(node_type, tmp_path):
         duplicate, shapes=True, fullPath=True
     )[0]
     assert _bounds(duplicate_shape) == enabled
-    _set_settings(duplicate_shape, po=2)
+    _set_settings(duplicate_shape, partOffset=2)
     assert _bounds(duplicate_shape)[3] == pytest.approx(2.625)
     assert _bounds(shape) == enabled
 

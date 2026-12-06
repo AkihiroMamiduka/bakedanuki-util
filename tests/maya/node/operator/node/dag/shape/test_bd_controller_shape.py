@@ -480,10 +480,6 @@ def test_node_type_defaults_and_single_shape(maya_cmds, maya_om, new_scene):
         )
         == "typed"
     )
-    assert (
-        maya_cmds.attributeQuery("transformMatrix", node=shape, shortName=True)
-        == "tm"
-    )
     matrix_data = maya_om.MFnMatrixData(
         node_fn.findPlug("transformMatrix", False).asMObject()
     )
@@ -507,31 +503,27 @@ def test_node_type_defaults_and_single_shape(maya_cmds, maya_om, new_scene):
         (1.0, 1.0, 1.0)
     )
     assert maya_cmds.getAttr(f"{shape}.size") == pytest.approx(1.0)
-    for attribute, short_name, kind, default in (
-        ("partOffset", "po", "doubleLinear", 0.0),
-        ("finOffsetH", "foh", "doubleLinear", 0.5),
-        ("finScaleW", "fsw", "double", 1.0),
-        ("partSize", "ps", "double", 1.0),
-        ("partMainSize", "pms", "double", 1.0),
-        ("partSubSize", "pss", "double", 0.5),
-        ("partScaleL", "pscl", "double", 1.0),
-        ("partScaleW", "pscw", "double", 1.0),
-        ("partScaleH", "psch", "double", 1.0),
-        ("offset1N", "o1n", "doubleLinear", 0.5),
-        ("offset1P", "o1p", "doubleLinear", 0.5),
-        ("offset2N", "o2n", "doubleLinear", 0.5),
-        ("offset2P", "o2p", "doubleLinear", 0.5),
-        ("offset3N", "o3n", "doubleLinear", 0.5),
-        ("offset3P", "o3p", "doubleLinear", 0.5),
+    for attribute, kind, default in (
+        ("partOffset", "doubleLinear", 0.0),
+        ("finOffsetH", "doubleLinear", 0.5),
+        ("finScaleW", "double", 1.0),
+        ("partSize", "double", 1.0),
+        ("partMainSize", "double", 1.0),
+        ("partSubSize", "double", 0.5),
+        ("partScaleL", "double", 1.0),
+        ("partScaleW", "double", 1.0),
+        ("partScaleH", "double", 1.0),
+        ("offset1N", "doubleLinear", 0.5),
+        ("offset1P", "doubleLinear", 0.5),
+        ("offset2N", "doubleLinear", 0.5),
+        ("offset2P", "doubleLinear", 0.5),
+        ("offset3N", "doubleLinear", 0.5),
+        ("offset3P", "doubleLinear", 0.5),
     ):
         assert maya_cmds.getAttr(f"{shape}.{attribute}") == pytest.approx(
             default
         )
         assert maya_cmds.getAttr(f"{shape}.{attribute}", type=True) == kind
-        assert (
-            maya_cmds.attributeQuery(attribute, node=shape, shortName=True)
-            == short_name
-        )
         assert not maya_cmds.attributeQuery(
             attribute, node=shape, minExists=True
         )
@@ -539,34 +531,24 @@ def test_node_type_defaults_and_single_shape(maya_cmds, maya_om, new_scene):
             attribute, node=shape, maxExists=True
         )
     assert maya_cmds.getAttr(f"{shape}.arcAngle") == 180.0
-    for attribute, short_name in (
-        ("axisSwap", "asw"),
-        ("wide", "wd"),
-        ("templateLine", "tl"),
-        ("templateFill", "tf"),
-        ("templateLineInvert", "tli"),
-        ("partTemplate", "ptpl"),
-        ("finTemplate", "ft"),
-        ("guideLine", "gl"),
-        ("guideLineTemplate", "glt"),
+    for attribute in (
+        "axisSwap",
+        "wide",
+        "templateLine",
+        "templateFill",
+        "templateLineInvert",
+        "partTemplate",
+        "finTemplate",
+        "guideLine",
+        "guideLineTemplate",
     ):
         assert not maya_cmds.getAttr(f"{shape}.{attribute}")
         assert maya_cmds.getAttr(f"{shape}.{attribute}", type=True) == "bool"
-        assert (
-            maya_cmds.attributeQuery(attribute, node=shape, shortName=True)
-            == short_name
-        )
         assert not maya_cmds.getAttr(f"{shape}.{attribute}", keyable=True)
         assert maya_cmds.getAttr(f"{shape}.{attribute}", channelBox=True)
     assert maya_cmds.getAttr(f"{shape}.templateLineRate") == pytest.approx(0.7)
     assert (
         maya_cmds.getAttr(f"{shape}.templateLineRate", type=True) == "double"
-    )
-    assert (
-        maya_cmds.attributeQuery(
-            "templateLineRate", node=shape, shortName=True
-        )
-        == "tlr"
     )
     assert maya_cmds.attributeQuery(
         "templateLineRate", node=shape, minimum=True
@@ -576,25 +558,16 @@ def test_node_type_defaults_and_single_shape(maya_cmds, maya_om, new_scene):
     ) == [1.0]
     assert not maya_cmds.getAttr(f"{shape}.part")
     assert maya_cmds.getAttr(f"{shape}.part", type=True) == "bool"
-    for attribute, short_name, names in (
-        ("partShape", "psh", PART_SHAPES),
-        ("partType", "ptp", ("AtEnd", "AtEnds", "AtApex")),
+    for attribute, names in (
+        ("partShape", PART_SHAPES),
+        ("partType", ("AtEnd", "AtEnds", "AtApex")),
     ):
         assert maya_cmds.getAttr(f"{shape}.{attribute}") == 0
-        assert (
-            maya_cmds.attributeQuery(attribute, node=shape, shortName=True)
-            == short_name
-        )
         assert maya_cmds.attributeQuery(
             attribute, node=shape, listEnum=True
         ) == [":".join(names)]
-    assert maya_cmds.attributeQuery("part", node=shape, shortName=True) == "pt"
     assert maya_cmds.getAttr(f"{shape}.wideWidth") == pytest.approx(0.05)
     assert maya_cmds.getAttr(f"{shape}.wideWidth", type=True) == "doubleLinear"
-    assert (
-        maya_cmds.attributeQuery("wideWidth", node=shape, shortName=True)
-        == "ww"
-    )
     assert maya_cmds.attributeQuery("wideWidth", node=shape, minimum=True) == [
         0.0
     ]
@@ -611,19 +584,10 @@ def test_node_type_defaults_and_single_shape(maya_cmds, maya_om, new_scene):
     assert maya_cmds.getAttr(f"{shape}.finType") == 0
     assert not maya_cmds.getAttr(f"{shape}.fin")
     assert maya_cmds.getAttr(f"{shape}.fin", type=True) == "bool"
-    assert maya_cmds.attributeQuery("fin", node=shape, shortName=True) == "fn"
-    assert (
-        maya_cmds.attributeQuery("finType", node=shape, shortName=True)
-        == "fnt"
-    )
     assert maya_cmds.attributeQuery("finType", node=shape, listEnum=True) == [
         "Standard:Tapered"
     ]
     assert maya_cmds.getAttr(f"{shape}.arcAngle", type=True) == "doubleAngle"
-    assert (
-        maya_cmds.attributeQuery("arcAngle", node=shape, shortName=True)
-        == "aa"
-    )
     assert maya_cmds.attributeQuery("arcAngle", node=shape, minimum=True) == [
         0.0
     ]
@@ -632,27 +596,17 @@ def test_node_type_defaults_and_single_shape(maya_cmds, maya_om, new_scene):
     ]
     assert not maya_cmds.getAttr(f"{shape}.offsetLine")
     assert not maya_cmds.getAttr(f"{shape}.offsetLineTemplate")
-    assert (
-        maya_cmds.attributeQuery(
-            "offsetLineTemplate", node=shape, shortName=True
-        )
-        == "olt"
-    )
     assert not maya_cmds.attributeQuery(
         "shapeOffsetLineSelectable", node=shape, exists=True
     )
-    for attribute, short_name, default in (
-        ("drawWidth", "dw", 1.0),
-        ("lineTransparency", "lt", 0.0),
-        ("fill", "fl", False),
-        ("fillTransparency", "ftp", pytest.approx(0.0)),
-        ("drawOnTop", "dot", False),
+    for attribute, default in (
+        ("drawWidth", 1.0),
+        ("lineTransparency", 0.0),
+        ("fill", False),
+        ("fillTransparency", pytest.approx(0.0)),
+        ("drawOnTop", False),
     ):
         assert maya_cmds.getAttr(f"{shape}.{attribute}") == default
-        assert (
-            maya_cmds.attributeQuery(attribute, node=shape, shortName=True)
-            == short_name
-        )
         assert not maya_cmds.getAttr(f"{shape}.{attribute}", keyable=True)
         assert maya_cmds.getAttr(f"{shape}.{attribute}", channelBox=True)
     assert maya_cmds.getAttr(f"{shape}.drawWidth", type=True) == "float"
@@ -682,22 +636,18 @@ def test_node_type_defaults_and_single_shape(maya_cmds, maya_om, new_scene):
     assert maya_cmds.getAttr(f"{shape}.geoScaleX", type=True) == "double"
     assert not maya_cmds.getAttr(f"{shape}.transformMatrix", keyable=True)
     assert not maya_cmds.getAttr(f"{shape}.transformMatrix", channelBox=True)
-    for attribute, short_name, kind in (
-        ("axisOffset", "ao", "doubleLinear"),
-        ("axisRotate", "ar", "doubleAngle"),
-        ("axisScale", "asc", "double"),
+    for attribute, kind in (
+        ("axisOffset", "doubleLinear"),
+        ("axisRotate", "doubleAngle"),
+        ("axisScale", "double"),
     ):
         children = [attribute + axis for axis in "123"]
         assert (
             maya_cmds.attributeQuery(attribute, node=shape, listChildren=True)
             == children
         )
-        for axis, child in zip("123", children):
+        for child in children:
             assert maya_cmds.getAttr(f"{shape}.{child}", type=True) == kind
-            assert (
-                maya_cmds.attributeQuery(child, node=shape, shortName=True)
-                == short_name + axis
-            )
     for attribute in (
         "shape",
         "axis1",
@@ -774,10 +724,6 @@ def test_node_type_defaults_and_single_shape(maya_cmds, maya_om, new_scene):
 
     for index in range(1, 15):
         separator = "_" * index
-        assert (
-            maya_cmds.attributeQuery(separator, node=shape, shortName=True)
-            == separator
-        )
         assert maya_cmds.attributeQuery(
             separator, node=shape, listEnum=True
         ) == ["-----------------------------------"]
@@ -1607,12 +1553,6 @@ def test_bounds_modes_and_custom_attribute_defaults(
     ) == ["Shape:ShapeCentered:Custom"]
     assert maya_cmds.getAttr(f"{shape}.boundsMode") == 0
     assert not maya_cmds.getAttr(f"{shape}.showBoundsPreview")
-    assert (
-        maya_cmds.attributeQuery(
-            "showBoundsPreview", node=shape, shortName=True
-        )
-        == "sbp"
-    )
     for axis in "XYZ":
         for side, default in (("Plus", 0.5), ("Minus", 0.5)):
             attribute = f"customBoundsBaseSpace{axis}{side}"

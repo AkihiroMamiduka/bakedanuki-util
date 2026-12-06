@@ -37,16 +37,18 @@ def test_all_generated_shape_modules_import():
     }
     available_public_module_names = public_module_names - future_module_names
 
-    assert len(public_module_names) == 105
+    assert len(public_module_names) == 103
     assert {
         "bd_ctrl_shp_cube",
         "bd_ctrl_shp_deformable_cube",
-        "bd_ctrl_shp_deformable_simple_square",
         "bd_ctrl_shp_deformable_square",
         "bd_ctrl_shp_gallery",
-        "bd_ctrl_shp_simple_square",
         "bd_ctrl_shp_square",
     }.issubset(available_public_module_names)
+    assert {
+        "bd_ctrl_shp_simple_square",
+        "bd_ctrl_shp_deformable_simple_square",
+    }.isdisjoint(public_module_names)
     assert generated_module_names == available_public_module_names | {"shape"}
 
     for module_name in sorted(available_public_module_names):

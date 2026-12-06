@@ -11,8 +11,8 @@ from maya.api import OpenMaya as om
 
 
 NODE_TYPES = (
-    ("bdShpL_CubeWithFin", 0x00142724, "geometry"),
-    ("bdShpL_DeformableCubeWithFin", 0x00142725, "subscene"),
+    ("bdShpL_CubeWithFin", 0x00142772, "geometry"),
+    ("bdShpL_DeformableCubeWithFin", 0x00142773, "subscene"),
 )
 FIN_ATTRIBUTES = (
     ("finType", "fnt", "enum", 0),

@@ -293,15 +293,13 @@ class Scale1PPlugOperator(
 ):
     __slots__ = ()
     CHILD_ATTR_NAMES = (
-        ("scale1P2", "s1p2"),
-        ("scale1P3", "s1p3"),
+        ("scale1P2", "scale1P2"),
+        ("scale1P3", "scale1P3"),
     )
 
     scale1P2 = DoubleField(default_value=1.0)
-    s1p2 = scale1P2
 
     scale1P3 = DoubleField(default_value=1.0)
-    s1p3 = scale1P3
 
 
 class Scale1PAttrOperator(
@@ -310,10 +308,8 @@ class Scale1PAttrOperator(
     __slots__ = ()
 
     scale1P2 = DoubleField(default_value=1.0)
-    s1p2 = scale1P2
 
     scale1P3 = DoubleField(default_value=1.0)
-    s1p3 = scale1P3
 
 
 class Scale1PField(
@@ -325,10 +321,8 @@ class Scale1PField(
     PLUG_CLS = Scale1PPlugOperator
 
     scale1P2 = DoubleField(default_value=1.0)
-    s1p2 = scale1P2
 
     scale1P3 = DoubleField(default_value=1.0)
-    s1p3 = scale1P3
 
 
 class Scale1NPlugOperator(
@@ -336,15 +330,13 @@ class Scale1NPlugOperator(
 ):
     __slots__ = ()
     CHILD_ATTR_NAMES = (
-        ("scale1N2", "s1n2"),
-        ("scale1N3", "s1n3"),
+        ("scale1N2", "scale1N2"),
+        ("scale1N3", "scale1N3"),
     )
 
     scale1N2 = DoubleField(default_value=1.0)
-    s1n2 = scale1N2
 
     scale1N3 = DoubleField(default_value=1.0)
-    s1n3 = scale1N3
 
 
 class Scale1NAttrOperator(
@@ -353,10 +345,8 @@ class Scale1NAttrOperator(
     __slots__ = ()
 
     scale1N2 = DoubleField(default_value=1.0)
-    s1n2 = scale1N2
 
     scale1N3 = DoubleField(default_value=1.0)
-    s1n3 = scale1N3
 
 
 class Scale1NField(
@@ -368,10 +358,8 @@ class Scale1NField(
     PLUG_CLS = Scale1NPlugOperator
 
     scale1N2 = DoubleField(default_value=1.0)
-    s1n2 = scale1N2
 
     scale1N3 = DoubleField(default_value=1.0)
-    s1n3 = scale1N3
 
 
 class Scale2PPlugOperator(
@@ -379,15 +367,13 @@ class Scale2PPlugOperator(
 ):
     __slots__ = ()
     CHILD_ATTR_NAMES = (
-        ("scale2P1", "s2p1"),
-        ("scale2P3", "s2p3"),
+        ("scale2P1", "scale2P1"),
+        ("scale2P3", "scale2P3"),
     )
 
     scale2P1 = DoubleField(default_value=1.0)
-    s2p1 = scale2P1
 
     scale2P3 = DoubleField(default_value=1.0)
-    s2p3 = scale2P3
 
 
 class Scale2PAttrOperator(
@@ -396,10 +382,8 @@ class Scale2PAttrOperator(
     __slots__ = ()
 
     scale2P1 = DoubleField(default_value=1.0)
-    s2p1 = scale2P1
 
     scale2P3 = DoubleField(default_value=1.0)
-    s2p3 = scale2P3
 
 
 class Scale2PField(
@@ -411,10 +395,8 @@ class Scale2PField(
     PLUG_CLS = Scale2PPlugOperator
 
     scale2P1 = DoubleField(default_value=1.0)
-    s2p1 = scale2P1
 
     scale2P3 = DoubleField(default_value=1.0)
-    s2p3 = scale2P3
 
 
 class Scale2NPlugOperator(
@@ -422,15 +404,13 @@ class Scale2NPlugOperator(
 ):
     __slots__ = ()
     CHILD_ATTR_NAMES = (
-        ("scale2N1", "s2n1"),
-        ("scale2N3", "s2n3"),
+        ("scale2N1", "scale2N1"),
+        ("scale2N3", "scale2N3"),
     )
 
     scale2N1 = DoubleField(default_value=1.0)
-    s2n1 = scale2N1
 
     scale2N3 = DoubleField(default_value=1.0)
-    s2n3 = scale2N3
 
 
 class Scale2NAttrOperator(
@@ -439,10 +419,8 @@ class Scale2NAttrOperator(
     __slots__ = ()
 
     scale2N1 = DoubleField(default_value=1.0)
-    s2n1 = scale2N1
 
     scale2N3 = DoubleField(default_value=1.0)
-    s2n3 = scale2N3
 
 
 class Scale2NField(
@@ -454,10 +432,8 @@ class Scale2NField(
     PLUG_CLS = Scale2NPlugOperator
 
     scale2N1 = DoubleField(default_value=1.0)
-    s2n1 = scale2N1
 
     scale2N3 = DoubleField(default_value=1.0)
-    s2n3 = scale2N3
 
 
 class Scale3PPlugOperator(
@@ -465,15 +441,13 @@ class Scale3PPlugOperator(
 ):
     __slots__ = ()
     CHILD_ATTR_NAMES = (
-        ("scale3P1", "s3p1"),
-        ("scale3P2", "s3p2"),
+        ("scale3P1", "scale3P1"),
+        ("scale3P2", "scale3P2"),
     )
 
     scale3P1 = DoubleField(default_value=1.0)
-    s3p1 = scale3P1
 
     scale3P2 = DoubleField(default_value=1.0)
-    s3p2 = scale3P2
 
 
 class Scale3PAttrOperator(
@@ -482,10 +456,8 @@ class Scale3PAttrOperator(
     __slots__ = ()
 
     scale3P1 = DoubleField(default_value=1.0)
-    s3p1 = scale3P1
 
     scale3P2 = DoubleField(default_value=1.0)
-    s3p2 = scale3P2
 
 
 class Scale3PField(
@@ -497,10 +469,8 @@ class Scale3PField(
     PLUG_CLS = Scale3PPlugOperator
 
     scale3P1 = DoubleField(default_value=1.0)
-    s3p1 = scale3P1
 
     scale3P2 = DoubleField(default_value=1.0)
-    s3p2 = scale3P2
 
 
 class Scale3NPlugOperator(
@@ -508,15 +478,13 @@ class Scale3NPlugOperator(
 ):
     __slots__ = ()
     CHILD_ATTR_NAMES = (
-        ("scale3N1", "s3n1"),
-        ("scale3N2", "s3n2"),
+        ("scale3N1", "scale3N1"),
+        ("scale3N2", "scale3N2"),
     )
 
     scale3N1 = DoubleField(default_value=1.0)
-    s3n1 = scale3N1
 
     scale3N2 = DoubleField(default_value=1.0)
-    s3n2 = scale3N2
 
 
 class Scale3NAttrOperator(
@@ -525,10 +493,8 @@ class Scale3NAttrOperator(
     __slots__ = ()
 
     scale3N1 = DoubleField(default_value=1.0)
-    s3n1 = scale3N1
 
     scale3N2 = DoubleField(default_value=1.0)
-    s3n2 = scale3N2
 
 
 class Scale3NField(
@@ -540,10 +506,8 @@ class Scale3NField(
     PLUG_CLS = Scale3NPlugOperator
 
     scale3N1 = DoubleField(default_value=1.0)
-    s3n1 = scale3N1
 
     scale3N2 = DoubleField(default_value=1.0)
-    s3n2 = scale3N2
 
 
 class GeoOffsetPlugOperator(
@@ -551,19 +515,16 @@ class GeoOffsetPlugOperator(
 ):
     __slots__ = ()
     CHILD_ATTR_NAMES = (
-        ("geoOffsetX", "gox"),
-        ("geoOffsetY", "goy"),
-        ("geoOffsetZ", "goz"),
+        ("geoOffsetX", "geoOffsetX"),
+        ("geoOffsetY", "geoOffsetY"),
+        ("geoOffsetZ", "geoOffsetZ"),
     )
 
     geoOffsetX = DoubleLinearField(default_value=0.0)
-    gox = geoOffsetX
 
     geoOffsetY = DoubleLinearField(default_value=0.0)
-    goy = geoOffsetY
 
     geoOffsetZ = DoubleLinearField(default_value=0.0)
-    goz = geoOffsetZ
 
 
 class GeoOffsetAttrOperator(
@@ -572,13 +533,10 @@ class GeoOffsetAttrOperator(
     __slots__ = ()
 
     geoOffsetX = DoubleLinearField(default_value=0.0)
-    gox = geoOffsetX
 
     geoOffsetY = DoubleLinearField(default_value=0.0)
-    goy = geoOffsetY
 
     geoOffsetZ = DoubleLinearField(default_value=0.0)
-    goz = geoOffsetZ
 
 
 class GeoOffsetField(
@@ -592,13 +550,10 @@ class GeoOffsetField(
     PLUG_CLS = GeoOffsetPlugOperator
 
     geoOffsetX = DoubleLinearField(default_value=0.0)
-    gox = geoOffsetX
 
     geoOffsetY = DoubleLinearField(default_value=0.0)
-    goy = geoOffsetY
 
     geoOffsetZ = DoubleLinearField(default_value=0.0)
-    goz = geoOffsetZ
 
 
 class GeoRotatePlugOperator(
@@ -606,19 +561,16 @@ class GeoRotatePlugOperator(
 ):
     __slots__ = ()
     CHILD_ATTR_NAMES = (
-        ("geoRotateX", "grx"),
-        ("geoRotateY", "gry"),
-        ("geoRotateZ", "grz"),
+        ("geoRotateX", "geoRotateX"),
+        ("geoRotateY", "geoRotateY"),
+        ("geoRotateZ", "geoRotateZ"),
     )
 
     geoRotateX = DoubleAngleField(default_value=0.0)
-    grx = geoRotateX
 
     geoRotateY = DoubleAngleField(default_value=0.0)
-    gry = geoRotateY
 
     geoRotateZ = DoubleAngleField(default_value=0.0)
-    grz = geoRotateZ
 
 
 class GeoRotateAttrOperator(
@@ -627,13 +579,10 @@ class GeoRotateAttrOperator(
     __slots__ = ()
 
     geoRotateX = DoubleAngleField(default_value=0.0)
-    grx = geoRotateX
 
     geoRotateY = DoubleAngleField(default_value=0.0)
-    gry = geoRotateY
 
     geoRotateZ = DoubleAngleField(default_value=0.0)
-    grz = geoRotateZ
 
 
 class GeoRotateField(
@@ -645,13 +594,10 @@ class GeoRotateField(
     PLUG_CLS = GeoRotatePlugOperator
 
     geoRotateX = DoubleAngleField(default_value=0.0)
-    grx = geoRotateX
 
     geoRotateY = DoubleAngleField(default_value=0.0)
-    gry = geoRotateY
 
     geoRotateZ = DoubleAngleField(default_value=0.0)
-    grz = geoRotateZ
 
 
 class GeoScalePlugOperator(
@@ -659,19 +605,16 @@ class GeoScalePlugOperator(
 ):
     __slots__ = ()
     CHILD_ATTR_NAMES = (
-        ("geoScaleX", "gsx"),
-        ("geoScaleY", "gsy"),
-        ("geoScaleZ", "gsz"),
+        ("geoScaleX", "geoScaleX"),
+        ("geoScaleY", "geoScaleY"),
+        ("geoScaleZ", "geoScaleZ"),
     )
 
     geoScaleX = DoubleField(default_value=1.0)
-    gsx = geoScaleX
 
     geoScaleY = DoubleField(default_value=1.0)
-    gsy = geoScaleY
 
     geoScaleZ = DoubleField(default_value=1.0)
-    gsz = geoScaleZ
 
 
 class GeoScaleAttrOperator(
@@ -680,13 +623,10 @@ class GeoScaleAttrOperator(
     __slots__ = ()
 
     geoScaleX = DoubleField(default_value=1.0)
-    gsx = geoScaleX
 
     geoScaleY = DoubleField(default_value=1.0)
-    gsy = geoScaleY
 
     geoScaleZ = DoubleField(default_value=1.0)
-    gsz = geoScaleZ
 
 
 class GeoScaleField(
@@ -698,13 +638,10 @@ class GeoScaleField(
     PLUG_CLS = GeoScalePlugOperator
 
     geoScaleX = DoubleField(default_value=1.0)
-    gsx = geoScaleX
 
     geoScaleY = DoubleField(default_value=1.0)
-    gsy = geoScaleY
 
     geoScaleZ = DoubleField(default_value=1.0)
-    gsz = geoScaleZ
 
 
 class AxisOffsetPlugOperator(
@@ -712,19 +649,16 @@ class AxisOffsetPlugOperator(
 ):
     __slots__ = ()
     CHILD_ATTR_NAMES = (
-        ("axisOffset1", "ao1"),
-        ("axisOffset2", "ao2"),
-        ("axisOffset3", "ao3"),
+        ("axisOffset1", "axisOffset1"),
+        ("axisOffset2", "axisOffset2"),
+        ("axisOffset3", "axisOffset3"),
     )
 
     axisOffset1 = DoubleLinearField(default_value=0.0)
-    ao1 = axisOffset1
 
     axisOffset2 = DoubleLinearField(default_value=0.0)
-    ao2 = axisOffset2
 
     axisOffset3 = DoubleLinearField(default_value=0.0)
-    ao3 = axisOffset3
 
 
 class AxisOffsetAttrOperator(
@@ -733,13 +667,10 @@ class AxisOffsetAttrOperator(
     __slots__ = ()
 
     axisOffset1 = DoubleLinearField(default_value=0.0)
-    ao1 = axisOffset1
 
     axisOffset2 = DoubleLinearField(default_value=0.0)
-    ao2 = axisOffset2
 
     axisOffset3 = DoubleLinearField(default_value=0.0)
-    ao3 = axisOffset3
 
 
 class AxisOffsetField(
@@ -753,13 +684,10 @@ class AxisOffsetField(
     PLUG_CLS = AxisOffsetPlugOperator
 
     axisOffset1 = DoubleLinearField(default_value=0.0)
-    ao1 = axisOffset1
 
     axisOffset2 = DoubleLinearField(default_value=0.0)
-    ao2 = axisOffset2
 
     axisOffset3 = DoubleLinearField(default_value=0.0)
-    ao3 = axisOffset3
 
 
 class AxisRotatePlugOperator(
@@ -767,19 +695,16 @@ class AxisRotatePlugOperator(
 ):
     __slots__ = ()
     CHILD_ATTR_NAMES = (
-        ("axisRotate1", "ar1"),
-        ("axisRotate2", "ar2"),
-        ("axisRotate3", "ar3"),
+        ("axisRotate1", "axisRotate1"),
+        ("axisRotate2", "axisRotate2"),
+        ("axisRotate3", "axisRotate3"),
     )
 
     axisRotate1 = DoubleAngleField(default_value=0.0)
-    ar1 = axisRotate1
 
     axisRotate2 = DoubleAngleField(default_value=0.0)
-    ar2 = axisRotate2
 
     axisRotate3 = DoubleAngleField(default_value=0.0)
-    ar3 = axisRotate3
 
 
 class AxisRotateAttrOperator(
@@ -788,13 +713,10 @@ class AxisRotateAttrOperator(
     __slots__ = ()
 
     axisRotate1 = DoubleAngleField(default_value=0.0)
-    ar1 = axisRotate1
 
     axisRotate2 = DoubleAngleField(default_value=0.0)
-    ar2 = axisRotate2
 
     axisRotate3 = DoubleAngleField(default_value=0.0)
-    ar3 = axisRotate3
 
 
 class AxisRotateField(
@@ -808,13 +730,10 @@ class AxisRotateField(
     PLUG_CLS = AxisRotatePlugOperator
 
     axisRotate1 = DoubleAngleField(default_value=0.0)
-    ar1 = axisRotate1
 
     axisRotate2 = DoubleAngleField(default_value=0.0)
-    ar2 = axisRotate2
 
     axisRotate3 = DoubleAngleField(default_value=0.0)
-    ar3 = axisRotate3
 
 
 class AxisScalePlugOperator(
@@ -822,19 +741,16 @@ class AxisScalePlugOperator(
 ):
     __slots__ = ()
     CHILD_ATTR_NAMES = (
-        ("axisScale1", "asc1"),
-        ("axisScale2", "asc2"),
-        ("axisScale3", "asc3"),
+        ("axisScale1", "axisScale1"),
+        ("axisScale2", "axisScale2"),
+        ("axisScale3", "axisScale3"),
     )
 
     axisScale1 = DoubleField(default_value=1.0)
-    asc1 = axisScale1
 
     axisScale2 = DoubleField(default_value=1.0)
-    asc2 = axisScale2
 
     axisScale3 = DoubleField(default_value=1.0)
-    asc3 = axisScale3
 
 
 class AxisScaleAttrOperator(
@@ -843,13 +759,10 @@ class AxisScaleAttrOperator(
     __slots__ = ()
 
     axisScale1 = DoubleField(default_value=1.0)
-    asc1 = axisScale1
 
     axisScale2 = DoubleField(default_value=1.0)
-    asc2 = axisScale2
 
     axisScale3 = DoubleField(default_value=1.0)
-    asc3 = axisScale3
 
 
 class AxisScaleField(
@@ -861,10 +774,7 @@ class AxisScaleField(
     PLUG_CLS = AxisScalePlugOperator
 
     axisScale1 = DoubleField(default_value=1.0)
-    asc1 = axisScale1
 
     axisScale2 = DoubleField(default_value=1.0)
-    asc2 = axisScale2
 
     axisScale3 = DoubleField(default_value=1.0)
-    asc3 = axisScale3

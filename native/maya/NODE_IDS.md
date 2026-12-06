@@ -162,22 +162,17 @@
 | `bdRbf_MultiBendTwistFalloffWeight` | `0x0014271D` | Autodesk registered |
 | `bdDeleteWithOwner` | `0x0014271E` | Autodesk registered |
 | `bdCtrlShp_Gallery` | `0x0014271F` | 形状閲覧用。旧名 `bdControllerShape` |
-| `bdCtrlShpL_Cube` | `0x00142720` | 配布終了・再割り当て不可。研究用の代替 DLL では旧名 `bdShpL_Cube` で使用 |
-| `bdCtrlShp_FocusBoundingBox` | `0x00142721` | 旧名 `bdCtrlShpL_FocusBoundingBox` |
-| `bdShpL_FocusBoundingSquare` | `0x00142722` | 廃止・再割り当て不可 |
-| `bdCtrlShpL_DeformableCube` | `0x00142723` | 配布終了・再割り当て不可。旧名 `bdShpL_DeformableCube` |
-| `bdShpL_CubeWithFin` | `0x00142724` | Fin の比較研究用 |
-| `bdShpL_DeformableCubeWithFin` | `0x00142725` | Fin の比較研究用 |
-| `bdCtrlShpF_Cube` | `0x00142726` | 配布終了・再割り当て不可。旧固定 Fill Cube |
-| `bdCtrlShpF_DeformableCube` | `0x00142727` | 配布終了・再割り当て不可。旧変形 Fill Cube |
-| `bdCtrlShpF_SimpleCube` | `0x00142728` | 配布終了・再割り当て不可。旧固定型の速度比較用 |
-| `bdCtrlShpF_DeformableSimpleCube` | `0x00142729` | 配布終了・再割り当て不可。旧変形型の速度比較用 |
-| `bdCtrlShp_Cube` | `0x0014272A` | Line・Fill 統合版の固定 Cube |
-| `bdCtrlShp_DeformableCube` | `0x0014272B` | Line・Fill 統合版の行列変形 Cube |
-| `bdCtrlShp_Square` | `0x0014272C` | 固定 Square |
-| `bdCtrlShp_DeformableSquare` | `0x0014272D` | deformMatrix を持つ変形型 Square |
-| `bdCtrlShp_SimpleSquare` | `0x0014272E` | 固定 Square の速度比較用 |
-| `bdCtrlShp_DeformableSimpleSquare` | `0x0014272F` | 変形型 Square の速度比較用 |
+| `bdCtrlShp_FocusBoundingBox` | `0x00142720` | コントローラーのフォーカス範囲 |
+| `bdCtrlShp_Cube` | `0x00142721` | Line・Fill 統合版の固定 Cube |
+| `bdCtrlShp_DeformableCube` | `0x00142722` | Line・Fill 統合版の行列変形 Cube |
+| `bdCtrlShp_Square` | `0x00142723` | 固定 Square |
+| `bdCtrlShp_DeformableSquare` | `0x00142724` | deformMatrix を持つ変形型 Square |
+| `bdShpL_Cube` | `0x00142770` | 研究用 DLL の固定 Line Cube |
+| `bdShpL_DeformableCube` | `0x00142771` | 研究用 DLL の変形 Line Cube |
+| `bdShpL_CubeWithFin` | `0x00142772` | Fin の比較研究用 |
+| `bdShpL_DeformableCubeWithFin` | `0x00142773` | Fin の比較研究用 |
+| `bdCtrlShpF_Cube` | `0x00142774` | 研究用 DLL の固定 Fill Cube |
+| `bdCtrlShpF_DeformableCube` | `0x00142775` | 研究用 DLL の変形 Fill Cube |
 
 2026-08-14 に
 [Autodesk Maya Developer Network](https://adn.autodesk.io/maya) から、次の固有 ID block
@@ -188,10 +183,11 @@
 - block size: 256
 
 既存ノードは、開発用 ID の相対順序を保って `0x00142680` から `0x0014271F` までへ割り当てました。
-現在の Cube 2種は `0x0014272A` と `0x0014272B`、フォーカス用 Box は `0x00142721` を使用します。
-Fin 寸法固定版と静的属性版は、研究用 DLL の比較条件を揃えるため `0x00142724` と `0x00142725` を共有します。
+配布版の CtrlShp 6型は `0x0014271F` から `0x00142724` までにまとまっています。
+Fin 寸法固定版と静的属性版は、研究用 DLL の比較条件を揃えるため `0x00142772` と `0x00142773` を共有します。
 未使用 ID は `0x001426AA`、`0x001426AB`、および
-`0x00142730` から `0x0014277F` までです。
+`0x00142725` から `0x0014276F`、`0x00142776` から `0x0014277F` までです。
 
 新しい node type は未使用 ID から割り当て、この表へ登録します。
-公開済みの `MTypeId` は、そのノードの廃止後も予約します。
+正式リリースまたは保存済みのシーンで使用した `MTypeId` は、そのノードの廃止後も予約します。
+未リリースで保存済みのシーンでも使用していない CtrlShp の開発用割り当ては、リリース前に整理できます。

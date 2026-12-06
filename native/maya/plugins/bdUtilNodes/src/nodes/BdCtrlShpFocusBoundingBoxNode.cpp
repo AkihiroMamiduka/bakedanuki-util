@@ -12,7 +12,7 @@
 #include <maya/MViewport2Renderer.h>
 
 const MString BdCtrlShpFocusBoundingBoxNode::typeName("bdCtrlShp_FocusBoundingBox");
-const MTypeId BdCtrlShpFocusBoundingBoxNode::typeId(0x00142721);
+const MTypeId BdCtrlShpFocusBoundingBoxNode::typeId(0x00142720);
 const MString BdCtrlShpFocusBoundingBoxNode::drawClassification("drawdb/geometry/bdCtrlShp_FocusBoundingBox");
 const MString BdCtrlShpFocusBoundingBoxNode::drawRegistrantId("bdCtrlShpFocusBoundingBoxGeometryOverride");
 
@@ -49,7 +49,7 @@ void BdCtrlShpFocusBoundingBoxNode::copyInternalData(MPxNode* source) {
 MStatus BdCtrlShpFocusBoundingBoxNode::initialize() {
     MStatus status;
     MFnNumericAttribute numericFn;
-    showShape = numericFn.create("showShape", "ss", MFnNumericData::kBoolean, false, &status);
+    showShape = numericFn.create("showShape", "showShape", MFnNumericData::kBoolean, false, &status);
     if (!status) return status;
 
     const auto registerPreviewAttribute = [&status](const MObject& attribute, bool affectsBounds) {

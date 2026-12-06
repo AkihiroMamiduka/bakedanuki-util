@@ -54,16 +54,16 @@ def _expected(
 
 @pytest.mark.parametrize("node_type", NODE_TYPES)
 def test_offset_line_static_attribute_contract(node_type):
-    """既定値・短縮名・直接編集・入力拒否・出力参照の契約を確認する。"""
+    """既定値・名前・直接編集・入力拒否・出力参照の契約を確認する。"""
     _, shape = _create(node_type)
     _, source = _create(node_type)
     plug = shape + ".offsetLine"
     assert (
-        cmds.attributeQuery("offsetLine", node=shape, shortName=True) == "ol"
+        cmds.attributeQuery("offsetLine", node=shape, shortName=True)
+        == "offsetLine"
     )
     assert cmds.getAttr(plug, type=True) == "bool"
     assert cmds.getAttr(plug) is False
-    assert cmds.getAttr(shape + ".ol") is False
     assert cmds.attributeQuery("offsetLine", node=shape, listDefault=True) == [
         False
     ]
@@ -77,12 +77,12 @@ def test_offset_line_static_attribute_contract(node_type):
         "offsetLineTemplate", node=shape, exists=True
     )
     with pytest.raises(RuntimeError):
-        cmds.connectAttr(source + ".ol", plug)
+        cmds.connectAttr(source + ".offsetLine", plug)
     modifier = om.MDGModifier()
     with pytest.raises(RuntimeError):
         modifier.connect(
-            _fn(source).findPlug("ol", False),
-            _fn(shape).findPlug("ol", False),
+            _fn(source).findPlug("offsetLine", False),
+            _fn(shape).findPlug("offsetLine", False),
         )
         modifier.doIt()
     assert cmds.setKeyframe(shape, attribute="offsetLine", time=1) == 0
@@ -90,7 +90,7 @@ def test_offset_line_static_attribute_contract(node_type):
     target = cmds.createNode("network")
     cmds.addAttr(target, longName="enabled", attributeType="bool")
     cmds.connectAttr(plug, target + ".enabled")
-    cmds.setAttr(shape + ".ol", True)
+    cmds.setAttr(plug, True)
     assert cmds.getAttr(target + ".enabled") is True
 
 
@@ -113,16 +113,16 @@ def test_offset_bounds_use_static_center_and_deform_both_line_endpoints(
     _set_limits(shape, limits)
     _set_faces(shape, MIXED_FACES)
     _set_static(shape, STATIC_SETTINGS)
-    cmds.setAttr(shape + ".a1", 4)
-    cmds.setAttr(shape + ".a2", 1)
+    cmds.setAttr(shape + ".axis1", 4)
+    cmds.setAttr(shape + ".axis2", 1)
     cmds.setAttr(parent + ".translate", 10, -20, 30)
     cmds.setAttr(parent + ".rotate", 11, 22, 33)
     parent_matrix = list(_fn(shape).dagPath().inclusiveMatrix())
     matrix = DEFORM if node_type == NODE_TYPES[1] else None
     if matrix is not None:
-        cmds.setAttr(shape + ".dm", *list(matrix), type="matrix")
+        cmds.setAttr(shape + ".deformMatrix", *list(matrix), type="matrix")
     for enabled in (False, True, False, True):
-        cmds.setAttr(shape + ".ol", enabled)
+        cmds.setAttr(shape + ".offsetLine", enabled)
         assert _bounds(shape) == pytest.approx(
             _expected(
                 limits,
@@ -147,13 +147,13 @@ def test_offset_fin_and_guide_toggle_union(node_type):
     _set_limits(shape, limits)
     settings = {"geoOffset": (7, 2, -5), "geoRotate": (17, 29, -31)}
     _set_static(shape, settings)
-    cmds.setAttr(shape + ".fnt", kind)
-    cmds.setAttr(shape + ".foh", height)
-    cmds.setAttr(shape + ".fsw", width)
+    cmds.setAttr(shape + ".finType", kind)
+    cmds.setAttr(shape + ".finOffsetH", height)
+    cmds.setAttr(shape + ".finScaleW", width)
     for fin, guide, offset in product((False, True), repeat=3):
-        cmds.setAttr(shape + ".fn", fin)
-        cmds.setAttr(shape + ".gl", guide)
-        cmds.setAttr(shape + ".ol", offset)
+        cmds.setAttr(shape + ".fin", fin)
+        cmds.setAttr(shape + ".guideLine", guide)
+        cmds.setAttr(shape + ".offsetLine", offset)
         assert _bounds(shape) == pytest.approx(
             _expected(
                 limits,
@@ -169,49 +169,49 @@ def test_offset_fin_and_guide_toggle_union(node_type):
 def test_offset_exact_zero_and_sub_epsilon_translation(node_type):
     """原点に潰れた形状と、極小だがゼロでない移動を区別する。"""
     _, shape = _create(node_type)
-    cmds.setAttr(shape + ".s", 0)
-    cmds.setAttr(shape + ".ol", True)
+    cmds.setAttr(shape + ".size", 0)
+    cmds.setAttr(shape + ".offsetLine", True)
     assert _bounds(shape) == (0,) * 6
     for translation in (1e-14, -1e-14, 0.0):
-        cmds.setAttr(shape + ".gox", translation)
+        cmds.setAttr(shape + ".geoOffsetX", translation)
         expected = (min(0, translation), 0, 0, max(0, translation), 0, 0)
         assert _bounds(shape) == pytest.approx(expected, rel=1e-6, abs=0)
-        cmds.setAttr(shape + ".ol", False)
+        cmds.setAttr(shape + ".offsetLine", False)
         assert _bounds(shape) == pytest.approx(
             (translation, 0, 0) * 2, rel=1e-6, abs=0
         )
-        cmds.setAttr(shape + ".ol", True)
+        cmds.setAttr(shape + ".offsetLine", True)
 
 
 def test_deform_singular_matrix_translation_and_cancellation():
     """特異行列では線も潰し、終点が原点へ移動しても静的に作った線を保つ。"""
     _, shape = _create(NODE_TYPES[1])
-    cmds.setAttr(shape + ".ol", True)
+    cmds.setAttr(shape + ".offsetLine", True)
     singular = om.MMatrix(
         ((0, 0, 0, 0), (0, 0, 0, 0), (0, 0, 0, 0), (3, -4, 5, 1))
     )
-    cmds.setAttr(shape + ".dm", *list(singular), type="matrix")
+    cmds.setAttr(shape + ".deformMatrix", *list(singular), type="matrix")
     assert _bounds(shape) == pytest.approx((3, -4, 5) * 2)
-    cmds.setAttr(shape + ".ol", False)
+    cmds.setAttr(shape + ".offsetLine", False)
     assert _bounds(shape) == pytest.approx((3, -4, 5) * 2)
-    cmds.setAttr(shape + ".ol", True)
-    cmds.setAttr(shape + ".s", 0)
-    cmds.setAttr(shape + ".go", 1, 2, 3, type="double3")
+    cmds.setAttr(shape + ".offsetLine", True)
+    cmds.setAttr(shape + ".size", 0)
+    cmds.setAttr(shape + ".geoOffset", 1, 2, 3, type="double3")
     assert _bounds(shape) == pytest.approx((3, -4, 5) * 2)
     cancel = om.MMatrix(
         ((1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (-1, -2, -3, 1))
     )
-    cmds.setAttr(shape + ".dm", *list(cancel), type="matrix")
+    cmds.setAttr(shape + ".deformMatrix", *list(cancel), type="matrix")
     assert _bounds(shape) == pytest.approx((-1, -2, -3, 0, 0, 0))
-    cmds.setAttr(shape + ".ol", False)
+    cmds.setAttr(shape + ".offsetLine", False)
     assert _bounds(shape) == (0,) * 6
-    cmds.setAttr(shape + ".ol", True)
+    cmds.setAttr(shape + ".offsetLine", True)
     assert _bounds(shape) == pytest.approx((-1, -2, -3, 0, 0, 0))
-    cmds.setAttr(shape + ".dm", *list(om.MMatrix()), type="matrix")
+    cmds.setAttr(shape + ".deformMatrix", *list(om.MMatrix()), type="matrix")
     assert _bounds(shape) == pytest.approx((0, 0, 0, 1, 2, 3))
-    cmds.setAttr(shape + ".rs", 0)
+    cmds.setAttr(shape + ".rootSize", 0)
     assert _bounds(shape) == (0,) * 6
-    cmds.setAttr(shape + ".dm", *list(singular), type="matrix")
+    cmds.setAttr(shape + ".deformMatrix", *list(singular), type="matrix")
     assert _bounds(shape) == pytest.approx((3, -4, 5) * 2)
 
 
@@ -224,12 +224,12 @@ def test_offset_hidden_edit_modifier_history_duplicate_and_save(
 ):
     """非表示中の遅延編集・Undo・複製と、ゼロ端点で保存したON値を復元する。"""
     parent, shape = _create(node_type)
-    cmds.setAttr(shape + ".go", 3, -2, 4, type="double3")
+    cmds.setAttr(shape + ".geoOffset", 3, -2, 4, type="double3")
     original = _bounds(shape)
     cmds.setAttr(parent + ".visibility", False)
     modifier = bdu.ModifierManager()
     node = bdu.Nodes(modifier_manager=modifier).existing(shape)
-    node.ol.set(True)
+    node.offsetLine.set(True)
     assert node.offsetLine.get() is False
     assert _bounds(shape) == original
     modifier.do_it_dg()
@@ -242,20 +242,20 @@ def test_offset_hidden_edit_modifier_history_duplicate_and_save(
     assert _bounds(shape) == pytest.approx(expected)
     copied_parent = cmds.duplicate(parent, returnRootsOnly=True)[0]
     copied = cmds.listRelatives(copied_parent, shapes=True, fullPath=True)[0]
-    assert cmds.getAttr(copied + ".ol") is True
-    cmds.setAttr(copied + ".ol", False)
+    assert cmds.getAttr(copied + ".offsetLine") is True
+    cmds.setAttr(copied + ".offsetLine", False)
     assert _bounds(copied) == original
     assert _bounds(shape) == pytest.approx(expected)
-    cmds.setAttr(shape + ".go", 0, 0, 0, type="double3")
+    cmds.setAttr(shape + ".geoOffset", 0, 0, 0, type="double3")
     filename = tmp_path / ("cube_offset_line." + extension)
     cmds.file(rename=str(filename))
     cmds.file(save=True, type=file_type, force=True)
     cmds.file(new=True, force=True)
     cmds.file(str(filename), open=True, force=True)
-    assert cmds.getAttr(shape + ".ol") is True
-    assert cmds.getAttr(copied + ".ol") is False
+    assert cmds.getAttr(shape + ".offsetLine") is True
+    assert cmds.getAttr(copied + ".offsetLine") is False
     assert _bounds(shape) == pytest.approx((-0.5,) * 3 + (0.5,) * 3)
-    cmds.setAttr(shape + ".go", 3, -2, 4, type="double3")
+    cmds.setAttr(shape + ".geoOffset", 3, -2, 4, type="double3")
     assert _bounds(shape) == pytest.approx(expected)
     assert _bounds(copied) == original
 
@@ -264,20 +264,20 @@ def test_offset_hidden_edit_modifier_history_duplicate_and_save(
 def test_connected_deform_preserves_static_line_decision(static_offset):
     """行列だけの移動では線を作らず、既存の線は始点も一緒に移動する。"""
     _, shape = _create(NODE_TYPES[1])
-    cmds.setAttr(shape + ".s", 0)
-    cmds.setAttr(shape + ".gox", static_offset)
-    cmds.setAttr(shape + ".ol", True)
+    cmds.setAttr(shape + ".size", 0)
+    cmds.setAttr(shape + ".geoOffsetX", static_offset)
+    cmds.setAttr(shape + ".offsetLine", True)
     driver = cmds.createNode("composeMatrix")
     cmds.setKeyframe(driver, attribute="inputTranslateZ", time=1, value=0)
     cmds.setKeyframe(driver, attribute="inputTranslateZ", time=10, value=3)
-    cmds.connectAttr(driver + ".outputMatrix", shape + ".dm")
+    cmds.connectAttr(driver + ".outputMatrix", shape + ".deformMatrix")
     for frame, distance in ((1, 0), (10, 3), (1, 0), (10, 3)):
         cmds.currentTime(frame)
         assert _bounds(shape) == pytest.approx(
             (0, 0, distance, static_offset, 0, distance)
         )
-        cmds.setAttr(shape + ".ol", False)
+        cmds.setAttr(shape + ".offsetLine", False)
         assert _bounds(shape) == pytest.approx(
             (static_offset, 0, distance) * 2
         )
-        cmds.setAttr(shape + ".ol", True)
+        cmds.setAttr(shape + ".offsetLine", True)

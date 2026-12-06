@@ -52,7 +52,7 @@ RESEARCH_PLUGIN = bool(
     and Path(os.environ["BD_FIXED_CUBE_PLUGIN_PATH"]).stem != "bdUtilNodes"
 )
 if not RESEARCH_PLUGIN:
-    ATTRIBUTE_SPECS += (("axisSwap", "asw", "bool", False),)
+    ATTRIBUTE_SPECS += (("axisSwap", "axisSwap", "bool", False),)
 CUBE_TYPE = "bdShpL_Cube" if RESEARCH_PLUGIN else "bdCtrlShp_Cube"
 RESEARCH_SHAPE_MATRIX = bool(
     os.environ.get("BD_FIXED_CUBE_PLUGIN_PATH")
@@ -179,7 +179,7 @@ def test_identity_and_attributes():
     """固有 ID と各属性の型・既定値・編集仕様を検証する。"""
     _, shape = _create_cube()
     fn = om.MFnDependencyNode(_dag_path(shape).node())
-    assert fn.typeId.id() == (0x00142720 if RESEARCH_PLUGIN else 0x0014272A)
+    assert fn.typeId.id() == (0x00142770 if RESEARCH_PLUGIN else 0x00142721)
     assert cmds.nodeType(shape) == CUBE_TYPE
     assert not (cmds.listAttr(shape, userDefined=True) or [])
     standard_locator = cmds.createNode("locator")
@@ -207,14 +207,18 @@ def test_identity_and_attributes():
         set(cmds.listAttr(shape)).difference(cmds.listAttr(standard_locator))
         == attributes
     )
-    for name, short_name, kind, default in ATTRIBUTE_SPECS:
+    for name, research_short_name, kind, default in ATTRIBUTE_SPECS:
         plug = f"{shape}.{name}"
+        short_name = research_short_name if RESEARCH_PLUGIN else name
         assert (
             cmds.attributeQuery(name, node=shape, shortName=True) == short_name
         )
         assert cmds.getAttr(plug, type=True) == kind
         assert cmds.getAttr(plug) == pytest.approx(default)
-        assert cmds.getAttr(f"{shape}.{short_name}") == pytest.approx(default)
+        if RESEARCH_PLUGIN:
+            assert cmds.getAttr(f"{shape}.{short_name}") == pytest.approx(
+                default
+            )
         assert not cmds.getAttr(plug, keyable=True)
         assert cmds.getAttr(plug, channelBox=True)
         assert not cmds.attributeQuery(name, node=shape, connectable=True)
@@ -352,7 +356,7 @@ def test_guide_line_toggle_preserves_adjusted_bounds(first, second, limits):
     expected = _expected_bounds(first, second, limits)
     assert _bounds(shape) == pytest.approx(expected)
     for enabled in (True, False, True, False):
-        cmds.setAttr(f"{shape}.gl", enabled)
+        cmds.setAttr(f"{shape}.guideLine", enabled)
         assert cmds.getAttr(f"{shape}.guideLine") is enabled
         assert _bounds(shape) == pytest.approx(expected)
 
@@ -414,10 +418,10 @@ def test_animation_matrix_moves_both_offset_line_endpoints():
     transform = om.MTransformationMatrix()
     transform.setTranslation(om.MVector(3, 1, 0), om.MSpace.kTransform)
     cmds.setAttr(f"{shape}.tm", *list(transform.asMatrix()), type="matrix")
-    cmds.setAttr(f"{shape}.ol", True)
+    cmds.setAttr(f"{shape}.offsetLine", True)
     assert _bounds(shape) == pytest.approx((2.5, 0.5, -0.5, 3.5, 1.5, 0.5))
 
-    cmds.setAttr(f"{shape}.gox", 2)
+    cmds.setAttr(f"{shape}.geoOffsetX", 2)
     assert _bounds(shape) == pytest.approx((3, 0.5, -0.5, 5.5, 1.5, 0.5))
 
 
@@ -641,7 +645,7 @@ def test_duplicate_delete_undo(uses_matrix):
         assert cmds.getAttr(f"{duplicate_shape}.{name}") == cmds.getAttr(
             f"{shape}.{name}"
         )
-    cmds.setAttr(duplicate_shape + ".gl", False)
+    cmds.setAttr(duplicate_shape + ".guideLine", False)
     assert cmds.getAttr(shape + ".guideLine") is True
     assert _bounds(duplicate_shape) == pytest.approx(original)
     cmds.setAttr(duplicate_shape + ".offset1P", 8)
@@ -739,23 +743,23 @@ def test_node_operator_edits_use_modifier_history(monkeypatch):
     assert not hasattr(type(shape), ANIMATION_MATRIX_ATTR)
     assert not hasattr(type(shape), "tm")
     shape.axis1.set(4)
-    shape.a2.set(1)
+    shape.axis2.set(1)
     shape.offset1N.set(-1)
-    shape.o1p.set(3)
+    shape.offset1P.set(3)
     shape.offset2N.set(2)
-    shape.o2p.set(4)
+    shape.offset2P.set(4)
     shape.offset3N.set(-5)
-    shape.o3p.set(7)
+    shape.offset3P.set(7)
     shape.guideLine.set(True)
     assert _bounds(name) == pytest.approx(original)
-    assert shape.gl.get() is False
+    assert shape.guideLine.get() is False
     mod.do_it_dg()
     adjusted = _expected_bounds(4, 1, ASYMMETRIC_LIMITS)
     assert _bounds(name) == pytest.approx(adjusted)
-    assert shape.a1.get() == 4
+    assert shape.axis1.get() == 4
     assert shape.axis2.get() == 1
     assert shape.offset1P.get() == pytest.approx(3)
-    assert shape.gl.get() is True
+    assert shape.guideLine.get() is True
     mod.undo_it()
     assert _bounds(name) == pytest.approx(original)
     assert shape.guideLine.get() is False

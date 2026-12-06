@@ -1,5 +1,7 @@
 #pragma once
 
+#include "bdUtilNodes/nodes/FixedCubeAttributeNames.h"
+
 #include <atomic>
 #include <cstdint>
 #include <mutex>
@@ -35,7 +37,8 @@ inline MStatus createDeformMatrixAttribute(MObject& matrixAttribute) {
     const auto identity = matrixData.create(MMatrix::identity, &status);
     if (!status) return status;
     MFnTypedAttribute attribute;
-    matrixAttribute = attribute.create("deformMatrix", "dm", MFnData::kMatrix, identity, &status);
+    matrixAttribute = attribute.create("deformMatrix", attributeShortName("deformMatrix", "dm"),
+        MFnData::kMatrix, identity, &status);
     if (!status) return status;
     status = attribute.setKeyable(false);
     if (!status) return status;

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "bdUtilNodes/nodes/FixedCubeAttributeNames.h"
 #include "bdUtilNodes/nodes/SignedShapeAxes.h"
 
 #include <initializer_list>
@@ -17,9 +18,9 @@ struct BaseSpaceAttributes {
 
     MStatus create() {
         MStatus status;
-        firstAxis = createSignedAxisAttribute("axis1", "a1", 0, status);
+        firstAxis = createSignedAxisAttribute("axis1", attributeShortName("axis1", "a1"), 0, status);
         if (!status) return status;
-        secondAxis = createSignedAxisAttribute("axis2", "a2", 2, status);
+        secondAxis = createSignedAxisAttribute("axis2", attributeShortName("axis2", "a2"), 2, status);
         if (!status) return status;
 
         const char* names[3][2] = {
@@ -33,7 +34,8 @@ struct BaseSpaceAttributes {
         MFnUnitAttribute unit;
         for (unsigned int axis = 0; axis < 3; ++axis) {
             for (unsigned int side : {1U, 0U}) {
-                limits[axis][side] = unit.create(names[axis][side], shortNames[axis][side],
+                const auto* name = names[axis][side];
+                limits[axis][side] = unit.create(name, attributeShortName(name, shortNames[axis][side]),
                     MDistance(0.5, MDistance::kCentimeters), &status);
                 if (!status) return status;
             }

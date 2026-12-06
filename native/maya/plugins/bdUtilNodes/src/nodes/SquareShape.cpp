@@ -14,7 +14,6 @@
 #include <memory>
 #include <mutex>
 #include <optional>
-#include <type_traits>
 
 #include <maya/MBoundingBox.h>
 #include <maya/MCacheSchema.h>
@@ -35,13 +34,9 @@
 
 namespace bdUtilNodes::squareShape {
 
-const ShapeType fixed{"bdCtrlShp_Square", MTypeId(0x0014272C), "drawdb/geometry/bdCtrlShp_Square"};
-const ShapeType deformable{"bdCtrlShp_DeformableSquare", MTypeId(0x0014272D),
+const ShapeType fixed{"bdCtrlShp_Square", MTypeId(0x00142723), "drawdb/geometry/bdCtrlShp_Square"};
+const ShapeType deformable{"bdCtrlShp_DeformableSquare", MTypeId(0x00142724),
     "drawdb/subscene/bdCtrlShp_DeformableSquare"};
-const ShapeType simple{"bdCtrlShp_SimpleSquare", MTypeId(0x0014272E),
-    "drawdb/geometry/bdCtrlShp_SimpleSquare"};
-const ShapeType deformableSimple{"bdCtrlShp_DeformableSimpleSquare", MTypeId(0x0014272F),
-    "drawdb/subscene/bdCtrlShp_DeformableSimpleSquare"};
 const MString registrant("bdSquareShape");
 
 namespace {
@@ -109,15 +104,15 @@ struct DrawAttributes {
         if (!status) return status;
 
         MFnNumericAttribute numeric;
-        drawOnTop = numeric.create("drawOnTop", "dot", MFnNumericData::kBoolean, false, &status);
+        drawOnTop = numeric.create("drawOnTop", "drawOnTop", MFnNumericData::kBoolean, false, &status);
         if (!status) return status;
-        transparency = numeric.create("transparency", "tp", MFnNumericData::kFloat, 0.0f, &status);
+        transparency = numeric.create("transparency", "transparency", MFnNumericData::kFloat, 0.0f, &status);
         if (!status) return status;
         status = numeric.setMin(0.0f);
         if (!status) return status;
         status = numeric.setMax(1.0f);
         if (!status) return status;
-        drawStyle = enumeration.create("drawStyle", "dst", 0, &status);
+        drawStyle = enumeration.create("drawStyle", "drawStyle", 0, &status);
         if (!status) return status;
         status = enumeration.addField("Line", 0);
         if (!status) return status;
@@ -125,7 +120,7 @@ struct DrawAttributes {
         if (!status) return status;
         status = fixedCube::configureStaticShapeAttribute(drawStyle);
         if (!status) return status;
-        drawWidth = numeric.create("drawWidth", "dw", MFnNumericData::kFloat, 1.0f, &status);
+        drawWidth = numeric.create("drawWidth", "drawWidth", MFnNumericData::kFloat, 1.0f, &status);
         if (!status) return status;
         status = numeric.setMin(1.0f);
         if (!status) return status;
@@ -541,8 +536,6 @@ bool writeIndices(MIndexBuffer& buffer, IndexData data) {
     return true;
 }
 
-struct EmptyShapeState {};
-
 struct GeometryAdjustment {
     const AdjustableSquareNode* node = nullptr;
     std::shared_ptr<const StaticGeometry> geometry;
@@ -553,25 +546,20 @@ struct GeometryAdjustment {
     DrawSample draw;
 };
 
-template<bool Adjustable = false>
 class GeometryOverride final : public MPxGeometryOverride {
 public:
     explicit GeometryOverride(const MObject& object) : MPxGeometryOverride(object) {
-        if constexpr (Adjustable) {
-            adjustment_.node = static_cast<AdjustableSquareNode*>(MFnDependencyNode(object).userNode());
-        }
+        adjustment_.node = static_cast<AdjustableSquareNode*>(MFnDependencyNode(object).userNode());
     }
     DrawAPI supportedDrawAPIs() const override { return kAllDevices; }
     bool supportsEvaluationManagerParallelUpdate() const override { return true; }
     bool supportsVP2CustomCaching() const override { return false; }
 
     bool requiresGeometryUpdate() const override {
-        if constexpr (Adjustable) {
-            const auto* node = adjustment_.node;
-            if (node && (node->styleRevision() != adjustment_.renderedStyle.load(std::memory_order_acquire) ||
-                node->needsDrawUpdate(adjustment_.renderedDraw.load(std::memory_order_acquire)))) {
-                return true;
-            }
+        const auto* node = adjustment_.node;
+        if (node && (node->styleRevision() != adjustment_.renderedStyle.load(std::memory_order_acquire) ||
+            node->needsDrawUpdate(adjustment_.renderedDraw.load(std::memory_order_acquire)))) {
+            return true;
         }
         return needsBuffers();
     }
@@ -579,52 +567,46 @@ public:
     bool isIndexingDirty(const MRenderItem&) override { return needsBuffers(); }
 
     void updateDG() override {
-        if constexpr (Adjustable) {
-            const auto* node = adjustment_.node;
-            if (!node) return;
-            node->readDrawSettings(adjustment_.draw);
-            const auto style = node->styleRevision();
-            const bool styleChanged = style != adjustment_.style.load(std::memory_order_relaxed);
-            const auto revision = adjustment_.revision.load(std::memory_order_relaxed);
-            if (!styleChanged && revision == node->geometryRevision()) return;
-            auto next = node->geometry(isFill(style));
-            if (!next.revision) return;
-            if (styleChanged || next.geometry != adjustment_.geometry) {
-                adjustment_.geometry = std::move(next.geometry);
-                buffersDirty_.store(true, std::memory_order_relaxed);
-            }
-            adjustment_.revision.store(next.revision, std::memory_order_release);
-            adjustment_.style.store(style, std::memory_order_release);
+        const auto* node = adjustment_.node;
+        if (!node) return;
+        node->readDrawSettings(adjustment_.draw);
+        const auto style = node->styleRevision();
+        const bool styleChanged = style != adjustment_.style.load(std::memory_order_relaxed);
+        const auto revision = adjustment_.revision.load(std::memory_order_relaxed);
+        if (!styleChanged && revision == node->geometryRevision()) return;
+        auto next = node->geometry(isFill(style));
+        if (!next.revision) return;
+        if (styleChanged || next.geometry != adjustment_.geometry) {
+            adjustment_.geometry = std::move(next.geometry);
+            buffersDirty_.store(true, std::memory_order_relaxed);
         }
+        adjustment_.revision.store(next.revision, std::memory_order_release);
+        adjustment_.style.store(style, std::memory_order_release);
     }
     void cleanUp() override {}
 
     void updateRenderItems(const MDagPath& path, MRenderItemList& items) override {
-        auto settings = DrawSettings{};
-        std::uint64_t style = 0;
-        if constexpr (Adjustable) {
-            style = adjustment_.style.load(std::memory_order_acquire);
-            const bool styleChanged = style != adjustment_.renderedStyle.load(std::memory_order_relaxed);
-            if (styleChanged) {
-                if (isFill(style)) {
-                    if (!removeItem(items, lineItemName)) return;
-                } else if (!removeItem(items, faceItemName) || !removeItem(items, fillLineItemName)) {
-                    return;
-                }
+        const auto style = adjustment_.style.load(std::memory_order_acquire);
+        const bool styleChanged = style != adjustment_.renderedStyle.load(std::memory_order_relaxed);
+        if (styleChanged) {
+            if (isFill(style)) {
+                if (!removeItem(items, lineItemName)) return;
+            } else if (!removeItem(items, faceItemName) || !removeItem(items, fillLineItemName)) {
+                return;
             }
-            settings = adjustment_.draw.values;
         }
+        const auto settings = adjustment_.draw.values;
         const auto status = MGeometryUtilities::displayStatus(path);
         const auto visible = filledCube::displayState(path, true, status);
         const auto dormant = cubeDisplay::selected(status) ? filledCube::displayState(path, false, status).color
                                                           : visible.color;
-        const auto* shape = adjustedGeometry();
+        const auto* shape = adjustment_.geometry.get();
         const auto update = [&](ItemKind kind) {
             if (!indicesFor(shape, kind).count) return removeItem(items, itemName(kind));
             return updateItem(items, kind, visible, dormant, settings);
         };
         const bool ready = isFill(style) ? update(ItemKind::fillFace) && update(ItemKind::fillLine) : update(ItemKind::line);
-        if constexpr (Adjustable) if (ready) {
+        if (ready) {
             adjustment_.renderedStyle.store(style, std::memory_order_release);
             adjustment_.renderedDraw.store(adjustment_.draw.revision, std::memory_order_release);
         }
@@ -632,8 +614,8 @@ public:
 
     void populateGeometry(const MGeometryRequirements& requirements, const MRenderItemList& items,
         MGeometry& geometry) override {
-        const auto* shape = adjustedGeometry();
-        const bool fill = isFill(currentStyle());
+        const auto* shape = adjustment_.geometry.get();
+        const bool fill = isFill(adjustment_.style.load(std::memory_order_acquire));
         if (shape && shape->indices.empty() && (!fill || shape->triangles.empty())) {
             buffersDirty_.store(false, std::memory_order_relaxed);
             return;
@@ -661,21 +643,11 @@ public:
 
 private:
     bool needsBuffers() const {
-        if constexpr (Adjustable) {
-            if (const auto* node = adjustment_.node) {
-                if (adjustment_.revision.load(std::memory_order_acquire) != node->geometryRevision() ||
-                    adjustment_.style.load(std::memory_order_acquire) != node->styleRevision()) return true;
-            }
+        if (const auto* node = adjustment_.node) {
+            if (adjustment_.revision.load(std::memory_order_acquire) != node->geometryRevision() ||
+                adjustment_.style.load(std::memory_order_acquire) != node->styleRevision()) return true;
         }
         return buffersDirty_.load(std::memory_order_relaxed);
-    }
-
-    std::uint64_t currentStyle() const {
-        if constexpr (Adjustable) {
-            return adjustment_.style.load(std::memory_order_acquire);
-        } else {
-            return 0;
-        }
     }
 
     static bool removeItem(MRenderItemList& items, const MString& name) {
@@ -698,16 +670,14 @@ private:
             }
             buffersDirty_.store(true, std::memory_order_relaxed);
         }
-        if constexpr (Adjustable) {
-            if (item->isDrawLast() != settings.drawOnTop) item->setDrawLast(settings.drawOnTop);
-        }
+        if (item->isDrawLast() != settings.drawOnTop) item->setDrawLast(settings.drawOnTop);
         const bool drawable = settings.transparency < 1.0f;
         const bool show = display.visible && drawable;
         item->setSelectionMask(selectionMask(display.selectable && drawable));
         item->setHideOnPlayback(display.hideOnPlayback);
         auto color = display.color;
         auto alternate = dormant;
-        if constexpr (Adjustable) if (settings.transparency > 0.0f) {
+        if (settings.transparency > 0.0f) {
             color = cubeDisplay::withTransparency(color, settings.transparency);
             alternate = cubeDisplay::withTransparency(alternate, settings.transparency);
         }
@@ -717,15 +687,7 @@ private:
         return ready;
     }
 
-    const StaticGeometry* adjustedGeometry() const {
-        if constexpr (Adjustable) {
-            return adjustment_.geometry.get();
-        } else {
-            return nullptr;
-        }
-    }
-
-    std::conditional_t<Adjustable, GeometryAdjustment, EmptyShapeState> adjustment_;
+    GeometryAdjustment adjustment_;
     std::atomic<bool> buffersDirty_{true};
 };
 
@@ -804,13 +766,10 @@ struct Deformation {
     bool mirrored = false;
 };
 
-template<bool Deformable = false>
 class SubSceneOverride final : public MPxSubSceneOverride {
 public:
     explicit SubSceneOverride(const MObject& object) : MPxSubSceneOverride(object), object_(object) {
-        if constexpr (Deformable) {
-            deformation_.node = static_cast<DeformableSquareNode*>(MFnDependencyNode(object).userNode());
-        }
+        deformation_.node = static_cast<DeformableSquareNode*>(MFnDependencyNode(object).userNode());
     }
     DrawAPI supportedDrawAPIs() const override { return kAllDevices; }
 
@@ -830,30 +789,28 @@ public:
         }
         if (!pending_.display.visible) return current_.display.visible && container.count() != 0;
         unsigned int expectedItems = 1;
-        if constexpr (Deformable) {
-            if (const auto* node = deformation_.node) {
-                const auto style = node->styleRevision();
-                if (style != deformation_.style || deformation_.shape.revision != node->geometryRevision()) {
-                    auto next = node->geometry(isFill(style));
-                    if (next.revision) {
-                        deformation_.shape = std::move(next);
-                        deformation_.style = style;
-                    }
+        if (const auto* node = deformation_.node) {
+            const auto style = node->styleRevision();
+            if (style != deformation_.style || deformation_.shape.revision != node->geometryRevision()) {
+                auto next = node->geometry(isFill(style));
+                if (next.revision) {
+                    deformation_.shape = std::move(next);
+                    deformation_.style = style;
                 }
-                node->readDrawSettings(deformation_.draw);
-                const auto* shape = deformation_.shape.geometry.get();
-                const bool fill = isFill(deformation_.style);
-                expectedItems = static_cast<unsigned int>(indicesFor(shape, fill ? ItemKind::fillLine : ItemKind::line).count != 0);
-                if (fill) expectedItems += static_cast<unsigned int>(indicesFor(shape, ItemKind::fillFace).count != 0);
-                if (!expectedItems || deformation_.draw.values.transparency == 1.0f) {
-                    pending_.display.visible = false;
-                    pending_.display.selectable = false;
-                    return current_.display.visible && container.count() != 0;
-                }
-                node->applyDeformation(pending_.matrix, deformation_.sample);
-                if (deformation_.style != deformation_.appliedStyle || drawChanged(fill) ||
-                    (buffers_ && buffers_->geometry != deformation_.shape.geometry)) return true;
             }
+            node->readDrawSettings(deformation_.draw);
+            const auto* shape = deformation_.shape.geometry.get();
+            const bool fill = isFill(deformation_.style);
+            expectedItems = static_cast<unsigned int>(indicesFor(shape, fill ? ItemKind::fillLine : ItemKind::line).count != 0);
+            if (fill) expectedItems += static_cast<unsigned int>(indicesFor(shape, ItemKind::fillFace).count != 0);
+            if (!expectedItems || deformation_.draw.values.transparency == 1.0f) {
+                pending_.display.visible = false;
+                pending_.display.selectable = false;
+                return current_.display.visible && container.count() != 0;
+            }
+            node->applyDeformation(pending_.matrix, deformation_.sample);
+            if (deformation_.style != deformation_.appliedStyle || drawChanged(fill) ||
+                (buffers_ && buffers_->geometry != deformation_.shape.geometry)) return true;
         }
         return !ready_ || !(pending_ == current_) || container.count() != expectedItems ||
             !buffers_->matches(MRenderer::theRenderer());
@@ -866,7 +823,7 @@ public:
             return;
         }
         const bool fill = currentFill();
-        const auto& shape = currentShape();
+        const auto& shape = deformation_.shape.geometry;
         auto* renderer = MRenderer::theRenderer();
         if (!buffers_ || !buffers_->matches(renderer) || buffers_->fill != fill || buffers_->geometry != shape) {
             auto next = buffersFor(renderer, shape, fill);
@@ -879,18 +836,14 @@ public:
 
         const bool rebuild = !ready_ || !current_.display.visible;
         bool applied = false;
-        if constexpr (Deformable) {
-            if (fill) {
-                // 既定の両面四角形には反転専用のシェーダーが不要。
-                const bool mirrored = shape && pending_.matrix.det3x3() < 0.0;
-                applied = (!buffers_->faceIndices || updateItem(container, ItemKind::fillFace, *buffers_->faceIndices,
-                    deformation_.faceId, rebuild, mirrored)) &&
-                    (!indicesFor(shape.get(), ItemKind::fillLine).count ||
-                    updateItem(container, ItemKind::fillLine, buffers_->indices, itemId_, rebuild, false));
-                if (applied) deformation_.mirrored = mirrored;
-            } else {
-                applied = updateItem(container, ItemKind::line, buffers_->indices, itemId_, rebuild, false);
-            }
+        if (fill) {
+            // 既定の両面四角形には反転専用のシェーダーが不要。
+            const bool mirrored = shape && pending_.matrix.det3x3() < 0.0;
+            applied = (!buffers_->faceIndices || updateItem(container, ItemKind::fillFace, *buffers_->faceIndices,
+                deformation_.faceId, rebuild, mirrored)) &&
+                (!indicesFor(shape.get(), ItemKind::fillLine).count ||
+                updateItem(container, ItemKind::fillLine, buffers_->indices, itemId_, rebuild, false));
+            if (applied) deformation_.mirrored = mirrored;
         } else {
             applied = updateItem(container, ItemKind::line, buffers_->indices, itemId_, rebuild, false);
         }
@@ -899,58 +852,35 @@ public:
             ready_ = false;
             return;
         }
-        if constexpr (Deformable) {
-            deformation_.appliedStyle = deformation_.style;
-            deformation_.appliedDraw = deformation_.draw.values;
-        }
+        deformation_.appliedStyle = deformation_.style;
+        deformation_.appliedDraw = deformation_.draw.values;
         current_ = pending_;
         ready_ = true;
     }
 
     bool getSelectionPath(const MRenderItem&, MDagPath& path) const override {
         path = ready_ && current_.display.selectable ? current_.path : MDagPath();
-        if constexpr (Deformable) {
-            if ((deformation_.node && deformation_.appliedStyle != deformation_.node->styleRevision()) ||
-                (currentFill() && path.isValid() && !path.pop())) path = MDagPath();
-        }
+        if ((deformation_.node && deformation_.appliedStyle != deformation_.node->styleRevision()) ||
+            (currentFill() && path.isValid() && !path.pop())) path = MDagPath();
         return true;
     }
 
 private:
     bool currentFill() const {
-        if constexpr (Deformable) {
-            return isFill(deformation_.style);
-        } else {
-            return false;
-        }
-    }
-
-    const std::shared_ptr<const StaticGeometry>& currentShape() const {
-        if constexpr (Deformable) {
-            return deformation_.shape.geometry;
-        } else {
-            static const std::shared_ptr<const StaticGeometry> stock;
-            return stock;
-        }
+        return isFill(deformation_.style);
     }
 
     bool drawChanged(bool fill) const {
-        if constexpr (Deformable) {
-            const auto& next = deformation_.draw.values;
-            const auto& applied = deformation_.appliedDraw;
-            return next.drawOnTop != applied.drawOnTop || next.transparency != applied.transparency ||
-                (!fill && next.lineWidth != applied.lineWidth);
-        } else {
-            return false;
-        }
+        const auto& next = deformation_.draw.values;
+        const auto& applied = deformation_.appliedDraw;
+        return next.drawOnTop != applied.drawOnTop || next.transparency != applied.transparency ||
+            (!fill && next.lineWidth != applied.lineWidth);
     }
 
     void disableItems(MSubSceneContainer& container) {
         if (auto* item = container.find(lineItemName)) item->enable(false);
-        if constexpr (Deformable) {
-            if (auto* item = container.find(faceItemName)) item->enable(false);
-            if (auto* item = container.find(fillLineItemName)) item->enable(false);
-        }
+        if (auto* item = container.find(faceItemName)) item->enable(false);
+        if (auto* item = container.find(fillLineItemName)) item->enable(false);
     }
 
     bool readPathAndMatrix(std::uint64_t graph) const {
@@ -982,21 +912,17 @@ private:
         }
         const auto id = item->InternalObjectId();
         rebuild |= id != lastId;
-        bool orderChanged = false;
+        const auto& next = deformation_.draw.values;
+        const auto& applied = deformation_.appliedDraw;
+        const bool orderChanged = next.drawOnTop != applied.drawOnTop;
         bool shaderChanged = rebuild || pending_.display.color != current_.display.color;
         auto color = pending_.display.color;
-        float width = 1.0f;
-        if constexpr (Deformable) {
-            const auto& next = deformation_.draw.values;
-            const auto& applied = deformation_.appliedDraw;
-            orderChanged = next.drawOnTop != applied.drawOnTop;
-            if ((rebuild || orderChanged) && item->isDrawLast() != next.drawOnTop) item->setDrawLast(next.drawOnTop);
-            shaderChanged |= next.transparency != applied.transparency ||
-                (kind == ItemKind::line && next.lineWidth != applied.lineWidth) ||
-                (kind == ItemKind::fillFace && mirrored != deformation_.mirrored);
-            if (shaderChanged && next.transparency > 0.0f) color = cubeDisplay::withTransparency(color, next.transparency);
-            if (kind == ItemKind::line) width = next.lineWidth;
-        }
+        const float width = kind == ItemKind::line ? next.lineWidth : 1.0f;
+        if ((rebuild || orderChanged) && item->isDrawLast() != next.drawOnTop) item->setDrawLast(next.drawOnTop);
+        shaderChanged |= next.transparency != applied.transparency ||
+            (kind == ItemKind::line && next.lineWidth != applied.lineWidth) ||
+            (kind == ItemKind::fillFace && mirrored != deformation_.mirrored);
+        if (shaderChanged && next.transparency > 0.0f) color = cubeDisplay::withTransparency(color, next.transparency);
         if (shaderChanged && !filledCube::setItemShader(*item, color, kind != ItemKind::fillFace, mirrored,
                 nullptr, width)) return false;
         if ((rebuild || pending_.matrix != current_.matrix) && !item->setMatrix(&pending_.matrix)) return false;
@@ -1020,7 +946,7 @@ private:
     mutable SceneState pending_;
     mutable displayCache::DisplayCache<DisplayState> display_;
     mutable std::uint64_t pathRevision_ = 0;
-    mutable std::conditional_t<Deformable, Deformation, EmptyShapeState> deformation_;
+    mutable Deformation deformation_;
     SceneState current_;
     std::shared_ptr<Buffers> buffers_;
     MUint64 itemId_ = 0;
@@ -1029,8 +955,6 @@ private:
 
 }
 
-void* createNode() { return new SquareNode; }
-MStatus initializeNode() { return MS::kSuccess; }
 void* createFixedNode() { return new AdjustableSquareNode(fixedAttributes, fixedDrawAttributes, true); }
 MStatus initializeFixedNode() {
     const auto status = fixedAttributes.initialize();
@@ -1038,11 +962,9 @@ MStatus initializeFixedNode() {
 }
 void* createDeformableNode() { return new DeformableSquareNode; }
 MStatus initializeDeformableNode() { return DeformableSquareNode::initialize(); }
-MPxGeometryOverride* createGeometryOverride(const MObject& object) { return new GeometryOverride<>(object); }
-MPxGeometryOverride* createFixedGeometryOverride(const MObject& object) { return new GeometryOverride<true>(object); }
-MPxSubSceneOverride* createSubSceneOverride(const MObject& object) { return new SubSceneOverride<>(object); }
+MPxGeometryOverride* createFixedGeometryOverride(const MObject& object) { return new GeometryOverride(object); }
 MPxSubSceneOverride* createDeformableSubSceneOverride(const MObject& object) {
-    return new SubSceneOverride<true>(object);
+    return new SubSceneOverride(object);
 }
 void cleanupDrawResources() {
     const std::lock_guard<std::mutex> lock(buffersMutex);

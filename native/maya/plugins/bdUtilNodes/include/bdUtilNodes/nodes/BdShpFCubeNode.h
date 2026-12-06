@@ -41,7 +41,6 @@ public:
     static const MString fixedName, deformableName, registrant;
     static const MTypeId fixedId, deformableId;
     static const MString simpleName, deformableSimpleName, simpleRegistrant;
-    static const MTypeId simpleId, deformableSimpleId;
     static void* creator();
     static void* createDeformable();
     static void* createSimple();

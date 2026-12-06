@@ -12,14 +12,14 @@ pytestmark = pytest.mark.maya
 _REPOSITORY_ROOT = Path(__file__).resolve().parents[7]
 _PACKAGE_ROOT = _REPOSITORY_ROOT / "bakedanuki" / "bakedanuki-util"
 _TEMPLATE_DIRECTORY = _PACKAGE_ROOT / "templates" / "node_editor"
-_TRANSFORM_MATRIX = ("transformMatrix", "tm", "matrix")
-_DEFORM_MATRIX = ("deformMatrix", "dm", "matrix")
-_DRAW_ON_TOP = ("drawOnTop", "dot", "bool")
-_TRANSPARENCY = ("transparency", "tp", "float")
+_TRANSFORM_MATRIX = ("transformMatrix", "matrix")
+_DEFORM_MATRIX = ("deformMatrix", "matrix")
+_DRAW_ON_TOP = ("drawOnTop", "bool")
+_TRANSPARENCY = ("transparency", "float")
 _DRAW_PORTS = (
     _DRAW_ON_TOP,
     _TRANSPARENCY,
-    ("drawWidth", "dw", "float"),
+    ("drawWidth", "float"),
 )
 _FOCUS_BOX_TYPE = "bdCtrlShp_FocusBoundingBox"
 _GALLERY_TYPE = "bdCtrlShp_Gallery"
@@ -57,7 +57,7 @@ def load_plugin(maya_cmds, new_scene):
     ],
 )
 def test_custom_view_ports(maya_cmds, load_plugin, node_type, ports):
-    expected_ports = tuple(name for name, _, _ in ports)
+    expected_ports = tuple(name for name, _ in ports)
     root = ET.parse(
         _TEMPLATE_DIRECTORY / f"NE{node_type}Template.xml"
     ).getroot()
@@ -86,19 +86,14 @@ def test_custom_view_ports(maya_cmds, load_plugin, node_type, ports):
         for port in (_TRANSFORM_MATRIX, _DEFORM_MATRIX, *_DRAW_PORTS):
             if port in ports:
                 continue
-            name, short_name, _ = port
+            name, _ = port
             assert not maya_cmds.attributeQuery(name, node=shape, exists=True)
-            assert not maya_cmds.attributeQuery(
-                short_name, node=shape, exists=True
-            )
     if node_type == _FOCUS_BOX_TYPE:
         assert maya_cmds.attributeQuery("showShape", node=shape, exists=True)
 
     if ports:
         assert root.find("using").attrib == {"package": "maya"}
-    for attribute, (name, short_name, attribute_type) in zip(
-        attributes, ports
-    ):
+    for attribute, (name, attribute_type) in zip(attributes, ports):
         assert attribute.tag == "attribute"
         assert attribute.attrib == {
             "name": name,
@@ -108,8 +103,7 @@ def test_custom_view_ports(maya_cmds, load_plugin, node_type, ports):
             maya_cmds.getAttr(f"{shape}.{name}", type=True) == attribute_type
         )
         assert (
-            maya_cmds.attributeQuery(name, node=shape, shortName=True)
-            == short_name
+            maya_cmds.attributeQuery(name, node=shape, shortName=True) == name
         )
         assert maya_cmds.attributeQuery(name, node=shape, connectable=True)
         assert attribute.findtext("label") == maya_cmds.attributeQuery(

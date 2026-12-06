@@ -134,7 +134,7 @@ public:
         if (args.isFlagSet("-d")) {
             for (MItDependencyNodes it(MFn::kPluginLocatorNode); !it.isDone(); it.next()) {
                 const auto node = it.thisNode();
-                if (MFnDependencyNode(node).typeId().id() == 0x00142720)
+                if (MFnDependencyNode(node).typeId().id() == 0x00142770)
                     MHWRender::MRenderer::setGeometryDrawDirty(node, true);
             }
             return MS::kSuccess;

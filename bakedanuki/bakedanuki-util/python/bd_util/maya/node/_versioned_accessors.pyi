@@ -645,9 +645,6 @@ from .operator.node.dag.shape.bd_ctrl_shp_cube import (
 from .operator.node.dag.shape.bd_ctrl_shp_deformable_cube import (
     BdCtrlShpDeformableCube as _BdCtrlShpDeformableCube,
 )
-from .operator.node.dag.shape.bd_ctrl_shp_deformable_simple_square import (
-    BdCtrlShpDeformableSimpleSquare as _BdCtrlShpDeformableSimpleSquare,
-)
 from .operator.node.dag.shape.bd_ctrl_shp_deformable_square import (
     BdCtrlShpDeformableSquare as _BdCtrlShpDeformableSquare,
 )
@@ -656,9 +653,6 @@ from .operator.node.dag.shape.bd_ctrl_shp_focus_bounding_box import (
 )
 from .operator.node.dag.shape.bd_ctrl_shp_gallery import (
     BdCtrlShpGallery as _BdCtrlShpGallery,
-)
-from .operator.node.dag.shape.bd_ctrl_shp_simple_square import (
-    BdCtrlShpSimpleSquare as _BdCtrlShpSimpleSquare,
 )
 from .operator.node.dag.shape.bd_ctrl_shp_square import (
     BdCtrlShpSquare as _BdCtrlShpSquare,
@@ -3291,15 +3285,6 @@ class _ShapeWithTransformCreatorCommon:
         parent: DAG | None = None,
         namespace: str | None = None,
     ) -> tuple[Transform, _BdCtrlShpDeformableCube]: ...
-    def bdCtrlShp_DeformableSimpleSquare(
-        self,
-        name: str | None = None,
-        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
-        *,
-        shape_name: str | None = None,
-        parent: DAG | None = None,
-        namespace: str | None = None,
-    ) -> tuple[Transform, _BdCtrlShpDeformableSimpleSquare]: ...
     def bdCtrlShp_DeformableSquare(
         self,
         name: str | None = None,
@@ -3327,15 +3312,6 @@ class _ShapeWithTransformCreatorCommon:
         parent: DAG | None = None,
         namespace: str | None = None,
     ) -> tuple[Transform, _BdCtrlShpGallery]: ...
-    def bdCtrlShp_SimpleSquare(
-        self,
-        name: str | None = None,
-        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
-        *,
-        shape_name: str | None = None,
-        parent: DAG | None = None,
-        namespace: str | None = None,
-    ) -> tuple[Transform, _BdCtrlShpSimpleSquare]: ...
     def bdCtrlShp_Square(
         self,
         name: str | None = None,
@@ -7149,14 +7125,6 @@ class _NodeCreatorCommon:
         parent: Transform,
         namespace: str | None = None,
     ) -> _BdCtrlShpDeformableCube: ...
-    def bdCtrlShp_DeformableSimpleSquare(
-        self,
-        name: str | None = None,
-        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
-        *,
-        parent: Transform,
-        namespace: str | None = None,
-    ) -> _BdCtrlShpDeformableSimpleSquare: ...
     def bdCtrlShp_DeformableSquare(
         self,
         name: str | None = None,
@@ -7181,14 +7149,6 @@ class _NodeCreatorCommon:
         parent: Transform,
         namespace: str | None = None,
     ) -> _BdCtrlShpGallery: ...
-    def bdCtrlShp_SimpleSquare(
-        self,
-        name: str | None = None,
-        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
-        *,
-        parent: Transform,
-        namespace: str | None = None,
-    ) -> _BdCtrlShpSimpleSquare: ...
     def bdCtrlShp_Square(
         self,
         name: str | None = None,
@@ -21456,11 +21416,6 @@ class _ExistingNodeAccessorCommon:
         node: str | om.MObject,
         auto_add_attr: bool = False,
     ) -> _BdCtrlShpDeformableCube: ...
-    def bdCtrlShp_DeformableSimpleSquare(
-        self,
-        node: str | om.MObject,
-        auto_add_attr: bool = False,
-    ) -> _BdCtrlShpDeformableSimpleSquare: ...
     def bdCtrlShp_DeformableSquare(
         self,
         node: str | om.MObject,
@@ -21476,11 +21431,6 @@ class _ExistingNodeAccessorCommon:
         node: str | om.MObject,
         auto_add_attr: bool = False,
     ) -> _BdCtrlShpGallery: ...
-    def bdCtrlShp_SimpleSquare(
-        self,
-        node: str | om.MObject,
-        auto_add_attr: bool = False,
-    ) -> _BdCtrlShpSimpleSquare: ...
     def bdCtrlShp_Square(
         self,
         node: str | om.MObject,

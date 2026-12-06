@@ -2,6 +2,7 @@
 
 #include "bdUtilNodes/draw/FixedCubeGeometry.h"
 #include "bdUtilNodes/nodes/FixedCubeAdjustment.h"
+#include "bdUtilNodes/nodes/FixedCubeAttributeNames.h"
 #ifdef BD_CUBE_PROFILE
 #include "CubeDiagnostics.h"
 #endif
@@ -60,17 +61,19 @@ struct FinAttributes {
     MStatus create() {
         MStatus status;
         MFnEnumAttribute enumAttribute;
-        type = enumAttribute.create("finType", "fnt", 0, &status);
+        type = enumAttribute.create("finType", attributeShortName("finType", "fnt"), 0, &status);
         if (!status) return status;
         status = enumAttribute.addField("Standard", 0);
         if (!status) return status;
         status = enumAttribute.addField("Tapered", 1);
         if (!status) return status;
         MFnUnitAttribute unit;
-        height = unit.create("finOffsetH", "foh", MDistance(defaultFinHeight, MDistance::kCentimeters), &status);
+        height = unit.create("finOffsetH", attributeShortName("finOffsetH", "foh"),
+            MDistance(defaultFinHeight, MDistance::kCentimeters), &status);
         if (!status) return status;
         MFnNumericAttribute numeric;
-        widthScale = numeric.create("finScaleW", "fsw", MFnNumericData::kDouble, defaultFinWidthScale, &status);
+        widthScale = numeric.create("finScaleW", attributeShortName("finScaleW", "fsw"),
+            MFnNumericData::kDouble, defaultFinWidthScale, &status);
         return status;
     }
 

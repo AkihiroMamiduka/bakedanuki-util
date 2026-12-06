@@ -26,13 +26,11 @@ namespace bdUtilNodes::filledCube {
 const MString Node::fixedName("bdCtrlShpF_Cube");
 const MString Node::deformableName("bdCtrlShpF_DeformableCube");
 const MString Node::registrant("bdCtrlShpFCubeOverride");
-const MTypeId Node::fixedId(0x00142726);
-const MTypeId Node::deformableId(0x00142727);
+const MTypeId Node::fixedId(0x00142774);
+const MTypeId Node::deformableId(0x00142775);
 const MString Node::simpleName("bdCtrlShpF_SimpleCube");
 const MString Node::deformableSimpleName("bdCtrlShpF_DeformableSimpleCube");
 const MString Node::simpleRegistrant("bdCtrlShpFSimpleCubeOverride");
-const MTypeId Node::simpleId(0x00142728);
-const MTypeId Node::deformableSimpleId(0x00142729);
 
 namespace {
 MObject deformMatrix;

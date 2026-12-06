@@ -17,17 +17,17 @@
 
 #ifdef BD_CUBE_RESEARCH_FIN
 const MString BdShpLCubeNode::typeName("bdShpL_CubeWithFin");
-const MTypeId BdShpLCubeNode::typeId(0x00142724);
+const MTypeId BdShpLCubeNode::typeId(0x00142772);
 const MString BdShpLCubeNode::drawClassification("drawdb/geometry/bdShpL_CubeWithFin");
 const MString BdShpLCubeNode::drawRegistrantId("bdShpLCubeWithFinGeometryOverride");
 #elif defined(BD_CUBE_RESEARCH_LEGACY_NAMES)
 const MString BdShpLCubeNode::typeName("bdShpL_Cube");
-const MTypeId BdShpLCubeNode::typeId(0x00142720);
+const MTypeId BdShpLCubeNode::typeId(0x00142770);
 const MString BdShpLCubeNode::drawClassification("drawdb/geometry/bdShpL_Cube");
 const MString BdShpLCubeNode::drawRegistrantId("bdShpLCubeGeometryOverride");
 #else
 const MString BdShpLCubeNode::typeName("bdCtrlShpL_Cube");
-const MTypeId BdShpLCubeNode::typeId(0x00142720);
+const MTypeId BdShpLCubeNode::typeId(0x00142770);
 const MString BdShpLCubeNode::drawClassification("drawdb/geometry/bdCtrlShpL_Cube");
 const MString BdShpLCubeNode::drawRegistrantId("bdCtrlShpLCubeGeometryOverride");
 #endif

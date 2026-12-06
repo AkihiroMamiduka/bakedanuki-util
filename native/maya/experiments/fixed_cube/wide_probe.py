@@ -341,7 +341,7 @@ def main():
                         self.transforms[1], matrix=matrix, worldSpace=True
                     )
                     self.cmds.setAttr(
-                        f"{self.shapes[2]}.dm", *matrix, type="matrix"
+                        f"{self.shapes[2]}.deformMatrix", *matrix, type="matrix"
                     )
                 masks = {
                     i: self._render(label, i)

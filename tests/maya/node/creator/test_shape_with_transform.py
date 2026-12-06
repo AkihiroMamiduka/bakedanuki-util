@@ -96,14 +96,12 @@ def test_shape_with_transform_exposes_only_creatable_shapes(new_scene):
 
     assert node_creator.with_transform is creator
     assert creator.mesh is mesh_creator
-    assert len(creator.available_node_names()) == 88
+    assert len(creator.available_node_names()) == 86
     assert {
         "bdCtrlShp_Cube",
         "bdCtrlShp_DeformableCube",
-        "bdCtrlShp_DeformableSimpleSquare",
         "bdCtrlShp_DeformableSquare",
         "bdCtrlShp_Gallery",
-        "bdCtrlShp_SimpleSquare",
         "bdCtrlShp_Square",
     }.issubset(creator.available_node_names())
     assert "mesh" in creator.available_node_names()
@@ -116,6 +114,8 @@ def test_shape_with_transform_exposes_only_creatable_shapes(new_scene):
         "bdCtrlShpF_DeformableCube",
         "bdCtrlShpF_DeformableSimpleCube",
         "bdCtrlShpF_SimpleCube",
+        "bdCtrlShp_DeformableSimpleSquare",
+        "bdCtrlShp_SimpleSquare",
         "bdShpL_Cube",
         "bdShpL_DeformableCube",
         "bdCtrlShpL_SimpleCube",

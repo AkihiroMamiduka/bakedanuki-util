@@ -18,10 +18,8 @@ using detail::Corners;
 using detail::LineSegment;
 
 constexpr const char* offsetNames[] = {"offset1P", "offset1N", "offset2", "offset3P", "offset3N"};
-constexpr const char* offsetShortNames[] = {"o1p", "o1n", "o2", "o3p", "o3n"};
 constexpr std::array<double, 5> defaultOffsets{0.5, 0.5, 0, 0.5, 0.5};
 constexpr const char* scaleNames[] = {"scale1P3", "scale1N3", "scale3P1", "scale3N1"};
-constexpr const char* scaleShortNames[] = {"s1p3", "s1n3", "s3p1", "s3n1"};
 constexpr double epsilon = 1e-10;
 
 MStatus addStaticAttribute(const MObject& attribute) {
@@ -273,15 +271,15 @@ MStatus SquareAttributes::initialize() {
         }) if (!flag) return flag;
         return MPxNode::addAttribute(separator);
     };
-    const auto addToggle = [&](MObject& attribute, const char* name, const char* shortName) {
+    const auto addToggle = [&](MObject& attribute, const char* name) {
         MStatus result;
-        attribute = numeric.create(name, shortName, MFnNumericData::kBoolean, false, &result);
+        attribute = numeric.create(name, name, MFnNumericData::kBoolean, false, &result);
         return result ? addStaticAttribute(attribute) : result;
     };
 
-    axes_[0] = createSignedAxisAttribute("axis1", "a1", 0, status);
+    axes_[0] = createSignedAxisAttribute("axis1", "axis1", 0, status);
     if (!status) return status;
-    axes_[1] = createSignedAxisAttribute("axis2", "a2", 2, status);
+    axes_[1] = createSignedAxisAttribute("axis2", "axis2", 2, status);
     if (!status) return status;
     status = addStaticAttributes({axes_[0], axes_[1]});
     if (!status) return status;
@@ -289,7 +287,7 @@ MStatus SquareAttributes::initialize() {
     if (!status) return status;
 
     for (std::size_t i = 0; i < offsets_.size(); ++i) {
-        offsets_[i] = unit.create(offsetNames[i], offsetShortNames[i],
+        offsets_[i] = unit.create(offsetNames[i], offsetNames[i],
             MDistance(defaultOffsets[i], MDistance::kCentimeters), &status);
         if (!status) return status;
         status = addStaticAttribute(offsets_[i]);
@@ -299,7 +297,7 @@ MStatus SquareAttributes::initialize() {
     if (!status) return status;
 
     for (std::size_t i = 0; i < scales_.size(); ++i) {
-        scales_[i] = numeric.create(scaleNames[i], scaleShortNames[i], MFnNumericData::kDouble, 1.0, &status);
+        scales_[i] = numeric.create(scaleNames[i], scaleNames[i], MFnNumericData::kDouble, 1.0, &status);
         if (!status) return status;
         status = addStaticAttribute(scales_[i]);
         if (!status) return status;
@@ -307,7 +305,7 @@ MStatus SquareAttributes::initialize() {
     status = addSeparator();
     if (!status) return status;
 
-    status = addToggle(fin_, "fin", "fn");
+    status = addToggle(fin_, "fin");
     if (!status) return status;
     status = finAttributes_.create();
     if (!status) return status;
@@ -325,9 +323,9 @@ MStatus SquareAttributes::initialize() {
     status = addSeparator();
     if (!status) return status;
 
-    status = addToggle(wide_, "wide", "wd");
+    status = addToggle(wide_, "wide");
     if (!status) return status;
-    wideWidth_ = unit.create("wideWidth", "ww", MDistance(0.05, MDistance::kCentimeters), &status);
+    wideWidth_ = unit.create("wideWidth", "wideWidth", MDistance(0.05, MDistance::kCentimeters), &status);
     if (!status) return status;
     status = unit.setMin(0.0);
     if (!status) return status;
@@ -335,25 +333,26 @@ MStatus SquareAttributes::initialize() {
     if (!status) return status;
     status = addSeparator();
     if (!status) return status;
-    status = addToggle(guideLine_, "guideLine", "gl");
+    status = addToggle(guideLine_, "guideLine");
     if (!status) return status;
     status = addSeparator();
     if (!status) return status;
-    status = addToggle(offsetLine_, "offsetLine", "ol");
+    status = addToggle(offsetLine_, "offsetLine");
     if (!status) return status;
     status = addSeparator();
     if (!status) return status;
 
-    rootSize_ = numeric.create("rootSize", "rs", MFnNumericData::kDouble, 1.0, &status);
+    rootSize_ = numeric.create("rootSize", "rootSize", MFnNumericData::kDouble, 1.0, &status);
     if (!status) return status;
-    size_ = numeric.create("size", "s", MFnNumericData::kDouble, 1.0, &status);
+    size_ = numeric.create("size", "size", MFnNumericData::kDouble, 1.0, &status);
     if (!status) return status;
     for (const auto result : {
-        geoOffset_.create("geoOffset", "go", Kind::distance), geoRotate_.create("geoRotate", "gr", Kind::angle),
-        geoScale_.create("geoScale", "gs", Kind::number),
-        axisOffset_.create("axisOffset", "ao", Kind::distance, "123", "123"),
-        axisRotate_.create("axisRotate", "ar", Kind::angle, "123", "123"),
-        axisScale_.create("axisScale", "asc", Kind::number, "123", "123"),
+        geoOffset_.create("geoOffset", "geoOffset", Kind::distance),
+        geoRotate_.create("geoRotate", "geoRotate", Kind::angle),
+        geoScale_.create("geoScale", "geoScale", Kind::number),
+        axisOffset_.create("axisOffset", "axisOffset", Kind::distance, "123", "123"),
+        axisRotate_.create("axisRotate", "axisRotate", Kind::angle, "123", "123"),
+        axisScale_.create("axisScale", "axisScale", Kind::number, "123", "123"),
     }) if (!result) return result;
     return addStaticAttributes({rootSize_, geoOffset_.parent, geoRotate_.parent, geoScale_.parent,
         axisOffset_.parent, axisRotate_.parent, axisScale_.parent, size_});

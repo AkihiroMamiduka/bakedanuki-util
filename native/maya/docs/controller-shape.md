@@ -37,7 +37,7 @@ Maya 2025 / 2026 / 2027でユーザーの操作確認が完了し、線とFill�
 
 次回の速度改善でも、Viewportでのtransform操作とアニメーション再生の負荷を優先します。
 静的な形状調整と共通TRSは完成形状へ焼き込み、形状座標をアニメーションで変える入力は
-`shapeTransformMatrix` に限定する規約を維持します。微小な効果のために実装を複雑にしません。
+`transformMatrix` に限定する規約を維持します。微小な効果のために実装を複雑にしません。
 
 再開時に検討する候補は次のとおりです。いずれも今回の確認完了とは別の未解決事項です。
 
@@ -86,7 +86,7 @@ Arc系の通常版の基準円もXZ面、`Swapped` の基準円はYZ面に作ら
 Circleも通常の2D本体と同じXZ面です。作成例をXY面に向ける場合は、
 `shape.axis1.set(0)`（`+X`）、`shape.axis2.set(4)`（`+Z`）を指定します。
 
-`transformMatrix`（`tm`）に行列を設定すると、基準形状とフォーカス範囲を変形できます。
+`transformMatrix` に行列を設定すると、基準形状とフォーカス範囲を変形できます。
 アニメーションさせる場合は、次の例のように `composeMatrix` の出力を接続し、その数値入力にキーを設定します。
 
 ```python
@@ -140,80 +140,80 @@ mod.do_it_dg()
 
 本体を `shape` で選び、塗り・小形状・Fin・GuideLineを独立した共通オプションで追加します。
 オプションがOFF、または本体が対象外でも、設定値を保持します。
-形状・描画属性の長名は用途から始まり、第1・第2軸には `axis1`（`a1`）・`axis2`（`a2`）、
-Part の Template 表示には `partTemplate`（`ptpl`）を使います。輪郭全体の移動・回転・拡縮は
+Gallery が追加する属性は、複合属性の親と子も含めて Maya の長名と短名を同じ名前で登録します。
+第1・第2軸には `axis1`・`axis2`、Part の Template 表示には `partTemplate` を使います。輪郭全体の移動・回転・拡縮は
 `geoOffset`・`geoRotate`・`geoScale` とその XYZ 子属性で親 transform の変換と区別します。
 
 | Attribute | Maya の型 | 既定値 | 意味 |
 | --- | --- | --- | --- |
 | `axis1` | enum | `+X` (0) | 基準主軸の行先。Color系ではPart・Finの配置姿勢に適用。`+X` (0)、`-X` (1)、`+Y` (2)、`-Y` (3)、`+Z` (4)、`-Z` (5) |
 | `axis2` | enum | `+Y` (2) | 基準補助軸の行先。Color系ではPart・Finの配置姿勢に適用。選択肢はaxis1と同じ |
-| `axisSwap` | `bool` | `false` | 基準形状の主軸・補助軸を交換し、第3軸を反転。Color系ではPart・Finだけに適用。軸属性値やAxis系TRSの意味は交換しない。`asw` |
+| `axisSwap` | `bool` | `false` | 基準形状の主軸・補助軸を交換し、第3軸を反転。Color系ではPart・Finだけに適用。軸属性値やAxis系TRSの意味は交換しない |
 | `shape` | enum | `Cube` (16) | 下表の32種類の基本本体。組合せは共通属性で選ぶ |
-| `offset1P` | `doubleLinear` | `+0.5 cm` | 基準主軸の元の正端 `+0.5` の行き先。Capsuleの主軸では正側半球の中心。 `o1p` |
-| `offset1N` | `doubleLinear` | `+0.5 cm` | 負方向への符号付き距離。内部座標は入力の符号を反転。Capsuleでは負側キャップ中心、Planar / Spatial Arrow8種では本体・肩中心。 `o1n` |
-| `offset2P` | `doubleLinear` | `+0.5 cm` | 基準補助軸の元の正端 `+0.5` の行き先。CapsuleのAxisSwap ONでは正側半球の中心。 `o2p` |
-| `offset2N` | `doubleLinear` | `+0.5 cm` | 補助軸の負方向への符号付き距離。AxisSwap ONではCapsule・中心基準Arrowの主軸として使う。 `o2n` |
-| `offset3P` | `doubleLinear` | `+0.5 cm` | 基準第3軸の元の正端 `+0.5` の行き先。 `o3p` |
-| `offset3N` | `doubleLinear` | `+0.5 cm` | 第3軸の負方向への符号付き距離。内部座標は入力の符号を反転。 `o3n` |
-| `scale1P` | `double2` | `(1, 1)` | 1st正面の(2nd, 3rd)倍率をまとめるnumeric compound。`s1p` |
-| `scale1P2` | `double` | `1` | 1st正面の2nd方向の倍率。`s1p2` |
-| `scale1P3` | `double` | `1` | 1st正面の3rd方向の倍率。`s1p3` |
-| `scale1N` | `double2` | `(1, 1)` | 1st負面の(2nd, 3rd)倍率をまとめるnumeric compound。`s1n` |
-| `scale1N2` | `double` | `1` | 1st負面の2nd方向の倍率。`s1n2` |
-| `scale1N3` | `double` | `1` | 1st負面の3rd方向の倍率。`s1n3` |
-| `scale2P` | `double2` | `(1, 1)` | 2nd正面の(1st, 3rd)倍率をまとめるnumeric compound。`s2p` |
-| `scale2P1` | `double` | `1` | 2nd正面の1st方向の倍率。`s2p1` |
-| `scale2P3` | `double` | `1` | 2nd正面の3rd方向の倍率。`s2p3` |
-| `scale2N` | `double2` | `(1, 1)` | 2nd負面の(1st, 3rd)倍率をまとめるnumeric compound。`s2n` |
-| `scale2N1` | `double` | `1` | 2nd負面の1st方向の倍率。`s2n1` |
-| `scale2N3` | `double` | `1` | 2nd負面の3rd方向の倍率。`s2n3` |
-| `scale3P` | `double2` | `(1, 1)` | 3rd正面の(1st, 2nd)倍率をまとめるnumeric compound。`s3p` |
-| `scale3P1` | `double` | `1` | 3rd正面の1st方向の倍率。`s3p1` |
-| `scale3P2` | `double` | `1` | 3rd正面の2nd方向の倍率。`s3p2` |
-| `scale3N` | `double2` | `(1, 1)` | 3rd負面の(1st, 2nd)倍率をまとめるnumeric compound。`s3n` |
-| `scale3N1` | `double` | `1` | 3rd負面の1st方向の倍率。`s3n1` |
-| `scale3N2` | `double` | `1` | 3rd負面の2nd方向の倍率。`s3n2` |
+| `offset1P` | `doubleLinear` | `+0.5 cm` | 基準主軸の元の正端 `+0.5` の行き先。Capsuleの主軸では正側半球の中心 |
+| `offset1N` | `doubleLinear` | `+0.5 cm` | 負方向への符号付き距離。内部座標は入力の符号を反転。Capsuleでは負側キャップ中心、Planar / Spatial Arrow8種では本体・肩中心 |
+| `offset2P` | `doubleLinear` | `+0.5 cm` | 基準補助軸の元の正端 `+0.5` の行き先。CapsuleのAxisSwap ONでは正側半球の中心 |
+| `offset2N` | `doubleLinear` | `+0.5 cm` | 補助軸の負方向への符号付き距離。AxisSwap ONではCapsule・中心基準Arrowの主軸として使う |
+| `offset3P` | `doubleLinear` | `+0.5 cm` | 基準第3軸の元の正端 `+0.5` の行き先 |
+| `offset3N` | `doubleLinear` | `+0.5 cm` | 第3軸の負方向への符号付き距離。内部座標は入力の符号を反転 |
+| `scale1P` | `double2` | `(1, 1)` | 1st正面の(2nd, 3rd)倍率をまとめるnumeric compound |
+| `scale1P2` | `double` | `1` | 1st正面の2nd方向の倍率 |
+| `scale1P3` | `double` | `1` | 1st正面の3rd方向の倍率 |
+| `scale1N` | `double2` | `(1, 1)` | 1st負面の(2nd, 3rd)倍率をまとめるnumeric compound |
+| `scale1N2` | `double` | `1` | 1st負面の2nd方向の倍率 |
+| `scale1N3` | `double` | `1` | 1st負面の3rd方向の倍率 |
+| `scale2P` | `double2` | `(1, 1)` | 2nd正面の(1st, 3rd)倍率をまとめるnumeric compound |
+| `scale2P1` | `double` | `1` | 2nd正面の1st方向の倍率 |
+| `scale2P3` | `double` | `1` | 2nd正面の3rd方向の倍率 |
+| `scale2N` | `double2` | `(1, 1)` | 2nd負面の(1st, 3rd)倍率をまとめるnumeric compound |
+| `scale2N1` | `double` | `1` | 2nd負面の1st方向の倍率 |
+| `scale2N3` | `double` | `1` | 2nd負面の3rd方向の倍率 |
+| `scale3P` | `double2` | `(1, 1)` | 3rd正面の(1st, 2nd)倍率をまとめるnumeric compound |
+| `scale3P1` | `double` | `1` | 3rd正面の1st方向の倍率 |
+| `scale3P2` | `double` | `1` | 3rd正面の2nd方向の倍率 |
+| `scale3N` | `double2` | `(1, 1)` | 3rd負面の(1st, 2nd)倍率をまとめるnumeric compound |
+| `scale3N1` | `double` | `1` | 3rd負面の1st方向の倍率 |
+| `scale3N2` | `double` | `1` | 3rd負面の2nd方向の倍率 |
 | `drawOnTop` | `bool` | `false` | 本体・Part・Fin・GuideLine・OffsetLineを他のシーン形状に隠れないように描画 |
-| `drawWidth` | `float` | `1` | 本体・GuideLine・OffsetLineの画面上の線幅。pixel単位、最小値1。`dw` |
+| `drawWidth` | `float` | `1` | 本体・GuideLine・OffsetLineの画面上の線幅。pixel単位、最小値1 |
 | `lineTransparency` | `float` | `0` | 輪郭・GuideLine・OffsetLine・ColorCornerCubeの小四角の透明度。0は不透明、1は完全透明 |
-| `fill` | `bool` | `false` | 本体・Part・Finの面を表示。薄線のArc系・CrossArc系はPartのみ。`fl` |
+| `fill` | `bool` | `false` | 本体・Part・Finの面を表示。薄線のArc系・CrossArc系はPartのみ |
 | `fillTransparency` | `float` | `0` | 通常の塗り面の透明度。0は不透明、1は完全透明。ColorCornerCubeの小四角には適用しない |
-| `wide` | `bool` | `false` | 全32基本本体で帯または面上の追加輪郭を有効にする。`wd` |
-| `wideWidth` | `doubleLinear` | `0.05 cm` | 帯幅、3軸の四角断面の一辺、変形後の面上の追加輪郭の実距離幅。最小値0。Wide OFFでは保持して無視。`ww` |
-| `arcAngle` | `doubleAngle` | `180°` | Arc系4基本形状の円弧全体の角度。0–360°。他本体では保持して無視。`aa` |
-| `templateLine` | `bool` | `false` | 本体線の指定区間だけをTemplate色・選択不可にする。Part・Fin・GuideLine・OffsetLineには作用しない。`tl` |
-| `templateLineRate` | `double` | `0.7` | 反転前の各論理区間に占めるTemplate部分の割合。0–1。0で全線通常、1で全本体線Template。`tlr` |
-| `templateLineInvert` | `bool` | `false` | TemplateLineがONのとき通常とTemplateの区間を反転。Rate 0は全Template、1は全通常になる。`tli` |
-| `templateFill` | `bool` | `false` | 表示中の通常の本体面だけをTemplate色・選択不可にする。線のTemplate指定・割合から独立。Part・Fin・ColorCornerCubeの小四角には作用しない。`tf` |
-| `partTemplate` | `bool` | `false` | 生成したPartの線と面だけをTemplate色・選択不可にする。Part OFF・対象外・寸法0では本体へ作用しない。`ptpl` |
-| `finTemplate` | `bool` | `false` | 生成したFinの線と面だけをTemplate色・選択不可にする。`ft` |
-| `guideLineTemplate` | `bool` | `false` | GuideLineだけをTemplate色・選択不可にする。`glt` |
+| `wide` | `bool` | `false` | 全32基本本体で帯または面上の追加輪郭を有効にする |
+| `wideWidth` | `doubleLinear` | `0.05 cm` | 帯幅、3軸の四角断面の一辺、変形後の面上の追加輪郭の実距離幅。最小値0。Wide OFFでは保持して無視 |
+| `arcAngle` | `doubleAngle` | `180°` | Arc系4基本形状の円弧全体の角度。0–360°。他本体では保持して無視 |
+| `templateLine` | `bool` | `false` | 本体線の指定区間だけをTemplate色・選択不可にする。Part・Fin・GuideLine・OffsetLineには作用しない |
+| `templateLineRate` | `double` | `0.7` | 反転前の各論理区間に占めるTemplate部分の割合。0–1。0で全線通常、1で全本体線Template |
+| `templateLineInvert` | `bool` | `false` | TemplateLineがONのとき通常とTemplateの区間を反転。Rate 0は全Template、1は全通常になる |
+| `templateFill` | `bool` | `false` | 表示中の通常の本体面だけをTemplate色・選択不可にする。線のTemplate指定・割合から独立。Part・Fin・ColorCornerCubeの小四角には作用しない |
+| `partTemplate` | `bool` | `false` | 生成したPartの線と面だけをTemplate色・選択不可にする。Part OFF・対象外・寸法0では本体へ作用しない |
+| `finTemplate` | `bool` | `false` | 生成したFinの線と面だけをTemplate色・選択不可にする |
+| `guideLineTemplate` | `bool` | `false` | GuideLineだけをTemplate色・選択不可にする |
 | `offsetLineTemplate` | `bool` | `false` | OffsetLineだけをTemplate色・選択不可にする |
-| `part` | `bool` | `false` | 対象本体へ小形状を追加。`pt` |
-| `partShape` | enum | `Arrow2D` (0) | 小形状の11種類。`psh` |
-| `partType` | enum | `AtEnd` (0) | `AtEnd` (0)、`AtEnds` (1)、`AtApex` (2)。`ptp` |
+| `part` | `bool` | `false` | 対象本体へ小形状を追加 |
+| `partShape` | enum | `Arrow2D` (0) | 小形状の11種類 |
+| `partType` | enum | `AtEnd` (0) | `AtEnd` (0)、`AtEnds` (1)、`AtApex` (2) |
 | `partOffset` | `doubleLinear` | `0 cm` | Partを配置方向へ移動。Arc系・CrossArc系のAtEnd・AtEndsで円周へ曲げる6種類では無視し、値は保持。追加Part専用 |
-| `partSize` | `double` | `1` | Partの長さ・幅・高さの共通倍率。Arc系以外のPart対応本体のAtEndsでは配置に応じて `partMainSize` または `partSubSize` も掛ける。`ps` |
-| `partMainSize` | `double` | `1` | Arc系以外のAtEndsで、AtEndと同じ代表1つへ掛ける追加倍率。0ならそのPartを省略。負値を含め上下限なし。対象外では値を保持して無視。`pms` |
-| `partSubSize` | `double` | `0.5` | Arc系以外のAtEndsで、代表以外へ掛ける追加倍率。0なら該当Partを省略。負値を含め上下限なし。対象外では値を保持して無視。`pss` |
-| `partScaleL` | `double` | `1` | Partの長手方向の倍率。円周へ曲げるPartでは変形後の曲線上の弧長へ作用。`pscl` |
-| `partScaleW` | `double` | `1` | Partの局所幅の倍率。円周変形時はRadialの曲線法線方向、Axialの円軸方向。`pscw` |
-| `partScaleH` | `double` | `1` | Partの局所高さの独立した符号付き倍率。平面Partでは保持して無視し、Arrow3Dの追加面と立体Partへ適用する。0ではArrow3Dの追加面を省略しArrow2Dと一致する。`psch` |
-| `fin` | `bool` | `false` | Arc系4基本形状を除く28本体へ通常色のFinを1枚追加。対象外では値を保持して無視。`fn` |
-| `finType` | enum | `Standard` (0) | `Standard` (0)、`Tapered` (1)。`fnt` |
-| `finOffsetH` | `doubleLinear` | `0.5 cm` | Finの張り出す高さ。0ならFinのみ省略。`foh` |
-| `finScaleW` | `double` | `1` | Finの付け根に沿った幅の倍率。`fsw` |
-| `guideLine` | `bool` | `false` | 本体中心から表面までガイド線を追加。対象外では設定を保持して無視。`gl` |
-| `offsetLine` | `bool` | `false` | 親transformのローカル原点から、共通変形後の基準中心へ補助線を描画。`ol` |
+| `partSize` | `double` | `1` | Partの長さ・幅・高さの共通倍率。Arc系以外のPart対応本体のAtEndsでは配置に応じて `partMainSize` または `partSubSize` も掛ける |
+| `partMainSize` | `double` | `1` | Arc系以外のAtEndsで、AtEndと同じ代表1つへ掛ける追加倍率。0ならそのPartを省略。負値を含め上下限なし。対象外では値を保持して無視 |
+| `partSubSize` | `double` | `0.5` | Arc系以外のAtEndsで、代表以外へ掛ける追加倍率。0なら該当Partを省略。負値を含め上下限なし。対象外では値を保持して無視 |
+| `partScaleL` | `double` | `1` | Partの長手方向の倍率。円周へ曲げるPartでは変形後の曲線上の弧長へ作用 |
+| `partScaleW` | `double` | `1` | Partの局所幅の倍率。円周変形時はRadialの曲線法線方向、Axialの円軸方向 |
+| `partScaleH` | `double` | `1` | Partの局所高さの独立した符号付き倍率。平面Partでは保持して無視し、Arrow3Dの追加面と立体Partへ適用する。0ではArrow3Dの追加面を省略しArrow2Dと一致する |
+| `fin` | `bool` | `false` | Arc系4基本形状を除く28本体へ通常色のFinを1枚追加。対象外では値を保持して無視 |
+| `finType` | enum | `Standard` (0) | `Standard` (0)、`Tapered` (1) |
+| `finOffsetH` | `doubleLinear` | `0.5 cm` | Finの張り出す高さ。0ならFinのみ省略 |
+| `finScaleW` | `double` | `1` | Finの付け根に沿った幅の倍率 |
+| `guideLine` | `bool` | `false` | 本体中心から表面までガイド線を追加。対象外では設定を保持して無視 |
+| `offsetLine` | `bool` | `false` | 親transformのローカル原点から、共通変形後の基準中心へ補助線を描画 |
 | `rootSize` | `double` | `1` | 平行移動を含む全体の一律スケール |
-| `geoOffset` | `doubleLinear3` | `(0, 0, 0)` | 軸指定の外側で平行移動。`go` |
-| `geoRotate` | `doubleAngle3` | `(0, 0, 0)` | 軸指定の外側でXYZ固定順に回転。`gr` |
-| `geoScale` | `double3` | `(1, 1, 1)` | 軸指定の外側、`geoRotate` の内側で拡縮。`gs` |
-| `axisOffset` | `doubleLinear3` | `(0, 0, 0)` | 指定軸を基準に平行移動。子は `axisOffset1`～`axisOffset3`（`ao1`～`ao3`） |
-| `axisRotate` | `doubleAngle3` | `(0, 0, 0)` | 指定軸を基準に第1軸、第2軸、第3軸の順に回転。子は `axisRotate1`～`axisRotate3`（`ar1`～`ar3`） |
-| `axisScale` | `double3` | `(1, 1, 1)` | 指定軸を基準に、`axisRotate` の内側で拡縮。子は `axisScale1`～`axisScale3`（`asc1`～`asc3`） |
-| `size` | `double` | `1` | 組み立てた形状の頂点を一律スケール。短縮名 `s` はシェイプに指定する（親 transform の `s` は `scale`） |
+| `geoOffset` | `doubleLinear3` | `(0, 0, 0)` | 軸指定の外側で平行移動 |
+| `geoRotate` | `doubleAngle3` | `(0, 0, 0)` | 軸指定の外側でXYZ固定順に回転 |
+| `geoScale` | `double3` | `(1, 1, 1)` | 軸指定の外側、`geoRotate` の内側で拡縮 |
+| `axisOffset` | `doubleLinear3` | `(0, 0, 0)` | 指定軸を基準に平行移動。子は `axisOffset1`～`axisOffset3` |
+| `axisRotate` | `doubleAngle3` | `(0, 0, 0)` | 指定軸を基準に第1軸、第2軸、第3軸の順に回転。子は `axisRotate1`～`axisRotate3` |
+| `axisScale` | `double3` | `(1, 1, 1)` | 指定軸を基準に、`axisRotate` の内側で拡縮。子は `axisScale1`～`axisScale3` |
+| `size` | `double` | `1` | 組み立てた形状の頂点を一律スケール |
 | `transformMatrix` | matrix data | 単位行列 | 基準形状完成後、親transformの変換前に適用。Channel Boxには非表示 |
 | `boundsMode` | enum | `Shape` (0) | `Shape` (0)、`ShapeCentered` (1)、`Custom` (2) |
 | `showBoundsPreview` | `bool` | `false` | 選択中の最終フォーカス範囲をtemplate色・選択不可で表示 |
@@ -1502,7 +1502,7 @@ Python の公開 enum は下記の生成手順で更新し、生成ファイル�
 
 `BdControllerShapeNode::initialize()` の `addAttribute()` の順序が Channel Box の
 14区画の表示順になります。新しい調整属性は該当区画へ登録し、非 keyable・
-Channel Box 表示を設定します。複合属性では、変換の XYZ・1～3 の子と面内スケールの各2子にも
+Channel Box 表示を設定します。長名と短名には同じ名前を指定します。複合属性では、変換の XYZ・1～3 の子と面内スケールの各2子にも
 同じ設定が必要です。親への `setKeyable()` / `setChannelBox()` が子へ伝播する前提にせず、
 親と各子へ明示的に設定します。`addAttribute()` は親へ行い、子は親に含めて登録します。
 `transformMatrix` は表示しない例外です。区画を増やす場合は
@@ -1524,17 +1524,17 @@ Custom Mode の行列ポート、接続後の表示、Primary 表示への切替
 
 | 対象 | 確認する箇所 |
 | --- | --- |
-| ネイティブ定義 | headerの宣言、static定義、`initialize()` の型・長名・短名・既定値・登録順 |
+| ネイティブ定義 | headerの宣言、static定義、`initialize()` の型・名前・既定値・登録順 |
 | 形状入力とキャッシュ | `ShapeSettings`、`ShapeAttributes` と `shapeAttributes()` の初期化順、`readSettings()`、`sameSettings()`、`isShapeAttribute()`、非接続メタデータと `legalConnection()` |
 | フォーカス入力 | `boundsMode` とCustom Boundsの読取・接続判定、基準箱と行列適用後の箱の無効化 |
 | 公開APIと表示 | 新しいDLLからのPython定義の再生成、型契約、Channel Box順、Node Editorテンプレートのattribute定義とproperty一覧 |
-| 回帰と説明 | 既定値・長名と短名・直接編集・入力接続とキーの拒否・Undo/Redo・再読込、行列と表示・Boundsの動的入力、仕様表とサンプル |
+| 回帰と説明 | 既定値・長名と短名の一致・直接編集・入力接続とキーの拒否・Undo/Redo・再読込、行列と表示・Boundsの動的入力、仕様表とサンプル |
 
 形状入力とフォーカス入力は、それぞれに対応するキャッシュ更新経路を保ちます。
 `boundsMode` のように既定値とキャッシュの初期値が一致する場合も、初回の範囲を生成する必要があります。
 新規ノードで既定値を設定し直さずに `boundingBox()` を読み、移動した形状と `viewFit` でも確認します。
 
-属性を削除したときは、長名・短名・Pythonの公開descriptorが存在しないことも検証します。
+属性を削除したときは、属性名とPythonの公開descriptorが存在しないことも検証します。
 共通倍率を独立した寸法へ整理する場合は、既存テストの入力を同値の寸法へ置き換え、
 負値・0・直接編集・入力接続とキーの拒否・保存再読込を通すケースを維持します。
 Python定義の既定値はロードしたDLLから取得するため、対象の絶対pathを指定した専用プロセスで再生成します。
@@ -2430,7 +2430,7 @@ Selection Highlightingがオフの選択中も同じ軸色を使います。
 81. 通常本体のGuideLineは軸・AxisSwap・TRS・Animation行列へ追従し、Color系は固定本体側の基準を保つ。GuideLineとTemplateのON/OFFでShape / ShapeCentered / Customのフォーカス範囲を変えない。Undo/Redo・保存再読込でも設定と描画を保つ。
 82. 非Arc系の全Part対応本体・全11種類のAtEndsで `partMainSize`・`partSubSize` を変更し、共通Sizeと長さ・幅の倍率へ掛け合わせる。代表はAtEndの配置点と同じで、SwappedとColor系の軸指定にも追従する。両方1なら等サイズ、`partMainSize=0` なら他端だけ、`partSubSize=0` なら代表だけとなり、他端を代表へ繰り上げない。Axial Arrow3種は先端1点だけへ `partMainSize` を掛け、`partSubSize` を無視し、AtEndでは両倍率を無視する。配置点・ピボットとOffsetの距離は保つ。
 83. `partMainSize`・`partSubSize` の両方0でPart OFFと本体・Fin・GuideLine・描画・選択・Boundsが一致する。負値で既存Sizeと同じ符号付き拡縮になり、AtEnd・AtApex・Arc系4基本形状では保持して無視する。直接編集・Undo/Redo・保存再読込と、入力接続・キーの拒否も確認する。
-84. 全32基本本体でWide・AxisSwap・TemplateLine・TemplateFillを独立に切り替え、基本shape enumの値と各オプションの保持値を保つ。短名asw/wd/tl/tlr/tfと既定値を確認する。
+84. 全32基本本体でWide・AxisSwap・TemplateLine・TemplateFillを独立に切り替え、基本shape enumの値と各オプションの保持値を保つ。`axisSwap`・`wide`・`templateLine`・`templateLineRate`・`templateFill` の既定値を確認する。
 85. Gear/Triangle/Square/Diamondと全Planar Arrow・ArrowSpatialのWide帯で角と重なりを確認し、Fillは帯だけを塗る。幅0は元の輪郭線を残し、本体帯面を省略する。
 86. 立体のWideでは元の全面Fillをフレームの帯へ置き換え、多面体の元稜線を保つ。球・円柱・円錐の帯は面上距離w/2へ追従し、穴が成立しない領域は全面の帯とする。Colorの軸色とCornerマーカーの保護も確認する。
 87. TemplateLineのRate 0/0.7/1で全通常・区間分割・全Templateとなり、Invertでは各ラベルだけを交換する。Cube・ColorCube・ColorCornerCubeも尖り形状と母線と同じく端が通常、中央がTemplateとなり、保持したRateで区切る。Gear外周は歯先中央から次の歯先中央への実長を使い、谷がTemplate中央、歯先が通常中央となる。閉輪郭の始終端・Wideの追加輪郭で位相を保ち、内円はCircle規約を使う。ArrowPlanar / ArrowSpatialの後ろの折れ角とくぼみは1経路の弧長で区切る。四分円・Line・CrossLine・単円Arc・CrossArcも確認する。
