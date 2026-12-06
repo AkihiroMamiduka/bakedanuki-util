@@ -175,7 +175,7 @@
 | `bdCtrlShp_Cube` | `0x0014272A` | Line・Fill 統合版の固定 Cube |
 | `bdCtrlShp_DeformableCube` | `0x0014272B` | Line・Fill 統合版の行列変形 Cube |
 | `bdCtrlShp_Square` | `0x0014272C` | 固定 Square |
-| `bdCtrlShp_DeformableSquare` | `0x0014272D` | 変形型 Square。初期仕様では親 transform に追従 |
+| `bdCtrlShp_DeformableSquare` | `0x0014272D` | deformMatrix を持つ変形型 Square |
 | `bdCtrlShp_SimpleSquare` | `0x0014272E` | 固定 Square の速度比較用 |
 | `bdCtrlShp_DeformableSimpleSquare` | `0x0014272F` | 変形型 Square の速度比較用 |
 

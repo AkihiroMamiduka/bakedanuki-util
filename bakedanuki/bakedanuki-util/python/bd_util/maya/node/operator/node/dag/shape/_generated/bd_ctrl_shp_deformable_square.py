@@ -12,6 +12,7 @@ from .....attr.define.std.at.scalar.numeric.bool import BoolField
 from .....attr.define.std.at.scalar.numeric.range.float import FloatField
 from .....attr.define.std.at.scalar.numeric.range.long import LongField
 from .....attr.define.std.at.scalar.numeric.range.short import ShortField
+from .....attr.define.std.dt.matrix import DataMatrixField
 
 
 class GeneratedBdCtrlShpDeformableSquare(Shape):
@@ -133,3 +134,6 @@ class GeneratedBdCtrlShpDeformableSquare(Shape):
     lsy = localScaleY
     localScaleZ = localScale.localScaleZ
     lsz = localScaleZ
+
+    deformMatrix = DataMatrixField()
+    dm = deformMatrix

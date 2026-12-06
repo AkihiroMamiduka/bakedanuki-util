@@ -497,7 +497,7 @@ mod.do_it_dg()
 ### コントローラー用 Square
 
 Square はローカル XZ 平面上で X と Z が `±0.5 cm` の4頂点を結んだ正方形です。4辺を標準の細線で表示します。
-この段階では全型が Maya 標準の locator 属性で構成され、位置・向き・大きさは親 transform で調整します。
+各型の位置・向き・大きさは親 transform で調整できます。
 
 | 開発対象 | 速度基準として保存する型 | 描画方式 |
 | --- | --- | --- |
@@ -511,6 +511,24 @@ ctrl, shape = bd_nodes.create.with_transform.bdCtrlShp_Square(name="square_ctrl"
 mod.do_it_dag()
 ```
 
+#### 変形対応 Square
+
+`bdCtrlShp_DeformableSquare` はアフィン変換用の `deformMatrix`（`dm`）を持ちます。
+既定値は単位行列で、直接設定または他のノードからの接続ができます。
+本体の4頂点に入力行列を適用した後、親の DAG 階層で変換します。
+描画とクリック選択は同じ SubScene の行列に従い、境界は変形後の4頂点から求めます。
+接続中は Cached Playback の各フレームでも変形を反映します。
+
+```python
+ctrl, shape = bd_nodes.create.with_transform.bdCtrlShp_DeformableSquare(
+    name="square_ctrl",
+)
+driver = bd_nodes.create.transform(name="shape_driver")
+mod.do_it_dag()
+shape.deformMatrix.connect_from(driver.matrix)
+mod.do_it_dg()
+```
+
 #### Square の再生速度の基準
 
 Maya 2026.3.3、OpenGL、GeForce GTX 1660 SUPER、Parallel Evaluation で計測しました。
@@ -520,10 +538,29 @@ Maya 2026.3.3、OpenGL、GeForce GTX 1660 SUPER、Parallel Evaluation で計測�
 | ノード | キャッシュ OFF（ms／実描画） | Evaluation Cache 充填済み（ms／実描画） |
 | --- | ---: | ---: |
 | `bdCtrlShp_Square` | 2.965 | 3.609 |
-| `bdCtrlShp_DeformableSquare` | 6.821 | 7.405 |
+| `bdCtrlShp_DeformableSquare`（行列属性の追加前） | 6.821 | 7.405 |
 
 各条件で再生中のフレーム2・36・72の画像が静止参照と一致しました。計測条件と試行ごとの値は
 `build/square_baseline/geometry_baseline/results.json` と `build/square_baseline/subscene_baseline/results.json` に記録しています。
+
+#### 行列属性の追加後の再生
+
+同じ Maya 2026.3.3 の計測条件で、`bdCtrlShp_DeformableSimpleSquare` と
+`bdCtrlShp_DeformableSquare` の未接続・既定値を比較しました。1組目は変形版→Simple 版、
+2組目は Simple 版→変形版の順に別々の Maya を起動し、キャッシュ条件の順序も反転しました。
+接続時は、共通親の移動に加えて、1,000個それぞれの入力行列で異なる X スケールをアニメーションさせました。
+
+| 再生条件 | キャッシュ OFF（ms／実描画） | Evaluation Cache 充填済み（ms／実描画） |
+| --- | ---: | ---: |
+| Simple 版 | 7.279／7.475 | 7.834／8.497 |
+| 変形版・未接続 | 7.586／7.640 | 7.992／8.058 |
+| 変形版・1,000行列が変化 | 12.541 | 11.679 |
+
+表の各値は5試行の中央値で、各試行は71実描画です。未接続の変形版は Simple 版よりキャッシュ OFF で
+0.165〜0.307 ms／実描画長く、充填済みでは起動順によって差の符号が変わりました。
+未接続の両型で再生画像が一致し、行列接続時も代表フレーム2・36・72がそれぞれ静止参照と一致しました。
+各試行と画像の照合結果は `build/square_deform_matrix` の `simple_v1`、`simple_v2`、`product_v1`、
+`product_v2`、`connected_v1` にある `results.json` に記録しています。
 
 ### コントローラー形状の Gallery
 
@@ -684,6 +721,7 @@ bakedanuki/
       node_editor/
         NEbdCtrlShp_CubeTemplate.xml
         NEbdCtrlShp_DeformableCubeTemplate.xml
+        NEbdCtrlShp_DeformableSquareTemplate.xml
         NEbdCtrlShp_GalleryTemplate.xml
         NEbdCtrlShp_FocusBoundingBoxTemplate.xml
 ```
@@ -701,7 +739,7 @@ plug-ins: plug-ins/maya2025
 
 Node Editor の Custom Mode（`4` キー）では、`bdCtrlShp_Gallery` に `transformMatrix` を表示します。
 Cube 2種には `drawOnTop`、`transparency`、`drawWidth` の順に接続ポートを表示します。
-変形型では `deformMatrix` を先頭に表示します。
+変形 Cube では `deformMatrix` を先頭に表示します。`bdCtrlShp_DeformableSquare` には `deformMatrix` を表示します。
 `bdCtrlShp_FocusBoundingBox` はノード名だけを表示します。
 ユーザーの `prefs` に同名のテンプレートがある場合はそちらを優先し、
 テンプレート保存先と既定表示モードのpreferenceは変更しません。

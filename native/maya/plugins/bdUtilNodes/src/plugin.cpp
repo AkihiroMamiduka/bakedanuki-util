@@ -237,7 +237,7 @@ const std::array<DrawOverrideRegistration, 8>& drawOverrides() {
         {unified::deformableClassification, unified::registrant, nullptr,
             BdShpLDeformableCubeNode::createSubSceneOverride},
         {square::fixed.classification, square::registrant, square::createGeometryOverride},
-        {square::deformable.classification, square::registrant, nullptr, square::createSubSceneOverride},
+        {square::deformable.classification, square::registrant, nullptr, square::createDeformableSubSceneOverride},
         {square::simple.classification, square::registrant, square::createGeometryOverride},
         {square::deformableSimple.classification, square::registrant, nullptr, square::createSubSceneOverride},
     }};
@@ -259,8 +259,8 @@ const std::array<NodeRegistration, 165>& nodeRegistrations() {
             MPxNode::kLocatorNode, &square::fixed.classification,
         },
         {
-            square::deformable.name, square::deformable.id, square::createNode, square::initializeNode,
-            MPxNode::kLocatorNode, &square::deformable.classification,
+            square::deformable.name, square::deformable.id, square::createDeformableNode,
+            square::initializeDeformableNode, MPxNode::kLocatorNode, &square::deformable.classification,
         },
         {
             square::simple.name, square::simple.id, square::createNode, square::initializeNode,

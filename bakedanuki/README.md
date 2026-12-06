@@ -177,7 +177,7 @@ print(bd_util.__file__)
 `bdCtrlShp_Cube` と `bdCtrlShp_DeformableCube` は `drawStyle` で線と塗りつぶしを切り替えられます。
 どちらも軸・面位置・面スケールや GuideLine、Fin を調整でき、変形型は `deformMatrix` で形状を変形できます。
 [Cube の仕様と作成例](bakedanuki-util/README.md#コントローラー用-cube)を参照してください。
-Square は XZ 平面の4辺を線で表示し、固定型・変形型それぞれに速度比較用の Simple 版があります。
+Square は XZ 平面の4辺を線で表示します。変形型は `deformMatrix` に対応し、固定型・変形型それぞれに速度比較用の Simple 版があります。
 [Square の仕様と作成例](bakedanuki-util/README.md#コントローラー用-square)を参照してください。
 
 ## Package Docs

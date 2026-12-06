@@ -18,9 +18,10 @@ _FIXED_CUBE_TYPE = "bdCtrlShp_Cube"
 _DEFORMABLE_CUBE_TYPE = "bdCtrlShp_DeformableCube"
 _CUBE_TYPES = (_FIXED_CUBE_TYPE, _DEFORMABLE_CUBE_TYPE)
 _CUBE_BOUNDS = (-0.5, -0.5, -0.5, 0.5, 0.5, 0.5)
+_DEFORMABLE_SQUARE_TYPE = "bdCtrlShp_DeformableSquare"
 _SQUARE_TYPES = {
     "bdCtrlShp_Square": ("geometry", 0x0014272C),
-    "bdCtrlShp_DeformableSquare": ("subscene", 0x0014272D),
+    _DEFORMABLE_SQUARE_TYPE: ("subscene", 0x0014272D),
     "bdCtrlShp_SimpleSquare": ("geometry", 0x0014272E),
     "bdCtrlShp_DeformableSimpleSquare": ("subscene", 0x0014272F),
 }
@@ -146,7 +147,13 @@ def test_square_planar_bounds_and_scene_round_trip(
     assert f"drawdb/{section}/{node_type}" in c.getClassification(node_type)
     assert type(shape) is bdu.node_types.resolve(node_type)
     assert getattr(bd_nodes.existing, node_type)(node).m_obj == shape.m_obj
-    assert set(c.listAttr(node)) <= set(c.listAttr(c.createNode("locator")))
+    extra_attributes = (
+        {"deformMatrix"} if node_type == _DEFORMABLE_SQUARE_TYPE else set()
+    )
+    assert (
+        set(c.listAttr(node)) - set(c.listAttr(c.createNode("locator")))
+        == extra_attributes
+    )
     assert _local_bounds(maya_om, node) == _SQUARE_BOUNDS
 
     c.setAttr(f"{parent.full_path}.translate", 3, 4, 5)
@@ -169,6 +176,101 @@ def test_square_planar_bounds_and_scene_round_trip(
     assert c.nodeType(node) == node_type
     assert _local_bounds(maya_om, node) == _SQUARE_BOUNDS
     assert c.exactWorldBoundingBox(node) == pytest.approx(expected_world)
+
+
+def test_deformable_square_matrix_compose_and_round_trip(
+    maya_cmds, maya_om, new_scene, tmp_path
+):
+    c = maya_cmds
+    _load_bd_util_nodes(c)
+    mod = bdu.ModifierManager()
+    bd_nodes = bdu.Nodes(modifier_manager=mod)
+    parent, shape = bd_nodes.create.with_transform.bdCtrlShp_DeformableSquare(
+        name="square_ctrl"
+    )
+    mod.do_it_dag()
+    node = shape.full_path
+    plug = f"{node}.deformMatrix"
+
+    assert c.attributeQuery("deformMatrix", node=node, shortName=True) == "dm"
+    assert c.getAttr(plug, type=True) == "matrix"
+    assert shape.dm.get().matrix == maya_om.MMatrix()
+    assert not c.getAttr(plug, keyable=True)
+    assert not c.getAttr(plug, channelBox=True)
+    for flag in ("storable", "connectable", "writable"):
+        assert c.attributeQuery("deformMatrix", node=node, **{flag: True})
+
+    local = maya_om.MMatrix(
+        [
+            (-2, 1, 0, 0),
+            (0, 1, 0, 0),
+            (1, 0, 3, 0),
+            (2, 3, -1, 1),
+        ]
+    )
+    expected_local = (0.5, 2.5, -2.5, 3.5, 3.5, 0.5)
+    edit_mod = bdu.ModifierManager()
+    edit_nodes = bdu.Nodes(modifier_manager=edit_mod)
+    edit_nodes.existing.bdCtrlShp_DeformableSquare(node).deformMatrix.set(
+        local
+    )
+    edit_mod.do_it_dg()
+    assert _local_bounds(maya_om, node) == pytest.approx(expected_local)
+    edit_mod.undo_it()
+    assert _local_bounds(maya_om, node) == _SQUARE_BOUNDS
+    edit_mod.redo_it()
+    assert _local_bounds(maya_om, node) == pytest.approx(expected_local)
+
+    convert = maya_om.MDistance.internalToUI
+    c.setAttr(
+        f"{parent.full_path}.translate", *(convert(v) for v in (3, 4, 5))
+    )
+    c.setAttr(f"{parent.full_path}.scale", 2, 3, 4)
+    expected_world = tuple(convert(v) for v in (4, 11.5, -5, 10, 14.5, 7))
+    assert c.exactWorldBoundingBox(node) == pytest.approx(expected_world)
+
+    duplicate = c.duplicate(parent.full_path)[0]
+    (duplicate_shape,) = c.listRelatives(duplicate, shapes=True, fullPath=True)
+    assert _local_bounds(maya_om, duplicate_shape) == pytest.approx(
+        expected_local
+    )
+    path = (tmp_path / "deformable_square.ma").as_posix()
+    c.file(rename=path)
+    c.file(save=True, type="mayaAscii", force=True)
+    c.file(path, open=True, force=True)
+    assert _local_bounds(maya_om, node) == pytest.approx(expected_local)
+    assert c.exactWorldBoundingBox(node) == pytest.approx(expected_world)
+
+
+def test_deformable_square_connected_matrix_follows_time_and_disconnects(
+    maya_cmds, maya_om, new_scene
+):
+    c = maya_cmds
+    _load_bd_util_nodes(c)
+    shape = c.createNode(_DEFORMABLE_SQUARE_TYPE)
+    driver = c.createNode("transform")
+    c.setKeyframe(driver, attribute="scaleX", time=1, value=1)
+    c.setKeyframe(driver, attribute="scaleX", time=12, value=5)
+    source, destination = f"{driver}.matrix", f"{shape}.deformMatrix"
+    c.connectAttr(source, destination)
+    for frame, half_width in ((1, 0.5), (12, 2.5), (1, 0.5), (12, 2.5)):
+        c.currentTime(frame)
+        assert _local_bounds(maya_om, shape) == pytest.approx(
+            (-half_width, 0, -0.5, half_width, 0, 0.5)
+        )
+
+    c.setAttr(f"{driver}.translateY", maya_om.MDistance.internalToUI(2.0))
+    expected = (-2.5, 2, -0.5, 2.5, 2, 0.5)
+    assert _local_bounds(maya_om, shape) == pytest.approx(expected)
+    c.disconnectAttr(source, destination)
+    c.currentTime(1)
+    assert _local_bounds(maya_om, shape) == pytest.approx(expected)
+    c.setAttr(destination, *list(maya_om.MMatrix()), type="matrix")
+    assert _local_bounds(maya_om, shape) == _SQUARE_BOUNDS
+    c.connectAttr(source, destination)
+    assert _local_bounds(maya_om, shape) == pytest.approx(
+        (-0.5, 2, -0.5, 0.5, 2, 0.5)
+    )
 
 
 @pytest.mark.parametrize(

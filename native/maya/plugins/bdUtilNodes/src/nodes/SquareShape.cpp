@@ -1,6 +1,7 @@
 #include "bdUtilNodes/nodes/SquareShape.h"
 #include "bdUtilNodes/draw/CubeDisplayColor.h"
 #include "bdUtilNodes/draw/FilledCubeDraw.h"
+#include "bdUtilNodes/nodes/CubeDeformEvaluation.h"
 #include "DeformableCubeDisplayStateCache.h"
 
 #include <atomic>
@@ -9,15 +10,20 @@
 #include <iterator>
 #include <memory>
 #include <mutex>
+#include <optional>
+#include <type_traits>
 
 #include <maya/MBoundingBox.h>
+#include <maya/MCacheSchema.h>
 #include <maya/MDagPath.h>
+#include <maya/MFnDependencyNode.h>
 #include <maya/MFrameContext.h>
 #include <maya/MHWGeometry.h>
 #include <maya/MNodeCacheSetupInfo.h>
 #include <maya/MPxGeometryOverride.h>
 #include <maya/MPxLocatorNode.h>
 #include <maya/MPxSubSceneOverride.h>
+#include <maya/MPlug.h>
 #include <maya/MSelectionMask.h>
 #include <maya/MViewport2Renderer.h>
 
@@ -51,7 +57,7 @@ MSelectionMask selectionMask(bool selectable) {
     return selectable ? MSelectionMask(MSelectionMask::kSelectLocators) : MSelectionMask();
 }
 
-class SquareNode final : public MPxLocatorNode {
+class SquareNode : public MPxLocatorNode {
 public:
     bool isBounded() const override { return true; }
     MBoundingBox boundingBox() const override { return bounds(); }
@@ -68,6 +74,151 @@ public:
         setupInfo.setPreference(MNodeCacheSetupInfo::kWantToCacheByDefault, true);
     }
 };
+
+class DeformableSquareNode final : public SquareNode {
+public:
+    struct MatrixSample {
+        MatrixSample() = default;
+        MatrixSample(const MMatrix& value, std::uint64_t revision, std::optional<MTime> time = {})
+            : value(value), revision(revision), time(time), identity(value == MMatrix::identity) {}
+
+        MMatrix value;
+        std::uint64_t revision = 0;
+        std::optional<MTime> time;
+        bool identity = true;
+    };
+
+    static MStatus initialize() {
+        const auto status = fixedCube::createDeformMatrixAttribute(matrixAttribute_);
+        return status ? addAttribute(matrixAttribute_) : status;
+    }
+
+    void copyInternalData(MPxNode* source) override {
+        SquareNode::copyInternalData(source);
+        matrixRevision_.fetch_add(1, std::memory_order_release);
+    }
+
+    MStatus setDependentsDirty(const MPlug& plug, MPlugArray& affected) override {
+        if (plug.attribute() == matrixAttribute_) matrixRevision_.fetch_add(1, std::memory_order_release);
+        return SquareNode::setDependentsDirty(plug, affected);
+    }
+
+    MStatus postEvaluation(const MDGContext& context, const MEvaluationNode& evaluation,
+        PostEvaluationType type) override {
+        return fixedCube::evaluateDeformMatrix(
+            context, evaluation, type, matrixAttribute_, connected_, evaluated_, matrixRevision_,
+            [&] { return SquareNode::postEvaluation(context, evaluation, type); },
+            [&] { return forceCache(); }
+        );
+    }
+
+    bool setInternalValue(const MPlug& plug, const MDataHandle& data) override {
+        if (plug.attribute() != matrixAttribute_) return SquareNode::setInternalValue(plug, data);
+        const auto revision = matrixRevision_.fetch_add(1, std::memory_order_release) + 1;
+        // 接続入力を取得中の再入で、新しい描画を要求しない。
+        if (!evaluated_.readActive()) {
+            if (connected_.load(std::memory_order_acquire) && MDGContext::current().isNormal())
+                evaluated_.stage(data, revision, matrixRevision_);
+            MRenderer::setGeometryDrawDirty(thisMObject(), false);
+        }
+        return false;
+    }
+
+    MStatus connectionMade(const MPlug& plug, const MPlug& other, bool asSrc) override {
+        if (!asSrc && plug.attribute() == matrixAttribute_) updateConnection(true);
+        return SquareNode::connectionMade(plug, other, asSrc);
+    }
+
+    MStatus connectionBroken(const MPlug& plug, const MPlug& other, bool asSrc) override {
+        if (!asSrc && plug.attribute() == matrixAttribute_) updateConnection(false);
+        return SquareNode::connectionBroken(plug, other, asSrc);
+    }
+
+    void configCache(const MEvaluationNode& evaluation, MCacheSchema& schema) const override {
+        SquareNode::configCache(evaluation, schema);
+        if (connected_.load(std::memory_order_acquire)) {
+            const auto status = schema.add(matrixAttribute_);
+            if (!status) status.perror("Could not cache deformMatrix");
+        }
+    }
+
+    MBoundingBox boundingBox() const override {
+        const auto revision = matrixRevision_.load(std::memory_order_acquire);
+        if (identityRevision_.load(std::memory_order_acquire) == revision) return bounds();
+        const auto sample = readMatrix(revision);
+        if (sample.identity) return bounds();
+
+        MBoundingBox box;
+        for (const auto& point : points) {
+            box.expand(MPoint(point[0], point[1], point[2]) * sample.value);
+        }
+        return box;
+    }
+
+    void applyDeformation(MMatrix& world, MatrixSample& sample) const {
+        const auto revision = matrixRevision_.load(std::memory_order_acquire);
+        if (sample.revision != revision ||
+            (sample.time && (!MDGContext::current().isNormal() || MAnimControl::currentTime() != *sample.time))) {
+            sample = readMatrix(revision);
+        }
+        if (!sample.identity) world = sample.value * world;
+    }
+
+private:
+    void updateConnection(bool connected) {
+        connected_.store(connected, std::memory_order_release);
+        matrixRevision_.fetch_add(1, std::memory_order_release);
+        MRenderer::setGeometryDrawDirty(thisMObject(), false);
+    }
+
+    MatrixSample readMatrix(std::uint64_t revision) const {
+        const bool connected = connected_.load(std::memory_order_acquire);
+        const bool normal = MDGContext::current().isNormal();
+        if (normal && !connected) {
+            if (identityRevision_.load(std::memory_order_acquire) == revision)
+                return {MMatrix::identity, revision};
+            const std::lock_guard<std::mutex> lock(matrixMutex_);
+            if (staticMatrix_.revision == revision) return staticMatrix_;
+        }
+        if (normal && connected) {
+            if (const auto published = evaluated_.lookup(revision, matrixRevision_))
+                return {published->matrix, revision, published->time};
+        }
+        const auto time = normal && connected ? std::optional<MTime>(MAnimControl::currentTime()) : std::nullopt;
+
+        MMatrix value;
+        {
+            const fixedCube::EvaluationMatrixCache::ReadScope read(evaluated_, connected);
+            MStatus status;
+            const auto data = MPlug(thisMObject(), matrixAttribute_).asMObject(&status);
+            if (!status || !fixedCube::readAffineMatrix(data, value)) return {};
+        }
+        // 読み取り中に世代が変わった値は、次の描画へ持ち越さない。
+        MatrixSample sample(value, 0, time);
+        if (!normal || matrixRevision_.load(std::memory_order_acquire) != revision ||
+            (time && MAnimControl::currentTime() != *time)) return sample;
+        sample.revision = revision;
+        if (!connected) {
+            if (sample.identity) {
+                identityRevision_.store(revision, std::memory_order_release);
+            } else {
+                const std::lock_guard<std::mutex> lock(matrixMutex_);
+                if (matrixRevision_.load(std::memory_order_acquire) == revision) staticMatrix_ = sample;
+            }
+        }
+        return sample;
+    }
+
+    static MObject matrixAttribute_;
+    std::atomic<std::uint64_t> matrixRevision_{1};
+    std::atomic<bool> connected_{false};
+    mutable fixedCube::EvaluationMatrixCache evaluated_;
+    mutable std::atomic<std::uint64_t> identityRevision_{0};
+    mutable std::mutex matrixMutex_;
+    mutable MatrixSample staticMatrix_;
+};
+
+MObject DeformableSquareNode::matrixAttribute_;
 
 MRenderItem* createLineItem() {
     auto* item = MRenderItem::Create(lineItemName, MRenderItem::NonMaterialSceneItem, MGeometry::kLines);
@@ -193,9 +344,21 @@ struct SceneState {
     }
 };
 
+struct EmptyDeformation {};
+
+struct Deformation {
+    const DeformableSquareNode* node = nullptr;
+    DeformableSquareNode::MatrixSample sample;
+};
+
+template<bool Deformable = false>
 class SubSceneOverride final : public MPxSubSceneOverride {
 public:
-    explicit SubSceneOverride(const MObject& object) : MPxSubSceneOverride(object), object_(object) {}
+    explicit SubSceneOverride(const MObject& object) : MPxSubSceneOverride(object), object_(object) {
+        if constexpr (Deformable) {
+            deformation_.node = static_cast<DeformableSquareNode*>(MFnDependencyNode(object).userNode());
+        }
+    }
     DrawAPI supportedDrawAPIs() const override { return kAllDevices; }
 
     bool requiresUpdate(const MSubSceneContainer& container, const MFrameContext& frame) const override {
@@ -213,6 +376,9 @@ public:
             pending_ = {};
         }
         if (!pending_.display.visible) return current_.display.visible && container.count() != 0;
+        if constexpr (Deformable) {
+            if (deformation_.node) deformation_.node->applyDeformation(pending_.matrix, deformation_.sample);
+        }
         return !ready_ || !(pending_ == current_) || container.count() != 1 ||
             !buffers_->matches(MRenderer::theRenderer());
     }
@@ -291,6 +457,7 @@ private:
     mutable SceneState pending_;
     mutable displayCache::DisplayCache<DisplayState> display_;
     mutable std::uint64_t pathRevision_ = 0;
+    mutable std::conditional_t<Deformable, Deformation, EmptyDeformation> deformation_;
     SceneState current_;
     std::shared_ptr<Buffers> buffers_;
     MUint64 itemId_ = 0;
@@ -301,8 +468,13 @@ private:
 
 void* createNode() { return new SquareNode; }
 MStatus initializeNode() { return MS::kSuccess; }
+void* createDeformableNode() { return new DeformableSquareNode; }
+MStatus initializeDeformableNode() { return DeformableSquareNode::initialize(); }
 MPxGeometryOverride* createGeometryOverride(const MObject& object) { return new GeometryOverride(object); }
-MPxSubSceneOverride* createSubSceneOverride(const MObject& object) { return new SubSceneOverride(object); }
+MPxSubSceneOverride* createSubSceneOverride(const MObject& object) { return new SubSceneOverride<>(object); }
+MPxSubSceneOverride* createDeformableSubSceneOverride(const MObject& object) {
+    return new SubSceneOverride<true>(object);
+}
 void cleanupDrawResources() {
     const std::lock_guard<std::mutex> lock(buffersMutex);
     sharedBuffers.reset();

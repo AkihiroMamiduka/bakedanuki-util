@@ -254,10 +254,12 @@ def square_public_node_contract() -> None:
     assert_type(shape, bdu.node_types.maya2025.BdCtrlShpSquare)
     assert_type(shape, bdu.node_types.maya2026.BdCtrlShpSquare)
     assert_type(shape, bdu.node_types.maya2027.BdCtrlShpSquare)
-    assert_type(
-        bd_nodes.create.bdCtrlShp_DeformableSquare(parent=transform),
-        bdu.node_types.BdCtrlShpDeformableSquare,
+    deformable_shape = bd_nodes.create.bdCtrlShp_DeformableSquare(
+        parent=transform
     )
+    assert_type(deformable_shape, bdu.node_types.BdCtrlShpDeformableSquare)
+    assert_type(deformable_shape.deformMatrix, DataMatrixPlugOperator)
+    assert_type(deformable_shape.dm, DataMatrixPlugOperator)
     assert_type(
         bd_nodes.create.with_transform.bdCtrlShp_SimpleSquare(),
         tuple[bdu.node_types.Transform, bdu.node_types.BdCtrlShpSimpleSquare],

@@ -23,8 +23,11 @@ extern const MString registrant;
 
 void* createNode();
 MStatus initializeNode();
+void* createDeformableNode();
+MStatus initializeDeformableNode();
 MHWRender::MPxGeometryOverride* createGeometryOverride(const MObject& object);
 MHWRender::MPxSubSceneOverride* createSubSceneOverride(const MObject& object);
+MHWRender::MPxSubSceneOverride* createDeformableSubSceneOverride(const MObject& object);
 void cleanupDrawResources();
 
 }
