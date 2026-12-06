@@ -6,6 +6,7 @@
 
 #include <array>
 #include <memory>
+#include <optional>
 #include <vector>
 
 #include <maya/MBoundingBox.h>
@@ -18,6 +19,7 @@ namespace bdUtilNodes::squareShape {
 struct StaticGeometry {
     std::vector<MPoint> positions;
     std::vector<unsigned int> indices;
+    std::vector<unsigned int> triangles;
     MBoundingBox bounds;
 };
 
@@ -26,7 +28,7 @@ public:
     MStatus initialize();
     MStatus lockSeparators(const MObject& node) const;
     bool contains(const MObject& attribute) const;
-    bool read(const MObject& node, std::shared_ptr<const StaticGeometry>& output) const;
+    bool read(const MObject& node, std::shared_ptr<const StaticGeometry>& output, bool filled = false) const;
 
 private:
     using Triple = fixedCube::AdjustmentAttributes::Triple;
@@ -47,6 +49,17 @@ using Corners = std::array<MPoint, 4>;
 
 void appendPartLines(const fixedCube::PartSettings& settings, const Corners& corners,
     std::vector<LineSegment>& bodyLines, std::vector<LineSegment>& finLines);
+
+struct FillSettings {
+    std::vector<MPoint> opening;
+    std::optional<Corners> fin;
+    std::optional<MPoint> offsetEndpoint;
+    const fixedCube::PartSettings* part = nullptr;
+    bool outlineOnly = false;
+};
+
+void buildFilledGeometry(StaticGeometry& geometry, const Corners& corners, const std::vector<LineSegment>& guides,
+    const fixedCube::AdjustmentTransform& transform, const FillSettings& settings);
 }
 
 }

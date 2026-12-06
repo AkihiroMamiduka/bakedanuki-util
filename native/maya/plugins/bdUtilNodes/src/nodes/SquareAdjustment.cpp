@@ -44,14 +44,15 @@ struct Settings {
     AdjustmentSettings adjustment;
     std::optional<FinSettings> fin;
     std::optional<PartSettings> part;
+    bool wide = false;
     double wideWidth = 0;
     bool guideLine = false;
     bool offsetLine = false;
 
-    bool usesStockGeometry() const {
+    bool usesStockGeometry(bool filled) const {
         return firstAxis == 0 && secondAxis == 2 && offsets == defaultOffsets &&
             !adjustment.hasFaceScale() && !adjustment.hasTransform() &&
-            !fin && !part && wideWidth == 0 && !guideLine && !offsetLine;
+            !fin && !part && wideWidth == 0 && (!filled || !wide) && !guideLine && !offsetLine;
     }
 };
 
@@ -148,16 +149,14 @@ void appendLoop(std::vector<LineSegment>& lines, const Loop& loop) {
     for (std::size_t i = 0; i < loop.size(); ++i) lines.push_back({loop[i], loop[(i + 1) % loop.size()]});
 }
 
-std::vector<LineSegment> makeFin(const Corners& sides, const FinSettings& fin) {
+Corners finCorners(const Corners& sides, const FinSettings& fin) {
     const auto center = midpoint(sides[3], sides[1]);
     const auto half = (sides[1] - sides[3]) * 0.5;
     const auto scaled = half * fin.widthScale;
     const auto root = fin.tapered ? half * std::clamp(fin.widthScale, -1.0, 1.0) : scaled;
     const MVector rise(0, fin.height, 0);
-    const auto start = center - root, high = center - scaled + rise;
-    const auto end = center + root;
-    const auto tip = center + scaled + (fin.tapered ? MVector::zero : rise);
-    return {{start, high}, {high, tip}, {tip, end}};
+    return {center - root, center - scaled + rise,
+        center + scaled + (fin.tapered ? MVector::zero : rise), center + root};
 }
 
 bool validPoint(const MPoint& point) {
@@ -193,7 +192,7 @@ private:
     std::set<std::pair<unsigned int, unsigned int>> edges_;
 };
 
-std::shared_ptr<StaticGeometry> buildGeometry(const Settings& settings) {
+std::shared_ptr<StaticGeometry> buildGeometry(const Settings& settings, bool filled) {
     const auto& offset = settings.offsets;
     const double endpoints[3][2] = {{-offset[1], offset[0]}, {offset[2], offset[2]}, {-offset[4], offset[3]}};
     const FaceWarp warp(settings.adjustment, endpoints);
@@ -207,24 +206,39 @@ std::shared_ptr<StaticGeometry> buildGeometry(const Settings& settings) {
         midpoint(corners[0], corners[1]), midpoint(corners[1], corners[2]),
         midpoint(corners[2], corners[3]), midpoint(corners[3], corners[0]),
     };
-    std::vector<LineSegment> lines;
-    appendLoop(lines, corners);
-    if (settings.wideWidth > 0) appendLoop(lines, inset(corners, settings.wideWidth * 0.5));
-    if (settings.guideLine) {
-        lines.push_back({sides[3], sides[1]});
-        lines.push_back({sides[0], sides[2]});
-    }
-    auto finLines = settings.fin ? makeFin(sides, *settings.fin) : std::vector<LineSegment>{};
-    if (settings.part) detail::appendPartLines(*settings.part, corners, lines, finLines);
-
+    auto opening = settings.wideWidth > 0 ? inset(corners, settings.wideWidth * 0.5) : std::vector<MPoint>{};
+    const auto fin = settings.fin ? std::optional(finCorners(sides, *settings.fin)) : std::nullopt;
     const auto axes = resolveSignedShapeAxes(settings.firstAxis, settings.secondAxis);
     const auto x = axes.first.vector(), y = axes.second.vector();
     const AdjustmentTransform transform(settings.adjustment, x, y, x ^ y);
     auto geometry = std::make_shared<StaticGeometry>();
+
+    std::vector<LineSegment> lines;
+    if (!filled) {
+        appendLoop(lines, corners);
+        appendLoop(lines, opening);
+    }
+    if (settings.guideLine) {
+        lines.push_back({sides[3], sides[1]});
+        lines.push_back({sides[0], sides[2]});
+    }
+    const auto offsetEndpoint = settings.offsetLine
+        ? std::optional(transform.point(MPoint::origin + warp.center)) : std::nullopt;
+    if (filled) {
+        detail::buildFilledGeometry(*geometry, corners, lines, transform, {
+            std::move(opening), fin, offsetEndpoint, settings.part ? &*settings.part : nullptr,
+            settings.wide && settings.wideWidth == 0,
+        });
+        return geometry;
+    }
+
+    std::vector<LineSegment> finLines;
+    if (fin) finLines = {{(*fin)[0], (*fin)[1]}, {(*fin)[1], (*fin)[2]}, {(*fin)[2], (*fin)[3]}};
+    if (settings.part) detail::appendPartLines(*settings.part, corners, lines, finLines);
     GeometryBuilder builder(*geometry);
     for (const auto* segments : {&lines, &finLines}) for (const auto& line : *segments)
         builder.appendLine(transform.point(line[0]), transform.point(line[1]));
-    if (settings.offsetLine) builder.appendLine(MPoint::origin, transform.point(MPoint::origin + warp.center));
+    if (offsetEndpoint) builder.appendLine(MPoint::origin, *offsetEndpoint);
 
     if (geometry->positions.empty()) {
         // 輪郭が点に縮退しても有限なフレーム範囲を返す。
@@ -364,7 +378,7 @@ bool SquareAttributes::contains(const MObject& attribute) const {
         axisOffset_.contains(attribute) || axisRotate_.contains(attribute) || axisScale_.contains(attribute);
 }
 
-bool SquareAttributes::read(const MObject& node, std::shared_ptr<const StaticGeometry>& output) const {
+bool SquareAttributes::read(const MObject& node, std::shared_ptr<const StaticGeometry>& output, bool filled) const {
     MStatus status;
     Settings settings;
     settings.firstAxis = MPlug(node, axes_[0]).asShort(&status);
@@ -403,7 +417,8 @@ bool SquareAttributes::read(const MObject& node, std::shared_ptr<const StaticGeo
             settings.part.reset();
     }
     if (!status) return false;
-    if (MPlug(node, wide_).asBool(&status)) {
+    settings.wide = MPlug(node, wide_).asBool(&status);
+    if (settings.wide) {
         settings.wideWidth = MPlug(node, wideWidth_).asMDistance(&status).asCentimeters();
         if (!status) return false;
         if (!std::isfinite(settings.wideWidth) || settings.wideWidth < 0) settings.wideWidth = 0;
@@ -414,8 +429,8 @@ bool SquareAttributes::read(const MObject& node, std::shared_ptr<const StaticGeo
     settings.offsetLine = MPlug(node, offsetLine_).asBool(&status);
     if (!status) return false;
 
-    if (settings.usesStockGeometry()) output.reset();
-    else output = buildGeometry(settings);
+    if (settings.usesStockGeometry(filled)) output.reset();
+    else output = buildGeometry(settings, filled);
     return true;
 }
 

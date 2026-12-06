@@ -68,7 +68,13 @@ for _transform in ("Offset", "Rotate", "Scale"):
     _SQUARE_STATIC_ATTRIBUTES.update(
         f"axis{_transform}{suffix}" for suffix in ("", "1", "2", "3")
     )
-_SQUARE_SEPARATORS = {"_" * count for count in range(1, 9)}
+_SQUARE_SEPARATORS = {"_" * count for count in range(1, 10)}
+_SQUARE_DRAW_ATTRIBUTES = (
+    "drawOnTop",
+    "transparency",
+    "drawStyle",
+    "drawWidth",
+)
 
 
 def _load_bd_util_nodes(maya_cmds) -> str:
@@ -192,7 +198,11 @@ def test_square_planar_bounds_and_scene_round_trip(
     assert getattr(bd_nodes.existing, node_type)(node).m_obj == shape.m_obj
     extra_attributes = set()
     if node_type in _ADJUSTABLE_SQUARE_TYPES:
-        extra_attributes.update(_SQUARE_STATIC_ATTRIBUTES, _SQUARE_SEPARATORS)
+        extra_attributes.update(
+            _SQUARE_STATIC_ATTRIBUTES,
+            _SQUARE_SEPARATORS,
+            _SQUARE_DRAW_ATTRIBUTES,
+        )
     if node_type == _DEFORMABLE_SQUARE_TYPE:
         extra_attributes.add("deformMatrix")
     assert (
@@ -238,6 +248,11 @@ def test_square_static_shape_attributes_and_axis_transform(
         c.getAttr(f"{node}.{attribute}", lock=True)
         for attribute in _SQUARE_SEPARATORS
     )
+    assert c.listAttr(node, channelBox=True)[-6:] == [
+        "size",
+        "_________",
+        *_SQUARE_DRAW_ATTRIBUTES,
+    ]
 
     distance = maya_om.MDistance.internalToUI
     c.setAttr(f"{node}.offset1P", distance(2.5))
@@ -413,12 +428,14 @@ def test_deformable_square_matrix_bounds_use_adjusted_vertices(
     )
 
 
+@pytest.mark.parametrize("draw_style", (0, 1), ids=("line", "fill"))
 def test_deformable_square_connected_matrix_follows_time_and_disconnects(
-    maya_cmds, maya_om, new_scene
+    maya_cmds, maya_om, new_scene, draw_style
 ):
     c = maya_cmds
     _load_bd_util_nodes(c)
     shape = c.createNode(_DEFORMABLE_SQUARE_TYPE)
+    c.setAttr(f"{shape}.drawStyle", draw_style)
     driver = c.createNode("transform")
     c.setKeyframe(driver, attribute="scaleX", time=1, value=1)
     c.setKeyframe(driver, attribute="scaleX", time=12, value=5)
@@ -442,6 +459,73 @@ def test_deformable_square_connected_matrix_follows_time_and_disconnects(
     assert _local_bounds(maya_om, shape) == pytest.approx(
         (-0.5, 2, -0.5, 0.5, 2, 0.5)
     )
+
+
+@pytest.mark.parametrize("node_type", _ADJUSTABLE_SQUARE_TYPES)
+def test_square_draw_style_switch_and_scene_round_trip(
+    maya_cmds, maya_om, new_scene, tmp_path, node_type
+):
+    c = maya_cmds
+    _load_bd_util_nodes(c)
+    (node,) = c.ls(c.createNode(node_type), long=True)
+    parent = c.listRelatives(node, parent=True, fullPath=True)[0]
+    plug = f"{node}.drawStyle"
+
+    assert c.attributeQuery("drawStyle", node=node, listEnum=True) == [
+        "Line:Fill"
+    ]
+    assert c.attributeQuery("dst", node=node, longName=True) == "drawStyle"
+    assert c.getAttr(plug, type=True) == "enum"
+    assert c.getAttr(plug) == 0
+    assert c.getAttr(plug, channelBox=True)
+    assert not c.getAttr(plug, keyable=True)
+    assert not c.attributeQuery("drawStyle", node=node, connectable=True)
+    driver = c.createNode("transform")
+    with pytest.raises(RuntimeError):
+        c.connectAttr(f"{driver}.rotateOrder", plug)
+    assert c.setKeyframe(node, attribute="dst", time=1) == 0
+    assert not c.connectionInfo(plug, isDestination=True)
+
+    c.setAttr(f"{node}.offset2", maya_om.MDistance.internalToUI(0.25))
+    c.setAttr(f"{node}.fin", True)
+    c.setAttr(f"{node}.offsetLine", True)
+    expected = (-0.5, 0, -0.5, 0.5, 0.75, 0.5)
+    if node_type == _DEFORMABLE_SQUARE_TYPE:
+        matrix = maya_om.MTransformationMatrix()
+        matrix.setScale((2.0, 1.0, 1.0), maya_om.MSpace.kTransform)
+        matrix.setTranslation(
+            maya_om.MVector(0.0, 1.0, 0.0), maya_om.MSpace.kTransform
+        )
+        c.setAttr(f"{node}.dm", *list(matrix.asMatrix()), type="matrix")
+        expected = (-1, 1, -0.5, 1, 1.75, 0.5)
+    assert _local_bounds(maya_om, node) == pytest.approx(expected)
+
+    undo_enabled = c.undoInfo(query=True, state=True)
+    c.undoInfo(stateWithoutFlush=True)
+    try:
+        c.setAttr(f"{node}.dst", 1)
+        assert c.getAttr(plug) == 1
+        assert _local_bounds(maya_om, node) == pytest.approx(expected)
+        c.undo()
+        assert c.getAttr(plug) == 0
+        assert _local_bounds(maya_om, node) == pytest.approx(expected)
+        c.redo()
+        assert c.getAttr(plug) == 1
+        assert _local_bounds(maya_om, node) == pytest.approx(expected)
+    finally:
+        c.undoInfo(stateWithoutFlush=undo_enabled)
+
+    duplicate = c.duplicate(parent)[0]
+    duplicate_shape = c.listRelatives(duplicate, shapes=True, fullPath=True)[0]
+    assert c.getAttr(f"{duplicate_shape}.dst") == 1
+    assert _local_bounds(maya_om, duplicate_shape) == pytest.approx(expected)
+
+    path = (tmp_path / "square_draw_style.ma").as_posix()
+    c.file(rename=path)
+    c.file(save=True, type="mayaAscii", force=True)
+    c.file(path, open=True, force=True)
+    assert c.getAttr(plug) == 1
+    assert _local_bounds(maya_om, node) == pytest.approx(expected)
 
 
 @pytest.mark.parametrize(
@@ -552,15 +636,16 @@ def test_filled_cube_parent_transform_and_creation_undo(
     assert maya_cmds.objExists(shape.full_path)
 
 
-@pytest.mark.parametrize("node_type", _CUBE_TYPES)
+@pytest.mark.parametrize("node_type", _CUBE_TYPES + _ADJUSTABLE_SQUARE_TYPES)
 @pytest.mark.parametrize(
     ("name", "short", "kind", "default", "edited"),
     (
         ("drawOnTop", "dot", "bool", False, True),
         ("transparency", "tp", "float", 0.0, 1.0),
+        ("drawWidth", "dw", "float", 1.0, 2.5),
     ),
 )
-def test_filled_cube_animatable_draw_input(
+def test_filled_controller_animatable_draw_input(
     maya_cmds,
     maya_om,
     new_scene,
@@ -587,6 +672,11 @@ def test_filled_cube_animatable_draw_input(
     if name == "transparency":
         value_range = maya_cmds.attributeQuery(short, node=shape, range=True)
         assert value_range == [0.0, 1.0]
+    if name == "drawWidth":
+        assert maya_cmds.attributeQuery(short, node=shape, minimum=True) == [
+            1.0
+        ]
+        assert not maya_cmds.attributeQuery(short, node=shape, maxExists=True)
 
     maya_cmds.setAttr(f"{shape}.fin", True)
     original_bounds = _local_bounds(maya_om, shape)

@@ -26,7 +26,8 @@ _GALLERY_TYPE = "bdCtrlShp_Gallery"
 _SHAPE_PORTS = {
     "bdCtrlShp_Cube": _DRAW_PORTS,
     "bdCtrlShp_DeformableCube": (_DEFORM_MATRIX, *_DRAW_PORTS),
-    "bdCtrlShp_DeformableSquare": (_DEFORM_MATRIX,),
+    "bdCtrlShp_Square": _DRAW_PORTS,
+    "bdCtrlShp_DeformableSquare": (_DEFORM_MATRIX, *_DRAW_PORTS),
     _FOCUS_BOX_TYPE: (),
 }
 

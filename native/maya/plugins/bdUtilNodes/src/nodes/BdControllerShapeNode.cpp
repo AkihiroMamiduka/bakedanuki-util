@@ -3022,7 +3022,8 @@ public:
         geometry_.lines.push_back(vertex(line[1]));
     }
 
-    bool finish(const MPoint (&bodyPositions)[8]) {
+    template<typename PointRange>
+    bool finish(const PointRange& bodyPositions) {
         // 描画する面も線も潰れた形状には有限な境界を残す。
         // 空の頂点配列は共有バッファで描く既定形状にだけ使う。
         if (geometry_.vertices.empty()) for (const auto& point : bodyPositions) {
@@ -3057,19 +3058,28 @@ private:
 }  // namespace
 
 #if !defined(BD_CUBE_RESEARCH_LEGACY_NAMES) && !defined(BD_FILLED_CUBE_RESEARCH)
-void bdUtilNodes::squareShape::detail::appendPartLines(const fixedCube::PartSettings& part, const Corners& corners,
-    std::vector<LineSegment>& bodyLines, std::vector<LineSegment>& finLines) {
+namespace {
+
+using SquareCorners = bdUtilNodes::squareShape::detail::Corners;
+
+double squareTriangleNormal(const SquareCorners& corners, unsigned int a, unsigned int b, unsigned int c) {
+    return ((corners[b] - corners[a]) ^ (corners[c] - corners[a])).y;
+}
+
+OptionHeads makeSquarePartHeads(const bdUtilNodes::fixedCube::PartSettings& part, const SquareCorners& corners,
+    double orientation, bool filled) {
     for (const auto value : {part.offset, part.size, part.primarySizeScale, part.otherSizeScale,
         part.lengthScale, part.widthScale, part.heightScale}) {
-        if (!std::isfinite(value)) return;
+        if (!std::isfinite(value)) return {};
     }
     const auto isFinite = [](const auto& point) {
         return std::isfinite(point.x) && std::isfinite(point.y) && std::isfinite(point.z);
     };
-    if (!std::all_of(corners.begin(), corners.end(), isFinite)) return;
+    if (!std::all_of(corners.begin(), corners.end(), isFinite)) return {};
 
     ShapeSettings settings;
     settings.shape = partPreset(8);
+    settings.fill = filled;
     settings.part = true;
     settings.partShape = std::clamp<short>(part.shape, 0, 10);
     settings.partType = part.type == 1 ? 1 : 0;
@@ -3081,11 +3091,6 @@ void bdUtilNodes::squareShape::detail::appendPartLines(const fixedCube::PartSett
     settings.partWidthScale = part.widthScale;
     settings.partHeightScale = part.heightScale;
 
-    const auto triangleNormal = [&](unsigned int a, unsigned int b, unsigned int c) {
-        return ((corners[b] - corners[a]) ^ (corners[c] - corners[a])).y;
-    };
-    const double firstTriangle = triangleNormal(0, 1, 2), secondTriangle = triangleNormal(0, 2, 3);
-    const double orientation = firstTriangle + secondTriangle;
     const auto planeUp = MVector(0, 1, 0);
     const auto normal = orientation < 0 ? -planeUp : planeUp;
     constexpr unsigned int sideIndices[] = {1, 3, 2, 0};
@@ -3102,14 +3107,53 @@ void bdUtilNodes::squareShape::detail::appendPartLines(const fixedCube::PartSett
             ? (delta ^ normal).normal() : fallback[index];
         sites.push_back({a + delta * 0.5, outward, planeUp ^ outward, true, scale});
     }
-    if (sites.empty()) return;
+    if (sites.empty()) return {};
     auto heads = makeOptionHeads(settings, false, &sites);
     for (const auto& stroke : heads.geometry.strokes) {
-        if (!std::all_of(stroke.begin(), stroke.end(), isFinite)) return;
+        if (!std::all_of(stroke.begin(), stroke.end(), isFinite)) return {};
     }
     for (const auto& volume : heads.volumes) for (const auto& plane : volume) {
-        if (!isFinite(plane.normal) || !std::isfinite(plane.distance)) return;
+        if (!isFinite(plane.normal) || !std::isfinite(plane.distance)) return {};
     }
+    return heads;
+}
+
+PartGeometry makeSquareSurface(const SquareCorners& corners) {
+    PartBuilder builder(true);
+    // 凹形状では輪郭の内側を通る対角線を選ぶ。交差した輪郭は線として残す。
+    for (unsigned int i = 0; i < 2; ++i) {
+        const auto& a = corners[i];
+        const auto& b = corners[i + 1];
+        const auto& c = corners[i + 2];
+        const auto& d = corners[(i + 3) % corners.size()];
+        const auto firstNormal = (b - a) ^ (c - a);
+        const auto secondNormal = (c - a) ^ (d - a);
+        const double orientation = firstNormal * secondNormal;
+        if (std::isfinite(orientation) && orientation >= 0.0) {
+            builder.quad(a, b, c, d);
+            break;
+        }
+    }
+    return std::move(builder.geometry);
+}
+
+std::vector<OptionClipVolume> squareSurfaceVolumes(const PartGeometry& geometry) {
+    std::vector<OptionClipVolume> volumes;
+    for (const auto& part : geometry.fillParts) for (unsigned int i = 0; i < part.triangles.length(); i += 3) {
+        auto volume = optionPlanarVolume({part.triangles[i], part.triangles[i + 1], part.triangles[i + 2]});
+        if (!volume.empty()) volumes.push_back(std::move(volume));
+    }
+    return volumes;
+}
+
+}  // namespace
+
+void bdUtilNodes::squareShape::detail::appendPartLines(const fixedCube::PartSettings& part, const Corners& corners,
+    std::vector<LineSegment>& bodyLines, std::vector<LineSegment>& finLines) {
+    const double firstTriangle = squareTriangleNormal(corners, 0, 1, 2);
+    const double secondTriangle = squareTriangleNormal(corners, 0, 2, 3);
+    auto heads = makeSquarePartHeads(part, corners, firstTriangle + secondTriangle, false);
+    if (heads.geometry.strokes.empty() && heads.volumes.empty()) return;
 
     // 本体へ入り込む Part の輪郭と、Part に覆われる本体・内枠の線を切り分ける。
     std::vector<OptionClipVolume> bodyVolumes;
@@ -3117,7 +3161,8 @@ void bdUtilNodes::squareShape::detail::appendPartLines(const fixedCube::PartSett
         auto volume = optionPlanarVolume(polygon);
         if (!volume.empty()) bodyVolumes.push_back(std::move(volume));
     };
-    const double thirdTriangle = triangleNormal(1, 2, 3), fourthTriangle = triangleNormal(1, 3, 0);
+    const double thirdTriangle = squareTriangleNormal(corners, 1, 2, 3);
+    const double fourthTriangle = squareTriangleNormal(corners, 1, 3, 0);
     if (firstTriangle * secondTriangle >= 0 && thirdTriangle * fourthTriangle >= 0) {
         addBodyVolume({corners[0], corners[1], corners[2], corners[3]});
     } else if (firstTriangle * secondTriangle > 0) {
@@ -3144,6 +3189,71 @@ void bdUtilNodes::squareShape::detail::appendPartLines(const fixedCube::PartSett
             bodyLines.push_back({stroke[i - 1], stroke[i]});
         }
     }
+}
+
+void bdUtilNodes::squareShape::detail::buildFilledGeometry(StaticGeometry& geometry, const Corners& corners,
+    const std::vector<LineSegment>& guides, const fixedCube::AdjustmentTransform& transform,
+    const FillSettings& settings) {
+    auto heads = settings.part ? makeSquarePartHeads(*settings.part, corners,
+        squareTriangleNormal(corners, 0, 1, 2) + squareTriangleNormal(corners, 0, 2, 3), true) : OptionHeads{};
+
+    auto body = settings.outlineOnly ? PartGeometry{} : makeSquareSurface(corners);
+    if (!settings.opening.empty()) {
+        PartBuilder opening(true);
+        opening.polygon(settings.opening);
+        trimOptionGeometry(body, squareSurfaceVolumes(opening.geometry), true);
+    }
+    const bool hadBodyFaces = !body.fillParts.empty();
+    if (settings.part) {
+        // 平面の Part は本体との重複を除き、立体の Part は本体を切り欠く。
+        if (settings.part->shape < 6) trimOptionGeometry(heads.geometry, squareSurfaceVolumes(body), true);
+        else trimOptionGeometry(body, heads.volumes, true);
+    }
+
+    filledCube::ShapeGeometry filled;
+    FilledCubeGeometryBuilder builder(filled, transform);
+    const auto appendClipped = [&](const OptionSegment& line, bool keepCoincident = false) {
+        visitOutsideOptionSegments(line, heads.volumes, keepCoincident, [&](const auto& visible) {
+            builder.appendLine(visible);
+        });
+    };
+    if (!builder.appendFaces(body) && (!hadBodyFaces || !body.fillParts.empty())) {
+        for (std::size_t i = 0; i < corners.size(); ++i) appendClipped({corners[i], corners[(i + 1) % corners.size()]});
+    }
+    builder.appendFaces(heads.geometry);
+
+    if (settings.fin) {
+        const auto& finCorners = *settings.fin;
+        auto fin = makeSquareSurface(finCorners);
+        const bool hadFinFaces = !fin.fillParts.empty();
+        trimOptionGeometry(fin, heads.volumes, true, true);
+        if (!builder.appendFaces(fin) && (!hadFinFaces || !fin.fillParts.empty())) {
+            for (std::size_t i = 1; i < finCorners.size(); ++i) appendClipped({finCorners[i - 1], finCorners[i]}, true);
+        }
+    }
+    for (const auto& guide : guides) appendClipped(guide);
+    if (settings.offsetEndpoint) builder.appendTransformedLine({MPoint::origin, *settings.offsetEndpoint});
+    if (!builder.finish(corners)) {
+        filled.vertices.push_back(MPoint::origin);
+        filled.box.expand(MPoint::origin);
+    }
+
+    geometry.positions = std::move(filled.vertices);
+    for (std::size_t i = 0; i < filled.lines.size(); i += 2) {
+        const auto first = filled.lines[i], second = filled.lines[i + 1];
+        if (first == second) continue;
+        bool duplicate = false;
+        for (std::size_t j = 0; j < geometry.indices.size(); j += 2) {
+            const auto a = geometry.indices[j], b = geometry.indices[j + 1];
+            if ((a == first && b == second) || (a == second && b == first)) {
+                duplicate = true;
+                break;
+            }
+        }
+        if (!duplicate) geometry.indices.insert(geometry.indices.end(), {first, second});
+    }
+    geometry.triangles = std::move(filled.triangles);
+    geometry.bounds = filled.box;
 }
 #endif
 

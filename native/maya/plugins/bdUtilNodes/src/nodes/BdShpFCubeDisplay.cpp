@@ -1,4 +1,5 @@
 #include "bdUtilNodes/draw/CubeDisplayColor.h"
+#include "bdUtilNodes/draw/CubeDrawSettings.h"
 #include "bdUtilNodes/draw/FilledCubeDraw.h"
 
 #include <atomic>
@@ -53,6 +54,7 @@ struct ShaderData final : public MUserData {
     DrawAPI api = kNone;
     MShaderInstance* shader = nullptr;
     MColor color, dormant;
+    float lineWidth = 1.0f;
     bool edges = false, mirrored = false, dagGeometry = false;
     ~ShaderData() override {
         auto* current = MRenderer::theRenderer(false);
@@ -229,8 +231,8 @@ void drawTranslucentFace(MDrawContext& context, const MRenderItemList& items, MS
 }
 
 template<bool edges, bool mirrored, bool dagGeometry = false>
-MShaderInstance* createShader(const MShaderManager& manager, bool changeColor, bool translucent) {
-    const auto shader = edges && translucent ? MShaderManager::k3dThickLineShader : MShaderManager::k3dSolidShader;
+MShaderInstance* createShader(const MShaderManager& manager, bool changeColor, bool translucent, bool thickLine) {
+    const auto shader = thickLine ? MShaderManager::k3dThickLineShader : MShaderManager::k3dSolidShader;
     if constexpr (!edges) {
         if (translucent) return manager.getStockShader(shader,
             changeColor ? drawTranslucentFace<mirrored, true, false, dagGeometry>
@@ -256,13 +258,16 @@ MColor premultiplied(const MColor& color) {
 }
 }
 
-bool setItemShader(MRenderItem& item, const MColor& color, bool edges, bool mirrored, const MColor* dormantColor) {
+bool setItemShader(MRenderItem& item, const MColor& color, bool edges, bool mirrored, const MColor* dormantColor,
+    float lineWidth) {
     auto* renderer = MRenderer::theRenderer();
     const auto* manager = renderer ? renderer->getShaderManager() : nullptr;
     if (!manager) return false;
     const auto api = renderer->drawAPI();
     const auto& dormant = dormantColor ? *dormantColor : color;
     const bool translucent = color.a < 1.0f;
+    lineWidth = edges ? fixedCube::validLineWidth(lineWidth) : 1.0f;
+    const bool thickLine = edges && (translucent || lineWidth > 1.0f);
     const auto solidColor = translucent && !edges ? premultiplied(color) : color;
     const auto dormantSolidColor = translucent && !edges ? premultiplied(dormant) : dormant;
     const bool dagGeometry = !edges && dormantColor != nullptr;
@@ -270,7 +275,7 @@ bool setItemShader(MRenderItem& item, const MColor& color, bool edges, bool mirr
     const auto match = [&](const ShaderData& s) {
         return s.renderer == renderer && s.manager == manager && s.api == api &&
             s.color == solidColor && s.dormant == dormantSolidColor && s.edges == edges && s.mirrored == mirrored &&
-            s.dagGeometry == dagGeometry;
+            s.dagGeometry == dagGeometry && s.lineWidth == lineWidth;
     };
     const auto applied = MSharedPtr<ShaderData>::dynamic_pointer_cast(item.getCustomData());
     if (applied && match(*applied)) return true;
@@ -287,16 +292,17 @@ bool setItemShader(MRenderItem& item, const MColor& color, bool edges, bool mirr
         entry->dagGeometry = dagGeometry;
         entry->color = solidColor;
         entry->dormant = dormantSolidColor;
+        entry->lineWidth = lineWidth;
         const bool changeColor = solidColor != dormantSolidColor;
-        if (edges) entry->shader = createShader<true, false>(*manager, changeColor, translucent);
-        else if (dagGeometry) entry->shader = mirrored ? createShader<false, true, true>(*manager, changeColor, translucent)
-                                                      : createShader<false, false, true>(*manager, changeColor, translucent);
-        else entry->shader = mirrored ? createShader<false, true>(*manager, changeColor, translucent)
-                                     : createShader<false, false>(*manager, changeColor, translucent);
-        const float lineWidth[] = {1.0f, 1.0f};
+        if (edges) entry->shader = createShader<true, false>(*manager, changeColor, translucent, thickLine);
+        else if (dagGeometry) entry->shader = mirrored ? createShader<false, true, true>(*manager, changeColor, translucent, false)
+                                                      : createShader<false, false, true>(*manager, changeColor, translucent, false);
+        else entry->shader = mirrored ? createShader<false, true>(*manager, changeColor, translucent, false)
+                                     : createShader<false, false>(*manager, changeColor, translucent, false);
+        const float widths[] = {lineWidth, lineWidth};
         if (!entry->shader || !entry->shader->setParameter("solidColor", &solidColor.r) ||
-            (translucent && (!entry->shader->setIsTransparent(true) ||
-                (edges && !entry->shader->setParameter("lineWidth", lineWidth))))) return false;
+            (translucent && !entry->shader->setIsTransparent(true)) ||
+            (thickLine && !entry->shader->setParameter("lineWidth", widths))) return false;
         // アニメーションする色が履歴として残り続けないよう、検索用の参照に上限を設ける。
         if (shaderCache.size() == 128) shaderCache.erase(shaderCache.begin());
         shaderCache.push_back(entry);

@@ -216,6 +216,34 @@ class PartTypeEnumField(
     PLUG_CLS = PartTypeEnumPlugOperator
 
 
+class DrawStyleEnumPlugOperator(EnumPlugOperator["DrawStyleEnumAttrOperator"]):
+    __slots__ = ()
+
+    LINE = 0
+    FILL = 1
+
+
+class DrawStyleEnumAttrOperator(EnumAttrOperator[DrawStyleEnumPlugOperator]):
+    __slots__ = ()
+
+    LINE = 0
+    FILL = 1
+
+    NAME_MAP = {
+        LINE: "Line",
+        FILL: "Fill",
+    }
+
+
+class DrawStyleEnumField(
+    EnumField[DrawStyleEnumAttrOperator, DrawStyleEnumPlugOperator]
+):
+    __slots__ = ()
+
+    ATTR_CLS = DrawStyleEnumAttrOperator
+    PLUG_CLS = DrawStyleEnumPlugOperator
+
+
 class GeneratedBdCtrlShpSquare(Shape):
     __slots__ = ()
 
@@ -482,3 +510,15 @@ class GeneratedBdCtrlShpSquare(Shape):
 
     size = DoubleField(default_value=1.0)
     s = size
+
+    drawOnTop = BoolField(default_value=False)
+    dot = drawOnTop
+
+    transparency = FloatField(default_value=0.0, min_value=0.0, max_value=1.0)
+    tp = transparency
+
+    drawStyle = DrawStyleEnumField(default_value=0)
+    dst = drawStyle
+
+    drawWidth = FloatField(default_value=1.0, min_value=1.0)
+    dw = drawWidth
