@@ -1,18 +1,224 @@
 # coding: utf-8
 from .._core import Shape
 from .....attr.define.node_attr.bd_ctrl_shp_deformable_square import (
+    AxisOffsetField,
+    AxisRotateField,
+    AxisScaleField,
     CompInstObjGroupsField,
     ComponentTagsField,
+    GeoOffsetField,
+    GeoRotateField,
+    GeoScaleField,
     LocalPositionField,
     LocalScaleField,
+    Scale2PNField,
     WorldPositionField,
+)
+from .....attr.define.std.at.scalar.enum import (
+    EnumAttrOperator,
+    EnumPlugOperator,
+    EnumField,
 )
 from .....attr.define.std.at.message import MessageField
 from .....attr.define.std.at.scalar.numeric.bool import BoolField
+from .....attr.define.std.at.scalar.numeric.range.double import DoubleField
 from .....attr.define.std.at.scalar.numeric.range.float import FloatField
 from .....attr.define.std.at.scalar.numeric.range.long import LongField
 from .....attr.define.std.at.scalar.numeric.range.short import ShortField
+from .....attr.define.std.at.scalar.unit.range.double_linear import (
+    DoubleLinearField,
+)
 from .....attr.define.std.dt.matrix import DataMatrixField
+
+
+class Axis1EnumPlugOperator(EnumPlugOperator["Axis1EnumAttrOperator"]):
+    __slots__ = ()
+
+    PLUS_X = 0
+    MINUS_X = 1
+    PLUS_Y = 2
+    MINUS_Y = 3
+    PLUS_Z = 4
+    MINUS_Z = 5
+
+
+class Axis1EnumAttrOperator(EnumAttrOperator[Axis1EnumPlugOperator]):
+    __slots__ = ()
+
+    PLUS_X = 0
+    MINUS_X = 1
+    PLUS_Y = 2
+    MINUS_Y = 3
+    PLUS_Z = 4
+    MINUS_Z = 5
+
+    NAME_MAP = {
+        PLUS_X: "+X",
+        MINUS_X: "-X",
+        PLUS_Y: "+Y",
+        MINUS_Y: "-Y",
+        PLUS_Z: "+Z",
+        MINUS_Z: "-Z",
+    }
+
+
+class Axis1EnumField(EnumField[Axis1EnumAttrOperator, Axis1EnumPlugOperator]):
+    __slots__ = ()
+
+    ATTR_CLS = Axis1EnumAttrOperator
+    PLUG_CLS = Axis1EnumPlugOperator
+
+
+class Axis2EnumPlugOperator(EnumPlugOperator["Axis2EnumAttrOperator"]):
+    __slots__ = ()
+
+    PLUS_X = 0
+    MINUS_X = 1
+    PLUS_Y = 2
+    MINUS_Y = 3
+    PLUS_Z = 4
+    MINUS_Z = 5
+
+
+class Axis2EnumAttrOperator(EnumAttrOperator[Axis2EnumPlugOperator]):
+    __slots__ = ()
+
+    PLUS_X = 0
+    MINUS_X = 1
+    PLUS_Y = 2
+    MINUS_Y = 3
+    PLUS_Z = 4
+    MINUS_Z = 5
+
+    NAME_MAP = {
+        PLUS_X: "+X",
+        MINUS_X: "-X",
+        PLUS_Y: "+Y",
+        MINUS_Y: "-Y",
+        PLUS_Z: "+Z",
+        MINUS_Z: "-Z",
+    }
+
+
+class Axis2EnumField(EnumField[Axis2EnumAttrOperator, Axis2EnumPlugOperator]):
+    __slots__ = ()
+
+    ATTR_CLS = Axis2EnumAttrOperator
+    PLUG_CLS = Axis2EnumPlugOperator
+
+
+class FinTypeEnumPlugOperator(EnumPlugOperator["FinTypeEnumAttrOperator"]):
+    __slots__ = ()
+
+    STANDARD = 0
+    TAPERED = 1
+
+
+class FinTypeEnumAttrOperator(EnumAttrOperator[FinTypeEnumPlugOperator]):
+    __slots__ = ()
+
+    STANDARD = 0
+    TAPERED = 1
+
+    NAME_MAP = {
+        STANDARD: "Standard",
+        TAPERED: "Tapered",
+    }
+
+
+class FinTypeEnumField(
+    EnumField[FinTypeEnumAttrOperator, FinTypeEnumPlugOperator]
+):
+    __slots__ = ()
+
+    ATTR_CLS = FinTypeEnumAttrOperator
+    PLUG_CLS = FinTypeEnumPlugOperator
+
+
+class PartShapeEnumPlugOperator(EnumPlugOperator["PartShapeEnumAttrOperator"]):
+    __slots__ = ()
+
+    ARROW2D = 0
+    ARROW3D = 1
+    TRIANGLE = 2
+    SQUARE = 3
+    DIAMOND = 4
+    CIRCLE = 5
+    CUBE = 6
+    OCTAHEDRON = 7
+    SPHERE = 8
+    PYRAMID = 9
+    CONE = 10
+
+
+class PartShapeEnumAttrOperator(EnumAttrOperator[PartShapeEnumPlugOperator]):
+    __slots__ = ()
+
+    ARROW2D = 0
+    ARROW3D = 1
+    TRIANGLE = 2
+    SQUARE = 3
+    DIAMOND = 4
+    CIRCLE = 5
+    CUBE = 6
+    OCTAHEDRON = 7
+    SPHERE = 8
+    PYRAMID = 9
+    CONE = 10
+
+    NAME_MAP = {
+        ARROW2D: "Arrow2D",
+        ARROW3D: "Arrow3D",
+        TRIANGLE: "Triangle",
+        SQUARE: "Square",
+        DIAMOND: "Diamond",
+        CIRCLE: "Circle",
+        CUBE: "Cube",
+        OCTAHEDRON: "Octahedron",
+        SPHERE: "Sphere",
+        PYRAMID: "Pyramid",
+        CONE: "Cone",
+    }
+
+
+class PartShapeEnumField(
+    EnumField[PartShapeEnumAttrOperator, PartShapeEnumPlugOperator]
+):
+    __slots__ = ()
+
+    ATTR_CLS = PartShapeEnumAttrOperator
+    PLUG_CLS = PartShapeEnumPlugOperator
+
+
+class PartTypeEnumPlugOperator(EnumPlugOperator["PartTypeEnumAttrOperator"]):
+    __slots__ = ()
+
+    ATEND = 0
+    ATENDS = 1
+    ATAPEX = 2
+
+
+class PartTypeEnumAttrOperator(EnumAttrOperator[PartTypeEnumPlugOperator]):
+    __slots__ = ()
+
+    ATEND = 0
+    ATENDS = 1
+    ATAPEX = 2
+
+    NAME_MAP = {
+        ATEND: "AtEnd",
+        ATENDS: "AtEnds",
+        ATAPEX: "AtApex",
+    }
+
+
+class PartTypeEnumField(
+    EnumField[PartTypeEnumAttrOperator, PartTypeEnumPlugOperator]
+):
+    __slots__ = ()
+
+    ATTR_CLS = PartTypeEnumAttrOperator
+    PLUG_CLS = PartTypeEnumPlugOperator
 
 
 class GeneratedBdCtrlShpDeformableSquare(Shape):
@@ -134,6 +340,160 @@ class GeneratedBdCtrlShpDeformableSquare(Shape):
     lsy = localScaleY
     localScaleZ = localScale.localScaleZ
     lsz = localScaleZ
+
+    axis1 = Axis1EnumField(default_value=0)
+    a1 = axis1
+
+    axis2 = Axis2EnumField(default_value=2)
+    a2 = axis2
+
+    offset1P = DoubleLinearField(default_value=0.5)
+    o1p = offset1P
+
+    offset1N = DoubleLinearField(default_value=0.5)
+    o1n = offset1N
+
+    offset2 = DoubleLinearField(default_value=0.0)
+    o2 = offset2
+
+    offset3P = DoubleLinearField(default_value=0.5)
+    o3p = offset3P
+
+    offset3N = DoubleLinearField(default_value=0.5)
+    o3n = offset3N
+
+    scale1P3 = DoubleField(default_value=1.0)
+    s1p3 = scale1P3
+
+    scale1N3 = DoubleField(default_value=1.0)
+    s1n3 = scale1N3
+
+    scale2PN = Scale2PNField(default_value=(1.0, 1.0))
+    s2pn = scale2PN
+    scale2PN1 = scale2PN.scale2PN1
+    s2pn1 = scale2PN1
+    scale2PN3 = scale2PN.scale2PN3
+    s2pn3 = scale2PN3
+
+    scale3P1 = DoubleField(default_value=1.0)
+    s3p1 = scale3P1
+
+    scale3N1 = DoubleField(default_value=1.0)
+    s3n1 = scale3N1
+
+    fin = BoolField(default_value=False)
+    fn = fin
+
+    finType = FinTypeEnumField(default_value=0)
+    fnt = finType
+
+    finOffsetH = DoubleLinearField(default_value=0.5)
+    foh = finOffsetH
+
+    finScaleW = DoubleField(default_value=1.0)
+    fsw = finScaleW
+
+    part = BoolField(default_value=False)
+    pt = part
+
+    partShape = PartShapeEnumField(default_value=0)
+    psh = partShape
+
+    partType = PartTypeEnumField(default_value=0)
+    ptp = partType
+
+    partOffset = DoubleLinearField(default_value=0.0)
+    po = partOffset
+
+    partSize = DoubleField(default_value=1.0)
+    ps = partSize
+
+    partMainSize = DoubleField(default_value=1.0)
+    pms = partMainSize
+
+    partSubSize = DoubleField(default_value=0.5)
+    pss = partSubSize
+
+    partScaleL = DoubleField(default_value=1.0)
+    pscl = partScaleL
+
+    partScaleW = DoubleField(default_value=1.0)
+    pscw = partScaleW
+
+    partScaleH = DoubleField(default_value=1.0)
+    psch = partScaleH
+
+    wide = BoolField(default_value=False)
+    wd = wide
+
+    wideWidth = DoubleLinearField(default_value=0.05, min_value=0.0)
+    ww = wideWidth
+
+    guideLine = BoolField(default_value=False)
+    gl = guideLine
+
+    offsetLine = BoolField(default_value=False)
+    ol = offsetLine
+
+    rootSize = DoubleField(default_value=1.0)
+    rs = rootSize
+
+    geoOffset = GeoOffsetField(default_value=(0.0, 0.0, 0.0))
+    go = geoOffset
+    geoOffsetX = geoOffset.geoOffsetX
+    gox = geoOffsetX
+    geoOffsetY = geoOffset.geoOffsetY
+    goy = geoOffsetY
+    geoOffsetZ = geoOffset.geoOffsetZ
+    goz = geoOffsetZ
+
+    geoRotate = GeoRotateField(default_value=(0.0, 0.0, 0.0))
+    gr = geoRotate
+    geoRotateX = geoRotate.geoRotateX
+    grx = geoRotateX
+    geoRotateY = geoRotate.geoRotateY
+    gry = geoRotateY
+    geoRotateZ = geoRotate.geoRotateZ
+    grz = geoRotateZ
+
+    geoScale = GeoScaleField(default_value=(1.0, 1.0, 1.0))
+    gs = geoScale
+    geoScaleX = geoScale.geoScaleX
+    gsx = geoScaleX
+    geoScaleY = geoScale.geoScaleY
+    gsy = geoScaleY
+    geoScaleZ = geoScale.geoScaleZ
+    gsz = geoScaleZ
+
+    axisOffset = AxisOffsetField(default_value=(0.0, 0.0, 0.0))
+    ao = axisOffset
+    axisOffset1 = axisOffset.axisOffset1
+    ao1 = axisOffset1
+    axisOffset2 = axisOffset.axisOffset2
+    ao2 = axisOffset2
+    axisOffset3 = axisOffset.axisOffset3
+    ao3 = axisOffset3
+
+    axisRotate = AxisRotateField(default_value=(0.0, 0.0, 0.0))
+    ar = axisRotate
+    axisRotate1 = axisRotate.axisRotate1
+    ar1 = axisRotate1
+    axisRotate2 = axisRotate.axisRotate2
+    ar2 = axisRotate2
+    axisRotate3 = axisRotate.axisRotate3
+    ar3 = axisRotate3
+
+    axisScale = AxisScaleField(default_value=(1.0, 1.0, 1.0))
+    asc = axisScale
+    axisScale1 = axisScale.axisScale1
+    asc1 = axisScale1
+    axisScale2 = axisScale.axisScale2
+    asc2 = axisScale2
+    axisScale3 = axisScale.axisScale3
+    asc3 = axisScale3
+
+    size = DoubleField(default_value=1.0)
+    s = size
 
     deformMatrix = DataMatrixField()
     dm = deformMatrix

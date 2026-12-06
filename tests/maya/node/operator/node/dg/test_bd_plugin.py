@@ -18,14 +18,60 @@ _FIXED_CUBE_TYPE = "bdCtrlShp_Cube"
 _DEFORMABLE_CUBE_TYPE = "bdCtrlShp_DeformableCube"
 _CUBE_TYPES = (_FIXED_CUBE_TYPE, _DEFORMABLE_CUBE_TYPE)
 _CUBE_BOUNDS = (-0.5, -0.5, -0.5, 0.5, 0.5, 0.5)
+_FIXED_SQUARE_TYPE = "bdCtrlShp_Square"
 _DEFORMABLE_SQUARE_TYPE = "bdCtrlShp_DeformableSquare"
+_ADJUSTABLE_SQUARE_TYPES = (_FIXED_SQUARE_TYPE, _DEFORMABLE_SQUARE_TYPE)
 _SQUARE_TYPES = {
-    "bdCtrlShp_Square": ("geometry", 0x0014272C),
+    _FIXED_SQUARE_TYPE: ("geometry", 0x0014272C),
     _DEFORMABLE_SQUARE_TYPE: ("subscene", 0x0014272D),
     "bdCtrlShp_SimpleSquare": ("geometry", 0x0014272E),
     "bdCtrlShp_DeformableSimpleSquare": ("subscene", 0x0014272F),
 }
 _SQUARE_BOUNDS = (-0.5, 0.0, -0.5, 0.5, 0.0, 0.5)
+_SQUARE_STATIC_ATTRIBUTES = {
+    "axis1",
+    "axis2",
+    "offset1P",
+    "offset1N",
+    "offset2",
+    "offset3P",
+    "offset3N",
+    "scale1P3",
+    "scale1N3",
+    "scale2PN",
+    "scale2PN1",
+    "scale2PN3",
+    "scale3P1",
+    "scale3N1",
+    "fin",
+    "finType",
+    "finOffsetH",
+    "finScaleW",
+    "part",
+    "partShape",
+    "partType",
+    "partOffset",
+    "partSize",
+    "partMainSize",
+    "partSubSize",
+    "partScaleL",
+    "partScaleW",
+    "partScaleH",
+    "wide",
+    "wideWidth",
+    "guideLine",
+    "offsetLine",
+    "rootSize",
+    "size",
+}
+for _transform in ("Offset", "Rotate", "Scale"):
+    _SQUARE_STATIC_ATTRIBUTES.update(
+        f"geo{_transform}{suffix}" for suffix in ("", "X", "Y", "Z")
+    )
+    _SQUARE_STATIC_ATTRIBUTES.update(
+        f"axis{_transform}{suffix}" for suffix in ("", "1", "2", "3")
+    )
+_SQUARE_SEPARATORS = {"_" * count for count in range(1, 9)}
 
 
 def _load_bd_util_nodes(maya_cmds) -> str:
@@ -147,9 +193,11 @@ def test_square_planar_bounds_and_scene_round_trip(
     assert f"drawdb/{section}/{node_type}" in c.getClassification(node_type)
     assert type(shape) is bdu.node_types.resolve(node_type)
     assert getattr(bd_nodes.existing, node_type)(node).m_obj == shape.m_obj
-    extra_attributes = (
-        {"deformMatrix"} if node_type == _DEFORMABLE_SQUARE_TYPE else set()
-    )
+    extra_attributes = set()
+    if node_type in _ADJUSTABLE_SQUARE_TYPES:
+        extra_attributes.update(_SQUARE_STATIC_ATTRIBUTES, _SQUARE_SEPARATORS)
+    if node_type == _DEFORMABLE_SQUARE_TYPE:
+        extra_attributes.add("deformMatrix")
     assert (
         set(c.listAttr(node)) - set(c.listAttr(c.createNode("locator")))
         == extra_attributes
@@ -176,6 +224,108 @@ def test_square_planar_bounds_and_scene_round_trip(
     assert c.nodeType(node) == node_type
     assert _local_bounds(maya_om, node) == _SQUARE_BOUNDS
     assert c.exactWorldBoundingBox(node) == pytest.approx(expected_world)
+
+
+@pytest.mark.parametrize("node_type", _ADJUSTABLE_SQUARE_TYPES)
+def test_square_static_shape_attributes_and_axis_transform(
+    maya_cmds, maya_om, new_scene, tmp_path, node_type
+):
+    c = maya_cmds
+    _load_bd_util_nodes(c)
+    node = c.createNode(node_type)
+    assert c.attributeQuery("scale2PN", node=node, listChildren=True) == [
+        "scale2PN1",
+        "scale2PN3",
+    ]
+    assert c.getAttr(f"{node}.scale2PN") == [(1.0, 1.0)]
+    for attribute in _SQUARE_STATIC_ATTRIBUTES:
+        assert c.getAttr(f"{node}.{attribute}", channelBox=True)
+        assert not c.getAttr(f"{node}.{attribute}", keyable=True)
+        assert not c.attributeQuery(attribute, node=node, connectable=True)
+    assert all(
+        c.getAttr(f"{node}.{attribute}", lock=True)
+        for attribute in _SQUARE_SEPARATORS
+    )
+
+    distance = maya_om.MDistance.internalToUI
+    c.setAttr(f"{node}.offset1P", distance(1.5))
+    c.setAttr(f"{node}.offset2", distance(0.25))
+    c.setAttr(f"{node}.scale2PN1", 2.0)
+    c.setAttr(f"{node}.scale2PN3", 0.5)
+    c.setAttr(f"{node}.scale3P1", 1.5)
+    c.setAttr(f"{node}.scale1P3", 2.0)
+    assert _local_bounds(maya_om, node) == pytest.approx(
+        (-2.5, 0.25, -0.5, 3.5, 0.25, 0.5)
+    )
+
+    c.setAttr(f"{node}.axis1", 4)  # +Z
+    c.setAttr(f"{node}.axis2", 0)  # +X
+    c.setAttr(f"{node}.size", 2.0)
+    c.setAttr(f"{node}.axisOffset2", distance(0.25))
+    c.setAttr(f"{node}.geoOffsetZ", distance(1.0))
+    c.setAttr(f"{node}.rootSize", 0.5)
+    before_edit = (0.375, -0.5, -2.0, 0.375, 0.5, 4.0)
+    after_edit = (1.375, -0.5, -2.0, 1.375, 0.5, 4.0)
+    assert _local_bounds(maya_om, node) == pytest.approx(before_edit)
+    undo_enabled = c.undoInfo(query=True, state=True)
+    c.undoInfo(stateWithoutFlush=True)
+    try:
+        c.setAttr(f"{node}.offset2", distance(1.25))
+        assert _local_bounds(maya_om, node) == pytest.approx(after_edit)
+        c.undo()
+        assert _local_bounds(maya_om, node) == pytest.approx(before_edit)
+        c.redo()
+        assert _local_bounds(maya_om, node) == pytest.approx(after_edit)
+    finally:
+        c.undoInfo(stateWithoutFlush=undo_enabled)
+
+    path = (tmp_path / "adjusted_square.ma").as_posix()
+    c.file(rename=path)
+    c.file(save=True, type="mayaAscii", force=True)
+    c.file(path, open=True, force=True)
+    assert _local_bounds(maya_om, node) == pytest.approx(after_edit)
+
+
+@pytest.mark.parametrize("node_type", _ADJUSTABLE_SQUARE_TYPES)
+def test_square_static_additions_follow_the_adjusted_plane(
+    maya_cmds, maya_om, new_scene, node_type
+):
+    c = maya_cmds
+    _load_bd_util_nodes(c)
+    node = c.createNode(node_type)
+    c.setAttr(f"{node}.offset2", maya_om.MDistance.internalToUI(0.25))
+    c.setAttr(f"{node}.guideLine", True)
+    c.setAttr(f"{node}.wide", True)
+    assert _local_bounds(maya_om, node) == pytest.approx(
+        (-0.5, 0.25, -0.5, 0.5, 0.25, 0.5)
+    )
+    c.setAttr(f"{node}.offsetLine", True)
+    c.setAttr(f"{node}.fin", True)
+    assert _local_bounds(maya_om, node) == pytest.approx(
+        (-0.5, 0.0, -0.5, 0.5, 0.75, 0.5)
+    )
+    c.setAttr(f"{node}.finOffsetH", maya_om.MDistance.internalToUI(-0.5))
+    assert _local_bounds(maya_om, node) == pytest.approx(
+        (-0.5, -0.25, -0.5, 0.5, 0.25, 0.5)
+    )
+
+    c.setAttr(f"{node}.part", True)
+    assert (
+        len(
+            c.attributeQuery("partShape", node=node, listEnum=True)[0].split(
+                ":"
+            )
+        )
+        == 11
+    )
+    for shape in range(11):
+        c.setAttr(f"{node}.partShape", shape)
+        assert _local_bounds(maya_om, node)[3] > 0.5
+    c.setAttr(f"{node}.partType", 1)  # AtEnds
+    c.setAttr(f"{node}.partMainSize", 0)
+    bounds = _local_bounds(maya_om, node)
+    assert bounds[0] < -0.5 and bounds[2] < -0.5 and bounds[5] > 0.5
+    assert bounds[3] == pytest.approx(0.5)
 
 
 def test_deformable_square_matrix_compose_and_round_trip(
@@ -240,6 +390,31 @@ def test_deformable_square_matrix_compose_and_round_trip(
     c.file(path, open=True, force=True)
     assert _local_bounds(maya_om, node) == pytest.approx(expected_local)
     assert c.exactWorldBoundingBox(node) == pytest.approx(expected_world)
+
+
+def test_deformable_square_matrix_bounds_use_adjusted_vertices(
+    maya_cmds, maya_om, new_scene
+):
+    c = maya_cmds
+    _load_bd_util_nodes(c)
+    node = c.createNode(_DEFORMABLE_SQUARE_TYPE)
+    c.setAttr(f"{node}.offset2", maya_om.MDistance.internalToUI(0.25))
+    c.setAttr(f"{node}.scale1P3", 2.0)
+    c.setAttr(f"{node}.fin", True)
+    c.setAttr(f"{node}.offsetLine", True)
+
+    matrix = maya_om.MMatrix(
+        [
+            (1, 0, 0, 0),
+            (0, 1, 0, 0),
+            (1, 0, 1, 0),
+            (0, 0, 0, 1),
+        ]
+    )
+    c.setAttr(f"{node}.deformMatrix", *list(matrix), type="matrix")
+    assert _local_bounds(maya_om, node) == pytest.approx(
+        (-1.0, 0.0, -1.0, 1.5, 0.75, 1.0)
+    )
 
 
 def test_deformable_square_connected_matrix_follows_time_and_disconnects(

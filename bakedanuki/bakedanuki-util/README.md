@@ -496,7 +496,7 @@ mod.do_it_dg()
 
 ### コントローラー用 Square
 
-Square はローカル XZ 平面上で X と Z が `±0.5 cm` の4頂点を結んだ正方形です。4辺を標準の細線で表示します。
+Square は既定値でローカル XZ 平面上の X と Z が `±0.5 cm` の4頂点を標準の細線で結びます。
 各型の位置・向き・大きさは親 transform で調整できます。
 
 | 開発対象 | 速度基準として保存する型 | 描画方式 |
@@ -510,6 +510,32 @@ Simple 版は追加属性ゼロの形状を別のノード型として保存し�
 ctrl, shape = bd_nodes.create.with_transform.bdCtrlShp_Square(name="square_ctrl")
 mod.do_it_dag()
 ```
+
+#### Square の形状調整
+
+`axis1` と `axis2` で向きを指定します。第1軸・第3軸が面内、第2軸が法線です。
+`offset1P`・`offset1N`・`offset3P`・`offset3N` は面内の各辺の位置を決め、既定値はそれぞれ 0.5 cm です。
+`offset2` は第2軸上の平面位置を指定する符号付き距離で、既定値は 0 cm です。
+
+`scale2PN` の子 `scale2PN1`・`scale2PN3` は基準矩形の中点を支点に面全体を拡縮します。
+`scale1P3`・`scale1N3`・`scale3P1`・`scale3N1` は各辺の長さ方向の倍率です。
+同じ頂点の同じ成分に作用する倍率は乗算し、各倍率の既定値は1です。
+
+本体と付属形状を組み立てた後に、Cube と同じ順序で `size`、Axis 系 TRS、軸指定、Geo 系 TRS、`rootSize` を適用します。
+形状調整は Channel Box または NodeOperator で直接編集する静的な設定です。
+
+#### Square の付属形状
+
+| 設定 | 効果 |
+| --- | --- |
+| `fin` | 第1軸の正負側の辺の中央を付け根に結び、第2軸方向に1枚伸ばします。形状は `finType`、高さは `finOffsetH`、幅倍率は `finScaleW` で調整します。 |
+| `part` | 調整後の辺の中央から面内の外向きに、Cube と共通の11種類を配置します。`AtEnd`・`AtApex` は第1軸の正側、`AtEnds` は4辺を使います。 |
+| `wide` | 外周を残し、各辺から `wideWidth` の半分だけ内側に内枠を置きます。幅は既定で0.05 cmです。幅が0か開口が閉じたときは外周線を描きます。 |
+| `guideLine` | それぞれ対向する辺の中央をつなぐ、面内の2本のガイド線を追加します。 |
+| `offsetLine` | ローカル原点と静的変換後の基準中心を結びます。2点が一致するときは線を省きます。 |
+
+各付属形状の表示は既定で OFF です。表示する線は本体と同様にクリック選択でき、境界に含まれます。
+形状属性を編集したときにローカル形状を更新し、変形版では組み立て済みの本体と付属線に `deformMatrix` を適用します。
 
 #### 変形対応 Square
 
@@ -561,6 +587,24 @@ Maya 2026.3.3、OpenGL、GeForce GTX 1660 SUPER、Parallel Evaluation で計測�
 未接続の両型で再生画像が一致し、行列接続時も代表フレーム2・36・72がそれぞれ静止参照と一致しました。
 各試行と画像の照合結果は `build/square_deform_matrix` の `simple_v1`、`simple_v2`、`product_v1`、
 `product_v2`、`connected_v1` にある `results.json` に記録しています。
+
+#### 形状調整・付属形状の追加後の再生
+
+Maya 2026.3.3／OpenGL で同じ条件を使い、各型1,000個を別々の起動で計測しました。
+以下は5試行の中央値で、各試行の実描画数は71回です。
+
+| 再生条件 | キャッシュ OFF（ms／実描画） | Evaluation Cache 充填済み（ms／実描画） |
+| --- | ---: | ---: |
+| 固定 Simple 版 | 2.845 | 3.851 |
+| 固定版・既定値 | 2.940 | 3.758 |
+| 変形 Simple 版 | 7.401 | 8.111 |
+| 変形版・既定値／未接続 | 7.020 | 7.580 |
+| 変形版・既定形状で1,000行列が変化 | 12.265 | 11.616 |
+
+既定値では各版と対応する Simple 版で、再生中の代表3フレームの画像が一致しました。
+行列接続時の画像は、形状調整の追加前の `connected_v1` の画像とも一致しました。
+試行ごとの値と表示・選択の確認結果は `build/square_static` の `fixed_v1`、`fixed_simple_v1`、
+`deformable_v1`、`deformable_simple_v3`、`connected_v1` にある `results.json` に記録しています。
 
 ### コントローラー形状の Gallery
 

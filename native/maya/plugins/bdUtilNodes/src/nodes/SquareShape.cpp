@@ -2,6 +2,8 @@
 #include "bdUtilNodes/draw/CubeDisplayColor.h"
 #include "bdUtilNodes/draw/FilledCubeDraw.h"
 #include "bdUtilNodes/nodes/CubeDeformEvaluation.h"
+#include "bdUtilNodes/nodes/LocatorChannelBox.h"
+#include "bdUtilNodes/nodes/SquareAdjustment.h"
 #include "DeformableCubeDisplayStateCache.h"
 
 #include <atomic>
@@ -48,6 +50,8 @@ constexpr float points[][3] = {
 };
 constexpr unsigned int edges[] = {0, 1, 1, 2, 2, 3, 3, 0};
 const MString lineItemName("bdSquareLines");
+SquareAttributes fixedAttributes;
+SquareAttributes deformableAttributes;
 
 MBoundingBox bounds() {
     return MBoundingBox(MPoint(-0.5, 0.0, -0.5), MPoint(0.5, 0.0, 0.5));
@@ -75,8 +79,77 @@ public:
     }
 };
 
-class DeformableSquareNode final : public SquareNode {
+struct StaticShapeSample {
+    std::shared_ptr<const StaticGeometry> geometry;
+    std::uint64_t revision = 0;
+};
+
+class AdjustableSquareNode : public SquareNode {
 public:
+    AdjustableSquareNode(const SquareAttributes& attributes, bool topologyChanged)
+        : attributes_(attributes), topologyChanged_(topologyChanged) {}
+
+    void postConstructor() override {
+        SquareNode::postConstructor();
+        hideLocatorPositionAndScale(thisMObject());
+        attributes_.lockSeparators(thisMObject());
+    }
+
+    void copyInternalData(MPxNode* source) override {
+        SquareNode::copyInternalData(source);
+        geometryRevision_.fetch_add(1, std::memory_order_release);
+    }
+
+    bool setInternalValue(const MPlug& plug, const MDataHandle& data) override {
+        if (!attributes_.contains(plug.attribute())) return SquareNode::setInternalValue(plug, data);
+        geometryRevision_.fetch_add(1, std::memory_order_release);
+        MRenderer::setGeometryDrawDirty(thisMObject(), topologyChanged_);
+        return false;
+    }
+
+    MStatus legalConnection(const MPlug& plug, const MPlug& other, bool asSrc, bool& isLegal) const override {
+        if (!asSrc && attributes_.contains(plug.attribute())) {
+            isLegal = false;
+            return MS::kSuccess;
+        }
+        return SquareNode::legalConnection(plug, other, asSrc, isLegal);
+    }
+
+    std::uint64_t geometryRevision() const { return geometryRevision_.load(std::memory_order_acquire); }
+
+    StaticShapeSample geometry() const {
+        const auto revision = geometryRevision();
+        if (defaultRevision_.load(std::memory_order_acquire) == revision) return {nullptr, revision};
+
+        const std::lock_guard<std::mutex> lock(geometryMutex_);
+        if (geometry_.revision != revision) {
+            std::shared_ptr<const StaticGeometry> next;
+            if (attributes_.read(thisMObject(), next) && geometryRevision() == revision) {
+                geometry_ = {std::move(next), revision};
+                if (!geometry_.geometry) defaultRevision_.store(revision, std::memory_order_release);
+            }
+        }
+        return geometry_;
+    }
+
+    MBoundingBox boundingBox() const override {
+        const auto shape = geometry().geometry;
+        return shape ? shape->bounds : bounds();
+    }
+
+private:
+    const SquareAttributes& attributes_;
+    const bool topologyChanged_;
+    std::atomic<std::uint64_t> geometryRevision_{1};
+    mutable std::atomic<std::uint64_t> defaultRevision_{0};
+    mutable std::mutex geometryMutex_;
+    mutable StaticShapeSample geometry_;
+};
+
+class DeformableSquareNode final : public AdjustableSquareNode {
+public:
+    DeformableSquareNode() : AdjustableSquareNode(deformableAttributes, false) {}
+
     struct MatrixSample {
         MatrixSample() = default;
         MatrixSample(const MMatrix& value, std::uint64_t revision, std::optional<MTime> time = {})
@@ -89,12 +162,14 @@ public:
     };
 
     static MStatus initialize() {
-        const auto status = fixedCube::createDeformMatrixAttribute(matrixAttribute_);
+        auto status = deformableAttributes.initialize();
+        if (!status) return status;
+        status = fixedCube::createDeformMatrixAttribute(matrixAttribute_);
         return status ? addAttribute(matrixAttribute_) : status;
     }
 
     void copyInternalData(MPxNode* source) override {
-        SquareNode::copyInternalData(source);
+        AdjustableSquareNode::copyInternalData(source);
         matrixRevision_.fetch_add(1, std::memory_order_release);
     }
 
@@ -113,7 +188,7 @@ public:
     }
 
     bool setInternalValue(const MPlug& plug, const MDataHandle& data) override {
-        if (plug.attribute() != matrixAttribute_) return SquareNode::setInternalValue(plug, data);
+        if (plug.attribute() != matrixAttribute_) return AdjustableSquareNode::setInternalValue(plug, data);
         const auto revision = matrixRevision_.fetch_add(1, std::memory_order_release) + 1;
         // 接続入力を取得中の再入で、新しい描画を要求しない。
         if (!evaluated_.readActive()) {
@@ -143,14 +218,17 @@ public:
     }
 
     MBoundingBox boundingBox() const override {
+        const auto shape = geometry().geometry;
         const auto revision = matrixRevision_.load(std::memory_order_acquire);
-        if (identityRevision_.load(std::memory_order_acquire) == revision) return bounds();
+        if (identityRevision_.load(std::memory_order_acquire) == revision) return shape ? shape->bounds : bounds();
         const auto sample = readMatrix(revision);
-        if (sample.identity) return bounds();
+        if (sample.identity) return shape ? shape->bounds : bounds();
 
         MBoundingBox box;
-        for (const auto& point : points) {
-            box.expand(MPoint(point[0], point[1], point[2]) * sample.value);
+        if (shape) {
+            for (const auto& point : shape->positions) box.expand(point * sample.value);
+        } else {
+            for (const auto& point : points) box.expand(MPoint(point[0], point[1], point[2]) * sample.value);
         }
         return box;
     }
@@ -228,37 +306,87 @@ MRenderItem* createLineItem() {
     return item;
 }
 
-bool writePositions(MVertexBuffer& buffer) {
-    auto* values = buffer.acquire(std::size(points), true);
+bool hasLines(const StaticGeometry* shape) {
+    return !shape || !shape->indices.empty();
+}
+
+bool writePositions(MVertexBuffer& buffer, const StaticGeometry* shape = nullptr) {
+    const auto count = shape ? shape->positions.size() : std::size(points);
+    auto* values = static_cast<float*>(buffer.acquire(static_cast<unsigned int>(count), true));
     if (!values) return false;
-    std::memcpy(values, points, sizeof(points));
+    if (shape) {
+        auto* destination = values;
+        for (const auto& point : shape->positions) {
+            *destination++ = static_cast<float>(point.x);
+            *destination++ = static_cast<float>(point.y);
+            *destination++ = static_cast<float>(point.z);
+        }
+    } else {
+        std::memcpy(values, points, sizeof(points));
+    }
     buffer.commit(values);
     return true;
 }
 
-bool writeIndices(MIndexBuffer& buffer) {
-    auto* values = buffer.acquire(std::size(edges), true);
+bool writeIndices(MIndexBuffer& buffer, const StaticGeometry* shape = nullptr) {
+    const auto count = shape ? shape->indices.size() : std::size(edges);
+    const auto* source = shape ? shape->indices.data() : edges;
+    auto* values = buffer.acquire(static_cast<unsigned int>(count), true);
     if (!values) return false;
-    std::memcpy(values, edges, sizeof(edges));
+    std::memcpy(values, source, count * sizeof(*source));
     buffer.commit(values);
     return true;
 }
 
+struct EmptyShapeState {};
+
+struct GeometryAdjustment {
+    const AdjustableSquareNode* node = nullptr;
+    std::shared_ptr<const StaticGeometry> geometry;
+    std::atomic<std::uint64_t> revision{0};
+};
+
+template<bool Adjustable = false>
 class GeometryOverride final : public MPxGeometryOverride {
 public:
-    explicit GeometryOverride(const MObject& object) : MPxGeometryOverride(object) {}
+    explicit GeometryOverride(const MObject& object) : MPxGeometryOverride(object) {
+        if constexpr (Adjustable) {
+            adjustment_.node = static_cast<AdjustableSquareNode*>(MFnDependencyNode(object).userNode());
+        }
+    }
     DrawAPI supportedDrawAPIs() const override { return kAllDevices; }
     bool supportsEvaluationManagerParallelUpdate() const override { return true; }
     bool supportsVP2CustomCaching() const override { return false; }
-    bool requiresGeometryUpdate() const override { return buffersDirty_.load(std::memory_order_relaxed); }
+    bool requiresGeometryUpdate() const override {
+        if constexpr (Adjustable) {
+            if (adjustment_.node && adjustment_.revision.load(std::memory_order_acquire) != adjustment_.node->geometryRevision())
+                return true;
+        }
+        return buffersDirty_.load(std::memory_order_relaxed);
+    }
     bool isStreamDirty(const MVertexBufferDescriptor&) override { return requiresGeometryUpdate(); }
     bool isIndexingDirty(const MRenderItem&) override { return requiresGeometryUpdate(); }
-    void updateDG() override {}
+    void updateDG() override {
+        if constexpr (Adjustable) {
+            const auto revision = adjustment_.revision.load(std::memory_order_relaxed);
+            if (!adjustment_.node || revision == adjustment_.node->geometryRevision()) return;
+            auto next = adjustment_.node->geometry();
+            if (next.geometry != adjustment_.geometry) {
+                adjustment_.geometry = std::move(next.geometry);
+                buffersDirty_.store(true, std::memory_order_relaxed);
+            }
+            adjustment_.revision.store(next.revision, std::memory_order_release);
+        }
+    }
     void cleanUp() override {}
 
     void updateRenderItems(const MDagPath& path, MRenderItemList& items) override {
         const int index = items.indexOf(lineItemName);
         auto* item = index < 0 ? nullptr : items.itemAt(index);
+        if (!hasLines(adjustedGeometry())) {
+            if (item) item->enable(false);
+            return;
+        }
         if (!item) {
             item = createLineItem();
             if (!item) return;
@@ -278,6 +406,11 @@ public:
 
     void populateGeometry(const MGeometryRequirements& requirements, const MRenderItemList& items,
         MGeometry& geometry) override {
+        const auto* shape = adjustedGeometry();
+        if (!hasLines(shape)) {
+            buffersDirty_.store(false, std::memory_order_relaxed);
+            return;
+        }
         const auto& descriptors = requirements.vertexRequirements();
         for (int i = 0; i < descriptors.length(); ++i) {
             MVertexBufferDescriptor descriptor;
@@ -285,26 +418,35 @@ public:
             if (descriptor.semantic() != MGeometry::kPosition) continue;
             if (descriptor.dataType() != MGeometry::kFloat || descriptor.dimension() != 3) return;
             auto* vertices = geometry.createVertexBuffer(descriptor);
-            if (!vertices || !writePositions(*vertices)) return;
+            if (!vertices || !writePositions(*vertices, shape)) return;
         }
         const int index = items.indexOf(lineItemName);
         if (index >= 0) {
             const auto* item = items.itemAt(index);
             auto* indices = item ? geometry.createIndexBuffer(MGeometry::kUnsignedInt32) : nullptr;
-            if (!indices || !writeIndices(*indices) || !item->associateWithIndexBuffer(indices)) return;
+            if (!indices || !writeIndices(*indices, shape) || !item->associateWithIndexBuffer(indices)) return;
         }
         buffersDirty_.store(false, std::memory_order_relaxed);
     }
 
 private:
+    const StaticGeometry* adjustedGeometry() const {
+        if constexpr (Adjustable) {
+            return adjustment_.geometry.get();
+        } else {
+            return nullptr;
+        }
+    }
+
+    std::conditional_t<Adjustable, GeometryAdjustment, EmptyShapeState> adjustment_;
     std::atomic<bool> buffersDirty_{true};
 };
 
 struct Buffers {
-    explicit Buffers(MRenderer& renderer)
+    Buffers(MRenderer& renderer, std::shared_ptr<const StaticGeometry> shape)
         : renderer(&renderer), manager(renderer.getShaderManager()), api(renderer.drawAPI()),
           positions(MVertexBufferDescriptor("", MGeometry::kPosition, MGeometry::kFloat, 3)),
-          indices(MGeometry::kUnsignedInt32) {}
+          indices(MGeometry::kUnsignedInt32), geometry(std::move(shape)) {}
 
     bool matches(MRenderer* current) const {
         return current && renderer == current && manager == current->getShaderManager() &&
@@ -316,18 +458,25 @@ struct Buffers {
     const DrawAPI api;
     MVertexBuffer positions;
     MIndexBuffer indices;
+    std::shared_ptr<const StaticGeometry> geometry;
 };
 
 std::weak_ptr<Buffers> sharedBuffers;
 std::mutex buffersMutex;
 
-std::shared_ptr<Buffers> buffersFor(MRenderer* renderer) {
+std::shared_ptr<Buffers> createBuffers(MRenderer& renderer, const std::shared_ptr<const StaticGeometry>& shape) {
+    auto buffers = std::make_shared<Buffers>(renderer, shape);
+    if (!writePositions(buffers->positions, shape.get()) || !writeIndices(buffers->indices, shape.get())) return nullptr;
+    return buffers;
+}
+
+std::shared_ptr<Buffers> buffersFor(MRenderer* renderer, const std::shared_ptr<const StaticGeometry>& shape = {}) {
     if (!renderer || !renderer->getShaderManager()) return nullptr;
+    if (shape) return createBuffers(*renderer, shape);
     const std::lock_guard<std::mutex> lock(buffersMutex);
     auto buffers = sharedBuffers.lock();
     if (buffers && buffers->matches(renderer)) return buffers;
-    buffers = std::make_shared<Buffers>(*renderer);
-    if (!writePositions(buffers->positions) || !writeIndices(buffers->indices)) return nullptr;
+    buffers = createBuffers(*renderer, nullptr);
     sharedBuffers = buffers;
     return buffers;
 }
@@ -344,11 +493,10 @@ struct SceneState {
     }
 };
 
-struct EmptyDeformation {};
-
 struct Deformation {
     const DeformableSquareNode* node = nullptr;
     DeformableSquareNode::MatrixSample sample;
+    StaticShapeSample shape;
 };
 
 template<bool Deformable = false>
@@ -377,7 +525,16 @@ public:
         }
         if (!pending_.display.visible) return current_.display.visible && container.count() != 0;
         if constexpr (Deformable) {
-            if (deformation_.node) deformation_.node->applyDeformation(pending_.matrix, deformation_.sample);
+            if (const auto* node = deformation_.node) {
+                if (deformation_.shape.revision != node->geometryRevision()) deformation_.shape = node->geometry();
+                if (!hasLines(deformation_.shape.geometry.get())) {
+                    pending_.display.visible = false;
+                    pending_.display.selectable = false;
+                    return current_.display.visible && container.count() != 0;
+                }
+                node->applyDeformation(pending_.matrix, deformation_.sample);
+                if (buffers_ && buffers_->geometry != deformation_.shape.geometry) return true;
+            }
         }
         return !ready_ || !(pending_ == current_) || container.count() != 1 ||
             !buffers_->matches(MRenderer::theRenderer());
@@ -391,7 +548,7 @@ public:
             return;
         }
         auto* renderer = MRenderer::theRenderer();
-        auto buffers = buffers_ && buffers_->matches(renderer) ? buffers_ : buffersFor(renderer);
+        auto buffers = rendererBuffers(renderer);
         if (!item) {
             item = createLineItem();
             if (!item) return;
@@ -420,6 +577,16 @@ public:
     }
 
 private:
+    std::shared_ptr<Buffers> rendererBuffers(MRenderer* renderer) const {
+        if constexpr (Deformable) {
+            const auto& shape = deformation_.shape.geometry;
+            return buffers_ && buffers_->geometry == shape && buffers_->matches(renderer)
+                ? buffers_ : buffersFor(renderer, shape);
+        } else {
+            return buffers_ && buffers_->matches(renderer) ? buffers_ : buffersFor(renderer);
+        }
+    }
+
     bool readPathAndMatrix(std::uint64_t graph) const {
         MStatus status;
         // DAG の構成が同じ間はパスを再利用し、親行列はフレームごとに取得する。
@@ -442,7 +609,7 @@ private:
         if (rebuild) {
             MVertexBufferArray vertices;
             vertices.addBuffer("positions", &buffers.positions);
-            const auto box = bounds();
+            const auto box = buffers.geometry ? buffers.geometry->bounds : bounds();
             if (!setGeometryForRenderItem(item, vertices, buffers.indices, &box)) return false;
         }
         if (rebuild || pending_.display.selectable != current_.display.selectable)
@@ -457,7 +624,7 @@ private:
     mutable SceneState pending_;
     mutable displayCache::DisplayCache<DisplayState> display_;
     mutable std::uint64_t pathRevision_ = 0;
-    mutable std::conditional_t<Deformable, Deformation, EmptyDeformation> deformation_;
+    mutable std::conditional_t<Deformable, Deformation, EmptyShapeState> deformation_;
     SceneState current_;
     std::shared_ptr<Buffers> buffers_;
     MUint64 itemId_ = 0;
@@ -468,9 +635,12 @@ private:
 
 void* createNode() { return new SquareNode; }
 MStatus initializeNode() { return MS::kSuccess; }
+void* createFixedNode() { return new AdjustableSquareNode(fixedAttributes, true); }
+MStatus initializeFixedNode() { return fixedAttributes.initialize(); }
 void* createDeformableNode() { return new DeformableSquareNode; }
 MStatus initializeDeformableNode() { return DeformableSquareNode::initialize(); }
-MPxGeometryOverride* createGeometryOverride(const MObject& object) { return new GeometryOverride(object); }
+MPxGeometryOverride* createGeometryOverride(const MObject& object) { return new GeometryOverride<>(object); }
+MPxGeometryOverride* createFixedGeometryOverride(const MObject& object) { return new GeometryOverride<true>(object); }
 MPxSubSceneOverride* createSubSceneOverride(const MObject& object) { return new SubSceneOverride<>(object); }
 MPxSubSceneOverride* createDeformableSubSceneOverride(const MObject& object) {
     return new SubSceneOverride<true>(object);
