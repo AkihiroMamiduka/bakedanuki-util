@@ -560,14 +560,14 @@ class GeneratedBdCtrlShpDeformableCube(Shape):
     drawOnTop = BoolField(default_value=False)
     dot = drawOnTop
 
-    drawWidth = FloatField(default_value=1.0, min_value=1.0)
-    dw = drawWidth
-
     transparency = FloatField(default_value=0.0, min_value=0.0, max_value=1.0)
     tp = transparency
 
-    deformMatrix = DataMatrixField()
-    dm = deformMatrix
-
     drawStyle = DrawStyleEnumField(default_value=0)
     dst = drawStyle
+
+    drawWidth = FloatField(default_value=1.0, min_value=1.0)
+    dw = drawWidth
+
+    deformMatrix = DataMatrixField()
+    dm = deformMatrix

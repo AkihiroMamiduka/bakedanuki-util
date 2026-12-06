@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<templates>
-    <template name="NEbdCtrlShpL_FocusBoundingBox"/>
-    <view name="NEDefault" template="NEbdCtrlShpL_FocusBoundingBox"/>
-</templates>

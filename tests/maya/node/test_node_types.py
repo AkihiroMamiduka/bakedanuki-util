@@ -112,7 +112,7 @@ def test_node_types_has_completion_names_and_caches_classes(new_scene):
         "BdCtrlShpCube",
         "BdCtrlShpDeformableCube",
         "BdCtrlShpGallery",
-        "BdCtrlShpLFocusBoundingBox",
+        "BdCtrlShpFocusBoundingBox",
     }.issubset(class_names)
     assert "BdShpLFocusBoundingSquare" not in class_names
     assert {
@@ -123,6 +123,7 @@ def test_node_types_has_completion_names_and_caches_classes(new_scene):
         "BdCtrlShpFDeformableSimpleCube",
         "BdCtrlShpLCube",
         "BdCtrlShpLDeformableCube",
+        "BdCtrlShpLFocusBoundingBox",
         "BdShpLCube",
         "BdShpLDeformableCube",
         "BdCtrlShpLSimpleCube",

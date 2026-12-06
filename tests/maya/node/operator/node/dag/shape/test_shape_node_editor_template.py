@@ -18,10 +18,10 @@ _DRAW_ON_TOP = ("drawOnTop", "dot", "bool")
 _TRANSPARENCY = ("transparency", "tp", "float")
 _DRAW_PORTS = (
     _DRAW_ON_TOP,
-    ("drawWidth", "dw", "float"),
     _TRANSPARENCY,
+    ("drawWidth", "dw", "float"),
 )
-_FOCUS_BOX_TYPE = "bdCtrlShpL_FocusBoundingBox"
+_FOCUS_BOX_TYPE = "bdCtrlShp_FocusBoundingBox"
 _GALLERY_TYPE = "bdCtrlShp_Gallery"
 _SHAPE_PORTS = {
     "bdCtrlShp_Cube": _DRAW_PORTS,

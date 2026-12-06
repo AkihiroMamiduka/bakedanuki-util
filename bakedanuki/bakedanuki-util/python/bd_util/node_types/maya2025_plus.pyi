@@ -1106,13 +1106,13 @@ from ..maya.node._versioned_accessors import _BdCtrlShpDeformableCube
 
 BdCtrlShpDeformableCube: TypeAlias = _BdCtrlShpDeformableCube
 
+from ..maya.node._versioned_accessors import _BdCtrlShpFocusBoundingBox
+
+BdCtrlShpFocusBoundingBox: TypeAlias = _BdCtrlShpFocusBoundingBox
+
 from ..maya.node._versioned_accessors import _BdCtrlShpGallery
 
 BdCtrlShpGallery: TypeAlias = _BdCtrlShpGallery
-
-from ..maya.node._versioned_accessors import _BdCtrlShpLFocusBoundingBox
-
-BdCtrlShpLFocusBoundingBox: TypeAlias = _BdCtrlShpLFocusBoundingBox
 
 from ..maya.node._versioned_accessors import _BdDbl3Abs
 

@@ -155,8 +155,8 @@ def test_shape_with_transform_stub_uses_only_creatable_shapes():
         "bdCtrlShpL_DeformableSimpleCube",
     }.isdisjoint(definition.node_type for definition in definitions)
     assert any(
-        definition.node_type == "bdCtrlShpL_FocusBoundingBox"
-        and definition.class_name == "BdCtrlShpLFocusBoundingBox"
+        definition.node_type == "bdCtrlShp_FocusBoundingBox"
+        and definition.class_name == "BdCtrlShpFocusBoundingBox"
         for definition in definitions
     )
     assert all(

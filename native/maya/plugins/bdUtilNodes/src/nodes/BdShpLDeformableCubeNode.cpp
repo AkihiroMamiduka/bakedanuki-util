@@ -48,7 +48,11 @@ void* BdShpLDeformableCubeNode::creator() {
 }
 
 MStatus BdShpLDeformableCubeNode::initialize() {
-    MStatus status = attributes_.initialize();
+    return initializeAttributes(MObject::kNullObj);
+}
+
+MStatus BdShpLDeformableCubeNode::initializeAttributes(const MObject& drawStyle) {
+    MStatus status = attributes_.initialize(true, drawStyle);
     if (!status) return status;
 
     status = bdUtilNodes::fixedCube::createDeformMatrixAttribute(matrixAttribute_);

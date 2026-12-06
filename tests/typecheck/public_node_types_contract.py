@@ -51,7 +51,7 @@ from bd_util.maya.node.operator.node.dag.shape._generated.bd_ctrl_shp_deformable
     PartShapeEnumPlugOperator as DeformableCubePartShapeEnumPlugOperator,
     PartTypeEnumPlugOperator as DeformableCubePartTypeEnumPlugOperator,
 )
-from bd_util.maya.node.operator.node.dag.shape._generated.bd_ctrl_shp_l_focus_bounding_box import (
+from bd_util.maya.node.operator.node.dag.shape._generated.bd_ctrl_shp_focus_bounding_box import (
     Axis1EnumPlugOperator as FocusAxis1EnumPlugOperator,
     Axis2EnumPlugOperator as FocusAxis2EnumPlugOperator,
 )
@@ -248,11 +248,11 @@ def deformable_cube_public_node_contract() -> None:
 def focus_bounding_box_public_node_contract() -> None:
     bd_nodes = bdu.Nodes()
     transform, paired_shape = (
-        bd_nodes.create.with_transform.bdCtrlShpL_FocusBoundingBox()
+        bd_nodes.create.with_transform.bdCtrlShp_FocusBoundingBox()
     )
     assert_type(transform, bdu.node_types.Transform)
-    assert_type(paired_shape, bdu.node_types.BdCtrlShpLFocusBoundingBox)
-    shape = bd_nodes.create.bdCtrlShpL_FocusBoundingBox(parent=transform)
+    assert_type(paired_shape, bdu.node_types.BdCtrlShpFocusBoundingBox)
+    shape = bd_nodes.create.bdCtrlShp_FocusBoundingBox(parent=transform)
     assert_type(shape.showShape, BoolPlugOperator)
     assert_type(shape.ss, BoolPlugOperator)
     assert_type(shape.axis1, FocusAxis1EnumPlugOperator)
@@ -274,12 +274,12 @@ def focus_bounding_box_public_node_contract() -> None:
     assert_type(shape.offset3N, DoubleLinearPlugOperator)
     assert_type(shape.o3n, DoubleLinearPlugOperator)
     assert_type(
-        bd_nodes.existing.bdCtrlShpL_FocusBoundingBox("focusShape"),
-        bdu.node_types.BdCtrlShpLFocusBoundingBox,
+        bd_nodes.existing.bdCtrlShp_FocusBoundingBox("focusShape"),
+        bdu.node_types.BdCtrlShpFocusBoundingBox,
     )
-    assert_type(shape, bdu.node_types.maya2025.BdCtrlShpLFocusBoundingBox)
-    assert_type(shape, bdu.node_types.maya2026.BdCtrlShpLFocusBoundingBox)
-    assert_type(shape, bdu.node_types.maya2027.BdCtrlShpLFocusBoundingBox)
+    assert_type(shape, bdu.node_types.maya2025.BdCtrlShpFocusBoundingBox)
+    assert_type(shape, bdu.node_types.maya2026.BdCtrlShpFocusBoundingBox)
+    assert_type(shape, bdu.node_types.maya2027.BdCtrlShpFocusBoundingBox)
 
 
 def gallery_face_scale_compound_contract() -> None:

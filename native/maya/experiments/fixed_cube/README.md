@@ -22,7 +22,7 @@ offsetParentMatrix を Maya 標準の計算へ委譲します。
 | --- | --- | --- |
 | 作成時に本体の軸や輪郭を調整し、親階層に追従する | `bdCtrlShp_Cube`（Geometry） | 設定を変えた個体のローカル形状と境界を更新し、親の操作ではその形状を再利用する。 |
 | シェイプ自体を行列で変形する | `bdCtrlShp_DeformableCube`（SubScene） | 固定版と同じ静的属性で形状を作る。行列だけの変更では頂点を再利用し、`deformMatrix * 親のワールド行列` で描画する。 |
-| 本体と独立した範囲にフォーカスする | `bdCtrlShpL_FocusBoundingBox`（Geometry） | 同じ transform の先頭に Box、その次に本体を置く。`showShape` で Box のプレビューを切り替える。 |
+| 本体と独立した範囲にフォーカスする | `bdCtrlShp_FocusBoundingBox`（Geometry） | 同じ transform の先頭に Box、その次に本体を置く。`showShape` で Box のプレビューを切り替える。 |
 
 固定版と変形版は頂点・辺・境界の定義を共有し、固定版は Geometry、変形版は SubScene で描画します。[基準頂点・辺・境界](../../plugins/bdUtilNodes/include/bdUtilNodes/draw/FixedCubeGeometry.h)・[静的属性と形状構築](../../plugins/bdUtilNodes/include/bdUtilNodes/nodes/FixedCubeShape.h)
 
@@ -137,7 +137,7 @@ Selection Highlighting OFF は表示と選択操作を検証しました。上�
 
 ## 静的シェイプの設計方針
 
-固定版の Cube と `bdCtrlShpL_FocusBoundingBox` は、形状属性を直接編集してローカル形状とフォーカス範囲を定義します。
+固定版の Cube と `bdCtrlShp_FocusBoundingBox` は、形状属性を直接編集してローカル形状とフォーカス範囲を定義します。
 これらの形状属性はキーと接続を禁止し、今後追加する形状設定にも同じ制約を適用します。
 リグの移動・回転・スケールや再生では、Maya が計算する親 transform の変換を使います。
 フォーカス範囲は Box で指定し、`showShape` でプレビュー表示を切り替えます。

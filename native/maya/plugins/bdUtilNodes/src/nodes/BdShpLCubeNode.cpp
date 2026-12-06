@@ -72,7 +72,11 @@ void BdShpLCubeNode::copyInternalData(MPxNode* source) {
 }
 
 MStatus BdShpLCubeNode::initialize() {
-    MStatus status = attributes_.initialize();
+    return initializeAttributes(MObject::kNullObj);
+}
+
+MStatus BdShpLCubeNode::initializeAttributes(const MObject& drawStyle) {
+    MStatus status = attributes_.initialize(true, drawStyle);
 #ifndef BD_CUBE_RESEARCH_SHAPE_MATRIX
     return status;
 #else

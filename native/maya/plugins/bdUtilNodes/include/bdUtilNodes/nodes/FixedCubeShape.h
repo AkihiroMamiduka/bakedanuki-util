@@ -11,6 +11,7 @@
 #include "CubeDiagnostics.h"
 #endif
 
+#include <array>
 #include <initializer_list>
 #include <iterator>
 #include <optional>
@@ -147,9 +148,10 @@ struct ShapeAttributes {
     FinAttributes finAttributes;
 #endif
 
-    MStatus initialize(bool includeDrawWidth = true) {
+    MStatus initialize(bool includeDrawWidth = true, const MObject& drawStyle = MObject::kNullObj) {
 #ifdef BD_CUBE_RESEARCH_FIXED_BASE
         (void)includeDrawWidth;
+        (void)drawStyle;
         return MS::kSuccess;
 #else
         auto status = baseSpace.create();
@@ -186,6 +188,7 @@ struct ShapeAttributes {
         }
 #else
         (void)includeDrawWidth;
+        (void)drawStyle;
 #endif
         guideLine = numeric.create("guideLine", "gl", MFnNumericData::kBoolean, false, &status);
         if (!status) return status;
@@ -297,8 +300,11 @@ struct ShapeAttributes {
 #ifndef BD_CUBE_RESEARCH_LEGACY_NAMES
         status = addSeparator();
         if (!status) return status;
-        // 表示入力は接続とキー設定を許可し、静的形状の更新対象から独立させる。
-        for (const auto& attribute : {drawOnTop, lineWidth, transparency}) {
+        // 統合型では Line と Fill の共通設定から登録し、線幅を最後に並べる。
+        const auto drawAttributes = drawStyle.isNull()
+            ? std::array{drawOnTop, lineWidth, transparency, MObject::kNullObj}
+            : std::array{drawOnTop, transparency, drawStyle, lineWidth};
+        for (const auto& attribute : drawAttributes) {
             if (attribute.isNull()) continue;
             status = MPxNode::addAttribute(attribute);
             if (!status) return status;

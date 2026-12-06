@@ -5,16 +5,16 @@
         <attribute name="drawOnTop" type="maya.bool">
             <label>Draw On Top</label>
         </attribute>
-        <attribute name="drawWidth" type="maya.float">
-            <label>Draw Width</label>
-        </attribute>
         <attribute name="transparency" type="maya.float">
             <label>Transparency</label>
+        </attribute>
+        <attribute name="drawWidth" type="maya.float">
+            <label>Draw Width</label>
         </attribute>
     </template>
     <view name="NEDefault" template="NEbdCtrlShp_Cube">
         <property name="drawOnTop"/>
-        <property name="drawWidth"/>
         <property name="transparency"/>
+        <property name="drawWidth"/>
     </view>
 </templates>

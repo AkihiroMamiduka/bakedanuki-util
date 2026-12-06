@@ -15,7 +15,7 @@ namespace bdUtilNodes::fixedCube {
 struct BaseSpaceAttributes;
 }
 
-class BdCtrlShpLFocusBoundingBoxNode final : public MPxLocatorNode {
+class BdCtrlShpFocusBoundingBoxNode final : public MPxLocatorNode {
 public:
     static constexpr unsigned int VertexCount = 8;
 
@@ -26,7 +26,7 @@ public:
         std::uint64_t revision = 0;
     };
 
-    BdCtrlShpLFocusBoundingBoxNode();
+    BdCtrlShpFocusBoundingBoxNode();
     static void* creator();
     static MStatus initialize();
     static MHWRender::MPxGeometryOverride* createGeometryOverride(const MObject& node);

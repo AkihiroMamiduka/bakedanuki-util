@@ -106,6 +106,7 @@ public:
     static const MString drawRegistrantId;
 
 protected:
+    static MStatus initializeAttributes(const MObject& drawStyle);
     static const bdUtilNodes::fixedCube::ShapeAttributes& shapeAttributes() { return attributes_; }
     const std::atomic<std::uint64_t>& geometryGeneration() const { return geometryRevision_; }
 

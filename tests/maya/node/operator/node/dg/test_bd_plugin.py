@@ -13,7 +13,7 @@ pytestmark = pytest.mark.maya
 
 _REGISTERED_NODE_ID_START = 0x00142680
 _REGISTERED_NODE_ID_END = 0x0014277F
-_FOCUS_BOX_TYPE = "bdCtrlShpL_FocusBoundingBox"
+_FOCUS_BOX_TYPE = "bdCtrlShp_FocusBoundingBox"
 _FIXED_CUBE_TYPE = "bdCtrlShp_Cube"
 _DEFORMABLE_CUBE_TYPE = "bdCtrlShp_DeformableCube"
 _CUBE_TYPES = (_FIXED_CUBE_TYPE, _DEFORMABLE_CUBE_TYPE)
@@ -74,11 +74,14 @@ def test_node_type_ids_are_unique_and_in_registered_block(maya_cmds, maya_om):
     node_types = maya_cmds.pluginInfo(plugin_name, query=True, dependNode=True)
 
     assert len(node_types) == 161
-    assert {*_CUBE_TYPES, "bdCtrlShp_Gallery"}.issubset(node_types)
+    assert {*_CUBE_TYPES, _FOCUS_BOX_TYPE, "bdCtrlShp_Gallery"}.issubset(
+        node_types
+    )
     assert {
         "bdControllerShape",
         "bdCtrlShpL_Cube",
         "bdCtrlShpL_DeformableCube",
+        "bdCtrlShpL_FocusBoundingBox",
         "bdCtrlShpF_Cube",
         "bdCtrlShpF_DeformableCube",
         "bdCtrlShpF_SimpleCube",
@@ -866,7 +869,7 @@ def test_focus_shape_public_type_and_static_attributes(
     mod = bdu.ModifierManager()
     bd_nodes = bdu.Nodes(modifier_manager=mod)
     transform, shape = (
-        bd_nodes.create.with_transform.bdCtrlShpL_FocusBoundingBox(
+        bd_nodes.create.with_transform.bdCtrlShp_FocusBoundingBox(
             name="control", shape_name="focusShape"
         )
     )
@@ -874,9 +877,12 @@ def test_focus_shape_public_type_and_static_attributes(
     mod.do_it_dag()
 
     assert maya_om.MNodeClass(_FOCUS_BOX_TYPE).typeId.id() == 0x00142721
-    assert type(shape) is bdu.node_types.BdCtrlShpLFocusBoundingBox
+    assert maya_cmds.getClassification(_FOCUS_BOX_TYPE) == [
+        f"drawdb/geometry/{_FOCUS_BOX_TYPE}"
+    ]
+    assert type(shape) is bdu.node_types.BdCtrlShpFocusBoundingBox
     assert bdu.node_types.resolve(_FOCUS_BOX_TYPE) is type(shape)
-    existing = bd_nodes.existing.bdCtrlShpL_FocusBoundingBox(shape.full_path)
+    existing = bd_nodes.existing.bdCtrlShp_FocusBoundingBox(shape.full_path)
     assert existing.m_obj == shape.m_obj
     assert existing.visibility.get() is True
     assert existing.showShape.get() is False

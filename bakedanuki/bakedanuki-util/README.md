@@ -350,7 +350,7 @@ cmds.select(ctrl)
 
 標準2種の Channel Box では、独自属性を `axis1` から並べ、設定グループの間に区切り線を置きます。
 付属線の設定は Fin、Part、Wide、GuideLine、OffsetLine の順です。
-`size` の次に区切り線があり、末尾に `drawOnTop`、`drawWidth`、`transparency`、`drawStyle` が並びます。
+`size` の次に区切り線があり、末尾に `drawOnTop`、`transparency`、`drawStyle`、`drawWidth` が並びます。
 
 表示設定の `drawOnTop`（`dot`、bool、既定 `False`）を ON にすると、不透明なモデルの後ろにある
 Cube の線もビューポートの前面に表示します。Wide・Part・Fin・GuideLine・OffsetLine にも適用します。
@@ -510,7 +510,7 @@ mod.do_it_dg()
 
 ### フォーカス用バウンディングボックス
 
-`bdCtrlShpL_FocusBoundingBox` は、選択したコントローラーを `F` キーでフレームする範囲を指定する shape です。
+`bdCtrlShp_FocusBoundingBox` は、選択したコントローラーを `F` キーでフレームする範囲を指定する shape です。
 コントローラーの transform 直下に最初の shape として配置し、標準の `visibility` は ON のまま使用します。
 本体には `bdCtrlShp_Cube` や `nurbsCurve` などを配置できます。
 
@@ -519,7 +519,7 @@ from maya import cmds
 
 cmds.loadPlugin("bdUtilNodes", quiet=True)
 ctrl = cmds.createNode("transform", name="cube_ctrl")
-focus = cmds.createNode("bdCtrlShpL_FocusBoundingBox", parent=ctrl, name="cube_focusShape")
+focus = cmds.createNode("bdCtrlShp_FocusBoundingBox", parent=ctrl, name="cube_focusShape")
 cmds.createNode("bdCtrlShp_Cube", parent=ctrl, name="cube_ctrlShape")
 cmds.select(ctrl)
 ```
@@ -654,7 +654,7 @@ bakedanuki/
         NEbdCtrlShp_CubeTemplate.xml
         NEbdCtrlShp_DeformableCubeTemplate.xml
         NEbdCtrlShp_GalleryTemplate.xml
-        NEbdCtrlShpL_FocusBoundingBoxTemplate.xml
+        NEbdCtrlShp_FocusBoundingBoxTemplate.xml
 ```
 
 `bakedanuki/modules/bd_util.mod` には、Python path、Maya version別のplug-in path、
@@ -669,9 +669,9 @@ plug-ins: plug-ins/maya2025
 ```
 
 Node Editor の Custom Mode（`4` キー）では、`bdCtrlShp_Gallery` に `transformMatrix` を表示します。
-Cube 2種には `drawOnTop`、`drawWidth`、`transparency` の接続ポートを表示します。
+Cube 2種には `drawOnTop`、`transparency`、`drawWidth` の順に接続ポートを表示します。
 変形型では `deformMatrix` を先頭に表示します。
-`bdCtrlShpL_FocusBoundingBox` はノード名だけを表示します。
+`bdCtrlShp_FocusBoundingBox` はノード名だけを表示します。
 ユーザーの `prefs` に同名のテンプレートがある場合はそちらを優先し、
 テンプレート保存先と既定表示モードのpreferenceは変更しません。
 

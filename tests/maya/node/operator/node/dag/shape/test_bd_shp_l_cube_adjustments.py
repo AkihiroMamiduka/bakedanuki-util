@@ -313,9 +313,9 @@ def test_channel_groups_and_locked_separators(node_type):
         "size",
         "_________",
         "drawOnTop",
-        "drawWidth",
         "transparency",
         "drawStyle",
+        "drawWidth",
     ]
     assert [
         name

@@ -10,7 +10,7 @@
 #include "bdUtilNodes/nodes/BdShpLCubeNode.h"
 #include "bdUtilNodes/nodes/BdShpLDeformableCubeNode.h"
 #include "bdUtilNodes/nodes/BdShpUnifiedCubeNode.h"
-#include "bdUtilNodes/nodes/BdCtrlShpLFocusBoundingBoxNode.h"
+#include "bdUtilNodes/nodes/BdCtrlShpFocusBoundingBoxNode.h"
 #include "bdUtilNodes/nodes/BdDeleteWithOwnerNode.h"
 #include "bdUtilNodes/nodes/BdAnyConditionDblLNode.h"
 #include "bdUtilNodes/nodes/BdAnyConditionDblLMultiNode.h"
@@ -227,9 +227,9 @@ const std::array<DrawOverrideRegistration, 4>& drawOverrides() {
             BdControllerShapeNode::createSubSceneOverride,
         },
         {
-            BdCtrlShpLFocusBoundingBoxNode::drawClassification,
-            BdCtrlShpLFocusBoundingBoxNode::drawRegistrantId,
-            BdCtrlShpLFocusBoundingBoxNode::createGeometryOverride,
+            BdCtrlShpFocusBoundingBoxNode::drawClassification,
+            BdCtrlShpFocusBoundingBoxNode::drawRegistrantId,
+            BdCtrlShpFocusBoundingBoxNode::createGeometryOverride,
         },
         {unified::fixedClassification, unified::registrant, BdShpLCubeNode::createGeometryOverride},
         {unified::deformableClassification, unified::registrant, nullptr,
@@ -249,12 +249,12 @@ const std::array<NodeRegistration, 161>& nodeRegistrations() {
             unified::initializeDeformable, MPxNode::kLocatorNode, &unified::deformableClassification,
         },
         {
-            BdCtrlShpLFocusBoundingBoxNode::typeName,
-            BdCtrlShpLFocusBoundingBoxNode::typeId,
-            BdCtrlShpLFocusBoundingBoxNode::creator,
-            BdCtrlShpLFocusBoundingBoxNode::initialize,
+            BdCtrlShpFocusBoundingBoxNode::typeName,
+            BdCtrlShpFocusBoundingBoxNode::typeId,
+            BdCtrlShpFocusBoundingBoxNode::creator,
+            BdCtrlShpFocusBoundingBoxNode::initialize,
             MPxNode::kLocatorNode,
-            &BdCtrlShpLFocusBoundingBoxNode::drawClassification,
+            &BdCtrlShpFocusBoundingBoxNode::drawClassification,
         },
         {
             BdControllerShapeNode::typeName,

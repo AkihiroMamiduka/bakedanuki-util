@@ -163,7 +163,7 @@
 | `bdDeleteWithOwner` | `0x0014271E` | Autodesk registered |
 | `bdCtrlShp_Gallery` | `0x0014271F` | 形状閲覧用。旧名 `bdControllerShape` |
 | `bdCtrlShpL_Cube` | `0x00142720` | 配布終了・再割り当て不可。研究用の代替 DLL では旧名 `bdShpL_Cube` で使用 |
-| `bdCtrlShpL_FocusBoundingBox` | `0x00142721` | Autodesk registered |
+| `bdCtrlShp_FocusBoundingBox` | `0x00142721` | 旧名 `bdCtrlShpL_FocusBoundingBox` |
 | `bdShpL_FocusBoundingSquare` | `0x00142722` | 廃止・再割り当て不可 |
 | `bdCtrlShpL_DeformableCube` | `0x00142723` | 配布終了・再割り当て不可。旧名 `bdShpL_DeformableCube` |
 | `bdShpL_CubeWithFin` | `0x00142724` | Fin の比較研究用 |

@@ -1,4 +1,4 @@
-#include "bdUtilNodes/nodes/BdCtrlShpLFocusBoundingBoxNode.h"
+#include "bdUtilNodes/nodes/BdCtrlShpFocusBoundingBoxNode.h"
 #include "bdUtilNodes/draw/FixedCubeGeometry.h"
 
 #include <atomic>
@@ -63,7 +63,7 @@ MRenderItem* createItem(MRenderItemList& list) {
 }
 
 class FocusBoundingBoxGeometryOverride final : public MPxGeometryOverride {
-    using Node = BdCtrlShpLFocusBoundingBoxNode;
+    using Node = BdCtrlShpFocusBoundingBoxNode;
 
 public:
     explicit FocusBoundingBoxGeometryOverride(const MObject& node)
@@ -182,6 +182,6 @@ private:
 
 }  // namespace
 
-MHWRender::MPxGeometryOverride* BdCtrlShpLFocusBoundingBoxNode::createGeometryOverride(const MObject& node) {
+MHWRender::MPxGeometryOverride* BdCtrlShpFocusBoundingBoxNode::createGeometryOverride(const MObject& node) {
     return new FocusBoundingBoxGeometryOverride(node);
 }

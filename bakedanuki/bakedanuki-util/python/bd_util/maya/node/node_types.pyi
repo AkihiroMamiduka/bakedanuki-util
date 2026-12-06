@@ -517,11 +517,11 @@ from .operator.node.dag.shape.bd_ctrl_shp_cube import (
 from .operator.node.dag.shape.bd_ctrl_shp_deformable_cube import (
     BdCtrlShpDeformableCube as _BdCtrlShpDeformableCube,
 )
+from .operator.node.dag.shape.bd_ctrl_shp_focus_bounding_box import (
+    BdCtrlShpFocusBoundingBox as _BdCtrlShpFocusBoundingBox,
+)
 from .operator.node.dag.shape.bd_ctrl_shp_gallery import (
     BdCtrlShpGallery as _BdCtrlShpGallery,
-)
-from .operator.node.dag.shape.bd_ctrl_shp_l_focus_bounding_box import (
-    BdCtrlShpLFocusBoundingBox as _BdCtrlShpLFocusBoundingBox,
 )
 from .operator.node.dg.bd_dbl3_abs import BdDbl3Abs as _BdDbl3Abs
 from .operator.node.dg.bd_dbl3_add import BdDbl3Add as _BdDbl3Add
@@ -3027,11 +3027,11 @@ class NodeTypes:
     @property
     def BdCtrlShpDeformableCube(self) -> type[_BdCtrlShpDeformableCube]: ...
     @property
-    def BdCtrlShpGallery(self) -> type[_BdCtrlShpGallery]: ...
-    @property
-    def BdCtrlShpLFocusBoundingBox(
+    def BdCtrlShpFocusBoundingBox(
         self,
-    ) -> type[_BdCtrlShpLFocusBoundingBox]: ...
+    ) -> type[_BdCtrlShpFocusBoundingBox]: ...
+    @property
+    def BdCtrlShpGallery(self) -> type[_BdCtrlShpGallery]: ...
     @property
     def BdDbl3Abs(self) -> type[_BdDbl3Abs]: ...
     @property

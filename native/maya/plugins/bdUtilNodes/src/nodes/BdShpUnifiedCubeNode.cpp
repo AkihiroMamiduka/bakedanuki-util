@@ -78,8 +78,7 @@ public:
     UnifiedNode() : StyleState(*this, Base::shapeAttributes(), Base::geometryGeneration()) {}
 
     static MStatus initialize() {
-        MStatus status = Base::initialize();
-        if (!status) return status;
+        MStatus status;
         MFnEnumAttribute attribute;
         styleAttribute_ = attribute.create("drawStyle", "dst", 0, &status);
         if (!status) return status;
@@ -99,7 +98,7 @@ public:
         if (!status) return status;
         status = attribute.setAffectsWorldSpace(true);
         if (!status) return status;
-        return Base::addAttribute(styleAttribute_);
+        return Base::initializeAttributes(styleAttribute_);
     }
 
     void copyInternalData(MPxNode* source) override {

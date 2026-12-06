@@ -639,14 +639,14 @@ from .operator.node.dg.bd_condition_dbl_l_case_compose import (
 from .operator.node.dg.bd_condition_dbl_l_extra_compose import (
     BdConditionDblLExtraCompose as _BdConditionDblLExtraCompose,
 )
-from .operator.node.dag.shape.bd_ctrl_shp_l_focus_bounding_box import (
-    BdCtrlShpLFocusBoundingBox as _BdCtrlShpLFocusBoundingBox,
-)
 from .operator.node.dag.shape.bd_ctrl_shp_cube import (
     BdCtrlShpCube as _BdCtrlShpCube,
 )
 from .operator.node.dag.shape.bd_ctrl_shp_deformable_cube import (
     BdCtrlShpDeformableCube as _BdCtrlShpDeformableCube,
+)
+from .operator.node.dag.shape.bd_ctrl_shp_focus_bounding_box import (
+    BdCtrlShpFocusBoundingBox as _BdCtrlShpFocusBoundingBox,
 )
 from .operator.node.dag.shape.bd_ctrl_shp_gallery import (
     BdCtrlShpGallery as _BdCtrlShpGallery,
@@ -3261,15 +3261,6 @@ class _ShapeWithTransformCreatorCommon:
         parent: DAG | None = None,
         namespace: str | None = None,
     ) -> tuple[Transform, _BaseLattice]: ...
-    def bdCtrlShpL_FocusBoundingBox(
-        self,
-        name: str | None = None,
-        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
-        *,
-        shape_name: str | None = None,
-        parent: DAG | None = None,
-        namespace: str | None = None,
-    ) -> tuple[Transform, _BdCtrlShpLFocusBoundingBox]: ...
     def bdCtrlShp_Cube(
         self,
         name: str | None = None,
@@ -3288,6 +3279,15 @@ class _ShapeWithTransformCreatorCommon:
         parent: DAG | None = None,
         namespace: str | None = None,
     ) -> tuple[Transform, _BdCtrlShpDeformableCube]: ...
+    def bdCtrlShp_FocusBoundingBox(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        shape_name: str | None = None,
+        parent: DAG | None = None,
+        namespace: str | None = None,
+    ) -> tuple[Transform, _BdCtrlShpFocusBoundingBox]: ...
     def bdCtrlShp_Gallery(
         self,
         name: str | None = None,
@@ -7085,14 +7085,6 @@ class _NodeCreatorCommon:
         *,
         namespace: str | None = None,
     ) -> _BdConditionDblLExtraCompose: ...
-    def bdCtrlShpL_FocusBoundingBox(
-        self,
-        name: str | None = None,
-        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
-        *,
-        parent: Transform,
-        namespace: str | None = None,
-    ) -> _BdCtrlShpLFocusBoundingBox: ...
     def bdCtrlShp_Cube(
         self,
         name: str | None = None,
@@ -7109,6 +7101,14 @@ class _NodeCreatorCommon:
         parent: Transform,
         namespace: str | None = None,
     ) -> _BdCtrlShpDeformableCube: ...
+    def bdCtrlShp_FocusBoundingBox(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        parent: Transform,
+        namespace: str | None = None,
+    ) -> _BdCtrlShpFocusBoundingBox: ...
     def bdCtrlShp_Gallery(
         self,
         name: str | None = None,
@@ -21366,11 +21366,6 @@ class _ExistingNodeAccessorCommon:
         node: str | om.MObject,
         auto_add_attr: bool = False,
     ) -> _BdConditionDblLExtraCompose: ...
-    def bdCtrlShpL_FocusBoundingBox(
-        self,
-        node: str | om.MObject,
-        auto_add_attr: bool = False,
-    ) -> _BdCtrlShpLFocusBoundingBox: ...
     def bdCtrlShp_Cube(
         self,
         node: str | om.MObject,
@@ -21381,6 +21376,11 @@ class _ExistingNodeAccessorCommon:
         node: str | om.MObject,
         auto_add_attr: bool = False,
     ) -> _BdCtrlShpDeformableCube: ...
+    def bdCtrlShp_FocusBoundingBox(
+        self,
+        node: str | om.MObject,
+        auto_add_attr: bool = False,
+    ) -> _BdCtrlShpFocusBoundingBox: ...
     def bdCtrlShp_Gallery(
         self,
         node: str | om.MObject,

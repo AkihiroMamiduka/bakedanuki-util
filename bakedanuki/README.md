@@ -35,7 +35,7 @@ bakedanuki/
         NEbdCtrlShp_GalleryTemplate.xml
         NEbdCtrlShp_CubeTemplate.xml
         NEbdCtrlShp_DeformableCubeTemplate.xml
-        NEbdCtrlShpL_FocusBoundingBoxTemplate.xml
+        NEbdCtrlShp_FocusBoundingBoxTemplate.xml
 
   bakedanuki-tools/
     README.md
