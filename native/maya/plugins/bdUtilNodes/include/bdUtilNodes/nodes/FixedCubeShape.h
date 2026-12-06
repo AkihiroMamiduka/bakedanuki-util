@@ -71,8 +71,8 @@ struct PartAttributes {
         }
         type = enumeration.create("partType", "ptp", 0, &status);
         if (!status) return status;
-        constexpr const char* types[] = {"AtEnd", "AtEnds", "AtApex"};
-        for (short index = 0; index < 3; ++index) {
+        constexpr const char* types[] = {"AtEnd", "AtEnds"};
+        for (short index = 0; index < 2; ++index) {
             status = enumeration.addField(types[index], index);
             if (!status) return status;
         }

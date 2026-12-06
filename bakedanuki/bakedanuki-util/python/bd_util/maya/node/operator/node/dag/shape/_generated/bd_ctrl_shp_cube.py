@@ -199,7 +199,6 @@ class PartTypeEnumPlugOperator(EnumPlugOperator["PartTypeEnumAttrOperator"]):
 
     ATEND = 0
     ATENDS = 1
-    ATAPEX = 2
 
 
 class PartTypeEnumAttrOperator(EnumAttrOperator[PartTypeEnumPlugOperator]):
@@ -207,12 +206,10 @@ class PartTypeEnumAttrOperator(EnumAttrOperator[PartTypeEnumPlugOperator]):
 
     ATEND = 0
     ATENDS = 1
-    ATAPEX = 2
 
     NAME_MAP = {
         ATEND: "AtEnd",
         ATENDS: "AtEnds",
-        ATAPEX: "AtApex",
     }
 
 

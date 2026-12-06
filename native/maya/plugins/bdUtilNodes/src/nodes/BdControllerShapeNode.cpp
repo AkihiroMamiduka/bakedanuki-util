@@ -2874,7 +2874,7 @@ OptionHeads makeFixedCubePartHeads(ShapeSettings settings, const bdUtilNodes::fi
     namespace cube = bdUtilNodes::fixedCube;
     settings.part = true;
     settings.partShape = std::clamp<short>(part.shape, 0, 10);
-    settings.partType = std::clamp<short>(part.type, 0, 2);
+    settings.partType = part.type == 1 ? 1 : 0;
     settings.partOffset = part.offset;
     settings.partSize = part.size;
     settings.partPrimarySizeScale = part.primarySizeScale;
@@ -3072,7 +3072,7 @@ void bdUtilNodes::squareShape::detail::appendPartLines(const fixedCube::PartSett
     settings.shape = partPreset(8);
     settings.part = true;
     settings.partShape = std::clamp<short>(part.shape, 0, 10);
-    settings.partType = std::clamp<short>(part.type, 0, 2);
+    settings.partType = part.type == 1 ? 1 : 0;
     settings.partOffset = part.offset;
     settings.partSize = part.size;
     settings.partPrimarySizeScale = part.primarySizeScale;

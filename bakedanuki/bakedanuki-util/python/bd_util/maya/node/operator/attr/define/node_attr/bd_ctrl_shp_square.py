@@ -15,9 +15,6 @@ from ..custom import (
     DoubleLinear3CompoundBaseAttrOperator,
     DoubleLinear3CompoundBasePlugOperator,
     DoubleLinear3CompoundBaseField,
-    Double2CompoundBaseAttrOperator,
-    Double2CompoundBasePlugOperator,
-    Double2CompoundBaseField,
     DoubleAngle3CompoundBaseAttrOperator,
     DoubleAngle3CompoundBasePlugOperator,
     DoubleAngle3CompoundBaseField,
@@ -286,49 +283,6 @@ class LocalScaleField(
 
     localScaleZ = DoubleLinearField(default_value=1.0)
     lsz = localScaleZ
-
-
-class Scale2PNPlugOperator(
-    Double2CompoundBasePlugOperator["Scale2PNAttrOperator"]
-):
-    __slots__ = ()
-    CHILD_ATTR_NAMES = (
-        ("scale2PN1", "s2pn1"),
-        ("scale2PN3", "s2pn3"),
-    )
-
-    scale2PN1 = DoubleField(default_value=1.0)
-    s2pn1 = scale2PN1
-
-    scale2PN3 = DoubleField(default_value=1.0)
-    s2pn3 = scale2PN3
-
-
-class Scale2PNAttrOperator(
-    Double2CompoundBaseAttrOperator[Scale2PNPlugOperator]
-):
-    __slots__ = ()
-
-    scale2PN1 = DoubleField(default_value=1.0)
-    s2pn1 = scale2PN1
-
-    scale2PN3 = DoubleField(default_value=1.0)
-    s2pn3 = scale2PN3
-
-
-class Scale2PNField(
-    Double2CompoundBaseField[Scale2PNAttrOperator, Scale2PNPlugOperator]
-):
-    __slots__ = ()
-
-    ATTR_CLS = Scale2PNAttrOperator
-    PLUG_CLS = Scale2PNPlugOperator
-
-    scale2PN1 = DoubleField(default_value=1.0)
-    s2pn1 = scale2PN1
-
-    scale2PN3 = DoubleField(default_value=1.0)
-    s2pn3 = scale2PN3
 
 
 class GeoOffsetPlugOperator(

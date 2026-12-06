@@ -38,9 +38,6 @@ _SQUARE_STATIC_ATTRIBUTES = {
     "offset3N",
     "scale1P3",
     "scale1N3",
-    "scale2PN",
-    "scale2PN1",
-    "scale2PN3",
     "scale3P1",
     "scale3N1",
     "fin",
@@ -233,11 +230,6 @@ def test_square_static_shape_attributes_and_axis_transform(
     c = maya_cmds
     _load_bd_util_nodes(c)
     node = c.createNode(node_type)
-    assert c.attributeQuery("scale2PN", node=node, listChildren=True) == [
-        "scale2PN1",
-        "scale2PN3",
-    ]
-    assert c.getAttr(f"{node}.scale2PN") == [(1.0, 1.0)]
     for attribute in _SQUARE_STATIC_ATTRIBUTES:
         assert c.getAttr(f"{node}.{attribute}", channelBox=True)
         assert not c.getAttr(f"{node}.{attribute}", keyable=True)
@@ -248,10 +240,11 @@ def test_square_static_shape_attributes_and_axis_transform(
     )
 
     distance = maya_om.MDistance.internalToUI
-    c.setAttr(f"{node}.offset1P", distance(1.5))
+    c.setAttr(f"{node}.offset1P", distance(2.5))
+    c.setAttr(f"{node}.offset1N", distance(1.5))
     c.setAttr(f"{node}.offset2", distance(0.25))
-    c.setAttr(f"{node}.scale2PN1", 2.0)
-    c.setAttr(f"{node}.scale2PN3", 0.5)
+    c.setAttr(f"{node}.offset3P", distance(0.25))
+    c.setAttr(f"{node}.offset3N", distance(0.25))
     c.setAttr(f"{node}.scale3P1", 1.5)
     c.setAttr(f"{node}.scale1P3", 2.0)
     assert _local_bounds(maya_om, node) == pytest.approx(
@@ -310,6 +303,9 @@ def test_square_static_additions_follow_the_adjusted_plane(
     )
 
     c.setAttr(f"{node}.part", True)
+    assert c.attributeQuery("partType", node=node, listEnum=True) == [
+        "AtEnd:AtEnds"
+    ]
     assert (
         len(
             c.attributeQuery("partShape", node=node, listEnum=True)[0].split(

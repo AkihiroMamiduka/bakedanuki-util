@@ -11,7 +11,6 @@ from .....attr.define.node_attr.bd_ctrl_shp_deformable_square import (
     GeoScaleField,
     LocalPositionField,
     LocalScaleField,
-    Scale2PNField,
     WorldPositionField,
 )
 from .....attr.define.std.at.scalar.enum import (
@@ -195,7 +194,6 @@ class PartTypeEnumPlugOperator(EnumPlugOperator["PartTypeEnumAttrOperator"]):
 
     ATEND = 0
     ATENDS = 1
-    ATAPEX = 2
 
 
 class PartTypeEnumAttrOperator(EnumAttrOperator[PartTypeEnumPlugOperator]):
@@ -203,12 +201,10 @@ class PartTypeEnumAttrOperator(EnumAttrOperator[PartTypeEnumPlugOperator]):
 
     ATEND = 0
     ATENDS = 1
-    ATAPEX = 2
 
     NAME_MAP = {
         ATEND: "AtEnd",
         ATENDS: "AtEnds",
-        ATAPEX: "AtApex",
     }
 
 
@@ -367,13 +363,6 @@ class GeneratedBdCtrlShpDeformableSquare(Shape):
 
     scale1N3 = DoubleField(default_value=1.0)
     s1n3 = scale1N3
-
-    scale2PN = Scale2PNField(default_value=(1.0, 1.0))
-    s2pn = scale2PN
-    scale2PN1 = scale2PN.scale2PN1
-    s2pn1 = scale2PN1
-    scale2PN3 = scale2PN.scale2PN3
-    s2pn3 = scale2PN3
 
     scale3P1 = DoubleField(default_value=1.0)
     s3p1 = scale3P1

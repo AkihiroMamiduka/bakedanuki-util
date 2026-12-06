@@ -33,9 +33,9 @@ private:
 
     std::array<MObject, 2> axes_;
     std::array<MObject, 5> offsets_;
-    std::array<MObject, 6> scales_;
+    std::array<MObject, 4> scales_;
     std::array<MObject, 8> separators_;
-    MObject planeScale_, fin_, wide_, wideWidth_, guideLine_, offsetLine_, rootSize_, size_;
+    MObject fin_, wide_, wideWidth_, guideLine_, offsetLine_, rootSize_, size_;
     fixedCube::FinAttributes finAttributes_;
     fixedCube::PartAttributes partAttributes_;
     Triple geoOffset_, geoRotate_, geoScale_, axisOffset_, axisRotate_, axisScale_;

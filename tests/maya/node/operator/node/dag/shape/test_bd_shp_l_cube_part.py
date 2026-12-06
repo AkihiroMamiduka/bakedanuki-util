@@ -32,7 +32,7 @@ PART_SHAPES = (
     "Pyramid",
     "Cone",
 )
-PART_TYPES = ("AtEnd", "AtEnds", "AtApex")
+PART_TYPES = ("AtEnd", "AtEnds")
 PART_SPECS = (
     ("part", "pt", "bool", False),
     ("partShape", "psh", "enum", 0),
@@ -130,7 +130,7 @@ def test_part_modes_and_zero_multipliers(node_type):
     _set_settings(shape, pt=True, psh=6, ps=2, po=0.5)
     at_end = _bounds(shape)
     assert at_end == pytest.approx((-0.5, -0.5, -0.5, 1.1, 0.5, 0.5))
-    _set_settings(shape, ptp=2, pms=0.0, pss=0.5)
+    _set_settings(shape, pms=0.0, pss=0.5)
     assert _bounds(shape) == at_end
     _set_settings(shape, ptp=1, pms=1.0)
     assert _bounds(shape) == pytest.approx(
@@ -147,7 +147,7 @@ def test_part_modes_and_zero_multipliers(node_type):
     _set_settings(shape, asw=True, ps=2, ptp=1, pms=1)
     swapped_primary = _bounds(shape)
     assert swapped_primary == pytest.approx((-0.5, -0.5, -0.5, 0.5, 1.1, 0.5))
-    _set_settings(shape, ptp=2, pms=0)
+    _set_settings(shape, ptp=0, pms=0)
     assert _bounds(shape) == swapped_primary
 
 

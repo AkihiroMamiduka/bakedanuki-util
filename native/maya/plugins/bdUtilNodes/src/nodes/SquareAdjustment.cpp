@@ -20,8 +20,8 @@ using detail::LineSegment;
 constexpr const char* offsetNames[] = {"offset1P", "offset1N", "offset2", "offset3P", "offset3N"};
 constexpr const char* offsetShortNames[] = {"o1p", "o1n", "o2", "o3p", "o3n"};
 constexpr std::array<double, 5> defaultOffsets{0.5, 0.5, 0, 0.5, 0.5};
-constexpr const char* scaleNames[] = {"scale1P3", "scale1N3", "scale2PN1", "scale2PN3", "scale3P1", "scale3N1"};
-constexpr const char* scaleShortNames[] = {"s1p3", "s1n3", "s2pn1", "s2pn3", "s3p1", "s3n1"};
+constexpr const char* scaleNames[] = {"scale1P3", "scale1N3", "scale3P1", "scale3N1"};
+constexpr const char* scaleShortNames[] = {"s1p3", "s1n3", "s3p1", "s3n1"};
 constexpr double epsilon = 1e-10;
 
 MStatus addStaticAttribute(const MObject& attribute) {
@@ -287,15 +287,7 @@ MStatus SquareAttributes::initialize() {
     for (std::size_t i = 0; i < scales_.size(); ++i) {
         scales_[i] = numeric.create(scaleNames[i], scaleShortNames[i], MFnNumericData::kDouble, 1.0, &status);
         if (!status) return status;
-        status = configureStaticShapeAttribute(scales_[i]);
-        if (!status) return status;
-    }
-    planeScale_ = numeric.create("scale2PN", "s2pn", scales_[2], scales_[3], MObject::kNullObj, &status);
-    if (!status) return status;
-    status = configureStaticShapeAttribute(planeScale_);
-    if (!status) return status;
-    for (const auto& attribute : {scales_[0], scales_[1], planeScale_, scales_[4], scales_[5]}) {
-        status = MPxNode::addAttribute(attribute);
+        status = addStaticAttribute(scales_[i]);
         if (!status) return status;
     }
     status = addSeparator();
@@ -365,7 +357,7 @@ bool SquareAttributes::contains(const MObject& attribute) const {
     for (const auto& input : axes_) if (input == attribute) return true;
     for (const auto& input : offsets_) if (input == attribute) return true;
     for (const auto& input : scales_) if (input == attribute) return true;
-    return attribute == planeScale_ || attribute == fin_ || finAttributes_.contains(attribute) ||
+    return attribute == fin_ || finAttributes_.contains(attribute) ||
         partAttributes_.contains(attribute) || attribute == wide_ || attribute == wideWidth_ ||
         attribute == guideLine_ || attribute == offsetLine_ || attribute == rootSize_ || attribute == size_ ||
         geoOffset_.contains(attribute) || geoRotate_.contains(attribute) || geoScale_.contains(attribute) ||
@@ -384,15 +376,13 @@ bool SquareAttributes::read(const MObject& node, std::shared_ptr<const StaticGeo
         if (!status) return false;
     }
 
-    // 潰した第2軸の両面に同じ値を入れ、Cube と同じ中心・隣接倍率の規約を使う。
-    constexpr unsigned int faceIndex[] = {1, 3, 4, 5, 8, 10};
+    // 第1軸側の辺は第3軸、第3軸側の辺は第1軸の倍率を FaceWarp へ渡す。
+    constexpr unsigned int faceIndex[] = {1, 3, 8, 10};
     auto& adjustment = settings.adjustment;
     for (std::size_t i = 0; i < scales_.size(); ++i) {
         adjustment.faceScale[faceIndex[i]] = MPlug(node, scales_[i]).asDouble(&status);
         if (!status) return false;
     }
-    adjustment.faceScale[6] = adjustment.faceScale[4];
-    adjustment.faceScale[7] = adjustment.faceScale[5];
 
     adjustment.rootSize = MPlug(node, rootSize_).asDouble(&status);
     if (!status) return false;

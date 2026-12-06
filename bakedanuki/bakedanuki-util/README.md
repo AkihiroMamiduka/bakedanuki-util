@@ -427,7 +427,7 @@ Part を併用すると、Part に入る内枠の線を接合部で切り詰め�
 | --- | --- | --- | --- |
 | `part` | `pt` | bool・`False` | Part を表示する |
 | `partShape` | `psh` | enum・`Arrow2D` | `bdCtrlShp_Gallery` と共通の11種類から選ぶ |
-| `partType` | `ptp` | enum・`AtEnd` | `AtEnd` (0) と `AtApex` (2) は代表面、`AtEnds` (1) は6面に配置する。代表面は `axisSwap` が OFF なら +1st、ON なら +2nd |
+| `partType` | `ptp` | enum・`AtEnd` | `AtEnd` (0) は代表面、`AtEnds` (1) は6面に配置する。代表面は `axisSwap` が OFF なら +1st、ON なら +2nd |
 | `partOffset` | `po` | doubleLinear・0 cm | 取り付け方向に沿って移動する |
 | `partSize` | `ps` | double・1 | Part の長さ・幅・高さへ共通の倍率を掛ける |
 | `partMainSize` | `pms` | double・1 | `AtEnds` で代表面の Part に使う追加倍率 |
@@ -517,9 +517,8 @@ mod.do_it_dag()
 `offset1P`・`offset1N`・`offset3P`・`offset3N` は面内の各辺の位置を決め、既定値はそれぞれ 0.5 cm です。
 `offset2` は第2軸上の平面位置を指定する符号付き距離で、既定値は 0 cm です。
 
-`scale2PN` の子 `scale2PN1`・`scale2PN3` は基準矩形の中点を支点に面全体を拡縮します。
-`scale1P3`・`scale1N3`・`scale3P1`・`scale3N1` は各辺の長さ方向の倍率です。
-同じ頂点の同じ成分に作用する倍率は乗算し、各倍率の既定値は1です。
+`scale1P3`・`scale1N3`・`scale3P1`・`scale3N1` は各辺の長さ方向の倍率で、既定値は1です。
+輪郭の位置と寸法は `offset` 系で、付属形状を含む拡縮は `axisScale1`・`axisScale3` で調整できます。
 
 本体と付属形状を組み立てた後に、Cube と同じ順序で `size`、Axis 系 TRS、軸指定、Geo 系 TRS、`rootSize` を適用します。
 形状調整は Channel Box または NodeOperator で直接編集する静的な設定です。
@@ -529,7 +528,7 @@ mod.do_it_dag()
 | 設定 | 効果 |
 | --- | --- |
 | `fin` | 第1軸の正負側の辺の中央を付け根に結び、第2軸方向に1枚伸ばします。形状は `finType`、高さは `finOffsetH`、幅倍率は `finScaleW` で調整します。 |
-| `part` | 調整後の辺の中央から面内の外向きに、Cube と共通の11種類を配置します。`AtEnd`・`AtApex` は第1軸の正側、`AtEnds` は4辺を使います。 |
+| `part` | 調整後の辺の中央から面内の外向きに、Cube と共通の11種類を配置します。`AtEnd` は第1軸の正側、`AtEnds` は4辺を使います。 |
 | `wide` | 外周を残し、各辺から `wideWidth` の半分だけ内側に内枠を置きます。幅は既定で0.05 cmです。幅が0か開口が閉じたときは外周線を描きます。 |
 | `guideLine` | それぞれ対向する辺の中央をつなぐ、面内の2本のガイド線を追加します。 |
 | `offsetLine` | ローカル原点と静的変換後の基準中心を結びます。2点が一致するときは線を省きます。 |
