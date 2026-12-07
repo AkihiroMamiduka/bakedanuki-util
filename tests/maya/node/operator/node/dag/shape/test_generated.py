@@ -37,12 +37,14 @@ def test_all_generated_shape_modules_import():
     }
     available_public_module_names = public_module_names - future_module_names
 
-    assert len(public_module_names) == 103
+    assert len(public_module_names) == 105
     assert {
         "bd_ctrl_shp_cube",
         "bd_ctrl_shp_deformable_cube",
+        "bd_ctrl_shp_deformable_line",
         "bd_ctrl_shp_deformable_square",
         "bd_ctrl_shp_gallery",
+        "bd_ctrl_shp_line",
         "bd_ctrl_shp_square",
     }.issubset(available_public_module_names)
     assert {

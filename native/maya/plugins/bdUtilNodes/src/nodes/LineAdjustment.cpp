@@ -1,0 +1,190 @@
+#include "bdUtilNodes/nodes/LineAdjustment.h"
+
+#include <cmath>
+#include <string>
+#include <utility>
+
+namespace bdUtilNodes::lineShape {
+namespace {
+
+MStatus addStaticAttribute(const MObject& attribute) {
+    const auto status = fixedCube::configureStaticShapeAttribute(attribute);
+    return status ? MPxNode::addAttribute(attribute) : status;
+}
+
+}
+
+MStatus LineAttributes::initialize() {
+    using Kind = fixedCube::AdjustmentAttributes::Kind;
+    MStatus status;
+    MFnNumericAttribute numeric;
+    MFnUnitAttribute unit;
+    MFnEnumAttribute enumeration;
+
+    axes_[0] = createSignedAxisAttribute("axis1", "axis1", 0, status);
+    if (!status) return status;
+    axes_[1] = createSignedAxisAttribute("axis2", "axis2", 2, status);
+    if (!status) return status;
+
+    constexpr const char* offsetNames[] = {"offset1P", "offset1N"};
+    for (std::size_t i = 0; i < offsets_.size(); ++i) {
+        offsets_[i] = unit.create(offsetNames[i], offsetNames[i], MDistance(0.5, MDistance::kCentimeters), &status);
+        if (!status) return status;
+    }
+
+    struct NamedInput {
+        MObject& attribute;
+        const char* name;
+    };
+    const NamedInput toggles[] = {{fin_, "fin"}, {wide_, "wide"},
+        {guideLine_, "guideLine"}, {offsetLine_, "offsetLine"}};
+    for (const auto& input : toggles) {
+        input.attribute = numeric.create(input.name, input.name, MFnNumericData::kBoolean, false, &status);
+        if (!status) return status;
+    }
+    status = finAttributes_.create();
+    if (!status) return status;
+    status = partAttributes_.create();
+    if (!status) return status;
+    wideWidth_ = unit.create("wideWidth", "wideWidth", MDistance(0.05, MDistance::kCentimeters), &status);
+    if (!status) return status;
+    status = unit.setMin(0.0);
+    if (!status) return status;
+
+    const NamedInput sizes[] = {{rootSize_, "rootSize"}, {size_, "size"}};
+    for (const auto& input : sizes) {
+        input.attribute = numeric.create(input.name, input.name, MFnNumericData::kDouble, 1.0, &status);
+        if (!status) return status;
+    }
+    status = geoOffset_.create("geoOffset", "geoOffset", Kind::distance);
+    if (!status) return status;
+    status = geoRotate_.create("geoRotate", "geoRotate", Kind::angle);
+    if (!status) return status;
+    status = axisOffset_.create("axisOffset", "axisOffset", Kind::distance, "123", "123");
+    if (!status) return status;
+    status = axisRotate_.create("axisRotate", "axisRotate", Kind::angle, "123", "123");
+    if (!status) return status;
+
+    std::size_t separatorIndex = 0;
+    const auto addSeparator = [&] {
+        const auto name = std::string(separatorIndex + 1, '_');
+        auto& separator = separators_[separatorIndex++];
+        MStatus result;
+        separator = enumeration.create(name.c_str(), name.c_str(), 0, &result);
+        if (!result) return result;
+        for (const auto flag : {
+            enumeration.addField("-----------------------------------", 0), enumeration.setStorable(false),
+            enumeration.setConnectable(false), enumeration.setKeyable(false), enumeration.setChannelBox(true),
+        }) if (!flag) return flag;
+        return MPxNode::addAttribute(separator);
+    };
+    const auto addGroup = [&](const auto& group) {
+        for (const auto& attribute : group) {
+            const auto result = addStaticAttribute(attribute);
+            if (!result) return result;
+        }
+        return addSeparator();
+    };
+    status = addGroup(axes_);
+    if (!status) return status;
+    status = addGroup(offsets_);
+    if (!status) return status;
+    status = addGroup(std::array{fin_, finAttributes_.type, finAttributes_.height, finAttributes_.widthScale});
+    if (!status) return status;
+    status = addGroup(partAttributes_.inputs());
+    if (!status) return status;
+    status = addGroup(std::array{wide_, wideWidth_});
+    if (!status) return status;
+    status = addGroup(std::array{guideLine_});
+    if (!status) return status;
+    status = addGroup(std::array{offsetLine_});
+    if (!status) return status;
+
+    for (const auto& attribute : {rootSize_, geoOffset_.parent, geoRotate_.parent,
+        axisOffset_.parent, axisRotate_.parent, size_}) {
+        status = addStaticAttribute(attribute);
+        if (!status) return status;
+    }
+    return MS::kSuccess;
+}
+
+MStatus LineAttributes::lockSeparators(const MObject& node) const {
+    for (const auto& attribute : separators_) {
+        const auto status = MPlug(node, attribute).setLocked(true);
+        if (!status) return status;
+    }
+    return MS::kSuccess;
+}
+
+bool LineAttributes::contains(const MObject& attribute) const {
+    for (const auto& input : axes_) if (input == attribute) return true;
+    for (const auto& input : offsets_) if (input == attribute) return true;
+    return attribute == fin_ || finAttributes_.contains(attribute) || partAttributes_.contains(attribute) ||
+        attribute == wide_ || attribute == wideWidth_ || attribute == guideLine_ || attribute == offsetLine_ ||
+        attribute == rootSize_ || attribute == size_ || geoOffset_.contains(attribute) || geoRotate_.contains(attribute) ||
+        axisOffset_.contains(attribute) || axisRotate_.contains(attribute);
+}
+
+bool LineAttributes::read(const MObject& node, std::shared_ptr<const StaticGeometry>& output, bool filled) const {
+    MStatus status;
+    const auto firstAxis = MPlug(node, axes_[0]).asShort(&status);
+    if (!status) return false;
+    const auto secondAxis = MPlug(node, axes_[1]).asShort(&status);
+    if (!status) return false;
+
+    detail::LineSettings settings;
+    settings.positive = MPlug(node, offsets_[0]).asMDistance(&status).asCentimeters();
+    if (!status) return false;
+    settings.negative = -MPlug(node, offsets_[1]).asMDistance(&status).asCentimeters();
+    if (!status) return false;
+
+    fixedCube::AdjustmentSettings adjustment;
+    adjustment.rootSize = MPlug(node, rootSize_).asDouble(&status);
+    if (!status) return false;
+    adjustment.size = MPlug(node, size_).asDouble(&status);
+    if (!status || !geoOffset_.read(node, adjustment.translate) || !geoRotate_.read(node, adjustment.rotate) ||
+        !axisOffset_.read(node, adjustment.axisTranslate) || !axisRotate_.read(node, adjustment.axisRotate)) return false;
+
+    const bool fin = MPlug(node, fin_).asBool(&status);
+    if (!status) return false;
+    if (fin) {
+        if (!finAttributes_.read(node, settings.fin.emplace())) return false;
+        if (settings.fin->height == 0) settings.fin.reset();
+    }
+    const bool part = MPlug(node, partAttributes_.enabled).asBool(&status);
+    if (!status) return false;
+    if (part) {
+        if (!partAttributes_.read(node, settings.part.emplace())) return false;
+        const auto& tuning = *settings.part;
+        if (tuning.size == 0 || (tuning.type == 1 && tuning.primarySizeScale == 0 && tuning.otherSizeScale == 0))
+            settings.part.reset();
+    }
+    const bool wide = MPlug(node, wide_).asBool(&status);
+    if (!status) return false;
+    if (wide) {
+        settings.wideWidth = MPlug(node, wideWidth_).asMDistance(&status).asCentimeters();
+        if (!status) return false;
+        if (!std::isfinite(settings.wideWidth) || settings.wideWidth < 0) settings.wideWidth = 0;
+    }
+    settings.guideLine = MPlug(node, guideLine_).asBool(&status);
+    if (!status) return false;
+    settings.offsetLine = MPlug(node, offsetLine_).asBool(&status);
+    if (!status) return false;
+
+    const auto axes = resolveSignedShapeAxes(firstAxis, secondAxis);
+    if (axes.first.component == 0 && settings.negative == -0.5 && settings.positive == 0.5 &&
+        !adjustment.hasTransform() && !settings.fin && !settings.part && settings.wideWidth == 0 &&
+        !settings.guideLine && !settings.offsetLine) {
+        output.reset();
+        return true;
+    }
+
+    const auto first = axes.first.vector(), second = axes.second.vector();
+    const fixedCube::AdjustmentTransform transform(adjustment, first, second, first ^ second);
+    auto geometry = std::make_shared<StaticGeometry>();
+    detail::buildGeometry(*geometry, settings, transform, filled);
+    output = std::move(geometry);
+    return true;
+}
+
+}

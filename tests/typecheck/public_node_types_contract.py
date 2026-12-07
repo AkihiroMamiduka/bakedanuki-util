@@ -210,6 +210,35 @@ def deformable_cube_public_node_contract() -> None:
     assert_type(shape, bdu.node_types.maya2025_plus.BdCtrlShpDeformableCube)
 
 
+def line_public_node_contract() -> None:
+    bd_nodes = bdu.Nodes()
+    transform, line = bd_nodes.create.with_transform.bdCtrlShp_Line()
+    assert_type(transform, bdu.node_types.Transform)
+    assert_type(line, bdu.node_types.BdCtrlShpLine)
+    assert_type(line.visibility, BoolPlugOperator)
+    assert_type(line.offset1P, DoubleLinearPlugOperator)
+    assert_type(line.offset1N, DoubleLinearPlugOperator)
+    assert_type(line.geoOffset.get(), bdu.DoubleLinear3)
+    assert_type(line.axisRotate2, DoubleAnglePlugOperator)
+    assert_type(line.fin, BoolPlugOperator)
+    line.partType.set(line.partType.ATENDS)
+    assert_type(line.drawOnTop, BoolPlugOperator)
+    assert_type(line.drawStyle.get(), int)
+    line.drawStyle.set(line.drawStyle.FILL)
+    deformable = bd_nodes.create.bdCtrlShp_DeformableLine(parent=transform)
+    assert_type(deformable, bdu.node_types.BdCtrlShpDeformableLine)
+    assert_type(deformable.visibility, BoolPlugOperator)
+    assert_type(deformable.deformMatrix, DataMatrixPlugOperator)
+    assert_type(deformable.wideWidth, DoubleLinearPlugOperator)
+    assert_type(deformable.offsetLine, BoolPlugOperator)
+    assert_type(deformable.transparency, FloatPlugOperator)
+    assert_type(deformable.drawWidth, FloatPlugOperator)
+    assert_type(
+        bd_nodes.existing.bdCtrlShp_DeformableLine("lineShape"),
+        bdu.node_types.BdCtrlShpDeformableLine,
+    )
+
+
 def square_public_node_contract() -> None:
     bd_nodes = bdu.Nodes()
     transform, shape = bd_nodes.create.with_transform.bdCtrlShp_Square()

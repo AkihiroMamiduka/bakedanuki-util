@@ -18,6 +18,46 @@ _FIXED_CUBE_TYPE = "bdCtrlShp_Cube"
 _DEFORMABLE_CUBE_TYPE = "bdCtrlShp_DeformableCube"
 _CUBE_TYPES = (_FIXED_CUBE_TYPE, _DEFORMABLE_CUBE_TYPE)
 _CUBE_BOUNDS = (-0.5, -0.5, -0.5, 0.5, 0.5, 0.5)
+_DEFORMABLE_LINE_TYPE = "bdCtrlShp_DeformableLine"
+_LINE_TYPES = {
+    "bdCtrlShp_Line": ("geometry", 0x00142725),
+    _DEFORMABLE_LINE_TYPE: ("subscene", 0x00142726),
+}
+_LINE_BOUNDS = (-0.5, 0.0, 0.0, 0.5, 0.0, 0.0)
+_LINE_STATIC_ATTRIBUTES = {
+    "axis1",
+    "axis2",
+    "offset1P",
+    "offset1N",
+    "fin",
+    "finType",
+    "finOffsetH",
+    "finScaleW",
+    "part",
+    "partShape",
+    "partType",
+    "partOffset",
+    "partSize",
+    "partMainSize",
+    "partSubSize",
+    "partScaleL",
+    "partScaleW",
+    "partScaleH",
+    "wide",
+    "wideWidth",
+    "guideLine",
+    "offsetLine",
+    "rootSize",
+    "size",
+}
+for _transform in ("Offset", "Rotate"):
+    _LINE_STATIC_ATTRIBUTES.update(
+        f"geo{_transform}{suffix}" for suffix in ("", "X", "Y", "Z")
+    )
+    _LINE_STATIC_ATTRIBUTES.update(
+        f"axis{_transform}{suffix}" for suffix in ("", "1", "2", "3")
+    )
+_LINE_SEPARATORS = {"_" * count for count in range(1, 9)}
 _FIXED_SQUARE_TYPE = "bdCtrlShp_Square"
 _DEFORMABLE_SQUARE_TYPE = "bdCtrlShp_DeformableSquare"
 _ADJUSTABLE_SQUARE_TYPES = (_FIXED_SQUARE_TYPE, _DEFORMABLE_SQUARE_TYPE)
@@ -67,7 +107,7 @@ for _transform in ("Offset", "Rotate", "Scale"):
         f"axis{_transform}{suffix}" for suffix in ("", "1", "2", "3")
     )
 _SQUARE_SEPARATORS = {"_" * count for count in range(1, 10)}
-_SQUARE_DRAW_ATTRIBUTES = (
+_CONTROLLER_DRAW_ATTRIBUTES = (
     "drawOnTop",
     "transparency",
     "drawStyle",
@@ -128,9 +168,10 @@ def test_node_type_ids_are_unique_and_in_registered_block(maya_cmds, maya_om):
     plugin_name = _load_bd_util_nodes(maya_cmds)
     node_types = maya_cmds.pluginInfo(plugin_name, query=True, dependNode=True)
 
-    assert len(node_types) == 163
+    assert len(node_types) == 165
     assert {
         *_CUBE_TYPES,
+        *_LINE_TYPES,
         *_SQUARE_TYPES,
         _FOCUS_BOX_TYPE,
         "bdCtrlShp_Gallery",
@@ -187,6 +228,224 @@ def test_controller_custom_attributes_use_long_names(maya_cmds, node_type):
     assert c.attributeQuery("visibility", node=node, shortName=True) == "v"
 
 
+@pytest.mark.parametrize("node_type", _LINE_TYPES)
+def test_line_default_schema_and_bounds(
+    maya_cmds, maya_om, new_scene, node_type
+):
+    c = maya_cmds
+    _load_bd_util_nodes(c)
+    classification, type_id = _LINE_TYPES[node_type]
+    modifier = bdu.ModifierManager()
+    bd_nodes = bdu.Nodes(modifier_manager=modifier)
+    parent, shape = getattr(bd_nodes.create.with_transform, node_type)(
+        name="line_ctrl"
+    )
+    modifier.do_it_dag()
+    node = shape.full_path
+
+    assert maya_om.MNodeClass(node_type).typeId.id() == type_id
+    assert f"drawdb/{classification}/{node_type}" in c.getClassification(
+        node_type
+    )
+    assert type(shape) is bdu.node_types.resolve(node_type)
+    assert getattr(bd_nodes.existing, node_type)(node).m_obj == shape.m_obj
+    expected_attrs = (
+        _LINE_STATIC_ATTRIBUTES
+        | _LINE_SEPARATORS
+        | set(_CONTROLLER_DRAW_ATTRIBUTES)
+    )
+    if node_type == _DEFORMABLE_LINE_TYPE:
+        expected_attrs.add("deformMatrix")
+    inherited = set(c.listAttr(c.createNode("locator")))
+    assert set(c.listAttr(node)) - inherited == expected_attrs
+    for attribute in expected_attrs:
+        assert (
+            c.attributeQuery(attribute, node=node, shortName=True) == attribute
+        )
+    assert _local_bounds(maya_om, node) == _LINE_BOUNDS
+
+    c.setAttr(f"{parent.full_path}.translate", 3, 4, 5)
+    c.setAttr(f"{parent.full_path}.scale", 2, 3, 4)
+    half = maya_om.MDistance.internalToUI(0.5)
+    assert c.exactWorldBoundingBox(node) == pytest.approx(
+        (3 - 2 * half, 4, 5, 3 + 2 * half, 4, 5)
+    )
+
+
+@pytest.mark.parametrize("node_type", _LINE_TYPES)
+def test_line_static_offsets_and_attachments(
+    maya_cmds, maya_om, new_scene, node_type
+):
+    c = maya_cmds
+    _load_bd_util_nodes(c)
+    node = c.createNode(node_type)
+    distance = maya_om.MDistance.internalToUI
+    for attribute in ("offset1P", "offset1N"):
+        plug = f"{node}.{attribute}"
+        assert c.getAttr(plug) == pytest.approx(distance(0.5))
+        assert c.getAttr(plug, type=True) == "doubleLinear"
+        assert c.getAttr(plug, channelBox=True)
+        assert not c.getAttr(plug, keyable=True)
+        assert not c.attributeQuery(attribute, node=node, connectable=True)
+    assert c.attributeQuery("partType", node=node, listEnum=True) == [
+        "AtEnd:AtEnds"
+    ]
+
+    c.setAttr(f"{node}.offset1P", distance(1.5))
+    c.setAttr(f"{node}.offset1N", distance(-0.25))
+    assert _local_bounds(maya_om, node) == pytest.approx(
+        (0.25, 0, 0, 1.5, 0, 0)
+    )
+    c.setAttr(f"{node}.wideWidth", distance(0.4))
+    c.setAttr(f"{node}.wide", True)
+    assert _local_bounds(maya_om, node) == pytest.approx(
+        (0.25, 0, -0.2, 1.5, 0, 0.2)
+    )
+    c.setAttr(f"{node}.wideWidth", 0)
+    assert _local_bounds(maya_om, node) == pytest.approx(
+        (0.25, 0, 0, 1.5, 0, 0)
+    )
+    c.setAttr(f"{node}.wide", False)
+    c.setAttr(f"{node}.finOffsetH", distance(0.4))
+    c.setAttr(f"{node}.fin", True)
+    assert _local_bounds(maya_om, node) == pytest.approx(
+        (0.25, 0, 0, 1.5, 0.4, 0)
+    )
+    c.setAttr(f"{node}.fin", False)
+    c.setAttr(f"{node}.geoOffsetY", distance(0.75))
+    assert _local_bounds(maya_om, node) == pytest.approx(
+        (0.25, 0.75, 0, 1.5, 0.75, 0)
+    )
+    c.setAttr(f"{node}.offsetLine", True)
+    assert _local_bounds(maya_om, node) == pytest.approx(
+        (0, 0, 0, 1.5, 0.75, 0)
+    )
+
+
+@pytest.mark.parametrize("node_type", _LINE_TYPES)
+def test_line_draw_settings_and_fill_bounds(
+    maya_cmds, maya_om, new_scene, node_type
+):
+    c = maya_cmds
+    _load_bd_util_nodes(c)
+    node = c.createNode(node_type)
+    displayed = c.listAttr(node, channelBox=True)
+    start = displayed.index("________")
+    assert displayed[start + 1 : start + 5] == list(
+        _CONTROLLER_DRAW_ATTRIBUTES
+    )
+    assert tuple(
+        c.getAttr(f"{node}.{name}") for name in _CONTROLLER_DRAW_ATTRIBUTES
+    ) == (False, 0.0, 0, 1.0)
+    assert c.attributeQuery("drawStyle", node=node, listEnum=True) == [
+        "Line:Fill"
+    ]
+    assert not c.attributeQuery("drawStyle", node=node, connectable=True)
+    for attribute in ("drawOnTop", "transparency", "drawWidth"):
+        assert c.attributeQuery(attribute, node=node, connectable=True)
+    c.setAttr(f"{node}.drawStyle", 1)
+    assert _local_bounds(maya_om, node) == _LINE_BOUNDS
+    c.setAttr(f"{node}.wideWidth", maya_om.MDistance.internalToUI(0.4))
+    c.setAttr(f"{node}.wide", True)
+    assert _local_bounds(maya_om, node) == pytest.approx(
+        (-0.5, 0, -0.2, 0.5, 0, 0.2)
+    )
+    c.setAttr(f"{node}.wideWidth", 0)
+    assert _local_bounds(maya_om, node) == _LINE_BOUNDS
+
+
+def test_deformable_line_affine_matrix_undo_redo_and_save(
+    maya_cmds, maya_om, new_scene, tmp_path
+):
+    c = maya_cmds
+    _load_bd_util_nodes(c)
+    modifier = bdu.ModifierManager()
+    bd_nodes = bdu.Nodes(modifier_manager=modifier)
+    parent, shape = bd_nodes.create.with_transform.bdCtrlShp_DeformableLine(
+        name="line_ctrl"
+    )
+    modifier.do_it_dag()
+    node = shape.full_path
+    plug = f"{node}.deformMatrix"
+
+    assert (
+        c.attributeQuery("deformMatrix", node=node, shortName=True)
+        == "deformMatrix"
+    )
+    assert c.getAttr(plug, type=True) == "matrix"
+    assert shape.deformMatrix.get().matrix == maya_om.MMatrix()
+    assert not c.getAttr(plug, keyable=True)
+    assert not c.getAttr(plug, channelBox=True)
+    for flag in ("storable", "connectable", "writable"):
+        assert c.attributeQuery("deformMatrix", node=node, **{flag: True})
+
+    matrix = maya_om.MMatrix(
+        [
+            (-2, 1, 4, 0),
+            (3, 2, -2, 0),
+            (1, 0, 3, 0),
+            (2, 3, -1, 1),
+        ]
+    )
+    local_bounds = (1, 2.5, -3, 3, 3.5, 1)
+    edit_modifier = bdu.ModifierManager()
+    edit_nodes = bdu.Nodes(modifier_manager=edit_modifier)
+    edit_nodes.existing.bdCtrlShp_DeformableLine(node).deformMatrix.set(matrix)
+    assert _local_bounds(maya_om, node) == _LINE_BOUNDS
+    edit_modifier.do_it_dg()
+    assert _local_bounds(maya_om, node) == pytest.approx(local_bounds)
+    edit_modifier.undo_it()
+    assert _local_bounds(maya_om, node) == _LINE_BOUNDS
+    edit_modifier.redo_it()
+    assert _local_bounds(maya_om, node) == pytest.approx(local_bounds)
+
+    convert = maya_om.MDistance.internalToUI
+    c.setAttr(
+        f"{parent.full_path}.translate", *(convert(v) for v in (3, 4, 5))
+    )
+    c.setAttr(f"{parent.full_path}.scale", 2, 3, 4)
+    world_bounds = tuple(convert(v) for v in (5, 11.5, -7, 9, 14.5, 9))
+    assert c.exactWorldBoundingBox(node) == pytest.approx(world_bounds)
+
+    path = (tmp_path / "deformable_line.ma").as_posix()
+    c.file(rename=path)
+    c.file(save=True, type="mayaAscii", force=True)
+    c.file(path, open=True, force=True)
+    assert _local_bounds(maya_om, node) == pytest.approx(local_bounds)
+    assert c.exactWorldBoundingBox(node) == pytest.approx(world_bounds)
+
+
+def test_deformable_line_connected_matrix_follows_time_and_disconnects(
+    maya_cmds, maya_om, new_scene
+):
+    c = maya_cmds
+    _load_bd_util_nodes(c)
+    shape = c.createNode(_DEFORMABLE_LINE_TYPE)
+    driver = c.createNode("transform")
+    c.setKeyframe(driver, attribute="scaleX", time=1, value=1)
+    c.setKeyframe(driver, attribute="scaleX", time=12, value=5)
+    source, destination = f"{driver}.matrix", f"{shape}.deformMatrix"
+    c.connectAttr(source, destination)
+    for frame, half_width in ((1, 0.5), (12, 2.5), (1, 0.5), (12, 2.5)):
+        c.currentTime(frame)
+        assert _local_bounds(maya_om, shape) == pytest.approx(
+            (-half_width, 0, 0, half_width, 0, 0)
+        )
+
+    c.setAttr(f"{driver}.translateY", maya_om.MDistance.internalToUI(2.0))
+    last_bounds = (-2.5, 2, 0, 2.5, 2, 0)
+    assert _local_bounds(maya_om, shape) == pytest.approx(last_bounds)
+    c.disconnectAttr(source, destination)
+    c.currentTime(1)
+    assert _local_bounds(maya_om, shape) == pytest.approx(last_bounds)
+    c.setAttr(destination, *list(maya_om.MMatrix()), type="matrix")
+    assert _local_bounds(maya_om, shape) == _LINE_BOUNDS
+    c.connectAttr(source, destination)
+    assert _local_bounds(maya_om, shape) == pytest.approx(
+        (-0.5, 2, 0, 0.5, 2, 0)
+    )
+
+
 @pytest.mark.parametrize("node_type", _SQUARE_TYPES)
 def test_square_planar_bounds_and_scene_round_trip(
     maya_cmds, maya_om, new_scene, tmp_path, node_type
@@ -209,7 +468,7 @@ def test_square_planar_bounds_and_scene_round_trip(
     extra_attributes = (
         _SQUARE_STATIC_ATTRIBUTES
         | _SQUARE_SEPARATORS
-        | set(_SQUARE_DRAW_ATTRIBUTES)
+        | set(_CONTROLLER_DRAW_ATTRIBUTES)
     )
     if node_type == _DEFORMABLE_SQUARE_TYPE:
         extra_attributes.add("deformMatrix")
@@ -259,7 +518,7 @@ def test_square_static_shape_attributes_and_axis_transform(
     assert c.listAttr(node, channelBox=True)[-6:] == [
         "size",
         "_________",
-        *_SQUARE_DRAW_ATTRIBUTES,
+        *_CONTROLLER_DRAW_ATTRIBUTES,
     ]
 
     distance = maya_om.MDistance.internalToUI

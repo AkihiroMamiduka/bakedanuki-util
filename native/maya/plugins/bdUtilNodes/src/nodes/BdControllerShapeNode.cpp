@@ -67,6 +67,7 @@
 #include "bdUtilNodes/nodes/FixedCubePart.h"
 #include "bdUtilNodes/nodes/FixedCubeShape.h"
 #if !defined(BD_CUBE_RESEARCH_LEGACY_NAMES) && !defined(BD_FILLED_CUBE_RESEARCH)
+#include "bdUtilNodes/nodes/LineAdjustment.h"
 #include "bdUtilNodes/nodes/SquareAdjustment.h"
 #endif
 
@@ -3254,6 +3255,133 @@ void bdUtilNodes::squareShape::detail::buildFilledGeometry(StaticGeometry& geome
     }
     geometry.triangles = std::move(filled.triangles);
     geometry.bounds = filled.box;
+}
+
+void bdUtilNodes::lineShape::detail::buildGeometry(StaticGeometry& geometry, const LineSettings& line,
+    const fixedCube::AdjustmentTransform& transform, bool filled) {
+    const MPoint negative(line.negative, 0, 0), positive(line.positive, 0, 0);
+    const auto center = negative.x * 0.5 + positive.x * 0.5;
+    const bool wide = std::isfinite(line.wideWidth) && line.wideWidth > 1e-12;
+    const MVector across(0, 0, wide ? line.wideWidth * 0.5 : 0.0);
+    const auto finite = [](const auto& point) {
+        return std::isfinite(point.x) && std::isfinite(point.y) && std::isfinite(point.z);
+    };
+    ShapeSettings settings;
+    settings.shape = partPreset(wide ? 104 : 1);
+    settings.fill = filled;
+    OptionHeads heads;
+    std::vector<OptionSite> sites;
+    if (const auto& part = line.part; part && finite(negative) && finite(positive)) {
+        settings.part = true;
+        settings.partShape = std::clamp<short>(part->shape, 0, 10);
+        settings.partOffset = part->offset;
+        settings.partSize = part->size;
+        settings.partLengthScale = part->lengthScale;
+        settings.partWidthScale = part->widthScale;
+        settings.partHeightScale = part->heightScale;
+        const bool both = part->type == 1;
+        const auto addSite = [&](const MPoint& endpoint, double sign, double scale) {
+            if (std::isfinite(scale) && scale != 0.0) {
+                sites.push_back({endpoint, MVector(sign, 0, 0), MVector(0, 0, -sign), false, scale});
+            }
+        };
+        addSite(positive, 1.0, both ? part->primarySizeScale : 1.0);
+        if (both) addSite(negative, -1.0, part->otherSizeScale);
+        if (!sites.empty() && std::isfinite(settings.partOffset) && std::isfinite(partLength(settings)) &&
+            std::isfinite(partWidth(settings)) && std::isfinite(partHeight(settings))) {
+            heads = makeOptionHeads(settings, false, &sites);
+            const bool validStrokes = std::all_of(heads.geometry.strokes.begin(), heads.geometry.strokes.end(),
+                [&](const auto& stroke) { return std::all_of(stroke.begin(), stroke.end(), finite); });
+            const bool validVolumes = std::all_of(heads.volumes.begin(), heads.volumes.end(), [&](const auto& volume) {
+                return std::all_of(volume.begin(), volume.end(), [&](const auto& plane) {
+                    return finite(plane.normal) && std::isfinite(plane.distance);
+                });
+            });
+            if (!validStrokes || !validVolumes) heads = {};
+        }
+        if (heads.stops.empty()) sites.clear();
+    }
+
+    auto first = negative, last = positive;
+    // 端の部品で線を短縮する。元から交差している端点は指定順のまま扱う。
+    if (negative.x <= positive.x) {
+        for (std::size_t i = 0; i < sites.size(); ++i) {
+            const auto& site = sites[i];
+            if (site.along.x > 0) last.x = heads.stops[i];
+            else first.x = -heads.stops[i];
+        }
+        if (first.x > last.x) first.x = last.x = std::clamp(center, last.x, first.x);
+    }
+    const std::array<MPoint, 4> corners{first - across, last - across, last + across, first + across};
+    PartBuilder body(filled);
+    if (wide) {
+        body.stroke({corners[0], corners[1], corners[2], corners[3], corners[0]});
+        body.quad(corners[0], corners[1], corners[2], corners[3]);
+        auto volume = optionPlanarVolume({corners[0], corners[1], corners[2], corners[3]});
+        if (!volume.empty()) trimOptionStrokes(heads.geometry, {std::move(volume)});
+    } else body.stroke({first, last});
+    trimOptionGeometry(body.geometry, heads.volumes, filled);
+
+    filledCube::ShapeGeometry result;
+    FilledCubeGeometryBuilder builder(result, transform);
+    const auto append = [&](const PartGeometry& source) {
+        if (builder.appendFaces(source)) return;
+        for (const auto& stroke : source.strokes) {
+            for (unsigned int i = 1; i < stroke.length(); ++i) builder.appendLine({stroke[i - 1], stroke[i]});
+        }
+    };
+    const auto appendClipped = [&](const OptionSegment& segment, bool keepCoincident = false) {
+        visitOutsideOptionSegments(segment, heads.volumes, keepCoincident, [&](const auto& visible) {
+            builder.appendLine(visible);
+        });
+    };
+    append(body.geometry);
+    append(heads.geometry);
+
+    if (line.fin && std::isfinite(line.fin->height) && std::isfinite(line.fin->widthScale)) {
+        const auto& fin = *line.fin;
+        const auto scale = [&](double x) { return center + (x - center) * fin.widthScale; };
+        const MPoint a(scale(negative.x), fin.height, 0), b(scale(positive.x), fin.tapered ? 0.0 : fin.height, 0);
+        const auto [low, high] = std::minmax(negative.x, positive.x);
+        const MPoint start(fin.tapered ? std::clamp(a.x, low, high) : a.x, 0, 0);
+        const MPoint end(fin.tapered ? std::clamp(b.x, low, high) : b.x, 0, 0);
+        PartBuilder finGeometry(filled);
+        finGeometry.stroke({start, a, b, end});
+        finGeometry.quad(start, a, b, end);
+        trimOptionGeometry(finGeometry.geometry, heads.volumes, filled, true);
+        append(finGeometry.geometry);
+    }
+    if (wide && line.guideLine) {
+        appendClipped({first, last});
+        const auto [low, high] = std::minmax(first.x, last.x);
+        const MPoint crossCenter(std::clamp(center, low, high), 0, 0);
+        appendClipped({crossCenter - across, crossCenter + across});
+    }
+    if (settings.partShape <= 1 && ((!wide && !filled) || (wide && line.guideLine))) {
+        for (const auto& site : sites) {
+            const auto& endpoint = site.along.x > 0 ? last : first;
+            builder.appendLine({endpoint, optionPartTip(site, settings)});
+        }
+    }
+    if (line.offsetLine) builder.appendTransformedLine({MPoint::origin, transform.point(MPoint(center, 0, 0))});
+    if (!builder.finish(corners)) {
+        result.vertices.push_back(MPoint::origin);
+        result.box.expand(MPoint::origin);
+    }
+
+    geometry.positions = std::move(result.vertices);
+    geometry.triangles = std::move(result.triangles);
+    geometry.bounds = result.box;
+    geometry.indices.clear();
+    for (std::size_t i = 0; i < result.lines.size(); i += 2) {
+        const auto a = result.lines[i], b = result.lines[i + 1];
+        bool duplicate = a == b;
+        for (std::size_t j = 0; !duplicate && j < geometry.indices.size(); j += 2) {
+            const auto c = geometry.indices[j], d = geometry.indices[j + 1];
+            duplicate = (a == c && b == d) || (a == d && b == c);
+        }
+        if (!duplicate) geometry.indices.insert(geometry.indices.end(), {a, b});
+    }
 }
 #endif
 

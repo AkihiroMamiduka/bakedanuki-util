@@ -1,0 +1,463 @@
+# coding: utf-8
+
+from ..std.at.compound import (
+    CompoundAttrOperator,
+    CompoundPlugOperator,
+    CompoundField,
+)
+from ..std.at.scalar.numeric.range.long import LongField
+from ..std.at.scalar.unit.range.double_angle import DoubleAngleField
+from ..std.at.scalar.unit.range.double_linear import DoubleLinearField
+from ..std.at.typed import TypedField
+from ..std.dt.string import DataStringField
+from ..custom import (
+    DoubleLinear3CompoundBaseAttrOperator,
+    DoubleLinear3CompoundBasePlugOperator,
+    DoubleLinear3CompoundBaseField,
+    DoubleAngle3CompoundBaseAttrOperator,
+    DoubleAngle3CompoundBasePlugOperator,
+    DoubleAngle3CompoundBaseField,
+)
+
+
+class CompInstObjGroups_compObjectGroupsPlugOperator(
+    CompoundPlugOperator["CompInstObjGroups_compObjectGroupsAttrOperator"]
+):
+    __slots__ = ()
+    CHILD_ATTR_NAMES = (
+        ("compObjectGrpCompList", "cgcl"),
+        ("compObjectGroupId", "cgid"),
+    )
+
+    compObjectGrpCompList = TypedField()
+    cgcl = compObjectGrpCompList
+
+    compObjectGroupId = LongField(default_value=0)
+    cgid = compObjectGroupId
+
+
+class CompInstObjGroups_compObjectGroupsAttrOperator(
+    CompoundAttrOperator[CompInstObjGroups_compObjectGroupsPlugOperator]
+):
+    __slots__ = ()
+
+    compObjectGrpCompList = TypedField()
+    cgcl = compObjectGrpCompList
+
+    compObjectGroupId = LongField(default_value=0)
+    cgid = compObjectGroupId
+
+
+class CompInstObjGroups_compObjectGroupsField(
+    CompoundField[
+        CompInstObjGroups_compObjectGroupsAttrOperator,
+        CompInstObjGroups_compObjectGroupsPlugOperator,
+    ]
+):
+    __slots__ = ()
+
+    ATTR_CLS = CompInstObjGroups_compObjectGroupsAttrOperator
+    PLUG_CLS = CompInstObjGroups_compObjectGroupsPlugOperator
+
+
+class CompInstObjGroupsPlugOperator(
+    CompoundPlugOperator["CompInstObjGroupsAttrOperator"]
+):
+    __slots__ = ()
+    CHILD_ATTR_NAMES = (("compObjectGroups", "cog"),)
+
+    compObjectGroups = CompInstObjGroups_compObjectGroupsField(multi=True)
+    cog = compObjectGroups
+
+
+class CompInstObjGroupsAttrOperator(
+    CompoundAttrOperator[CompInstObjGroupsPlugOperator]
+):
+    __slots__ = ()
+
+    compObjectGroups = CompInstObjGroups_compObjectGroupsField(multi=True)
+    cog = compObjectGroups
+
+
+class CompInstObjGroupsField(
+    CompoundField[CompInstObjGroupsAttrOperator, CompInstObjGroupsPlugOperator]
+):
+    __slots__ = ()
+
+    ATTR_CLS = CompInstObjGroupsAttrOperator
+    PLUG_CLS = CompInstObjGroupsPlugOperator
+
+
+class ComponentTagsPlugOperator(
+    CompoundPlugOperator["ComponentTagsAttrOperator"]
+):
+    __slots__ = ()
+    CHILD_ATTR_NAMES = (
+        ("componentTagName", "gtagnm"),
+        ("componentTagContents", "gtagcmp"),
+    )
+
+    componentTagName = DataStringField()
+    gtagnm = componentTagName
+
+    componentTagContents = TypedField()
+    gtagcmp = componentTagContents
+
+
+class ComponentTagsAttrOperator(
+    CompoundAttrOperator[ComponentTagsPlugOperator]
+):
+    __slots__ = ()
+
+    componentTagName = DataStringField()
+    gtagnm = componentTagName
+
+    componentTagContents = TypedField()
+    gtagcmp = componentTagContents
+
+
+class ComponentTagsField(
+    CompoundField[ComponentTagsAttrOperator, ComponentTagsPlugOperator]
+):
+    __slots__ = ()
+
+    ATTR_CLS = ComponentTagsAttrOperator
+    PLUG_CLS = ComponentTagsPlugOperator
+
+
+class LocalPositionPlugOperator(
+    DoubleLinear3CompoundBasePlugOperator["LocalPositionAttrOperator"]
+):
+    __slots__ = ()
+    CHILD_ATTR_NAMES = (
+        ("localPositionX", "lpx"),
+        ("localPositionY", "lpy"),
+        ("localPositionZ", "lpz"),
+    )
+
+    localPositionX = DoubleLinearField(default_value=0.0)
+    lpx = localPositionX
+
+    localPositionY = DoubleLinearField(default_value=0.0)
+    lpy = localPositionY
+
+    localPositionZ = DoubleLinearField(default_value=0.0)
+    lpz = localPositionZ
+
+
+class LocalPositionAttrOperator(
+    DoubleLinear3CompoundBaseAttrOperator[LocalPositionPlugOperator]
+):
+    __slots__ = ()
+
+    localPositionX = DoubleLinearField(default_value=0.0)
+    lpx = localPositionX
+
+    localPositionY = DoubleLinearField(default_value=0.0)
+    lpy = localPositionY
+
+    localPositionZ = DoubleLinearField(default_value=0.0)
+    lpz = localPositionZ
+
+
+class LocalPositionField(
+    DoubleLinear3CompoundBaseField[
+        LocalPositionAttrOperator, LocalPositionPlugOperator
+    ]
+):
+    __slots__ = ()
+
+    ATTR_CLS = LocalPositionAttrOperator
+    PLUG_CLS = LocalPositionPlugOperator
+
+    localPositionX = DoubleLinearField(default_value=0.0)
+    lpx = localPositionX
+
+    localPositionY = DoubleLinearField(default_value=0.0)
+    lpy = localPositionY
+
+    localPositionZ = DoubleLinearField(default_value=0.0)
+    lpz = localPositionZ
+
+
+class WorldPositionPlugOperator(
+    DoubleLinear3CompoundBasePlugOperator["WorldPositionAttrOperator"]
+):
+    __slots__ = ()
+    CHILD_ATTR_NAMES = (
+        ("worldPositionX", "wpx"),
+        ("worldPositionY", "wpy"),
+        ("worldPositionZ", "wpz"),
+    )
+
+    worldPositionX = DoubleLinearField(default_value=0.0, writable=False)
+    wpx = worldPositionX
+
+    worldPositionY = DoubleLinearField(default_value=0.0, writable=False)
+    wpy = worldPositionY
+
+    worldPositionZ = DoubleLinearField(default_value=0.0, writable=False)
+    wpz = worldPositionZ
+
+
+class WorldPositionAttrOperator(
+    DoubleLinear3CompoundBaseAttrOperator[WorldPositionPlugOperator]
+):
+    __slots__ = ()
+
+    worldPositionX = DoubleLinearField(default_value=0.0, writable=False)
+    wpx = worldPositionX
+
+    worldPositionY = DoubleLinearField(default_value=0.0, writable=False)
+    wpy = worldPositionY
+
+    worldPositionZ = DoubleLinearField(default_value=0.0, writable=False)
+    wpz = worldPositionZ
+
+
+class WorldPositionField(
+    DoubleLinear3CompoundBaseField[
+        WorldPositionAttrOperator, WorldPositionPlugOperator
+    ]
+):
+    __slots__ = ()
+
+    ATTR_CLS = WorldPositionAttrOperator
+    PLUG_CLS = WorldPositionPlugOperator
+
+
+class LocalScalePlugOperator(
+    DoubleLinear3CompoundBasePlugOperator["LocalScaleAttrOperator"]
+):
+    __slots__ = ()
+    CHILD_ATTR_NAMES = (
+        ("localScaleX", "lsx"),
+        ("localScaleY", "lsy"),
+        ("localScaleZ", "lsz"),
+    )
+
+    localScaleX = DoubleLinearField(default_value=1.0)
+    lsx = localScaleX
+
+    localScaleY = DoubleLinearField(default_value=1.0)
+    lsy = localScaleY
+
+    localScaleZ = DoubleLinearField(default_value=1.0)
+    lsz = localScaleZ
+
+
+class LocalScaleAttrOperator(
+    DoubleLinear3CompoundBaseAttrOperator[LocalScalePlugOperator]
+):
+    __slots__ = ()
+
+    localScaleX = DoubleLinearField(default_value=1.0)
+    lsx = localScaleX
+
+    localScaleY = DoubleLinearField(default_value=1.0)
+    lsy = localScaleY
+
+    localScaleZ = DoubleLinearField(default_value=1.0)
+    lsz = localScaleZ
+
+
+class LocalScaleField(
+    DoubleLinear3CompoundBaseField[
+        LocalScaleAttrOperator, LocalScalePlugOperator
+    ]
+):
+    __slots__ = ()
+
+    ATTR_CLS = LocalScaleAttrOperator
+    PLUG_CLS = LocalScalePlugOperator
+
+    localScaleX = DoubleLinearField(default_value=1.0)
+    lsx = localScaleX
+
+    localScaleY = DoubleLinearField(default_value=1.0)
+    lsy = localScaleY
+
+    localScaleZ = DoubleLinearField(default_value=1.0)
+    lsz = localScaleZ
+
+
+class GeoOffsetPlugOperator(
+    DoubleLinear3CompoundBasePlugOperator["GeoOffsetAttrOperator"]
+):
+    __slots__ = ()
+    CHILD_ATTR_NAMES = (
+        ("geoOffsetX", "geoOffsetX"),
+        ("geoOffsetY", "geoOffsetY"),
+        ("geoOffsetZ", "geoOffsetZ"),
+    )
+
+    geoOffsetX = DoubleLinearField(default_value=0.0)
+
+    geoOffsetY = DoubleLinearField(default_value=0.0)
+
+    geoOffsetZ = DoubleLinearField(default_value=0.0)
+
+
+class GeoOffsetAttrOperator(
+    DoubleLinear3CompoundBaseAttrOperator[GeoOffsetPlugOperator]
+):
+    __slots__ = ()
+
+    geoOffsetX = DoubleLinearField(default_value=0.0)
+
+    geoOffsetY = DoubleLinearField(default_value=0.0)
+
+    geoOffsetZ = DoubleLinearField(default_value=0.0)
+
+
+class GeoOffsetField(
+    DoubleLinear3CompoundBaseField[
+        GeoOffsetAttrOperator, GeoOffsetPlugOperator
+    ]
+):
+    __slots__ = ()
+
+    ATTR_CLS = GeoOffsetAttrOperator
+    PLUG_CLS = GeoOffsetPlugOperator
+
+    geoOffsetX = DoubleLinearField(default_value=0.0)
+
+    geoOffsetY = DoubleLinearField(default_value=0.0)
+
+    geoOffsetZ = DoubleLinearField(default_value=0.0)
+
+
+class GeoRotatePlugOperator(
+    DoubleAngle3CompoundBasePlugOperator["GeoRotateAttrOperator"]
+):
+    __slots__ = ()
+    CHILD_ATTR_NAMES = (
+        ("geoRotateX", "geoRotateX"),
+        ("geoRotateY", "geoRotateY"),
+        ("geoRotateZ", "geoRotateZ"),
+    )
+
+    geoRotateX = DoubleAngleField(default_value=0.0)
+
+    geoRotateY = DoubleAngleField(default_value=0.0)
+
+    geoRotateZ = DoubleAngleField(default_value=0.0)
+
+
+class GeoRotateAttrOperator(
+    DoubleAngle3CompoundBaseAttrOperator[GeoRotatePlugOperator]
+):
+    __slots__ = ()
+
+    geoRotateX = DoubleAngleField(default_value=0.0)
+
+    geoRotateY = DoubleAngleField(default_value=0.0)
+
+    geoRotateZ = DoubleAngleField(default_value=0.0)
+
+
+class GeoRotateField(
+    DoubleAngle3CompoundBaseField[GeoRotateAttrOperator, GeoRotatePlugOperator]
+):
+    __slots__ = ()
+
+    ATTR_CLS = GeoRotateAttrOperator
+    PLUG_CLS = GeoRotatePlugOperator
+
+    geoRotateX = DoubleAngleField(default_value=0.0)
+
+    geoRotateY = DoubleAngleField(default_value=0.0)
+
+    geoRotateZ = DoubleAngleField(default_value=0.0)
+
+
+class AxisOffsetPlugOperator(
+    DoubleLinear3CompoundBasePlugOperator["AxisOffsetAttrOperator"]
+):
+    __slots__ = ()
+    CHILD_ATTR_NAMES = (
+        ("axisOffset1", "axisOffset1"),
+        ("axisOffset2", "axisOffset2"),
+        ("axisOffset3", "axisOffset3"),
+    )
+
+    axisOffset1 = DoubleLinearField(default_value=0.0)
+
+    axisOffset2 = DoubleLinearField(default_value=0.0)
+
+    axisOffset3 = DoubleLinearField(default_value=0.0)
+
+
+class AxisOffsetAttrOperator(
+    DoubleLinear3CompoundBaseAttrOperator[AxisOffsetPlugOperator]
+):
+    __slots__ = ()
+
+    axisOffset1 = DoubleLinearField(default_value=0.0)
+
+    axisOffset2 = DoubleLinearField(default_value=0.0)
+
+    axisOffset3 = DoubleLinearField(default_value=0.0)
+
+
+class AxisOffsetField(
+    DoubleLinear3CompoundBaseField[
+        AxisOffsetAttrOperator, AxisOffsetPlugOperator
+    ]
+):
+    __slots__ = ()
+
+    ATTR_CLS = AxisOffsetAttrOperator
+    PLUG_CLS = AxisOffsetPlugOperator
+
+    axisOffset1 = DoubleLinearField(default_value=0.0)
+
+    axisOffset2 = DoubleLinearField(default_value=0.0)
+
+    axisOffset3 = DoubleLinearField(default_value=0.0)
+
+
+class AxisRotatePlugOperator(
+    DoubleAngle3CompoundBasePlugOperator["AxisRotateAttrOperator"]
+):
+    __slots__ = ()
+    CHILD_ATTR_NAMES = (
+        ("axisRotate1", "axisRotate1"),
+        ("axisRotate2", "axisRotate2"),
+        ("axisRotate3", "axisRotate3"),
+    )
+
+    axisRotate1 = DoubleAngleField(default_value=0.0)
+
+    axisRotate2 = DoubleAngleField(default_value=0.0)
+
+    axisRotate3 = DoubleAngleField(default_value=0.0)
+
+
+class AxisRotateAttrOperator(
+    DoubleAngle3CompoundBaseAttrOperator[AxisRotatePlugOperator]
+):
+    __slots__ = ()
+
+    axisRotate1 = DoubleAngleField(default_value=0.0)
+
+    axisRotate2 = DoubleAngleField(default_value=0.0)
+
+    axisRotate3 = DoubleAngleField(default_value=0.0)
+
+
+class AxisRotateField(
+    DoubleAngle3CompoundBaseField[
+        AxisRotateAttrOperator, AxisRotatePlugOperator
+    ]
+):
+    __slots__ = ()
+
+    ATTR_CLS = AxisRotateAttrOperator
+    PLUG_CLS = AxisRotatePlugOperator
+
+    axisRotate1 = DoubleAngleField(default_value=0.0)
+
+    axisRotate2 = DoubleAngleField(default_value=0.0)
+
+    axisRotate3 = DoubleAngleField(default_value=0.0)

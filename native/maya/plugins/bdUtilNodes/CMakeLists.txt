@@ -10,6 +10,8 @@ add_library(
     src/nodes/BdShpUnifiedCubeNode.cpp
     src/nodes/SquareAdjustment.cpp
     src/nodes/SquareShape.cpp
+    src/nodes/LineAdjustment.cpp
+    src/nodes/LineShape.cpp
     src/nodes/BdCtrlShpFocusBoundingBoxNode.cpp
     src/nodes/BdCtrlShpFocusBoundingBoxGeometryOverride.cpp
     src/nodes/BdControllerShapeNode.cpp

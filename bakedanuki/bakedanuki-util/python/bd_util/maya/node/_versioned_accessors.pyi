@@ -645,6 +645,9 @@ from .operator.node.dag.shape.bd_ctrl_shp_cube import (
 from .operator.node.dag.shape.bd_ctrl_shp_deformable_cube import (
     BdCtrlShpDeformableCube as _BdCtrlShpDeformableCube,
 )
+from .operator.node.dag.shape.bd_ctrl_shp_deformable_line import (
+    BdCtrlShpDeformableLine as _BdCtrlShpDeformableLine,
+)
 from .operator.node.dag.shape.bd_ctrl_shp_deformable_square import (
     BdCtrlShpDeformableSquare as _BdCtrlShpDeformableSquare,
 )
@@ -653,6 +656,9 @@ from .operator.node.dag.shape.bd_ctrl_shp_focus_bounding_box import (
 )
 from .operator.node.dag.shape.bd_ctrl_shp_gallery import (
     BdCtrlShpGallery as _BdCtrlShpGallery,
+)
+from .operator.node.dag.shape.bd_ctrl_shp_line import (
+    BdCtrlShpLine as _BdCtrlShpLine,
 )
 from .operator.node.dag.shape.bd_ctrl_shp_square import (
     BdCtrlShpSquare as _BdCtrlShpSquare,
@@ -3285,6 +3291,15 @@ class _ShapeWithTransformCreatorCommon:
         parent: DAG | None = None,
         namespace: str | None = None,
     ) -> tuple[Transform, _BdCtrlShpDeformableCube]: ...
+    def bdCtrlShp_DeformableLine(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        shape_name: str | None = None,
+        parent: DAG | None = None,
+        namespace: str | None = None,
+    ) -> tuple[Transform, _BdCtrlShpDeformableLine]: ...
     def bdCtrlShp_DeformableSquare(
         self,
         name: str | None = None,
@@ -3312,6 +3327,15 @@ class _ShapeWithTransformCreatorCommon:
         parent: DAG | None = None,
         namespace: str | None = None,
     ) -> tuple[Transform, _BdCtrlShpGallery]: ...
+    def bdCtrlShp_Line(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        shape_name: str | None = None,
+        parent: DAG | None = None,
+        namespace: str | None = None,
+    ) -> tuple[Transform, _BdCtrlShpLine]: ...
     def bdCtrlShp_Square(
         self,
         name: str | None = None,
@@ -7125,6 +7149,14 @@ class _NodeCreatorCommon:
         parent: Transform,
         namespace: str | None = None,
     ) -> _BdCtrlShpDeformableCube: ...
+    def bdCtrlShp_DeformableLine(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        parent: Transform,
+        namespace: str | None = None,
+    ) -> _BdCtrlShpDeformableLine: ...
     def bdCtrlShp_DeformableSquare(
         self,
         name: str | None = None,
@@ -7149,6 +7181,14 @@ class _NodeCreatorCommon:
         parent: Transform,
         namespace: str | None = None,
     ) -> _BdCtrlShpGallery: ...
+    def bdCtrlShp_Line(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        parent: Transform,
+        namespace: str | None = None,
+    ) -> _BdCtrlShpLine: ...
     def bdCtrlShp_Square(
         self,
         name: str | None = None,
@@ -21416,6 +21456,11 @@ class _ExistingNodeAccessorCommon:
         node: str | om.MObject,
         auto_add_attr: bool = False,
     ) -> _BdCtrlShpDeformableCube: ...
+    def bdCtrlShp_DeformableLine(
+        self,
+        node: str | om.MObject,
+        auto_add_attr: bool = False,
+    ) -> _BdCtrlShpDeformableLine: ...
     def bdCtrlShp_DeformableSquare(
         self,
         node: str | om.MObject,
@@ -21431,6 +21476,11 @@ class _ExistingNodeAccessorCommon:
         node: str | om.MObject,
         auto_add_attr: bool = False,
     ) -> _BdCtrlShpGallery: ...
+    def bdCtrlShp_Line(
+        self,
+        node: str | om.MObject,
+        auto_add_attr: bool = False,
+    ) -> _BdCtrlShpLine: ...
     def bdCtrlShp_Square(
         self,
         node: str | om.MObject,
