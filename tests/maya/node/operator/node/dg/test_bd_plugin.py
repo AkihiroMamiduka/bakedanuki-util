@@ -439,11 +439,13 @@ def test_color_cube_static_additions_follow_shape_and_deform_scale(
     assert _local_bounds(maya_om, duplicate_shape) == pytest.approx(bounds)
 
     if node_type == _DEFORMABLE_COLOR_CUBE_TYPE:
-        scale = (0.5, 2, 3)
+        scale = (-0.5, 2, -3)
         c.setAttr(f"{duplicate_shape}.deformScale", *scale, type="double3")
-        expected = tuple(
-            value * scale[i % 3] for i, value in enumerate(bounds)
+        scaled_ends = tuple(
+            sorted((bounds[axis] * factor, bounds[axis + 3] * factor))
+            for axis, factor in enumerate(scale)
         )
+        expected = tuple(ends[side] for side in (0, 1) for ends in scaled_ends)
         assert _local_bounds(maya_om, duplicate_shape) == pytest.approx(
             expected
         )
@@ -454,6 +456,7 @@ def test_deformable_color_cube_scale_connections_and_bounds(
 ):
     c = maya_cmds
     _load_bd_util_nodes(c)
+    c.currentUnit(linear="cm")
     shape = c.createNode(_DEFORMABLE_COLOR_CUBE_TYPE)
     scale = f"{shape}.deformScale"
     assert c.getAttr(scale, type=True) == "double3"
@@ -492,13 +495,15 @@ def test_deformable_color_cube_scale_connections_and_bounds(
 
     child = f"{shape}.deformScaleY"
     source = f"{driver}.scaleY"
+    c.setAttr(f"{shape}.offset2P", 1.25)
     c.connectAttr(source, child)
     c.setAttr(source, -3)
     assert _local_bounds(maya_om, shape) == pytest.approx(
-        (-0.5, -1.5, -0.5, 0.5, 1.5, 0.5)
+        (-0.5, -3.75, -0.5, 0.5, 1.5, 0.5)
     )
     c.disconnectAttr(source, child)
     c.setAttr(child, 1)
+    c.setAttr(f"{shape}.offset2P", 0.5)
     assert _local_bounds(maya_om, shape) == _CUBE_BOUNDS
 
 
@@ -557,7 +562,7 @@ def test_deformable_color_cube_reopens_with_scale(
     assert c.getAttr(f"{shape}.drawOnTop")
     assert c.getAttr(f"{shape}.transparency") == 0.375
     assert c.getAttr(f"{shape}.drawWidth") == 5
-    assert _local_bounds(maya_om, shape) == (-2, -0.25, 0, 5, 0.25, 0)
+    assert _local_bounds(maya_om, shape) == (-5, -0.25, 0, 2, 0.25, 0)
 
 
 @pytest.mark.parametrize("node_type", _LINE_TYPES)

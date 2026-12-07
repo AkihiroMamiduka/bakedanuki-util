@@ -222,6 +222,7 @@ public:
         std::uint64_t stamp = generationStep;
         std::optional<MTime> time;
         bool identity = true;
+        bool mirrored = false;
     };
 
     static MStatus initialize() {
@@ -314,11 +315,15 @@ public:
         if (identityStamp_.load(std::memory_order_acquire) == stamp) return box;
         const auto sample = readScale(stamp);
         if (!sample || sample->identity) return box;
-        const auto& values = sample->values;
-        const auto minimum = box.min();
-        const auto maximum = box.max();
-        return MBoundingBox(MPoint(minimum.x * values[0], minimum.y * values[1], minimum.z * values[2]),
-            MPoint(maximum.x * values[0], maximum.y * values[1], maximum.z * values[2]));
+        auto minimum = box.min();
+        auto maximum = box.max();
+        for (unsigned int axis = 0; axis < sample->values.size(); ++axis) {
+            const auto scale = sample->values[axis];
+            minimum[axis] *= scale;
+            maximum[axis] *= scale;
+            if (scale < 0.0) std::swap(minimum[axis], maximum[axis]);
+        }
+        return MBoundingBox(minimum, maximum);
     }
 
     std::uint64_t scaleStamp() const { return scaleStamp_.load(std::memory_order_acquire); }
@@ -330,8 +335,8 @@ public:
         }
         if (sample.identity) return false;
 
-        // 退化した拡縮でも、カリングの向きは元の DAG 行列から決める。
-        const bool mirrored = fill && world.det3x3() < 0.0;
+        // 倍率が 0 の軸があっても、DAG の向きに負の倍率の偶奇を反映する。
+        const bool mirrored = fill && ((world.det3x3() < 0.0) != sample.mirrored);
         for (unsigned int axis = 0; axis < sample.values.size(); ++axis) {
             for (auto& value : world.matrix[axis]) value *= sample.values[axis];
         }
@@ -397,8 +402,9 @@ private:
                 MStatus status;
                 const double value = MPlug(object, children_[axis]).asDouble(&status);
                 if (!status) return {};
-                sample.values[axis] = std::isfinite(value) ? std::abs(value) : 1.0;
+                sample.values[axis] = std::isfinite(value) ? value : 1.0;
                 sample.identity &= sample.values[axis] == 1.0;
+                sample.mirrored ^= sample.values[axis] < 0.0;
             }
         }
         sample.stamp = 0;
