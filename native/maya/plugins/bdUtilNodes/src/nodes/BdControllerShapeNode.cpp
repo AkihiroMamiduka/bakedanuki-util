@@ -3550,6 +3550,10 @@ bool bdUtilNodes::fixedCube::ShapeAttributes::readFilledGeometry(const MObject& 
 }
 #endif
 
+#if !defined(BD_CUBE_RESEARCH_LEGACY_NAMES) && !defined(BD_FILLED_CUBE_RESEARCH)
+#include "ColorCubeStaticGeometry.inc"
+#endif
+
 struct BdControllerShapeNode::GeometryCache {
     std::mutex mutex;
     ShapeSettings settings;

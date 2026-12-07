@@ -209,7 +209,7 @@ struct AdjustmentAttributes {
     MObject rootSize, size;
     Triple translate, rotate, scale, axisTranslate, axisRotate, axisScale;
 
-    MStatus create() {
+    MStatus create(bool includeRotations = true) {
         MStatus status;
         MFnNumericAttribute numeric;
         const char axisNumbers[] = "123";
@@ -238,10 +238,12 @@ struct AdjustmentAttributes {
         size = numeric.create("size", attributeShortName("size", "s"), MFnNumericData::kDouble, 1.0, &status);
         if (!status) return status;
         for (const auto result : {
-            translate.create("geoOffset", "go", Kind::distance), rotate.create("geoRotate", "gr", Kind::angle),
+            translate.create("geoOffset", "go", Kind::distance),
+            includeRotations ? rotate.create("geoRotate", "gr", Kind::angle) : MStatus(MS::kSuccess),
             scale.create("geoScale", "gs", Kind::number),
             axisTranslate.create("axisOffset", "ao", Kind::distance, axisNumbers, axisNumbers),
-            axisRotate.create("axisRotate", "ar", Kind::angle, axisNumbers, axisNumbers),
+            includeRotations ? axisRotate.create("axisRotate", "ar", Kind::angle, axisNumbers, axisNumbers)
+                : MStatus(MS::kSuccess),
             axisScale.create("axisScale", "asc", Kind::number, axisNumbers, axisNumbers),
         }) if (!result) return result;
         return MS::kSuccess;

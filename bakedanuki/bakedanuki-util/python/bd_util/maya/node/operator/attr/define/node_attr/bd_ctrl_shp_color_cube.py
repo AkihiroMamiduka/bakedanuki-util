@@ -5,6 +5,7 @@ from ..std.at.compound import (
     CompoundPlugOperator,
     CompoundField,
 )
+from ..std.at.scalar.numeric.range.double import DoubleField
 from ..std.at.scalar.numeric.range.long import LongField
 from ..std.at.scalar.unit.range.double_linear import DoubleLinearField
 from ..std.at.typed import TypedField
@@ -13,6 +14,12 @@ from ..custom import (
     DoubleLinear3CompoundBaseAttrOperator,
     DoubleLinear3CompoundBasePlugOperator,
     DoubleLinear3CompoundBaseField,
+    Double2CompoundBaseAttrOperator,
+    Double2CompoundBasePlugOperator,
+    Double2CompoundBaseField,
+    Double3CompoundBaseAttrOperator,
+    Double3CompoundBasePlugOperator,
+    Double3CompoundBaseField,
 )
 
 
@@ -275,3 +282,405 @@ class LocalScaleField(
 
     localScaleZ = DoubleLinearField(default_value=1.0)
     lsz = localScaleZ
+
+
+class Scale1PPlugOperator(
+    Double2CompoundBasePlugOperator["Scale1PAttrOperator"]
+):
+    __slots__ = ()
+    CHILD_ATTR_NAMES = (
+        ("scale1P2", "scale1P2"),
+        ("scale1P3", "scale1P3"),
+    )
+
+    scale1P2 = DoubleField(default_value=1.0)
+
+    scale1P3 = DoubleField(default_value=1.0)
+
+
+class Scale1PAttrOperator(
+    Double2CompoundBaseAttrOperator[Scale1PPlugOperator]
+):
+    __slots__ = ()
+
+    scale1P2 = DoubleField(default_value=1.0)
+
+    scale1P3 = DoubleField(default_value=1.0)
+
+
+class Scale1PField(
+    Double2CompoundBaseField[Scale1PAttrOperator, Scale1PPlugOperator]
+):
+    __slots__ = ()
+
+    ATTR_CLS = Scale1PAttrOperator
+    PLUG_CLS = Scale1PPlugOperator
+
+    scale1P2 = DoubleField(default_value=1.0)
+
+    scale1P3 = DoubleField(default_value=1.0)
+
+
+class Scale1NPlugOperator(
+    Double2CompoundBasePlugOperator["Scale1NAttrOperator"]
+):
+    __slots__ = ()
+    CHILD_ATTR_NAMES = (
+        ("scale1N2", "scale1N2"),
+        ("scale1N3", "scale1N3"),
+    )
+
+    scale1N2 = DoubleField(default_value=1.0)
+
+    scale1N3 = DoubleField(default_value=1.0)
+
+
+class Scale1NAttrOperator(
+    Double2CompoundBaseAttrOperator[Scale1NPlugOperator]
+):
+    __slots__ = ()
+
+    scale1N2 = DoubleField(default_value=1.0)
+
+    scale1N3 = DoubleField(default_value=1.0)
+
+
+class Scale1NField(
+    Double2CompoundBaseField[Scale1NAttrOperator, Scale1NPlugOperator]
+):
+    __slots__ = ()
+
+    ATTR_CLS = Scale1NAttrOperator
+    PLUG_CLS = Scale1NPlugOperator
+
+    scale1N2 = DoubleField(default_value=1.0)
+
+    scale1N3 = DoubleField(default_value=1.0)
+
+
+class Scale2PPlugOperator(
+    Double2CompoundBasePlugOperator["Scale2PAttrOperator"]
+):
+    __slots__ = ()
+    CHILD_ATTR_NAMES = (
+        ("scale2P1", "scale2P1"),
+        ("scale2P3", "scale2P3"),
+    )
+
+    scale2P1 = DoubleField(default_value=1.0)
+
+    scale2P3 = DoubleField(default_value=1.0)
+
+
+class Scale2PAttrOperator(
+    Double2CompoundBaseAttrOperator[Scale2PPlugOperator]
+):
+    __slots__ = ()
+
+    scale2P1 = DoubleField(default_value=1.0)
+
+    scale2P3 = DoubleField(default_value=1.0)
+
+
+class Scale2PField(
+    Double2CompoundBaseField[Scale2PAttrOperator, Scale2PPlugOperator]
+):
+    __slots__ = ()
+
+    ATTR_CLS = Scale2PAttrOperator
+    PLUG_CLS = Scale2PPlugOperator
+
+    scale2P1 = DoubleField(default_value=1.0)
+
+    scale2P3 = DoubleField(default_value=1.0)
+
+
+class Scale2NPlugOperator(
+    Double2CompoundBasePlugOperator["Scale2NAttrOperator"]
+):
+    __slots__ = ()
+    CHILD_ATTR_NAMES = (
+        ("scale2N1", "scale2N1"),
+        ("scale2N3", "scale2N3"),
+    )
+
+    scale2N1 = DoubleField(default_value=1.0)
+
+    scale2N3 = DoubleField(default_value=1.0)
+
+
+class Scale2NAttrOperator(
+    Double2CompoundBaseAttrOperator[Scale2NPlugOperator]
+):
+    __slots__ = ()
+
+    scale2N1 = DoubleField(default_value=1.0)
+
+    scale2N3 = DoubleField(default_value=1.0)
+
+
+class Scale2NField(
+    Double2CompoundBaseField[Scale2NAttrOperator, Scale2NPlugOperator]
+):
+    __slots__ = ()
+
+    ATTR_CLS = Scale2NAttrOperator
+    PLUG_CLS = Scale2NPlugOperator
+
+    scale2N1 = DoubleField(default_value=1.0)
+
+    scale2N3 = DoubleField(default_value=1.0)
+
+
+class Scale3PPlugOperator(
+    Double2CompoundBasePlugOperator["Scale3PAttrOperator"]
+):
+    __slots__ = ()
+    CHILD_ATTR_NAMES = (
+        ("scale3P1", "scale3P1"),
+        ("scale3P2", "scale3P2"),
+    )
+
+    scale3P1 = DoubleField(default_value=1.0)
+
+    scale3P2 = DoubleField(default_value=1.0)
+
+
+class Scale3PAttrOperator(
+    Double2CompoundBaseAttrOperator[Scale3PPlugOperator]
+):
+    __slots__ = ()
+
+    scale3P1 = DoubleField(default_value=1.0)
+
+    scale3P2 = DoubleField(default_value=1.0)
+
+
+class Scale3PField(
+    Double2CompoundBaseField[Scale3PAttrOperator, Scale3PPlugOperator]
+):
+    __slots__ = ()
+
+    ATTR_CLS = Scale3PAttrOperator
+    PLUG_CLS = Scale3PPlugOperator
+
+    scale3P1 = DoubleField(default_value=1.0)
+
+    scale3P2 = DoubleField(default_value=1.0)
+
+
+class Scale3NPlugOperator(
+    Double2CompoundBasePlugOperator["Scale3NAttrOperator"]
+):
+    __slots__ = ()
+    CHILD_ATTR_NAMES = (
+        ("scale3N1", "scale3N1"),
+        ("scale3N2", "scale3N2"),
+    )
+
+    scale3N1 = DoubleField(default_value=1.0)
+
+    scale3N2 = DoubleField(default_value=1.0)
+
+
+class Scale3NAttrOperator(
+    Double2CompoundBaseAttrOperator[Scale3NPlugOperator]
+):
+    __slots__ = ()
+
+    scale3N1 = DoubleField(default_value=1.0)
+
+    scale3N2 = DoubleField(default_value=1.0)
+
+
+class Scale3NField(
+    Double2CompoundBaseField[Scale3NAttrOperator, Scale3NPlugOperator]
+):
+    __slots__ = ()
+
+    ATTR_CLS = Scale3NAttrOperator
+    PLUG_CLS = Scale3NPlugOperator
+
+    scale3N1 = DoubleField(default_value=1.0)
+
+    scale3N2 = DoubleField(default_value=1.0)
+
+
+class GeoOffsetPlugOperator(
+    DoubleLinear3CompoundBasePlugOperator["GeoOffsetAttrOperator"]
+):
+    __slots__ = ()
+    CHILD_ATTR_NAMES = (
+        ("geoOffsetX", "geoOffsetX"),
+        ("geoOffsetY", "geoOffsetY"),
+        ("geoOffsetZ", "geoOffsetZ"),
+    )
+
+    geoOffsetX = DoubleLinearField(default_value=0.0)
+
+    geoOffsetY = DoubleLinearField(default_value=0.0)
+
+    geoOffsetZ = DoubleLinearField(default_value=0.0)
+
+
+class GeoOffsetAttrOperator(
+    DoubleLinear3CompoundBaseAttrOperator[GeoOffsetPlugOperator]
+):
+    __slots__ = ()
+
+    geoOffsetX = DoubleLinearField(default_value=0.0)
+
+    geoOffsetY = DoubleLinearField(default_value=0.0)
+
+    geoOffsetZ = DoubleLinearField(default_value=0.0)
+
+
+class GeoOffsetField(
+    DoubleLinear3CompoundBaseField[
+        GeoOffsetAttrOperator, GeoOffsetPlugOperator
+    ]
+):
+    __slots__ = ()
+
+    ATTR_CLS = GeoOffsetAttrOperator
+    PLUG_CLS = GeoOffsetPlugOperator
+
+    geoOffsetX = DoubleLinearField(default_value=0.0)
+
+    geoOffsetY = DoubleLinearField(default_value=0.0)
+
+    geoOffsetZ = DoubleLinearField(default_value=0.0)
+
+
+class GeoScalePlugOperator(
+    Double3CompoundBasePlugOperator["GeoScaleAttrOperator"]
+):
+    __slots__ = ()
+    CHILD_ATTR_NAMES = (
+        ("geoScaleX", "geoScaleX"),
+        ("geoScaleY", "geoScaleY"),
+        ("geoScaleZ", "geoScaleZ"),
+    )
+
+    geoScaleX = DoubleField(default_value=1.0)
+
+    geoScaleY = DoubleField(default_value=1.0)
+
+    geoScaleZ = DoubleField(default_value=1.0)
+
+
+class GeoScaleAttrOperator(
+    Double3CompoundBaseAttrOperator[GeoScalePlugOperator]
+):
+    __slots__ = ()
+
+    geoScaleX = DoubleField(default_value=1.0)
+
+    geoScaleY = DoubleField(default_value=1.0)
+
+    geoScaleZ = DoubleField(default_value=1.0)
+
+
+class GeoScaleField(
+    Double3CompoundBaseField[GeoScaleAttrOperator, GeoScalePlugOperator]
+):
+    __slots__ = ()
+
+    ATTR_CLS = GeoScaleAttrOperator
+    PLUG_CLS = GeoScalePlugOperator
+
+    geoScaleX = DoubleField(default_value=1.0)
+
+    geoScaleY = DoubleField(default_value=1.0)
+
+    geoScaleZ = DoubleField(default_value=1.0)
+
+
+class AxisOffsetPlugOperator(
+    DoubleLinear3CompoundBasePlugOperator["AxisOffsetAttrOperator"]
+):
+    __slots__ = ()
+    CHILD_ATTR_NAMES = (
+        ("axisOffset1", "axisOffset1"),
+        ("axisOffset2", "axisOffset2"),
+        ("axisOffset3", "axisOffset3"),
+    )
+
+    axisOffset1 = DoubleLinearField(default_value=0.0)
+
+    axisOffset2 = DoubleLinearField(default_value=0.0)
+
+    axisOffset3 = DoubleLinearField(default_value=0.0)
+
+
+class AxisOffsetAttrOperator(
+    DoubleLinear3CompoundBaseAttrOperator[AxisOffsetPlugOperator]
+):
+    __slots__ = ()
+
+    axisOffset1 = DoubleLinearField(default_value=0.0)
+
+    axisOffset2 = DoubleLinearField(default_value=0.0)
+
+    axisOffset3 = DoubleLinearField(default_value=0.0)
+
+
+class AxisOffsetField(
+    DoubleLinear3CompoundBaseField[
+        AxisOffsetAttrOperator, AxisOffsetPlugOperator
+    ]
+):
+    __slots__ = ()
+
+    ATTR_CLS = AxisOffsetAttrOperator
+    PLUG_CLS = AxisOffsetPlugOperator
+
+    axisOffset1 = DoubleLinearField(default_value=0.0)
+
+    axisOffset2 = DoubleLinearField(default_value=0.0)
+
+    axisOffset3 = DoubleLinearField(default_value=0.0)
+
+
+class AxisScalePlugOperator(
+    Double3CompoundBasePlugOperator["AxisScaleAttrOperator"]
+):
+    __slots__ = ()
+    CHILD_ATTR_NAMES = (
+        ("axisScale1", "axisScale1"),
+        ("axisScale2", "axisScale2"),
+        ("axisScale3", "axisScale3"),
+    )
+
+    axisScale1 = DoubleField(default_value=1.0)
+
+    axisScale2 = DoubleField(default_value=1.0)
+
+    axisScale3 = DoubleField(default_value=1.0)
+
+
+class AxisScaleAttrOperator(
+    Double3CompoundBaseAttrOperator[AxisScalePlugOperator]
+):
+    __slots__ = ()
+
+    axisScale1 = DoubleField(default_value=1.0)
+
+    axisScale2 = DoubleField(default_value=1.0)
+
+    axisScale3 = DoubleField(default_value=1.0)
+
+
+class AxisScaleField(
+    Double3CompoundBaseField[AxisScaleAttrOperator, AxisScalePlugOperator]
+):
+    __slots__ = ()
+
+    ATTR_CLS = AxisScaleAttrOperator
+    PLUG_CLS = AxisScalePlugOperator
+
+    axisScale1 = DoubleField(default_value=1.0)
+
+    axisScale2 = DoubleField(default_value=1.0)
+
+    axisScale3 = DoubleField(default_value=1.0)

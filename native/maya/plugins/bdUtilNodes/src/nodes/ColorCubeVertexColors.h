@@ -2,13 +2,21 @@
 
 #include "ColorCubeGeometry.h"
 
+#include <algorithm>
 #include <optional>
 
 #include <maya/MHWGeometry.h>
 
 namespace bdUtilNodes::colorCube::detail {
 
-constexpr IndexRange rgbIndices(const Mesh& mesh) {
+struct MeshView {
+    const Point* positions = nullptr;
+    unsigned int positionCount = 0;
+    const unsigned int* indices = nullptr;
+    std::array<IndexRange, groupCount> groups{};
+};
+
+constexpr IndexRange rgbIndices(const MeshView& mesh) {
     const auto first = mesh.groups[axisX].start;
     const auto last = mesh.groups[axisZ];
     return {first, last.start + last.count - first};
@@ -29,18 +37,24 @@ inline std::optional<MHWRender::MVertexBufferDescriptor> cpvDescriptor(const MHW
     return {};
 }
 
-inline bool writeVertexColors(MHWRender::MVertexBuffer& buffer, const Mesh& mesh, unsigned int dimension) {
-    auto* values = static_cast<float*>(buffer.acquire(mesh.positionCount, true));
-    if (!values) return false;
-    for (unsigned int group = 0; group < groupCount; ++group) {
+inline void writeAxisColors(float* values, const MeshView& mesh, unsigned int dimension) {
+    for (unsigned int group = axisX; group < groupCount; ++group) {
         const auto range = mesh.groups[group];
         for (unsigned int index = range.start; index < range.start + range.count; ++index) {
             auto* color = values + mesh.indices[index] * dimension;
             for (unsigned int axis = 0; axis < 3; ++axis)
-                color[axis] = group == normal || group == axisX + axis ? 1.0f : 0.0f;
-            if (dimension == 4) color[3] = 1.0f;
+                color[axis] = group == axisX + axis ? 1.0f : 0.0f;
         }
     }
+}
+
+inline bool writeVertexColors(MHWRender::MVertexBuffer& buffer, const MeshView& mesh, unsigned int dimension,
+    const MeshView& additional = {}) {
+    auto* values = static_cast<float*>(buffer.acquire(mesh.positionCount, true));
+    if (!values) return false;
+    std::fill_n(values, mesh.positionCount * dimension, 1.0f);
+    writeAxisColors(values, mesh, dimension);
+    writeAxisColors(values, additional, dimension);
     buffer.commit(values);
     return true;
 }

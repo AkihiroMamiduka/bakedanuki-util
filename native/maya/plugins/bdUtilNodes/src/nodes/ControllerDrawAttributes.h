@@ -28,9 +28,13 @@ struct DrawAttributes {
             if (!flag) return flag;
         }
         status = MPxNode::addAttribute(separator);
-        if (!status) return status;
+        return status ? initialize() : status;
+    }
 
+    MStatus initialize() {
+        MStatus status;
         MFnNumericAttribute numeric;
+        MFnEnumAttribute enumeration;
         drawOnTop = numeric.create("drawOnTop", "drawOnTop", MFnNumericData::kBoolean, false, &status);
         if (!status) return status;
         transparency = numeric.create("transparency", "transparency", MFnNumericData::kFloat, 0.0f, &status);

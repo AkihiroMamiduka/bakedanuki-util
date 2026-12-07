@@ -11,6 +11,7 @@ add_library(
     src/nodes/SquareAdjustment.cpp
     src/nodes/SquareShape.cpp
     src/nodes/ColorCubeShape.cpp
+    src/nodes/ColorCubeAttributes.cpp
     src/nodes/LineAdjustment.cpp
     src/nodes/LineShape.cpp
     src/nodes/BdCtrlShpFocusBoundingBoxNode.cpp

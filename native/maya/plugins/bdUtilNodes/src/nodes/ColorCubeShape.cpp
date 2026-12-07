@@ -2,9 +2,11 @@
 #include "bdUtilNodes/attributes/Double3Attribute.h"
 #include "bdUtilNodes/draw/CubeDisplayColor.h"
 #include "bdUtilNodes/draw/FilledCubeDraw.h"
-#include "bdUtilNodes/nodes/FixedCubeAdjustment.h"
 #include "bdUtilNodes/nodes/LocatorChannelBox.h"
+#include "ColorCubeAttributes.h"
+#include "ColorCubeDrawSettings.h"
 #include "ColorCubeGeometry.h"
+#include "ColorCubeStaticGeometry.h"
 #include "ColorCubeVertexColors.h"
 #include "DeformableCubeDisplayStateCache.h"
 
@@ -27,7 +29,6 @@
 #include <maya/MEvaluationNode.h>
 #include <maya/MFnAttribute.h>
 #include <maya/MFnDependencyNode.h>
-#include <maya/MFnEnumAttribute.h>
 #include <maya/MFnNumericAttribute.h>
 #include <maya/MFrameContext.h>
 #include <maya/MHWGeometry.h>
@@ -50,19 +51,25 @@ const MString registrant("bdColorCubeShape");
 namespace {
 using namespace MHWRender;
 using filledCube::DisplayState;
+using fixedCube::DrawSettings;
 namespace displayCache = bdUtilNodes::deformableCubeDisplay;
 using detail::groupCount;
+using detail::MeshView;
 
 constexpr unsigned int rgbGroup = groupCount;
 constexpr unsigned int itemCount = groupCount + 1;
-const MString itemNames[2][groupCount + 1] = {
+enum ItemSet : unsigned int { lineItems, fillItems, fillLineItems };
+const MString itemNames[3][itemCount] = {
     {"bdColorCubeLine", "bdColorCubeLineX", "bdColorCubeLineY", "bdColorCubeLineZ", "bdColorCubeLineRGB"},
     {"bdColorCubeFill", "bdColorCubeFillX", "bdColorCubeFillY", "bdColorCubeFillZ", "bdColorCubeFillRGB"},
+    {"bdColorCubeFillLine", "bdColorCubeFillLineX", "bdColorCubeFillLineY", "bdColorCubeFillLineZ",
+        "bdColorCubeFillLineRGB"},
 };
 const MColor axisColors[] = {MColor(1.0f, 0.0f, 0.0f), MColor(0.0f, 1.0f, 0.0f), MColor(0.0f, 0.0f, 1.0f)};
-MObject fixedStyle, deformableStyle;
+detail::ShapeAttributes fixedAttributes, deformableAttributes;
+detail::DrawAttributes fixedDrawAttributes, deformableDrawAttributes;
 
-MBoundingBox bounds() {
+MBoundingBox stockBounds() {
     return MBoundingBox(MPoint(-0.5, -0.5, -0.5), MPoint(0.5, 0.5, 0.5));
 }
 
@@ -72,48 +79,109 @@ MSelectionMask selectionMask(bool selectable) {
 
 class ColorCubeNode : public MPxLocatorNode {
 public:
-    explicit ColorCubeNode(const MObject& attribute) : styleAttribute_(attribute) {}
+    ColorCubeNode(const detail::ShapeAttributes& attributes, const detail::DrawAttributes& drawAttributes,
+        bool geometryOverride)
+        : attributes_(attributes), drawAttributes_(drawAttributes), usesGeometryOverride_(geometryOverride) {}
 
-    static MStatus initialize(MObject& attribute) {
-        MStatus status;
-        MFnEnumAttribute enumeration;
-        attribute = enumeration.create("drawStyle", "drawStyle", 0, &status);
-        if (!status) return status;
-        status = enumeration.addField("Line", 0);
-        if (!status) return status;
-        status = enumeration.addField("Fill", 1);
-        if (!status) return status;
-        status = fixedCube::configureStaticShapeAttribute(attribute);
-        return status ? addAttribute(attribute) : status;
+    static MStatus initialize(detail::ShapeAttributes& shapeAttributes, detail::DrawAttributes& drawAttributes) {
+        const auto status = shapeAttributes.initialize();
+        return status ? drawAttributes.initialize() : status;
     }
 
     void postConstructor() override {
         MPxLocatorNode::postConstructor();
         hideLocatorPositionAndScale(thisMObject());
+        attributes_.lockSeparators(thisMObject());
     }
 
     bool isBounded() const override { return true; }
-    MBoundingBox boundingBox() const override { return bounds(); }
+    MBoundingBox boundingBox() const override {
+        const auto revision = geometryRevision();
+        if (revision) {
+            if (const auto geometry = staticGeometry(revision)) return geometry->bounds;
+        }
+        return stockBounds();
+    }
     MSelectionMask getShapeSelectionMask() const override { return selectionMask(true); }
     bool filled() const { return fill_.load(std::memory_order_acquire); }
+    std::uint64_t geometryRevision() const { return geometryRevision_.load(std::memory_order_acquire); }
+    bool needsDrawUpdate(std::uint64_t stamp) const { return drawState_.needsUpdate(stamp); }
+    bool readDrawSettings(detail::DrawSample& values) const {
+        return needsDrawUpdate(values.stamp) && drawState_.read(thisMObject(), drawAttributes_, values);
+    }
+
+    std::shared_ptr<const detail::StaticGeometry> staticGeometry(std::uint64_t revision) const {
+        if (!revision) return nullptr;
+        const std::lock_guard<std::mutex> lock(geometryMutex_);
+        if (cachedRevision_ != revision) {
+            detail::ShapeSettings settings;
+            if (attributes_.read(thisMObject(), settings)) {
+                geometry_ = detail::makeStaticGeometry(settings);
+                cachedRevision_ = revision;
+            }
+        }
+        return geometry_;
+    }
 
     bool setInternalValue(const MPlug& plug, const MDataHandle& data) override {
-        if (plug.attribute() != styleAttribute_) return MPxLocatorNode::setInternalValue(plug, data);
-        setFill(data.asShort() == 1);
-        return false;
+        const auto attribute = plug.attribute();
+        if (attribute == drawAttributes_.drawStyle) {
+            setFill(data.asShort() == 1);
+            return false;
+        }
+        if (const auto input = drawAttributes_.input(attribute)) {
+            if (drawState_.setInternalValue(input)) MRenderer::setGeometryDrawDirty(thisMObject(), false);
+            return false;
+        }
+        if (attributes_.contains(attribute)) {
+            geometryRevision_.fetch_add(1, std::memory_order_release);
+            MRenderer::setGeometryDrawDirty(thisMObject(), usesGeometryOverride_);
+            return false;
+        }
+        return MPxLocatorNode::setInternalValue(plug, data);
     }
 
     void copyInternalData(MPxNode* source) override {
         MPxLocatorNode::copyInternalData(source);
+        geometryRevision_.fetch_add(1, std::memory_order_release);
+        drawState_.invalidate();
         if (const auto* original = dynamic_cast<ColorCubeNode*>(source)) setFill(original->filled());
     }
 
     MStatus legalConnection(const MPlug& plug, const MPlug& other, bool asSrc, bool& legal) const override {
-        if (!asSrc && plug.attribute() == styleAttribute_) {
+        if (!asSrc && (plug.attribute() == drawAttributes_.drawStyle || attributes_.contains(plug.attribute()))) {
             legal = false;
             return MS::kSuccess;
         }
         return MPxLocatorNode::legalConnection(plug, other, asSrc, legal);
+    }
+
+    MStatus setDependentsDirty(const MPlug& plug, MPlugArray& affected) override {
+        if (drawState_.hasConnections()) drawState_.setDependentsDirty(drawAttributes_.input(plug.attribute()));
+        return MPxLocatorNode::setDependentsDirty(plug, affected);
+    }
+
+    MStatus postEvaluation(const MDGContext& context, const MEvaluationNode& evaluation,
+        PostEvaluationType type) override {
+        drawState_.postEvaluation(context, evaluation, type, drawAttributes_);
+        return MPxLocatorNode::postEvaluation(context, evaluation, type);
+    }
+
+    MStatus connectionMade(const MPlug& plug, const MPlug& other, bool asSrc) override {
+        if (!asSrc && drawState_.setConnection(drawAttributes_.input(plug.attribute()), true))
+            MRenderer::setGeometryDrawDirty(thisMObject(), false);
+        return MPxLocatorNode::connectionMade(plug, other, asSrc);
+    }
+
+    MStatus connectionBroken(const MPlug& plug, const MPlug& other, bool asSrc) override {
+        if (!asSrc && drawState_.setConnection(drawAttributes_.input(plug.attribute()), false))
+            MRenderer::setGeometryDrawDirty(thisMObject(), false);
+        return MPxLocatorNode::connectionBroken(plug, other, asSrc);
+    }
+
+    void configCache(const MEvaluationNode& evaluation, MCacheSchema& schema) const override {
+        MPxLocatorNode::configCache(evaluation, schema);
+        drawState_.configCache(drawAttributes_, schema);
     }
 
     void getCacheSetup(const MEvaluationNode& evaluationNode, MNodeCacheDisablingInfo& disablingInfo,
@@ -128,8 +196,15 @@ private:
             MRenderer::setGeometryDrawDirty(thisMObject(), false);
     }
 
-    const MObject& styleAttribute_;
+    const detail::ShapeAttributes& attributes_;
+    const detail::DrawAttributes& drawAttributes_;
+    const bool usesGeometryOverride_;
     std::atomic<bool> fill_{false};
+    std::atomic<std::uint64_t> geometryRevision_{0};
+    detail::DrawState drawState_;
+    mutable std::mutex geometryMutex_;
+    mutable std::uint64_t cachedRevision_ = 0;
+    mutable std::shared_ptr<const detail::StaticGeometry> geometry_;
 };
 
 class DeformableColorCubeNode final : public ColorCubeNode {
@@ -140,7 +215,7 @@ class DeformableColorCubeNode final : public ColorCubeNode {
     static constexpr std::uint64_t connectionBits = inputMask | connectionsUnknown;
 
 public:
-    DeformableColorCubeNode() : ColorCubeNode(deformableStyle) {}
+    DeformableColorCubeNode() : ColorCubeNode(deformableAttributes, deformableDrawAttributes, false) {}
 
     struct ScaleSample {
         std::array<double, 3> values{1.0, 1.0, 1.0};
@@ -150,7 +225,7 @@ public:
     };
 
     static MStatus initialize() {
-        auto status = ColorCubeNode::initialize(deformableStyle);
+        auto status = ColorCubeNode::initialize(deformableAttributes, deformableDrawAttributes);
         if (!status) return status;
         MFnNumericAttribute attribute;
         status = bd_util_nodes::createDouble3Attribute(attribute, scale_, children_[0], children_[1], children_[2],
@@ -234,13 +309,16 @@ public:
     }
 
     MBoundingBox boundingBox() const override {
+        const auto box = ColorCubeNode::boundingBox();
         const auto stamp = scaleStamp_.load(std::memory_order_acquire);
-        if (identityStamp_.load(std::memory_order_acquire) == stamp) return bounds();
+        if (identityStamp_.load(std::memory_order_acquire) == stamp) return box;
         const auto sample = readScale(stamp);
-        if (!sample || sample->identity) return bounds();
+        if (!sample || sample->identity) return box;
         const auto& values = sample->values;
-        return MBoundingBox(MPoint(-0.5 * values[0], -0.5 * values[1], -0.5 * values[2]),
-            MPoint(0.5 * values[0], 0.5 * values[1], 0.5 * values[2]));
+        const auto minimum = box.min();
+        const auto maximum = box.max();
+        return MBoundingBox(MPoint(minimum.x * values[0], minimum.y * values[1], minimum.z * values[2]),
+            MPoint(maximum.x * values[0], maximum.y * values[1], maximum.z * values[2]));
     }
 
     std::uint64_t scaleStamp() const { return scaleStamp_.load(std::memory_order_acquire); }
@@ -354,11 +432,30 @@ MColor groupColor(unsigned int group, const DisplayState& display, bool highligh
     return group == detail::normal || highlighted || !display.selectable ? display.color : axisColors[group - 1];
 }
 
-MRenderItem* createItem(bool fill, unsigned int group) {
-    auto* item = MRenderItem::Create(itemNames[fill][group], MRenderItem::NonMaterialSceneItem,
-        fill ? MGeometry::kTriangles : MGeometry::kLines);
+ItemSet bodyItems(bool fill) { return fill ? fillItems : lineItems; }
+
+float lineWidth(ItemSet set, const DrawSettings& settings) {
+    return set == lineItems ? settings.lineWidth : 1.0f;
+}
+
+bool canUseVertexColors(ItemSet set, const DrawSettings& settings) {
+    return settings.transparency == 0.0f && lineWidth(set, settings) == 1.0f;
+}
+
+MColor withDrawTransparency(MColor color, const DrawSettings& settings) {
+    return settings.transparency > 0.0f ? cubeDisplay::withTransparency(color, settings.transparency) : color;
+}
+
+void setDrawOrder(MRenderItem& item, bool drawOnTop) {
+    if (item.isDrawLast() != drawOnTop) item.setDrawLast(drawOnTop);
+}
+
+MRenderItem* createItem(ItemSet set, unsigned int group) {
+    const bool edges = set != fillItems;
+    auto* item = MRenderItem::Create(itemNames[set][group], MRenderItem::NonMaterialSceneItem,
+        edges ? MGeometry::kLines : MGeometry::kTriangles);
     if (item) {
-        filledCube::configureItem(*item, !fill);
+        filledCube::configureItem(*item, edges);
         item->setDrawMode(MGeometry::kAll);
     }
     return item;
@@ -373,14 +470,34 @@ bool writeBuffer(Buffer& buffer, const Value* values, unsigned int count) {
     return true;
 }
 
-bool writePositions(MVertexBuffer& buffer, const detail::Mesh& mesh) {
-    static_assert(sizeof(detail::Point) == 3 * sizeof(float));
-    return writeBuffer(buffer, mesh.positions.data(), mesh.positionCount);
+MeshView bodyMesh(bool fill, const detail::StaticGeometry* geometry) {
+    if (geometry) {
+        const auto& mesh = fill ? geometry->fill : geometry->line;
+        return {mesh.positions.data(), static_cast<unsigned int>(mesh.positions.size()), mesh.indices.data(),
+            mesh.groups};
+    }
+    const auto& mesh = detail::mesh(fill);
+    return {mesh.positions.data(), mesh.positionCount, mesh.indices.data(), mesh.groups};
 }
 
-bool writeIndices(MIndexBuffer& buffer, const detail::Mesh& mesh, unsigned int group) {
-    const auto range = group == rgbGroup ? detail::rgbIndices(mesh) : mesh.groups[group];
-    return writeBuffer(buffer, mesh.indices.data() + range.start, range.count);
+MeshView fillLineMesh(const detail::StaticGeometry* geometry) {
+    if (!geometry || geometry->fillLines.indices.empty()) return {};
+    return {geometry->fill.positions.data(), static_cast<unsigned int>(geometry->fill.positions.size()),
+        geometry->fillLines.indices.data(), geometry->fillLines.groups};
+}
+
+detail::IndexRange indexRange(const MeshView& mesh, unsigned int group) {
+    return group == rgbGroup ? detail::rgbIndices(mesh) : mesh.groups[group];
+}
+
+bool writePositions(MVertexBuffer& buffer, const MeshView& mesh) {
+    static_assert(sizeof(detail::Point) == 3 * sizeof(float));
+    return writeBuffer(buffer, mesh.positions, mesh.positionCount);
+}
+
+bool writeIndices(MIndexBuffer& buffer, const MeshView& mesh, unsigned int group) {
+    const auto range = indexRange(mesh, group);
+    return range.count && writeBuffer(buffer, mesh.indices + range.start, range.count);
 }
 
 class GeometryOverride final : public MPxGeometryOverride {
@@ -395,59 +512,73 @@ public:
         const bool desired = node_ && node_->filled();
         return buffersDirty_.load(std::memory_order_relaxed) ||
             desired != fill_.load(std::memory_order_acquire) ||
-            static_cast<int>(desired) != renderedStyle_.load(std::memory_order_acquire);
+            static_cast<int>(desired) != renderedStyle_.load(std::memory_order_acquire) ||
+            geometryChanged() || (node_ && node_->needsDrawUpdate(renderedDraw_.load(std::memory_order_acquire)));
+    }
+    bool requiresUpdateRenderItems(const MDagPath&) const override {
+        return node_ && node_->needsDrawUpdate(renderedDraw_.load(std::memory_order_acquire));
     }
     bool isStreamDirty(const MVertexBufferDescriptor&) override { return needsBuffers(); }
     bool isIndexingDirty(const MRenderItem&) override { return needsBuffers(); }
 
     void updateDG() override {
         const bool desired = node_ && node_->filled();
+        if (node_) node_->readDrawSettings(draw_);
         if (fill_.exchange(desired, std::memory_order_acq_rel) != desired)
             buffersDirty_.store(true, std::memory_order_relaxed);
+        const auto revision = node_ ? node_->geometryRevision() : 0;
+        if (revision != geometryRevision_.load(std::memory_order_acquire)) {
+            std::atomic_store_explicit(&geometry_, node_->staticGeometry(revision), std::memory_order_release);
+            geometryRevision_.store(revision, std::memory_order_release);
+            buffersDirty_.store(true, std::memory_order_relaxed);
+        }
     }
     void cleanUp() override {}
 
     void updateRenderItems(const MDagPath& path, MRenderItemList& items) override {
         const bool fill = fill_.load(std::memory_order_acquire);
-        if (renderedStyle_.load(std::memory_order_relaxed) != static_cast<int>(fill) && !removeItems(items, !fill))
+        if (renderedStyle_.load(std::memory_order_relaxed) != static_cast<int>(fill) &&
+            !removeItems(items, bodyItems(!fill)))
             return;
+        const auto& settings = draw_.values;
+        if (settings.transparency >= 1.0f) {
+            for (int index = 0; index < items.length(); ++index) {
+                if (auto* item = items.itemAt(index)) {
+                    item->setSelectionMask(selectionMask(false));
+                    item->enable(false);
+                }
+            }
+            renderedStyle_.store(static_cast<int>(fill), std::memory_order_release);
+            renderedDraw_.store(draw_.stamp, std::memory_order_release);
+            return;
+        }
         const auto status = MGeometryUtilities::displayStatus(path);
         const auto display = filledCube::displayState(path, true, status);
         const bool highlighted = cubeDisplay::selected(status);
         const auto dormant = highlighted ? filledCube::displayState(path, false, status) : display;
-        auto* rgb = display.selectable && !highlighted ? ensureRgbItem(items, fill) : nullptr;
-        if (rgb) {
-            for (unsigned int group = detail::axisX; group < groupCount; ++group)
-                if (!removeItem(items, fill, group)) return;
-            rgb->setSelectionMask(selectionMask(display.selectable));
-            rgb->setHideOnPlayback(display.hideOnPlayback);
-            rgb->enable(display.visible);
-        } else if (!removeItem(items, fill, rgbGroup)) {
-            return;
-        }
-        bool ready = true;
-        const unsigned int uniformCount = rgb ? 1 : groupCount;
-        for (unsigned int group = 0; group < uniformCount; ++group) {
-            auto* item = ensureItem(items, fill, group);
-            if (!item) {
-                ready = false;
-                continue;
-            }
-            const auto color = groupColor(group, display, highlighted);
-            const auto alternate = groupColor(group, dormant, false);
-            const bool shader = !display.visible || filledCube::setItemShader(*item, color, !fill, false, &alternate);
-            item->setSelectionMask(selectionMask(display.selectable));
-            item->setHideOnPlayback(display.hideOnPlayback);
-            item->enable(display.visible && shader);
-            ready &= shader;
-        }
+        const auto geometry = std::atomic_load_explicit(&geometry_, std::memory_order_acquire);
+        const auto overlay = fill ? fillLineMesh(geometry.get()) : MeshView{};
+        const bool changeOrder = settings.drawOnTop || renderedOnTop_.load(std::memory_order_relaxed);
+        const bool ready = updateItems(items, bodyItems(fill), bodyMesh(fill, geometry.get()), display, dormant,
+            highlighted, settings, changeOrder) &&
+            updateItems(items, fillLineItems, overlay, display, dormant, highlighted, settings, changeOrder);
         renderedStyle_.store(ready ? static_cast<int>(fill) : -1, std::memory_order_release);
+        if (ready) {
+            renderedDraw_.store(draw_.stamp, std::memory_order_release);
+            renderedOnTop_.store(settings.drawOnTop, std::memory_order_relaxed);
+        }
     }
 
     void populateGeometry(const MGeometryRequirements& requirements, const MRenderItemList& items,
         MGeometry& geometry) override {
         const bool fill = fill_.load(std::memory_order_acquire);
-        const auto& mesh = detail::mesh(fill);
+        const auto snapshot = std::atomic_load_explicit(&geometry_, std::memory_order_acquire);
+        const auto mesh = bodyMesh(fill, snapshot.get());
+        const auto overlay = fill ? fillLineMesh(snapshot.get()) : MeshView{};
+        if (!mesh.positionCount) {
+            buffersDirty_.store(false, std::memory_order_relaxed);
+            return;
+        }
         const auto& descriptors = requirements.vertexRequirements();
         for (int i = 0; i < descriptors.length(); ++i) {
             MVertexBufferDescriptor descriptor;
@@ -458,33 +589,73 @@ public:
                 if (!vertices || !writePositions(*vertices, mesh)) return;
             } else if (detail::isColorDescriptor(descriptor)) {
                 auto* colors = geometry.createVertexBuffer(descriptor);
-                if (!colors || !detail::writeVertexColors(*colors, mesh, descriptor.dimension())) return;
+                if (!colors || !detail::writeVertexColors(*colors, mesh, descriptor.dimension(), overlay)) return;
             }
         }
-        const auto bind = [&](unsigned int group) {
-            const int index = items.indexOf(itemNames[fill][group]);
-            const auto* item = index < 0 ? nullptr : items.itemAt(index);
-            auto* buffer = item ? geometry.createIndexBuffer(MGeometry::kUnsignedInt32) : nullptr;
-            return buffer && writeIndices(*buffer, mesh, group) && item->associateWithIndexBuffer(buffer);
+        const auto bind = [&](ItemSet set, const MeshView& source) {
+            for (unsigned int group = 0; group < itemCount; ++group) {
+                const int index = items.indexOf(itemNames[set][group]);
+                if (index < 0) continue;
+                const auto* item = items.itemAt(index);
+                auto* buffer = item ? geometry.createIndexBuffer(MGeometry::kUnsignedInt32) : nullptr;
+                if (!buffer || !writeIndices(*buffer, source, group) || !item->associateWithIndexBuffer(buffer))
+                    return false;
+            }
+            return true;
         };
-        if (!bind(detail::normal)) return;
-        if (items.indexOf(itemNames[fill][rgbGroup]) >= 0) {
-            if (!bind(rgbGroup)) return;
-        } else {
-            for (unsigned int group = detail::axisX; group < groupCount; ++group)
-                if (!bind(group)) return;
-        }
+        if (!bind(bodyItems(fill), mesh) || !bind(fillLineItems, overlay)) return;
         buffersDirty_.store(false, std::memory_order_relaxed);
     }
 
 private:
+    bool geometryChanged() const {
+        return node_ && node_->geometryRevision() != geometryRevision_.load(std::memory_order_acquire);
+    }
+
     bool needsBuffers() const {
-        return buffersDirty_.load(std::memory_order_relaxed) ||
+        return buffersDirty_.load(std::memory_order_relaxed) || geometryChanged() ||
             (node_ && node_->filled() != fill_.load(std::memory_order_acquire));
     }
 
-    static bool removeItem(MRenderItemList& items, bool fill, unsigned int group) {
-        const int index = items.indexOf(itemNames[fill][group]);
+    bool updateItems(MRenderItemList& items, ItemSet set, const MeshView& mesh, const DisplayState& display,
+        const DisplayState& dormant, bool highlighted, const DrawSettings& settings, bool changeOrder) {
+        auto* rgb = display.selectable && !highlighted && detail::rgbIndices(mesh).count &&
+            canUseVertexColors(set, settings) ?
+            ensureRgbItem(items, set) : nullptr;
+        if (rgb) {
+            if (changeOrder) setDrawOrder(*rgb, settings.drawOnTop);
+            rgb->setSelectionMask(selectionMask(display.selectable));
+            rgb->setHideOnPlayback(display.hideOnPlayback);
+            rgb->enable(display.visible);
+        } else if (!removeItem(items, set, rgbGroup)) {
+            return false;
+        }
+        bool ready = true;
+        for (unsigned int group = 0; group < groupCount; ++group) {
+            if (!mesh.groups[group].count || (rgb && group != detail::normal)) {
+                if (!removeItem(items, set, group)) return false;
+                continue;
+            }
+            auto* item = ensureItem(items, set, group);
+            if (!item) {
+                ready = false;
+                continue;
+            }
+            const auto color = withDrawTransparency(groupColor(group, display, highlighted), settings);
+            const auto alternate = withDrawTransparency(groupColor(group, dormant, false), settings);
+            const bool shader = !display.visible ||
+                filledCube::setItemShader(*item, color, set != fillItems, false, &alternate, lineWidth(set, settings));
+            if (changeOrder) setDrawOrder(*item, settings.drawOnTop);
+            item->setSelectionMask(selectionMask(display.selectable));
+            item->setHideOnPlayback(display.hideOnPlayback);
+            item->enable(display.visible && shader);
+            ready &= shader;
+        }
+        return ready;
+    }
+
+    static bool removeItem(MRenderItemList& items, ItemSet set, unsigned int group) {
+        const int index = items.indexOf(itemNames[set][group]);
         if (index >= 0 && !items.removeAt(index)) {
             if (auto* item = items.itemAt(index)) item->enable(false);
             return false;
@@ -492,21 +663,22 @@ private:
         return true;
     }
 
-    static bool removeItems(MRenderItemList& items, bool fill) {
+    static bool removeItems(MRenderItemList& items, ItemSet set) {
         for (unsigned int group = 0; group < itemCount; ++group)
-            if (!removeItem(items, fill, group)) return false;
+            if (!removeItem(items, set, group)) return false;
         return true;
     }
 
-    MRenderItem* ensureRgbItem(MRenderItemList& items, bool fill) {
-        const int index = items.indexOf(itemNames[fill][rgbGroup]);
+    MRenderItem* ensureRgbItem(MRenderItemList& items, ItemSet set) {
+        const bool edges = set != fillItems;
+        const int index = items.indexOf(itemNames[set][rgbGroup]);
         if (index >= 0) {
             auto* item = items.itemAt(index);
-            return item && filledCube::setItemCPVShader(*item, !fill, false, true) ? item : nullptr;
+            return item && filledCube::setItemCPVShader(*item, edges, false, true) ? item : nullptr;
         }
-        auto* item = createItem(fill, rgbGroup);
+        auto* item = createItem(set, rgbGroup);
         if (!item) return nullptr;
-        if (!filledCube::setItemCPVShader(*item, !fill, false, true) || !detail::cpvDescriptor(*item) ||
+        if (!filledCube::setItemCPVShader(*item, edges, false, true) || !detail::cpvDescriptor(*item) ||
             !items.append(item)) {
             MRenderItem::Destroy(item);
             return nullptr;
@@ -515,10 +687,10 @@ private:
         return item;
     }
 
-    MRenderItem* ensureItem(MRenderItemList& items, bool fill, unsigned int group) {
-        const int index = items.indexOf(itemNames[fill][group]);
+    MRenderItem* ensureItem(MRenderItemList& items, ItemSet set, unsigned int group) {
+        const int index = items.indexOf(itemNames[set][group]);
         if (index >= 0) return items.itemAt(index);
-        auto* item = createItem(fill, group);
+        auto* item = createItem(set, group);
         if (!item) return nullptr;
         if (!items.append(item)) {
             MRenderItem::Destroy(item);
@@ -532,6 +704,11 @@ private:
     std::atomic<bool> fill_{false};
     std::atomic<bool> buffersDirty_{true};
     std::atomic<int> renderedStyle_{-1};
+    std::atomic<std::uint64_t> renderedDraw_{0};
+    std::atomic<bool> renderedOnTop_{false};
+    detail::DrawSample draw_;
+    std::atomic<std::uint64_t> geometryRevision_{0};
+    std::shared_ptr<const detail::StaticGeometry> geometry_;
 };
 
 struct ColorBuffers {
@@ -556,11 +733,29 @@ struct Buffers {
     DrawAPI api;
     MVertexBuffer positions;
     std::array<std::unique_ptr<MIndexBuffer>, groupCount> indices;
+    std::array<std::unique_ptr<MIndexBuffer>, groupCount> fillLineIndices;
     std::shared_ptr<ColorBuffers> rgb;
+    std::shared_ptr<ColorBuffers> fillLineRgb;
 };
 
 std::mutex buffersMutex;
 std::weak_ptr<Buffers> sharedBuffers[2];
+
+std::shared_ptr<Buffers> createBuffers(MRenderer& renderer, const MeshView& mesh, const MeshView& fillLines = {}) {
+    auto buffers = std::make_shared<Buffers>(renderer);
+    if (mesh.positionCount && !writePositions(buffers->positions, mesh)) return nullptr;
+    const auto buildIndices = [](auto& indices, const MeshView& source) {
+        for (unsigned int group = 0; group < groupCount; ++group) {
+            if (!source.groups[group].count) continue;
+            auto buffer = std::make_unique<MIndexBuffer>(MGeometry::kUnsignedInt32);
+            if (!writeIndices(*buffer, source, group)) return false;
+            indices[group] = std::move(buffer);
+        }
+        return true;
+    };
+    if (!buildIndices(buffers->indices, mesh) || !buildIndices(buffers->fillLineIndices, fillLines)) return nullptr;
+    return buffers;
+}
 
 std::shared_ptr<Buffers> buffersFor(MRenderer* renderer, bool fill) {
     if (!renderer || !renderer->getShaderManager()) return nullptr;
@@ -568,30 +763,31 @@ std::shared_ptr<Buffers> buffersFor(MRenderer* renderer, bool fill) {
     auto& shared = sharedBuffers[fill];
     auto buffers = shared.lock();
     if (buffers && buffers->matches(renderer)) return buffers;
-    buffers = std::make_shared<Buffers>(*renderer);
-    const auto& mesh = detail::mesh(fill);
-    if (!writePositions(buffers->positions, mesh)) return nullptr;
-    for (unsigned int group = 0; group < groupCount; ++group) {
-        auto buffer = std::make_unique<MIndexBuffer>(MGeometry::kUnsignedInt32);
-        if (!writeIndices(*buffer, mesh, group)) return nullptr;
-        buffers->indices[group] = std::move(buffer);
-    }
+    buffers = createBuffers(*renderer, bodyMesh(fill, nullptr));
     shared = buffers;
     return buffers;
 }
 
-std::shared_ptr<ColorBuffers> colorBuffersFor(Buffers& buffers, bool fill, const MVertexBufferDescriptor& descriptor) {
+std::shared_ptr<ColorBuffers> colorBuffersFor(std::shared_ptr<ColorBuffers>& cached, const MeshView& mesh,
+    const MVertexBufferDescriptor& descriptor) {
     const std::lock_guard<std::mutex> lock(buffersMutex);
-    if (buffers.rgb) {
-        const auto& previous = buffers.rgb->colors.descriptor();
-        if (previous.dimension() == descriptor.dimension() && previous.name() == descriptor.name()) return buffers.rgb;
+    if (cached) {
+        const auto& previous = cached->colors.descriptor();
+        if (previous.dimension() == descriptor.dimension() && previous.name() == descriptor.name()) return cached;
     }
     auto colors = std::make_shared<ColorBuffers>(descriptor);
-    const auto& mesh = detail::mesh(fill);
     if (!detail::writeVertexColors(colors->colors, mesh, descriptor.dimension()) ||
         !writeIndices(colors->indices, mesh, rgbGroup)) return nullptr;
-    buffers.rgb = colors;
+    cached = colors;
     return colors;
+}
+
+unsigned int drawableItemCount(const MeshView& mesh, bool compact) {
+    if (compact) return (mesh.groups[detail::normal].count ? 1U : 0U) +
+        (detail::rgbIndices(mesh).count ? 1U : 0U);
+    unsigned int count = 0;
+    for (const auto range : mesh.groups) if (range.count) ++count;
+    return count;
 }
 
 struct Appearance {
@@ -645,13 +841,27 @@ public:
         if (!pending_.appearance.display.visible)
             return current_.appearance.display.visible && container.count() != 0;
         pending_.fill = node_ && node_->filled();
+        if (node_ && node_->readDrawSettings(draw_)) {
+            const auto& settings = draw_.values;
+            drawDirty_ = settings.drawOnTop != appliedDraw_.drawOnTop ||
+                settings.transparency != appliedDraw_.transparency ||
+                (!pending_.fill && settings.lineWidth != appliedDraw_.lineWidth);
+        }
+        if (draw_.values.transparency >= 1.0f) {
+            pending_.appearance.display.visible = false;
+            pending_.appearance.display.selectable = false;
+            return current_.appearance.display.visible && container.count() != 0;
+        }
+        const auto revision = node_ ? node_->geometryRevision() : 0;
+        if (revision != geometryRevision_) refreshGeometry(revision);
         const auto stamp = node_ ? node_->scaleStamp() : 0;
         pending_.mirroredWithScale = node_ &&
             (scale_.stamp != stamp || !scale_.identity || scale_.time.has_value()) &&
             node_->applyScale(pending_.matrix, pending_.fill, scale_, stamp);
-        const auto expected = wantsCompact() ? 2U : groupCount;
-        return !ready_ || !(pending_ == current_) || container.count() != expected ||
-            !buffers_->matches(MRenderer::theRenderer());
+        const bool compact = wantsCompact();
+        const auto expected = geometry_ ? itemCounts_[pending_.fill][compact] : (compact ? 2U : groupCount);
+        return !ready_ || drawDirty_ || bufferRevision_ != revision || !(pending_ == current_) ||
+            container.count() != expected || !buffers_->matches(MRenderer::theRenderer());
     }
 
     void update(MSubSceneContainer& container, const MFrameContext&) override {
@@ -663,14 +873,19 @@ public:
         }
         const bool fill = pending_.fill;
         auto* renderer = MRenderer::theRenderer();
-        if (!buffers_ || !buffers_->matches(renderer) || fill != bufferFill_) {
+        if (!buffers_ || !buffers_->matches(renderer) || fill != bufferFill_ || bufferRevision_ != geometryRevision_) {
             if (!buffers_ || !buffers_->matches(renderer)) compactAllowed_ = true;
-            auto next = buffersFor(renderer, fill);
+            auto next = geometry_ ?
+                (renderer && renderer->getShaderManager() ? createBuffers(*renderer,
+                    bodyMesh(fill, geometry_.get()), fill ? fillLineMesh(geometry_.get()) : MeshView{}) : nullptr) :
+                buffersFor(renderer, fill);
             // 描画項目を破棄してから、関連付けていたバッファを解放する。
             container.clear();
             rgbBuffers_.reset();
+            fillLineRgbBuffers_.reset();
             buffers_ = std::move(next);
             bufferFill_ = fill;
+            bufferRevision_ = geometryRevision_;
             ready_ = false;
             if (!buffers_) return;
         }
@@ -685,28 +900,37 @@ public:
         const bool mirrored = fill && (scale_.identity ? pending_.matrix.det3x3() < 0.0 : pending_.mirroredWithScale);
         const bool appearanceChanged = rebuild || mirrored != mirrored_ || !(pending_.appearance == current_.appearance);
         if (compactActive_) {
-            if (applyItem(container, detail::normal, rebuild, matrixChanged, appearanceChanged, mirrored) &&
-                applyItem(container, rgbGroup, rebuild, matrixChanged, appearanceChanged, mirrored)) {
-                mirrored_ = mirrored;
-                current_ = pending_;
-                ready_ = true;
+            const bool drawn = geometry_ ? applyEditedItems(container, rebuild, matrixChanged, appearanceChanged,
+                mirrored) : applyItem(container, bodyItems(fill), detail::normal, rebuild, matrixChanged,
+                appearanceChanged, mirrored) && applyItem(container, bodyItems(fill), rgbGroup, rebuild,
+                matrixChanged, appearanceChanged, mirrored);
+            if (drawn) {
+                commitUpdate(mirrored);
                 return;
             }
             container.clear();
             rgbBuffers_.reset();
+            fillLineRgbBuffers_.reset();
             compactActive_ = false;
             compactAllowed_ = false;
             ready_ = false;
         }
-        for (unsigned int group = 0; group < groupCount; ++group) {
-            if (applyItem(container, group, rebuild || !ready_, matrixChanged, appearanceChanged, mirrored)) continue;
-            disableItems(container, fill);
-            ready_ = false;
-            return;
+        if (geometry_) {
+            if (!applyEditedItems(container, rebuild || !ready_, matrixChanged, appearanceChanged, mirrored)) {
+                disableItems(container, fill);
+                ready_ = false;
+                return;
+            }
+        } else {
+            for (unsigned int group = 0; group < groupCount; ++group) {
+                if (applyItem(container, bodyItems(fill), group, rebuild || !ready_, matrixChanged,
+                    appearanceChanged, mirrored)) continue;
+                disableItems(container, fill);
+                ready_ = false;
+                return;
+            }
         }
-        mirrored_ = mirrored;
-        current_ = pending_;
-        ready_ = true;
+        commitUpdate(mirrored);
     }
 
     bool getSelectionPath(const MRenderItem&, MDagPath& path) const override {
@@ -717,8 +941,32 @@ public:
     }
 
 private:
+    void commitUpdate(bool mirrored) {
+        if (drawDirty_ || pending_.fill != current_.fill || !ready_) {
+            appliedDraw_ = draw_.values;
+            drawDirty_ = false;
+        }
+        mirrored_ = mirrored;
+        current_ = pending_;
+        ready_ = true;
+    }
+
+    void refreshGeometry(std::uint64_t revision) const {
+        geometry_ = node_ ? node_->staticGeometry(revision) : nullptr;
+        geometryRevision_ = revision;
+        if (!geometry_) return;
+        const auto line = bodyMesh(false, geometry_.get());
+        const auto fill = bodyMesh(true, geometry_.get());
+        const auto overlay = fillLineMesh(geometry_.get());
+        for (const bool compact : {false, true}) {
+            itemCounts_[false][compact] = drawableItemCount(line, compact);
+            itemCounts_[true][compact] = drawableItemCount(fill, compact) + drawableItemCount(overlay, compact);
+        }
+    }
+
     bool wantsCompact() const {
-        return compactAllowed_ && pending_.appearance.display.selectable && !pending_.appearance.selected;
+        return compactAllowed_ && pending_.appearance.display.selectable && !pending_.appearance.selected &&
+            canUseVertexColors(bodyItems(pending_.fill), draw_.values);
     }
 
     bool readPathAndMatrix(std::uint64_t graph) const {
@@ -736,16 +984,44 @@ private:
     }
 
     static void disableItems(MSubSceneContainer& container, bool fill) {
-        for (unsigned int group = 0; group < itemCount; ++group)
-            if (auto* item = container.find(itemNames[fill][group])) item->enable(false);
+        const auto disable = [&](ItemSet set) {
+            for (unsigned int group = 0; group < itemCount; ++group) {
+                if (auto* item = container.find(itemNames[set][group])) {
+                    item->setSelectionMask(selectionMask(false));
+                    item->enable(false);
+                }
+            }
+        };
+        disable(bodyItems(fill));
+        if (fill) disable(fillLineItems);
     }
 
-    bool applyItem(MSubSceneContainer& container, unsigned int group, bool rebuild, bool matrixChanged,
+    bool applyEditedItems(MSubSceneContainer& container, bool rebuild, bool matrixChanged,
         bool appearanceChanged, bool mirrored) {
-        const bool fill = pending_.fill;
-        auto* item = container.find(itemNames[fill][group]);
+        const auto apply = [&](ItemSet set, const auto& indices) {
+            const auto bind = [&](unsigned int group) {
+                return applyItem(container, set, group, rebuild, matrixChanged, appearanceChanged, mirrored);
+            };
+            if (compactActive_) {
+                return (!indices[detail::normal] || bind(detail::normal)) &&
+                    (!(indices[detail::axisX] || indices[detail::axisY] || indices[detail::axisZ]) || bind(rgbGroup));
+            }
+            for (unsigned int group = 0; group < groupCount; ++group)
+                if (indices[group] && !bind(group)) return false;
+            return true;
+        };
+        return apply(bodyItems(pending_.fill), buffers_->indices) &&
+            (!pending_.fill || apply(fillLineItems, buffers_->fillLineIndices));
+    }
+
+    bool applyItem(MSubSceneContainer& container, ItemSet set, unsigned int group, bool rebuild, bool matrixChanged,
+        bool appearanceChanged, bool mirrored) {
+        const bool edges = set != fillItems;
+        const bool fillLine = set == fillLineItems;
+        const auto slot = (fillLine ? itemCount : 0U) + group;
+        auto* item = container.find(itemNames[set][group]);
         if (!item) {
-            item = createItem(fill, group);
+            item = createItem(set, group);
             if (!item) return false;
             if (!container.add(item)) {
                 MRenderItem::Destroy(item);
@@ -754,36 +1030,48 @@ private:
             rebuild = true;
         }
         const auto id = item->InternalObjectId();
-        rebuild |= id != itemIds_[group];
+        rebuild |= id != itemIds_[slot];
         const auto& display = pending_.appearance.display;
-        if (rebuild || appearanceChanged) {
+        const auto& settings = draw_.values;
+        const bool orderChanged = drawDirty_ && settings.drawOnTop != appliedDraw_.drawOnTop;
+        const bool shaderChanged = drawDirty_ && (settings.transparency != appliedDraw_.transparency ||
+            lineWidth(set, settings) != lineWidth(set, appliedDraw_));
+        if (orderChanged || (rebuild && settings.drawOnTop)) setDrawOrder(*item, settings.drawOnTop);
+        if (rebuild || appearanceChanged || shaderChanged) {
             if (group == rgbGroup) {
-                if (!filledCube::setItemCPVShader(*item, !fill, mirrored, false)) return false;
+                if (!filledCube::setItemCPVShader(*item, edges, mirrored, false)) return false;
             } else {
-                const auto color = groupColor(group, display, pending_.appearance.highlighted);
-                if (!filledCube::setItemShader(*item, color, !fill, mirrored)) return false;
+                const auto color = withDrawTransparency(groupColor(group, display, pending_.appearance.highlighted),
+                    settings);
+                if (!filledCube::setItemShader(*item, color, edges, mirrored, nullptr, lineWidth(set, settings)))
+                    return false;
             }
+        }
+        if (rebuild || appearanceChanged) {
             item->setSelectionMask(selectionMask(display.selectable));
             item->setHideOnPlayback(display.hideOnPlayback);
         }
         if ((rebuild || matrixChanged) && !item->setMatrix(&pending_.matrix)) return false;
-        if (rebuild) {
+        if (rebuild || orderChanged) {
             MVertexBufferArray vertices;
             vertices.addBuffer("positions", &buffers_->positions);
-            const auto box = bounds();
+            const auto box = geometry_ ? geometry_->bounds : stockBounds();
             if (group == rgbGroup) {
                 const auto descriptor = detail::cpvDescriptor(*item);
                 if (!descriptor) return false;
-                rgbBuffers_ = colorBuffersFor(*buffers_, fill, *descriptor);
-                if (!rgbBuffers_) return false;
-                vertices.addBuffer("colors", &rgbBuffers_->colors);
-                if (!setGeometryForRenderItem(*item, vertices, rgbBuffers_->indices, &box)) return false;
-            } else if (!setGeometryForRenderItem(*item, vertices, *buffers_->indices[group], &box)) {
-                return false;
+                auto& colorBuffers = fillLine ? fillLineRgbBuffers_ : rgbBuffers_;
+                const auto mesh = fillLine ? fillLineMesh(geometry_.get()) : bodyMesh(pending_.fill, geometry_.get());
+                colorBuffers = colorBuffersFor(fillLine ? buffers_->fillLineRgb : buffers_->rgb, mesh, *descriptor);
+                if (!colorBuffers) return false;
+                vertices.addBuffer("colors", &colorBuffers->colors);
+                if (!setGeometryForRenderItem(*item, vertices, colorBuffers->indices, &box)) return false;
+            } else {
+                const auto& indices = fillLine ? buffers_->fillLineIndices : buffers_->indices;
+                if (!setGeometryForRenderItem(*item, vertices, *indices[group], &box)) return false;
             }
         }
         if (!item->isEnabled()) item->enable(true);
-        itemIds_[group] = id;
+        itemIds_[slot] = id;
         return true;
     }
 
@@ -792,11 +1080,19 @@ private:
     mutable SceneState pending_;
     mutable DeformableColorCubeNode::ScaleSample scale_;
     mutable displayCache::DisplayCache<Appearance> display_;
+    mutable detail::DrawSample draw_;
+    mutable bool drawDirty_ = false;
     mutable std::uint64_t pathRevision_ = 0;
+    mutable std::uint64_t geometryRevision_ = 0;
+    mutable std::shared_ptr<const detail::StaticGeometry> geometry_;
+    mutable unsigned int itemCounts_[2][2]{};
     SceneState current_;
+    DrawSettings appliedDraw_;
     std::shared_ptr<Buffers> buffers_;
     std::shared_ptr<ColorBuffers> rgbBuffers_;
-    std::array<MUint64, itemCount> itemIds_{};
+    std::shared_ptr<ColorBuffers> fillLineRgbBuffers_;
+    std::array<MUint64, itemCount * 2> itemIds_{};
+    std::uint64_t bufferRevision_ = 0;
     bool bufferFill_ = false;
     bool compactAllowed_ = true;
     bool compactActive_ = false;
@@ -806,8 +1102,8 @@ private:
 
 }
 
-void* createFixedNode() { return new ColorCubeNode(fixedStyle); }
-MStatus initializeFixedNode() { return ColorCubeNode::initialize(fixedStyle); }
+void* createFixedNode() { return new ColorCubeNode(fixedAttributes, fixedDrawAttributes, true); }
+MStatus initializeFixedNode() { return ColorCubeNode::initialize(fixedAttributes, fixedDrawAttributes); }
 void* createDeformableNode() { return new DeformableColorCubeNode; }
 MStatus initializeDeformableNode() { return DeformableColorCubeNode::initialize(); }
 MPxGeometryOverride* createFixedGeometryOverride(const MObject& object) { return new GeometryOverride(object); }

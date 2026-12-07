@@ -262,12 +262,57 @@ def test_color_cube_default_schema_and_bounds(
     assert type(shape) is bdu.node_types.resolve(node_type)
     assert getattr(bd_nodes.existing, node_type)(node).m_obj == shape.m_obj
     inherited = set(c.listAttr(c.createNode("locator")))
-    expected_attrs = {"drawStyle"}
+    cube = c.createNode(_FIXED_CUBE_TYPE)
+    expected_attrs = (
+        set(c.listAttr(cube))
+        - inherited
+        - {
+            "geoRotate",
+            "geoRotateX",
+            "geoRotateY",
+            "geoRotateZ",
+            "axisRotate",
+            "axisRotate1",
+            "axisRotate2",
+            "axisRotate3",
+        }
+    )
+    draw_order = ("drawOnTop", "transparency", "drawStyle", "drawWidth")
+    connected_draw_attrs = {"drawOnTop", "transparency", "drawWidth"}
+    static_attrs = expected_attrs - connected_draw_attrs
     if node_type == _DEFORMABLE_COLOR_CUBE_TYPE:
         expected_attrs.update(
             ("deformScale", "deformScaleX", "deformScaleY", "deformScaleZ")
         )
     assert set(c.listAttr(node)) - inherited == expected_attrs
+    assert (
+        tuple(name for name in c.listAttr(node) if name in draw_order)
+        == draw_order
+    )
+    for name in static_attrs:
+        assert not c.attributeQuery(name, node=node, connectable=True)
+        assert not c.getAttr(f"{node}.{name}", keyable=True)
+    for name in connected_draw_attrs:
+        assert c.attributeQuery(name, node=node, connectable=True)
+        assert c.getAttr(f"{node}.{name}", type=True) == c.getAttr(
+            f"{cube}.{name}", type=True
+        )
+        assert c.getAttr(f"{node}.{name}") == c.getAttr(f"{cube}.{name}")
+        assert c.getAttr(f"{node}.{name}", channelBox=True) == c.getAttr(
+            f"{cube}.{name}", channelBox=True
+        )
+    for name in (
+        "geoOffset",
+        "axisOffset",
+        "geoScale",
+        "axisScale",
+        "size",
+        "rootSize",
+    ):
+        assert c.getAttr(f"{node}.{name}") == c.getAttr(f"{cube}.{name}")
+    assert c.attributeQuery("partType", node=node, listEnum=True) == [
+        "AtEnd:AtEnds"
+    ]
     assert c.attributeQuery("drawStyle", node=node, listEnum=True) == [
         "Line:Fill"
     ]
@@ -281,6 +326,127 @@ def test_color_cube_default_schema_and_bounds(
     assert c.exactWorldBoundingBox(node) == pytest.approx(
         tuple(convert(value) for value in (-1, -1.5, -2, 1, 1.5, 2))
     )
+
+
+@pytest.mark.parametrize("node_type", _COLOR_CUBE_TYPES)
+def test_color_cube_draw_attributes_animate_without_changing_bounds(
+    maya_cmds, maya_om, new_scene, node_type
+):
+    c = maya_cmds
+    _load_bd_util_nodes(c)
+    c.currentUnit(linear="cm")
+    shape = c.createNode(node_type)
+    c.setAttr(f"{shape}.offset1P", 1.5)
+    c.setAttr(f"{shape}.fin", True)
+    bounds = _local_bounds(maya_om, shape)
+    assert bounds[3] == 1.5 and bounds[4] > 0.5
+    attributes = ("drawOnTop", "transparency", "drawWidth")
+    default = (False, 0.0, 1.0)
+    edited = (True, 1.0, 4.5)
+    for attribute, initial, final in zip(attributes, default, edited):
+        c.setKeyframe(shape, attribute=attribute, time=1, value=initial)
+        c.setKeyframe(shape, attribute=attribute, time=8, value=final)
+    for frame, values in ((1, default), (8, edited), (1, default)):
+        c.currentTime(frame)
+        assert (
+            tuple(c.getAttr(f"{shape}.{attr}") for attr in attributes)
+            == values
+        )
+        assert _local_bounds(maya_om, shape) == bounds
+
+
+@pytest.mark.parametrize("node_type", _COLOR_CUBE_TYPES)
+def test_color_cube_static_shape_uses_selected_axes_and_fixed_faces(
+    maya_cmds, maya_om, new_scene, node_type
+):
+    c = maya_cmds
+    _load_bd_util_nodes(c)
+    c.currentUnit(linear="cm")
+    shape = c.createNode(node_type)
+    c.setAttr(f"{shape}.axis1", 4)
+    c.setAttr(f"{shape}.axisOffset1", 0.25)
+    c.setAttr(f"{shape}.axisScale1", -2)
+    c.setAttr(f"{shape}.geoOffsetX", 0.75)
+    c.setAttr(f"{shape}.geoScaleX", -3)
+    expected = (-0.75, -0.5, -0.75, 2.25, 0.5, 1.25)
+    assert _local_bounds(maya_om, shape) == pytest.approx(expected)
+    c.setAttr(f"{shape}.axis1", 1)
+    assert _local_bounds(maya_om, shape) == pytest.approx(
+        (-3, -0.5, -0.5, 3, 0.5, 0.5)
+    )
+    c.undo()
+    assert _local_bounds(maya_om, shape) == pytest.approx(expected)
+    c.redo()
+    assert _local_bounds(maya_om, shape) == pytest.approx(
+        (-3, -0.5, -0.5, 3, 0.5, 0.5)
+    )
+    assert c.getAttr(f"{shape}.axisScale1") == -2
+    assert c.getAttr(f"{shape}.geoScaleX") == -3
+
+    shape = c.createNode(node_type)
+    c.setAttr(f"{shape}.axis1", 4)
+    c.setAttr(f"{shape}.offset1P", -1.25)
+    c.setAttr(f"{shape}.offset1N", -0.25)
+    c.setAttr(f"{shape}.scale1P2", -2)
+    assert _local_bounds(maya_om, shape) == pytest.approx(
+        (-1.25, -1, -0.5, 0.25, 1, 0.5)
+    )
+    c.setAttr(f"{shape}.geoScaleZ", 0)
+    assert _local_bounds(maya_om, shape) == pytest.approx(
+        (-1.25, -1, 0, 0.25, 1, 0)
+    )
+    assert c.getAttr(f"{shape}.offset1P") == -1.25
+    assert c.getAttr(f"{shape}.scale1P2") == -2
+
+
+@pytest.mark.parametrize("node_type", _COLOR_CUBE_TYPES)
+def test_color_cube_static_additions_follow_shape_and_deform_scale(
+    maya_cmds, maya_om, new_scene, node_type
+):
+    c = maya_cmds
+    _load_bd_util_nodes(c)
+    c.currentUnit(linear="cm")
+    shape = c.ls(c.createNode(node_type), long=True)[0]
+    c.setAttr(f"{shape}.axis1", 4)
+    c.setAttr(f"{shape}.part", True)
+    bounds = _local_bounds(maya_om, shape)
+    assert bounds[0] == -0.5 and bounds[3] == 0.5 and bounds[5] > 0.5
+    c.setAttr(f"{shape}.axis1", 5)
+    negative_bounds = _local_bounds(maya_om, shape)
+    assert negative_bounds[2] < -0.5 and negative_bounds[5] == 0.5
+    c.setAttr(f"{shape}.axis1", 4)
+
+    c.setAttr(f"{shape}.fin", True)
+    c.setAttr(f"{shape}.wide", True)
+    c.setAttr(f"{shape}.guideLine", True)
+    c.setAttr(f"{shape}.offsetLine", True)
+    c.setAttr(f"{shape}.geoOffsetX", 1)
+    c.setAttr(f"{shape}.drawStyle", 1)
+    bounds = _local_bounds(maya_om, shape)
+    assert (
+        bounds[0] == 0
+        and bounds[3] == 1.5
+        and bounds[4] > 0.5
+        and bounds[5] > 0.5
+    )
+
+    (parent,) = c.listRelatives(shape, parent=True)
+    (duplicate,) = c.duplicate(parent, returnRootsOnly=True)
+    (duplicate_shape,) = c.listRelatives(duplicate, shapes=True, fullPath=True)
+    assert _local_bounds(maya_om, duplicate_shape) == pytest.approx(bounds)
+    c.setAttr(f"{shape}.part", False)
+    assert _local_bounds(maya_om, shape)[5] == 0.5
+    assert _local_bounds(maya_om, duplicate_shape) == pytest.approx(bounds)
+
+    if node_type == _DEFORMABLE_COLOR_CUBE_TYPE:
+        scale = (0.5, 2, 3)
+        c.setAttr(f"{duplicate_shape}.deformScale", *scale, type="double3")
+        expected = tuple(
+            value * scale[i % 3] for i, value in enumerate(bounds)
+        )
+        assert _local_bounds(maya_om, duplicate_shape) == pytest.approx(
+            expected
+        )
 
 
 def test_deformable_color_cube_scale_connections_and_bounds(
@@ -374,6 +540,11 @@ def test_deformable_color_cube_reopens_with_scale(
     )
     c.setAttr(f"{shape}.drawStyle", 1)
     c.setAttr(f"{shape}.deformScale", -2, 0.5, 0, type="double3")
+    c.setAttr(f"{shape}.offset1P", 1.25)
+    c.setAttr(f"{shape}.axisScale1", -2)
+    c.setAttr(f"{shape}.drawOnTop", True)
+    c.setAttr(f"{shape}.transparency", 0.375)
+    c.setAttr(f"{shape}.drawWidth", 5)
     path = str(tmp_path / "color_cube.ma")
     c.file(rename=path)
     c.file(save=True, type="mayaAscii", force=True)
@@ -382,7 +553,11 @@ def test_deformable_color_cube_reopens_with_scale(
 
     assert c.getAttr(f"{shape}.drawStyle") == 1
     assert c.getAttr(f"{shape}.deformScale") == [(-2.0, 0.5, 0.0)]
-    assert _local_bounds(maya_om, shape) == (-1, -0.25, 0, 1, 0.25, 0)
+    assert c.getAttr(f"{shape}.axisScale1") == -2
+    assert c.getAttr(f"{shape}.drawOnTop")
+    assert c.getAttr(f"{shape}.transparency") == 0.375
+    assert c.getAttr(f"{shape}.drawWidth") == 5
+    assert _local_bounds(maya_om, shape) == (-2, -0.25, 0, 5, 0.25, 0)
 
 
 @pytest.mark.parametrize("node_type", _LINE_TYPES)
