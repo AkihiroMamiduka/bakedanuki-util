@@ -1,5 +1,6 @@
 #include "bdUtilNodes/nodes/BdShpUnifiedCubeNode.h"
 
+#include "bdUtilNodes/draw/FixedCubeGeometry.h"
 #include "bdUtilNodes/nodes/BdShpLCubeNode.h"
 #include "bdUtilNodes/nodes/BdShpLDeformableCubeNode.h"
 #include "bdUtilNodes/nodes/FixedCubeShape.h"
@@ -119,8 +120,12 @@ public:
             filledCube::ShapeSample sample;
             if (readFillGeometry(sample) && sample.geometry) {
                 if constexpr (std::is_same_v<Base, BdShpLDeformableCubeNode>) {
-                    const auto matrix = this->shapeDrawMatrix();
+                    const auto revision = this->shapeMatrixRevision();
+                    const auto matrix = this->shapeDrawMatrixAtRevision(revision);
                     if (matrix == MMatrix::identity) return sample.geometry->box;
+                    if (this->usesScale(revision) && this->shapeMatrixRevision() == revision) {
+                        return fixedCube::scaledBounds(sample.geometry->box, matrix);
+                    }
                     MBoundingBox result;
                     for (const auto& point : sample.geometry->vertices) result.expand(point * matrix);
                     return result;

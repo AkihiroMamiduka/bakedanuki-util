@@ -5,6 +5,9 @@
         <attribute name="deformMatrix" type="maya.matrix">
             <label>Deform Matrix</label>
         </attribute>
+        <attribute name="deformScale" type="maya.double3">
+            <label>Deform Scale</label>
+        </attribute>
         <attribute name="drawOnTop" type="maya.bool">
             <label>Draw On Top</label>
         </attribute>
@@ -17,6 +20,7 @@
     </template>
     <view name="NEDefault" template="NEbdCtrlShp_DeformableCube">
         <property name="deformMatrix"/>
+        <property name="deformScale"/>
         <property name="drawOnTop"/>
         <property name="transparency"/>
         <property name="drawWidth"/>

@@ -1,14 +1,20 @@
 #include "bdUtilNodes/nodes/BdShpLDeformableCubeNode.h"
+#include "bdUtilNodes/attributes/Double3Attribute.h"
+#include "bdUtilNodes/draw/FixedCubeGeometry.h"
 #include "bdUtilNodes/nodes/FixedCubeShape.h"
 #include "bdUtilNodes/nodes/LocatorChannelBox.h"
 #ifdef BD_CUBE_PROFILE
 #include "CubeDiagnostics.h"
 #endif
 
+#include <cmath>
 #include <cstring>
 
 #include <maya/MCacheSchema.h>
+#include <maya/MFnEnumAttribute.h>
+#include <maya/MFnNumericAttribute.h>
 #include <maya/MNodeCacheSetupInfo.h>
+#include <maya/MObjectArray.h>
 #include <maya/MPlug.h>
 #include <maya/MViewport2Renderer.h>
 
@@ -32,6 +38,19 @@ const MString BdShpLDeformableCubeNode::drawRegistrantId("bdCtrlShpLDeformableCu
 
 bdUtilNodes::fixedCube::ShapeAttributes BdShpLDeformableCubeNode::attributes_;
 MObject BdShpLDeformableCubeNode::matrixAttribute_;
+MObject BdShpLDeformableCubeNode::deformTypeAttribute_;
+MObject BdShpLDeformableCubeNode::scaleAttribute_;
+std::array<MObject, 3> BdShpLDeformableCubeNode::scaleChildren_;
+
+namespace {
+
+void readScaleMatrix(MDataHandle data, MMatrix& matrix) {
+    const auto& scale = data.asDouble3();
+    for (unsigned int axis = 0; axis < 3; ++axis)
+        matrix[axis][axis] = std::isfinite(scale[axis]) ? scale[axis] : 1.0;
+}
+
+}
 
 BdShpLDeformableCubeNode::BdShpLDeformableCubeNode() {
 #ifdef BD_CUBE_RESEARCH_FIN
@@ -57,7 +76,32 @@ MStatus BdShpLDeformableCubeNode::initializeAttributes(const MObject& drawStyle)
 
     status = bdUtilNodes::fixedCube::createDeformMatrixAttribute(matrixAttribute_);
     if (!status) return status;
-    return addAttribute(matrixAttribute_);
+    status = addAttribute(matrixAttribute_);
+    if (!status || drawStyle.isNull()) return status;
+
+    MFnEnumAttribute mode;
+    deformTypeAttribute_ = mode.create("deformType", "deformType", 0, &status);
+    if (!status) return status;
+    for (const auto flag : {mode.addField("Matrix", 0), mode.addField("Scale", 1),
+            bdUtilNodes::fixedCube::configureStaticShapeAttribute(deformTypeAttribute_)}) {
+        if (!flag) return flag;
+    }
+    status = addAttribute(deformTypeAttribute_);
+    if (!status) return status;
+
+    MFnNumericAttribute scale;
+    status = bd_util_nodes::createDouble3Attribute(scale, scaleAttribute_, scaleChildren_[0],
+        scaleChildren_[1], scaleChildren_[2], "deformScale", "deformScale", "deformScaleX", "deformScaleX",
+        "deformScaleY", "deformScaleY", "deformScaleZ", "deformScaleZ", 1.0);
+    if (!status) return status;
+    for (const auto& object : {scaleAttribute_, scaleChildren_[0], scaleChildren_[1], scaleChildren_[2]}) {
+        MFnAttribute input(object, &status);
+        if (!status) return status;
+        for (const auto flag : {input.setInternal(true), input.setAffectsWorldSpace(true)}) {
+            if (!flag) return flag;
+        }
+    }
+    return addAttribute(scaleAttribute_);
 }
 
 void BdShpLDeformableCubeNode::postConstructor() {
@@ -68,9 +112,14 @@ void BdShpLDeformableCubeNode::postConstructor() {
 
 void BdShpLDeformableCubeNode::copyInternalData(MPxNode* source) {
     MPxLocatorNode::copyInternalData(source);
-    // 複製先の datablock から、Maya が複製した基準形状と行列を読み直す。
+    // 複製元から方式だけを引き継ぎ、変形入力と接続は複製先から読み直す。
     geometryRevision_.fetch_add(1, std::memory_order_release);
-    matrixRevision_.fetch_add(1, std::memory_order_release);
+    if (const auto* original = dynamic_cast<const BdShpLDeformableCubeNode*>(source)) {
+        setScaleMode(usesScale(original->shapeMatrixRevision()));
+        if (!scaleAttribute_.isNull()) scaleConnections_.fetch_or(scaleConnectionsUnknown, std::memory_order_release);
+    } else {
+        matrixRevision_.fetch_add(1, std::memory_order_release);
+    }
     drawSettingsRevision_.fetch_add(1, std::memory_order_release);
 }
 
@@ -83,7 +132,13 @@ MBoundingBox BdShpLDeformableCubeNode::boundingBox() const {
     cubeResearch::profiling::Scope scope(cubeResearch::profiling::Method::bounds);
 #endif
     const auto geometry = baseDrawGeometry();
-    return bdUtilNodes::fixedCube::transformedBounds(geometry, shapeDrawMatrix());
+    const auto revision = shapeMatrixRevision();
+    const auto localMatrix = shapeDrawMatrixAtRevision(revision);
+    if (usesScale(revision) && shapeMatrixRevision() == revision) {
+        const auto bounds = bdUtilNodes::fixedCube::staticLineBounds(geometry);
+        return bdUtilNodes::fixedCube::scaledBounds(bounds, localMatrix);
+    }
+    return bdUtilNodes::fixedCube::transformedBounds(geometry, localMatrix);
 }
 
 bool BdShpLDeformableCubeNode::excludeAsLocator() const {
@@ -91,7 +146,9 @@ bool BdShpLDeformableCubeNode::excludeAsLocator() const {
 }
 
 MStatus BdShpLDeformableCubeNode::setDependentsDirty(const MPlug& plug, MPlugArray& affected) {
-    if (plug.attribute() == matrixAttribute_) {
+    const auto attribute = plug.attribute();
+    const bool scale = usesScale(matrixRevision_.load(std::memory_order_relaxed));
+    if (scale ? isScaleInput(attribute) : attribute == matrixAttribute_) {
         matrixRevision_.fetch_add(1, std::memory_order_release);
     }
     return MPxLocatorNode::setDependentsDirty(plug, affected);
@@ -100,21 +157,51 @@ MStatus BdShpLDeformableCubeNode::setDependentsDirty(const MPlug& plug, MPlugArr
 MStatus BdShpLDeformableCubeNode::postEvaluation(
     const MDGContext& context, const MEvaluationNode& evaluationNode, PostEvaluationType evalType
 ) {
-    return bdUtilNodes::fixedCube::evaluateDeformMatrix(
-        context, evaluationNode, evalType, matrixAttribute_, matrixConnected_, evaluationMatrixCache_, matrixRevision_,
-        [&] { return MPxLocatorNode::postEvaluation(context, evaluationNode, evalType); },
-        [&] { return forceCache(); }
-    );
+    const auto revision = shapeMatrixRevision();
+    if ((revision & (scaleModeBit | matrixConnectionBit)) == matrixConnectionBit) {
+        return bdUtilNodes::fixedCube::evaluateDeformMatrix(
+            context, evaluationNode, evalType, matrixAttribute_, true, evaluationMatrixCache_, matrixRevision_,
+            [&] { return MPxLocatorNode::postEvaluation(context, evaluationNode, evalType); },
+            [&] { return forceCache(); }, scaleModeBit, matrixConnectionBit
+        );
+    }
+    if (usesScale(revision)) {
+        const auto connections = scaleConnections_.load(std::memory_order_acquire);
+        if (context.isNormal() && (connections & (scaleInputMask | scaleConnectionsUnknown)))
+            return evaluateScale(context, evaluationNode, evalType);
+    }
+    return MPxLocatorNode::postEvaluation(context, evaluationNode, evalType);
 }
 
 bool BdShpLDeformableCubeNode::setInternalValue(const MPlug& plug, const MDataHandle& data) {
     const auto attribute = plug.attribute();
     if (attribute == matrixAttribute_) {
+        if (usesScale(matrixRevision_.load(std::memory_order_relaxed))) return false;
         const auto revision = matrixRevision_.fetch_add(1, std::memory_order_release) + 1;
+        if (usesScale(revision)) return false;
         // 描画自身のプラグ取得で呼ばれた場合は、評価側の候補として保留しない。
-        if (matrixConnected_.load(std::memory_order_acquire) && !evaluationMatrixCache_.readActive()
+        if ((revision & matrixConnectionBit) && !evaluationMatrixCache_.readActive()
             && MDGContext::current().isNormal()) {
             evaluationMatrixCache_.stage(data, revision, matrixRevision_);
+        }
+        MHWRender::MRenderer::setGeometryDrawDirty(thisMObject(), false);
+        return false;
+    }
+    if (attribute == deformTypeAttribute_) {
+        setScaleMode(data.asShort() == 1);
+        MHWRender::MRenderer::setGeometryDrawDirty(thisMObject(), false);
+        return false;
+    }
+    if (isScaleInput(attribute)) {
+        if (!usesScale(matrixRevision_.load(std::memory_order_relaxed)) || evaluationMatrixCache_.readActive())
+            return false;
+        const auto revision = matrixRevision_.fetch_add(1, std::memory_order_release) + 1;
+        if (!usesScale(revision)) return false;
+        if (attribute == scaleAttribute_ && scaleCompoundConnected() && MDGContext::current().isNormal()) {
+            const auto time = MAnimControl::currentTime();
+            MMatrix localMatrix;
+            readScaleMatrix(data, localMatrix);
+            evaluationMatrixCache_.stageValue(localMatrix, time, revision, matrixRevision_);
         }
         MHWRender::MRenderer::setGeometryDrawDirty(thisMObject(), false);
         return false;
@@ -135,7 +222,7 @@ bool BdShpLDeformableCubeNode::setInternalValue(const MPlug& plug, const MDataHa
 MStatus BdShpLDeformableCubeNode::legalConnection(
     const MPlug& plug, const MPlug& otherPlug, bool asSrc, bool& isLegal
 ) const {
-    if (!asSrc && attributes_.contains(plug.attribute())) {
+    if (!asSrc && (plug.attribute() == deformTypeAttribute_ || attributes_.contains(plug.attribute()))) {
         isLegal = false;
         return MS::kSuccess;
     }
@@ -144,8 +231,9 @@ MStatus BdShpLDeformableCubeNode::legalConnection(
 
 MStatus BdShpLDeformableCubeNode::connectionMade(const MPlug& plug, const MPlug& otherPlug, bool asSrc) {
     if (!asSrc && plug.attribute() == matrixAttribute_) {
-        matrixConnected_.store(true, std::memory_order_release);
-        dirtyMatrix();
+        setMatrixConnection(true);
+    } else if (!asSrc && isScaleInput(plug.attribute())) {
+        dirtyScaleConnections();
     } else if (!asSrc && isDrawSetting(plug.attribute())) {
         dirtyDrawSettings();
     }
@@ -154,8 +242,9 @@ MStatus BdShpLDeformableCubeNode::connectionMade(const MPlug& plug, const MPlug&
 
 MStatus BdShpLDeformableCubeNode::connectionBroken(const MPlug& plug, const MPlug& otherPlug, bool asSrc) {
     if (!asSrc && plug.attribute() == matrixAttribute_) {
-        matrixConnected_.store(false, std::memory_order_release);
-        dirtyMatrix();
+        setMatrixConnection(false);
+    } else if (!asSrc && isScaleInput(plug.attribute())) {
+        dirtyScaleConnections();
     } else if (!asSrc && isDrawSetting(plug.attribute())) {
         dirtyDrawSettings();
     }
@@ -170,12 +259,27 @@ void BdShpLDeformableCubeNode::getCacheSetup(
 ) const {
     MPxLocatorNode::getCacheSetup(evalNode, disablingInfo, cacheSetupInfo, monitoredAttributes);
     cacheSetupInfo.setPreference(MNodeCacheSetupInfo::kWantToCacheByDefault, true);
+    if (!deformTypeAttribute_.isNull()) monitoredAttributes.append(deformTypeAttribute_);
 }
 
 void BdShpLDeformableCubeNode::configCache(const MEvaluationNode& evalNode, MCacheSchema& schema) const {
     MPxLocatorNode::configCache(evalNode, schema);
     // 描画更新が参照する接続済みの入力を、キャッシュからフレームごとに復元する。
-    if (matrixConnected_.load(std::memory_order_acquire)) {
+    const auto revision = shapeMatrixRevision();
+    if (usesScale(revision)) {
+        const auto connections = scaleConnectedInputs();
+        if (connections & scaleCompoundInput) {
+            const auto status = schema.add(scaleAttribute_);
+            if (!status) status.perror("Could not cache deformScale");
+        } else {
+            for (unsigned int axis = 0; axis < scaleChildren_.size(); ++axis) {
+                if (connections & (2U << axis)) {
+                    const auto status = schema.add(scaleChildren_[axis]);
+                    if (!status) status.perror("Could not cache deformScale component");
+                }
+            }
+        }
+    } else if (revision & matrixConnectionBit) {
         const auto status = schema.add(matrixAttribute_);
         if (!status) status.perror("Could not cache deformMatrix");
     }
@@ -272,6 +376,100 @@ void BdShpLDeformableCubeNode::dirtyMatrix() {
     MHWRender::MRenderer::setGeometryDrawDirty(thisMObject(), false);
 }
 
+void BdShpLDeformableCubeNode::setMatrixConnection(bool connected) {
+    auto revision = matrixRevision_.load(std::memory_order_relaxed);
+    const auto connection = connected ? matrixConnectionBit : 0;
+    for (;;) {
+        const bool affectsDrawing = !usesScale(revision);
+        const auto generation = (revision + affectsDrawing) & matrixGenerationMask;
+        const auto next = (revision & scaleModeBit) | connection | generation;
+        if (matrixRevision_.compare_exchange_weak(revision, next, std::memory_order_release,
+                std::memory_order_relaxed)) {
+            if (affectsDrawing) MHWRender::MRenderer::setGeometryDrawDirty(thisMObject(), false);
+            return;
+        }
+    }
+}
+
+void BdShpLDeformableCubeNode::setScaleMode(bool scale) {
+    auto revision = matrixRevision_.load(std::memory_order_relaxed);
+    // 描画側では、方式・Matrix の接続状態・値の世代を一度に取得する。
+    const auto mode = scale ? scaleModeBit : 0;
+    while (!matrixRevision_.compare_exchange_weak(revision,
+            mode | (revision & matrixConnectionBit) | ((revision + 1) & matrixGenerationMask),
+            std::memory_order_release, std::memory_order_relaxed)) {}
+}
+
+bool BdShpLDeformableCubeNode::isScaleInput(const MObject& attribute) {
+    return attribute == scaleAttribute_ || attribute == scaleChildren_[0] ||
+        attribute == scaleChildren_[1] || attribute == scaleChildren_[2];
+}
+
+void BdShpLDeformableCubeNode::dirtyScaleConnections() {
+    auto stamp = scaleConnections_.load(std::memory_order_relaxed);
+    while (!scaleConnections_.compare_exchange_weak(stamp, (stamp + scaleConnectionStep) | scaleConnectionsUnknown,
+            std::memory_order_release, std::memory_order_relaxed)) {}
+    if (usesScale(matrixRevision_.load(std::memory_order_relaxed))) dirtyMatrix();
+}
+
+std::uint64_t BdShpLDeformableCubeNode::scaleConnectedInputs() const {
+    auto stamp = scaleConnections_.load(std::memory_order_acquire);
+    if (!(stamp & scaleConnectionsUnknown)) return stamp & scaleInputMask;
+    const auto object = thisMObject();
+    std::uint64_t inputs = 0;
+    if (MPlug(object, scaleAttribute_).isDestination()) {
+        inputs = scaleCompoundInput;
+    } else {
+        for (unsigned int axis = 0; axis < scaleChildren_.size(); ++axis)
+            if (MPlug(object, scaleChildren_[axis]).isDestination()) inputs |= 2U << axis;
+    }
+    const auto resolved = (stamp & ~(scaleInputMask | scaleConnectionsUnknown)) | inputs;
+    scaleConnections_.compare_exchange_strong(stamp, resolved, std::memory_order_acq_rel);
+    return inputs;
+}
+
+bool BdShpLDeformableCubeNode::scaleCompoundConnected() const {
+    const auto connections = scaleConnections_.load(std::memory_order_acquire);
+    return (connections & (scaleConnectionsUnknown | scaleCompoundInput)) == scaleCompoundInput;
+}
+
+MStatus BdShpLDeformableCubeNode::evaluateScale(const MDGContext& context, const MEvaluationNode& evaluation,
+    PostEvaluationType type) {
+    bool dirty = type == kLeaveDirty;
+    for (const auto& attribute : {scaleAttribute_, scaleChildren_[0], scaleChildren_[1], scaleChildren_[2]}) {
+        if (dirty) break;
+        MStatus status;
+        dirty = evaluation.dirtyPlugExists(attribute, &status) || !status;
+    }
+    const auto previous = dirty ? matrixRevision_.fetch_add(1, std::memory_order_release) :
+        matrixRevision_.load(std::memory_order_acquire);
+    const auto result = MPxLocatorNode::postEvaluation(context, evaluation, type);
+    if (!usesScale(previous)) return result;
+    if (result && dirty && type == kEvaluatedIndirectly && MDGContext::current().isNormal() &&
+        evaluationMatrixCache_.hasPending(previous) &&
+        evaluationMatrixCache_.publishPending(previous, matrixRevision_)) return result;
+    evaluationMatrixCache_.discard(previous);
+
+    const auto revision = previous + 1;
+    if (!result || !dirty || type != kEvaluatedDirectly || !MDGContext::current().isNormal() ||
+        matrixRevision_.load(std::memory_order_acquire) != revision || !scaleCompoundConnected()) return result;
+    const EvaluationMatrixCache::ReadScope read(evaluationMatrixCache_, true, true);
+    if (!read.active()) return result;
+
+    const auto time = MAnimControl::currentTime();
+    MStatus status;
+    auto block = forceCache();
+    if (block.isClean(scaleAttribute_, &status) && status) {
+        const auto data = block.inputValue(scaleAttribute_, &status);
+        if (status && MDGContext::current().isNormal() && MAnimControl::currentTime() == time) {
+            MMatrix localMatrix;
+            readScaleMatrix(data, localMatrix);
+            evaluationMatrixCache_.publishDirect(localMatrix, time, revision, matrixRevision_);
+        }
+    }
+    return result;
+}
+
 bool BdShpLDeformableCubeNode::readShapeMatrix(MMatrix& deformMatrix) const {
 #ifdef BD_CUBE_PROFILE
     cubeResearch::profiling::Scope scope(cubeResearch::profiling::Method::matrixRead);
@@ -284,7 +482,8 @@ bool BdShpLDeformableCubeNode::readShapeMatrix(MMatrix& deformMatrix) const {
 bool BdShpLDeformableCubeNode::tryPublishedShapeMatrix(
     std::uint64_t revision, MMatrix& local, MTime& time
 ) const {
-    if (!matrixConnected_.load(std::memory_order_acquire)) return false;
+    if (usesScale(revision) ? !scaleCompoundConnected() : !(revision & matrixConnectionBit))
+        return false;
     const auto value = evaluationMatrixCache_.lookup(revision, matrixRevision_);
     if (!value) return false;
     local = value->matrix;
@@ -292,23 +491,25 @@ bool BdShpLDeformableCubeNode::tryPublishedShapeMatrix(
     return true;
 }
 
-MMatrix BdShpLDeformableCubeNode::shapeDrawMatrix(
-    DrawMatrixCache* drawCache, std::uint64_t* connectedReadRevision,
+MMatrix BdShpLDeformableCubeNode::shapeDrawMatrixAtRevision(
+    std::uint64_t revision, DrawMatrixCache* drawCache, std::uint64_t* connectedReadRevision,
     std::optional<MTime>* publicationTime
 ) const {
     if (connectedReadRevision) *connectedReadRevision = 0;
     if (publicationTime) publicationTime->reset();
-    const bool connected = matrixConnected_.load(std::memory_order_acquire);
-    const auto revision = matrixRevision_.load(std::memory_order_acquire);
+    if (usesScale(revision)) return shapeDrawScale(revision, drawCache, connectedReadRevision, publicationTime);
+    const bool connected = (revision & matrixConnectionBit) != 0;
     const bool reuseConnected = connected && drawCache && MDGContext::current().isNormal();
     if (reuseConnected) {
         if (drawCache->revision == revision && drawCache->validAtCurrentTime()) return drawCache->matrix;
-        if (connectedReadRevision) {
-            if (const auto published = evaluationMatrixCache_.lookup(revision, matrixRevision_)) {
+        if (const auto published = evaluationMatrixCache_.lookup(revision, matrixRevision_)) {
+            if (connectedReadRevision) {
                 *connectedReadRevision = revision;
                 if (publicationTime) *publicationTime = published->time;
-                return published->matrix;
+            } else {
+                *drawCache = {published->matrix, revision, published->time};
             }
+            return published->matrix;
         }
     } else if (!connected) {
         const std::lock_guard<std::mutex> lock(dataMutex_);
@@ -328,7 +529,7 @@ MMatrix BdShpLDeformableCubeNode::shapeDrawMatrix(
     }
     if (reuseConnected) {
         const auto revisionAfterRead = matrixRevision_.load(std::memory_order_acquire);
-        if (connectedReadRevision) *connectedReadRevision = revisionAfterRead;
+        if (connectedReadRevision && !usesScale(revisionAfterRead)) *connectedReadRevision = revisionAfterRead;
         if (revisionAfterRead == revision) {
             *drawCache = {deformMatrix, revision, std::nullopt};
         }
@@ -344,4 +545,54 @@ MMatrix BdShpLDeformableCubeNode::shapeDrawMatrix(
         }
     }
     return deformMatrix;
+}
+
+MMatrix BdShpLDeformableCubeNode::shapeDrawScale(std::uint64_t revision, DrawMatrixCache* drawCache,
+    std::uint64_t* connectedReadRevision, std::optional<MTime>* publicationTime) const {
+    const auto inputs = scaleConnectedInputs();
+    const bool normal = MDGContext::current().isNormal();
+    if (normal && drawCache && drawCache->revision == revision && drawCache->validAtCurrentTime())
+        return drawCache->matrix;
+    if (normal && (inputs & scaleCompoundInput)) {
+        if (const auto published = evaluationMatrixCache_.lookup(revision, matrixRevision_)) {
+            if (connectedReadRevision) {
+                *connectedReadRevision = revision;
+                if (publicationTime) *publicationTime = published->time;
+            } else if (drawCache) {
+                *drawCache = {published->matrix, revision, published->time};
+            }
+            return published->matrix;
+        }
+    }
+
+    const auto time = normal && inputs ? std::optional<MTime>(MAnimControl::currentTime()) : std::nullopt;
+    if (normal) {
+        const std::lock_guard<std::mutex> lock(dataMutex_);
+        if (cachedMatrixRevision_ == revision && cachedScaleTime_ == time) {
+            if (drawCache) *drawCache = {cachedMatrix_, revision, time};
+            return cachedMatrix_;
+        }
+    }
+
+    MMatrix localMatrix;
+    {
+        const EvaluationMatrixCache::ReadScope read(evaluationMatrixCache_, inputs != 0);
+        MStatus status;
+        MPlug plug(thisMObject(), scaleAttribute_);
+        auto data = plug.asMDataHandle(&status);
+        if (!status) return MMatrix::identity;
+        readScaleMatrix(data, localMatrix);
+        plug.destructHandle(data);
+    }
+    if (!normal || matrixRevision_.load(std::memory_order_acquire) != revision ||
+            (time && MAnimControl::currentTime() != *time)) return localMatrix;
+
+    const std::lock_guard<std::mutex> lock(dataMutex_);
+    if (matrixRevision_.load(std::memory_order_acquire) == revision) {
+        cachedMatrix_ = localMatrix;
+        cachedMatrixRevision_ = revision;
+        cachedScaleTime_ = time;
+        if (drawCache) *drawCache = {localMatrix, revision, time};
+    }
+    return localMatrix;
 }

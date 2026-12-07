@@ -14,6 +14,7 @@ _PACKAGE_ROOT = _REPOSITORY_ROOT / "bakedanuki" / "bakedanuki-util"
 _TEMPLATE_DIRECTORY = _PACKAGE_ROOT / "templates" / "node_editor"
 _TRANSFORM_MATRIX = ("transformMatrix", "matrix")
 _DEFORM_MATRIX = ("deformMatrix", "matrix")
+_DEFORM_SCALE = ("deformScale", "double3")
 _DRAW_ON_TOP = ("drawOnTop", "bool")
 _TRANSPARENCY = ("transparency", "float")
 _DRAW_PORTS = (
@@ -25,7 +26,7 @@ _FOCUS_BOX_TYPE = "bdCtrlShp_FocusBoundingBox"
 _GALLERY_TYPE = "bdCtrlShp_Gallery"
 _SHAPE_PORTS = {
     "bdCtrlShp_Cube": _DRAW_PORTS,
-    "bdCtrlShp_DeformableCube": (_DEFORM_MATRIX, *_DRAW_PORTS),
+    "bdCtrlShp_DeformableCube": (_DEFORM_MATRIX, _DEFORM_SCALE, *_DRAW_PORTS),
     "bdCtrlShp_Square": _DRAW_PORTS,
     "bdCtrlShp_DeformableSquare": (_DEFORM_MATRIX, *_DRAW_PORTS),
     _FOCUS_BOX_TYPE: (),
@@ -83,7 +84,12 @@ def test_custom_view_ports(maya_cmds, load_plugin, node_type, ports):
         == expected_ports
     )
     if node_type in _SHAPE_PORTS:
-        for port in (_TRANSFORM_MATRIX, _DEFORM_MATRIX, *_DRAW_PORTS):
+        for port in (
+            _TRANSFORM_MATRIX,
+            _DEFORM_MATRIX,
+            _DEFORM_SCALE,
+            *_DRAW_PORTS,
+        ):
             if port in ports:
                 continue
             name, _ = port

@@ -281,10 +281,10 @@ multi.input[3].set((5.0, 6.0, 7.0))
 
 Windows 版 Maya 2025 / 2026 / 2027 向けの `bdUtilNodes.mll` に、線と面を切り替えられる Cube 2種を収録しています。
 
-| ノード | 描画方式 | `deformMatrix` |
+| ノード | 描画方式 | 変形入力 |
 | --- | --- | --- |
 | `bdCtrlShp_Cube` | Geometry | — |
-| `bdCtrlShp_DeformableCube` | SubScene | 対応 |
+| `bdCtrlShp_DeformableCube` | SubScene | `deformMatrix`／`deformScale` |
 
 各ノードの `drawStyle` で `Line`（既定）または `Fill` を選べます。Channel Box で編集する静的属性です。軸、面位置、面スケール、静的変換、Wide、Part、Fin、GuideLine と OffsetLine は両モードに適用されます。輪郭全体を調整する `geoOffset`、`geoRotate`、`geoScale` とその XYZ 子属性は、親 transform の変換と独立しています。[統合型の描画・速度検証](../../native/maya/experiments/filled_cube/README.md#統合-cube-の試作)
 
@@ -299,7 +299,7 @@ Cube、Square、Gallery、FocusBoundingBox が追加する属性は、Maya と N
 - `fin` は指定した位置・幅・高さで両面を塗ります。高さが 0 のときは省略し、幅が 0 のときに残る高さ方向は線で描きます。
 - `guideLine` と `offsetLine` は固定幅の線で結びます。通常の奥行き判定に従うため、閉じた不透明な本体の内部は面に隠れます。
 
-本体と追加形状は同じ静的変換に従い、変形型では `deformMatrix` にも追従します。境界には追加形状の頂点と補助線の端点を含めます。`drawOnTop` と `transparency` は面と線に適用されます。
+本体と追加形状は同じ静的変換に従い、変形型では `deformType` で選んだ入力にも追従します。境界には追加形状の頂点と補助線の端点を含めます。`drawOnTop` と `transparency` は面と線に適用されます。
 
 ```python
 from maya import cmds
@@ -397,7 +397,7 @@ ON は原型の基準座標を `(1st, 2nd, 3rd) → (2nd, 1st, -3rd)` に対応�
 たとえば `geoOffsetX=1 cm` に `rootSize=2` を適用すると、平行移動も2 cmになります。
 面スケールの各成分、`axisOffset`・`axisRotate`・`axisScale` の 1～3 の子属性、
 `geoOffset`・`geoRotate`・`geoScale` の XYZ 子属性は個別に編集できます。
-調整値のアニメーションには親 transform または変形対応 Cube の行列入力を使用します。
+形状全体のアニメーションには親 transform または変形対応 Cube の変形入力を使用します。
 
 `guideLine`（bool、既定 `False`）を ON にすると、対向面の中央を結ぶ3本のガイド線を追加します。
 本体の色・選択可否に従い、各面の中央はその面の4頂点の平均です。
@@ -416,7 +416,7 @@ ON は原型の基準座標を `(1st, 2nd, 3rd) → (2nd, 1st, -3rd)` に対応�
 既定の一辺1 cmの Cube では、内枠の一辺は0.95 cmです。幅0では外側の辺だけを描きます。
 幅を広げて開口が閉じると、その面の内枠が消えます。長方形の面では、閉じる幅は面の短辺の長さです。
 幅は面位置と面スケールを反映した形状上で測り、ねじれた面では三角形上の距離で近似します。
-完成した内枠には本体と同じ全体変換と、変形対応版では `deformMatrix` がかかります。
+完成した内枠には本体と同じ全体変換と、変形対応版では `deformType` で選んだ変形がかかります。
 Part を併用すると、Part に入る内枠の線を接合部で切り詰めます。Part の取り付け位置と向きは元の Cube 面で決まります。
 
 #### Part
@@ -481,12 +481,20 @@ OFF にしたパネルでは選択中も非選択時と同じ線色で描き、�
 
 ### 変形対応 Cube
 
-`bdCtrlShp_DeformableCube` は、固定版と同じ形状調整と、
-アフィン変換用の `deformMatrix`を持ちます。
-既定値は単位行列です。直接設定するか、変形を制御する行列出力を接続します。
-静的に組み立てた本体・Part・Fin・GuideLine・OffsetLine に入力行列を適用し、その結果を親の DAG 階層で変換します。
-SubScene で描画し、Cached Playback の各フレームでも変形を反映します。
-独立した DAG ノードのオブジェクト選択に対応しています。
+`bdCtrlShp_DeformableCube` は、固定版と同じ形状調整に対応し、Channel Box の `deformType` で入力を切り替えます。
+`deformType` は手動で設定する静的属性です。キー設定と接続は無効です。
+
+| `deformType` | 使用する入力 | 既定値 |
+| --- | --- | --- |
+| `Matrix`（既定） | アフィン変換用の `deformMatrix` | 単位行列 |
+| `Scale` | ローカル X／Y／Z の倍率 `deformScale` | `(1, 1, 1)` |
+
+入力は直接設定するか、変形を制御する属性に接続します。`deformScale` は3成分まとめて接続でき、
+`deformScaleX`、`deformScaleY`、`deformScaleZ` への個別接続もできます。
+負の倍率はその軸で形状を反転し、ゼロはその軸の幅をゼロにします。切り替えた後も各入力の値と接続は保持されます。
+
+静的に組み立てた本体と付属形状に選択した変形を適用し、その結果を親の DAG 階層で変換します。
+SubScene で描画し、Cached Playback の各フレームでも変形を反映します。独立した DAG ノードのオブジェクト選択に対応しています。
 
 ```python
 ctrl, shape = bd_nodes.create.with_transform.bdCtrlShp_DeformableCube(name="cube_ctrl")
@@ -495,6 +503,31 @@ mod.do_it_dag()
 shape.deformMatrix.connect_from(driver.matrix)
 mod.do_it_dg()
 ```
+
+スケール値だけを接続する場合は、`Scale` を選びます。
+
+```python
+shape.deformType.set(shape.deformType.SCALE)
+shape.deformScale.connect_from(driver.scale)
+mod.do_it_dg()
+```
+
+#### Cube の Scale 直結と行列への変換を比較
+
+Maya 2026／OpenGL で、Fin・Wide・Part・GuideLine を追加した Fill の Cube を1,000個再生しました。
+両方式で各 Cube の XYZ へ同じスケールアニメーションを入力し、Channel Box を閉じて71実描画を5回ずつ計測しました。
+
+| 配線 | Cached Playback OFF（ms／実描画） | 充填済み（ms／実描画） |
+| --- | ---: | ---: |
+| Cube ごとに `composeMatrix` を経由して `deformMatrix` に接続 | 14.78 | 12.83 |
+| `deformScale` に直結 | 14.20 | 12.72 |
+
+値は中央値です。代表フレームの画像は一致しました。計測結果は
+`build/cube_scale_study/matrix_reuse_release_*` にあります。
+
+変形用の Matrix は、時刻と更新世代が一致する評価済みの値を、面と補助線を含む Fill でも再利用します。
+計装版の同条件の再生では、描画時の Matrix プラグ読み出しが1実描画あたり1,000回から0回に減りました。
+処理回数と時間の記録は `build/cube_matrix_reuse/instrumented_reuse.txt` にあります。
 
 ### コントローラー用 Square
 
@@ -703,6 +736,22 @@ mod.do_it_dag()
 
 `bdCtrlShp_DeformableLine` の `deformMatrix` は、親 transform の変換より先にローカルの形状へ適用します。
 行列入力の既定値は単位行列です。接続または直接設定ができ、変形後の両端点が境界に反映されます。
+
+#### Line の専用変形入力の比較
+
+Matrix、Scale、Quat、Rotate を切り替える `deformType` を試作しました。Maya 2026.3.3／OpenGL で
+変形版1,000本を同じ動きで再生し、71実描画を5回ずつ計測しました。Channel Box は閉じています。
+表の値は Cached Playback が OFF／充填済みの中央値です。単位は ms／実描画です。
+
+| 動かす値 | `transform.matrix` 直結 | `composeMatrix.outputMatrix` を接続 | 専用入力へ直結 |
+| --- | ---: | ---: | ---: |
+| `transform.scale` | 10.98／10.11 | 10.91／10.31 | 12.21／11.45 |
+| `transform.rotate` | 11.49／10.00 | 12.37／10.14 | 14.96／13.29 |
+| 同じ変換ノードから出力した Quaternion |  | 12.46／10.53 | 13.45／11.43 |
+
+同じ行の代表フレームの画像は一致しました。専用入力の直結は、比較したすべての配線で行列入力より
+再生に時間がかかったため、`deformType` の採用を見送りました。計測結果は
+`build/line_deform_modes/deform_modes_a_*` にあります。
 
 #### Line の再生速度の基準
 
@@ -1138,7 +1187,7 @@ plug-ins: plug-ins/maya2025
 
 Node Editor の Custom Mode（`4` キー）では、`bdCtrlShp_Gallery` に `transformMatrix` を表示します。
 Cube と Square には `drawOnTop`、`transparency`、`drawWidth` の順に接続ポートを表示します。
-変形版では `deformMatrix` を先頭に表示します。
+変形版では `deformMatrix` を先頭に表示し、DeformableCube では続けて `deformScale` を表示します。
 `bdCtrlShp_FocusBoundingBox` はノード名だけを表示します。
 ユーザーの `prefs` に同名のテンプレートがある場合はそちらを優先し、
 テンプレート保存先と既定表示モードのpreferenceは変更しません。

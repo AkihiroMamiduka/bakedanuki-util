@@ -778,3 +778,47 @@ class AxisScaleField(
     axisScale2 = DoubleField(default_value=1.0)
 
     axisScale3 = DoubleField(default_value=1.0)
+
+
+class DeformScalePlugOperator(
+    Double3CompoundBasePlugOperator["DeformScaleAttrOperator"]
+):
+    __slots__ = ()
+    CHILD_ATTR_NAMES = (
+        ("deformScaleX", "deformScaleX"),
+        ("deformScaleY", "deformScaleY"),
+        ("deformScaleZ", "deformScaleZ"),
+    )
+
+    deformScaleX = DoubleField(default_value=1.0)
+
+    deformScaleY = DoubleField(default_value=1.0)
+
+    deformScaleZ = DoubleField(default_value=1.0)
+
+
+class DeformScaleAttrOperator(
+    Double3CompoundBaseAttrOperator[DeformScalePlugOperator]
+):
+    __slots__ = ()
+
+    deformScaleX = DoubleField(default_value=1.0)
+
+    deformScaleY = DoubleField(default_value=1.0)
+
+    deformScaleZ = DoubleField(default_value=1.0)
+
+
+class DeformScaleField(
+    Double3CompoundBaseField[DeformScaleAttrOperator, DeformScalePlugOperator]
+):
+    __slots__ = ()
+
+    ATTR_CLS = DeformScaleAttrOperator
+    PLUG_CLS = DeformScalePlugOperator
+
+    deformScaleX = DoubleField(default_value=1.0)
+
+    deformScaleY = DoubleField(default_value=1.0)
+
+    deformScaleZ = DoubleField(default_value=1.0)

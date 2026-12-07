@@ -4,6 +4,7 @@
 #include "bdUtilNodes/draw/FixedCubeGeometry.h"
 #include "bdUtilNodes/nodes/CubeDeformEvaluation.h"
 
+#include <array>
 #include <atomic>
 #include <cstdint>
 #include <mutex>
@@ -94,11 +95,14 @@ public:
     std::uint64_t shapeMatrixRevision() const {
         return matrixRevision_.load(std::memory_order_acquire);
     }
+    static bool usesScale(std::uint64_t revision) { return (revision & scaleModeBit) != 0; }
     bool tryPublishedShapeMatrix(std::uint64_t revision, MMatrix& local, MTime& time) const;
     MMatrix shapeDrawMatrix(
         DrawMatrixCache* drawCache = nullptr, std::uint64_t* connectedReadRevision = nullptr,
         std::optional<MTime>* publicationTime = nullptr
-    ) const;
+    ) const {
+        return shapeDrawMatrixAtRevision(shapeMatrixRevision(), drawCache, connectedReadRevision, publicationTime);
+    }
 
     static const MString typeName;
     static const MTypeId typeId;
@@ -109,14 +113,36 @@ protected:
     static MStatus initializeAttributes(const MObject& drawStyle);
     static const bdUtilNodes::fixedCube::ShapeAttributes& shapeAttributes() { return attributes_; }
     const std::atomic<std::uint64_t>& geometryGeneration() const { return geometryRevision_; }
+    MMatrix shapeDrawMatrixAtRevision(std::uint64_t revision, DrawMatrixCache* drawCache = nullptr,
+        std::uint64_t* connectedReadRevision = nullptr, std::optional<MTime>* publicationTime = nullptr
+    ) const;
 
 private:
     using EvaluationMatrixCache = bdUtilNodes::fixedCube::EvaluationMatrixCache;
 
     static bdUtilNodes::fixedCube::ShapeAttributes attributes_;
     static MObject matrixAttribute_;
+    static MObject deformTypeAttribute_;
+    static MObject scaleAttribute_;
+    static std::array<MObject, 3> scaleChildren_;
+    static constexpr std::uint64_t scaleModeBit = std::uint64_t{1} << 63;
+    static constexpr std::uint64_t matrixConnectionBit = std::uint64_t{1} << 62;
+    static constexpr std::uint64_t matrixGenerationMask = ~(scaleModeBit | matrixConnectionBit);
+    static constexpr std::uint64_t scaleCompoundInput = 1;
+    static constexpr std::uint64_t scaleInputMask = 0xF;
+    static constexpr std::uint64_t scaleConnectionsUnknown = 0x10;
+    static constexpr std::uint64_t scaleConnectionStep = 0x20;
 
     void dirtyMatrix();
+    void setMatrixConnection(bool connected);
+    void setScaleMode(bool useScale);
+    void dirtyScaleConnections();
+    std::uint64_t scaleConnectedInputs() const;
+    bool scaleCompoundConnected() const;
+    static bool isScaleInput(const MObject& attribute);
+    MStatus evaluateScale(const MDGContext&, const MEvaluationNode&, PostEvaluationType);
+    MMatrix shapeDrawScale(std::uint64_t revision, DrawMatrixCache* drawCache, std::uint64_t* connectedReadRevision,
+        std::optional<MTime>* publicationTime) const;
     void dirtyDrawSettings();
     bool isDrawSetting(const MObject& attribute) const;
     bool readDrawSettings(DrawSettingsCache& cache, std::uint64_t revision,
@@ -126,10 +152,11 @@ private:
     std::atomic<std::uint64_t> geometryRevision_{1};
     std::atomic<std::uint64_t> drawSettingsRevision_{1};
     std::atomic<std::uint64_t> matrixRevision_{1};
-    std::atomic<bool> matrixConnected_{false};
+    mutable std::atomic<std::uint64_t> scaleConnections_{0};
     mutable std::mutex dataMutex_;
     mutable EvaluationMatrixCache evaluationMatrixCache_;
     mutable Geometry baseGeometry_;
     mutable MMatrix cachedMatrix_;
     mutable std::uint64_t cachedMatrixRevision_ = 0;
+    mutable std::optional<MTime> cachedScaleTime_;
 };

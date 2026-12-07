@@ -47,6 +47,7 @@ from bd_util.maya.node.operator.node.dag.shape._generated.bd_ctrl_shp_cube impor
     PartTypeEnumPlugOperator as CubePartTypeEnumPlugOperator,
 )
 from bd_util.maya.node.operator.node.dag.shape._generated.bd_ctrl_shp_deformable_cube import (
+    DeformTypeEnumPlugOperator,
     FinTypeEnumPlugOperator as DeformableCubeFinTypeEnumPlugOperator,
     PartShapeEnumPlugOperator as DeformableCubePartShapeEnumPlugOperator,
     PartTypeEnumPlugOperator as DeformableCubePartTypeEnumPlugOperator,
@@ -168,6 +169,15 @@ def deformable_cube_public_node_contract() -> None:
     shape.partShape.set(shape.partShape.CUBE)
     shape.partType.set(shape.partType.ATEND)
     assert_type(shape.deformMatrix, DataMatrixPlugOperator)
+    assert_type(shape.deformType, DeformTypeEnumPlugOperator)
+    assert_type(shape.deformType.get(), int)
+    shape.deformType.set(shape.deformType.MATRIX)
+    shape.deformType.set(shape.deformType.SCALE)
+    assert_type(shape.deformScale.get(), bdu.Double3)
+    assert_type(shape.deformScaleX, DoublePlugOperator)
+    assert_type(shape.deformScale.deformScaleY, DoublePlugOperator)
+    assert_type(shape.deformScale.deformScaleZ, DoublePlugOperator)
+    shape.deformScale.set(bdu.Double3(-2.0, 0.0, 0.5))
     assert_type(shape.offset1P, DoubleLinearPlugOperator)
     assert_type(shape.guideLine, BoolPlugOperator)
     assert_type(shape.guideLine.get(), bool)

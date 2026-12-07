@@ -6,6 +6,7 @@ from .....attr.define.node_attr.bd_ctrl_shp_deformable_cube import (
     AxisScaleField,
     CompInstObjGroupsField,
     ComponentTagsField,
+    DeformScaleField,
     GeoOffsetField,
     GeoRotateField,
     GeoScaleField,
@@ -251,6 +252,36 @@ class DrawStyleEnumField(
     PLUG_CLS = DrawStyleEnumPlugOperator
 
 
+class DeformTypeEnumPlugOperator(
+    EnumPlugOperator["DeformTypeEnumAttrOperator"]
+):
+    __slots__ = ()
+
+    MATRIX = 0
+    SCALE = 1
+
+
+class DeformTypeEnumAttrOperator(EnumAttrOperator[DeformTypeEnumPlugOperator]):
+    __slots__ = ()
+
+    MATRIX = 0
+    SCALE = 1
+
+    NAME_MAP = {
+        MATRIX: "Matrix",
+        SCALE: "Scale",
+    }
+
+
+class DeformTypeEnumField(
+    EnumField[DeformTypeEnumAttrOperator, DeformTypeEnumPlugOperator]
+):
+    __slots__ = ()
+
+    ATTR_CLS = DeformTypeEnumAttrOperator
+    PLUG_CLS = DeformTypeEnumPlugOperator
+
+
 class GeneratedBdCtrlShpDeformableCube(Shape):
     __slots__ = ()
 
@@ -492,3 +523,10 @@ class GeneratedBdCtrlShpDeformableCube(Shape):
     drawWidth = FloatField(default_value=1.0, min_value=1.0)
 
     deformMatrix = DataMatrixField()
+
+    deformType = DeformTypeEnumField(default_value=0)
+
+    deformScale = DeformScaleField(default_value=(1.0, 1.0, 1.0))
+    deformScaleX = deformScale.deformScaleX
+    deformScaleY = deformScale.deformScaleY
+    deformScaleZ = deformScale.deformScaleZ

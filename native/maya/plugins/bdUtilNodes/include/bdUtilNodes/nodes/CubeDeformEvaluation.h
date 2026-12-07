@@ -79,6 +79,7 @@ public:
     bool readActive() const;
     bool hasPending(std::uint64_t revision) const;
     void stage(MDataHandle data, std::uint64_t revision, const Revision& current);
+    void stageValue(const MMatrix& matrix, const MTime& time, std::uint64_t revision, const Revision& current);
     void discard(std::uint64_t revision);
     bool publishPending(std::uint64_t previous, const Revision& current);
     void publishDirect(const MMatrix& deformMatrix, const MTime& time, std::uint64_t revision, const Revision& current);
@@ -123,10 +124,16 @@ inline void EvaluationMatrixCache::stage(
     const auto time = MAnimControl::currentTime();
     MMatrix deformMatrix;
     if (!readAffineMatrix(data.data(), deformMatrix)) return;
+    stageValue(deformMatrix, time, revision, current);
+}
+
+inline void EvaluationMatrixCache::stageValue(
+    const MMatrix& matrix, const MTime& time, std::uint64_t revision, const Revision& current
+) {
     // 評価のコールバックでは、同じノードを参照する描画のロックを待たない。
     const std::unique_lock<std::mutex> lock(mutex_, std::try_to_lock);
     if (!lock || revision == 0 || current.load(std::memory_order_acquire) != revision || readActive()) return;
-    pending_.matrix = deformMatrix;
+    pending_.matrix = matrix;
     pending_.time = time;
     pendingRevision_.store(revision, std::memory_order_release);
 }
@@ -166,19 +173,29 @@ EvaluationMatrixCache::lookup(std::uint64_t revision, const Revision& current) c
     return published_;
 }
 
-template <typename PostEvaluation, typename ForceCache>
+inline bool deformMatrixConnected(bool connected) { return connected; }
+
+inline bool deformMatrixConnected(const std::atomic<bool>& connected) {
+    return connected.load(std::memory_order_acquire);
+}
+
+template <typename Connection, typename PostEvaluation, typename ForceCache>
 MStatus evaluateDeformMatrix(
     const MDGContext& context, const MEvaluationNode& evaluationNode, MPxNode::PostEvaluationType evalType,
-    const MObject& matrixAttribute, const std::atomic<bool>& connected, EvaluationMatrixCache& cache,
-    EvaluationMatrixCache::Revision& revision, PostEvaluation basePostEvaluation, ForceCache forceCache
+    const MObject& matrixAttribute, const Connection& connected, EvaluationMatrixCache& cache,
+    EvaluationMatrixCache::Revision& revision, PostEvaluation basePostEvaluation, ForceCache forceCache,
+    std::uint64_t inactiveRevisionMask = 0, std::uint64_t requiredRevisionMask = 0
 ) {
     std::uint64_t pendingRevision = 0;
     std::uint64_t directRevision = 0;
-    if (connected.load(std::memory_order_acquire) && context.isNormal()) {
+    const auto revisionFlags = inactiveRevisionMask | requiredRevisionMask;
+    if (deformMatrixConnected(connected) && context.isNormal()) {
         MStatus status;
         const bool dirty = evaluationNode.dirtyPlugExists(matrixAttribute, &status);
         if (dirty || !status || evalType == MPxNode::kLeaveDirty) {
             const auto previous = revision.fetch_add(1, std::memory_order_release);
+            // 方式や接続が切り替わった世代へ、直前の Matrix 値を発行しない。
+            if ((previous & revisionFlags) != requiredRevisionMask) return basePostEvaluation();
             if (dirty && status && evalType == MPxNode::kEvaluatedIndirectly && cache.hasPending(previous)
                 && MDGContext::current().isNormal()) {
                 pendingRevision = previous;
@@ -189,7 +206,8 @@ MStatus evaluateDeformMatrix(
                 }
             }
         } else {
-            cache.discard(revision.load(std::memory_order_acquire));
+            const auto previous = revision.load(std::memory_order_acquire);
+            if ((previous & revisionFlags) == requiredRevisionMask) cache.discard(previous);
         }
     }
 
@@ -197,7 +215,7 @@ MStatus evaluateDeformMatrix(
     if (pendingRevision != 0 && (!result || !cache.publishPending(pendingRevision, revision))) {
         cache.discard(pendingRevision);
     }
-    if (result && directRevision != 0 && connected.load(std::memory_order_acquire)
+    if (result && directRevision != 0 && deformMatrixConnected(connected)
         && MDGContext::current().isNormal() && revision.load(std::memory_order_acquire) == directRevision) {
         const EvaluationMatrixCache::ReadScope read(cache, true, true);
         if (read.active()) {

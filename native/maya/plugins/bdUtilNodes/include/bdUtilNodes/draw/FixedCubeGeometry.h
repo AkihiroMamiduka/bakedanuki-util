@@ -312,6 +312,28 @@ inline bool hasDefaultDrawVertices(const Geometry& geometry) {
         !hasDrawOffsetLine(geometry) && !geometry.indexedLines();
 }
 
+inline MBoundingBox staticLineBounds(const Geometry& geometry) {
+    // Part と Fin の境界には、描画する実頂点を集計済み。
+    auto result = geometry.bounds;
+    if (const auto* offset = geometry.offsetLine()) {
+        result.expand(offset->start);
+        result.expand(offset->end);
+    }
+    return result;
+}
+
+inline MBoundingBox scaledBounds(const MBoundingBox& bounds, const MMatrix& scale) {
+    auto minimum = bounds.min();
+    auto maximum = bounds.max();
+    for (unsigned int axis = 0; axis < 3; ++axis) {
+        const auto factor = scale[axis][axis];
+        minimum[axis] *= factor;
+        maximum[axis] *= factor;
+        if (factor < 0.0) std::swap(minimum[axis], maximum[axis]);
+    }
+    return MBoundingBox(minimum, maximum);
+}
+
 inline MBoundingBox transformedBounds(const Geometry& geometry, const MMatrix& matrix) {
     const auto expandOffset = [&](MBoundingBox result) {
         if (const auto* offset = geometry.offsetLine()) {

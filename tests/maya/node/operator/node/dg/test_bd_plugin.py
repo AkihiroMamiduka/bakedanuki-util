@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+from contextlib import suppress
 from itertools import product
 from pathlib import Path
 
@@ -1622,7 +1623,7 @@ def test_fixed_cube_public_creator_and_existing_support_undo_redo(
 def test_deformable_cube_public_type_and_matrix_input(
     maya_cmds, maya_om, new_scene
 ):
-    """配布ノードの型、作成・取得 API、行列入力の既定値を確認する。"""
+    """配布ノードの型、作成・取得 API、変形入力の既定値を確認する。"""
     _load_bd_util_nodes(maya_cmds)
     mod = bdu.ModifierManager()
     bd_nodes = bdu.Nodes(modifier_manager=mod)
@@ -1646,8 +1647,56 @@ def test_deformable_cube_public_type_and_matrix_input(
     )
     assert set(maya_cmds.listAttr(shape.full_path)) - set(
         maya_cmds.listAttr(fixed.full_path)
-    ) == {"deformMatrix"}
+    ) == {
+        "deformMatrix",
+        "deformType",
+        "deformScale",
+        "deformScaleX",
+        "deformScaleY",
+        "deformScaleZ",
+    }
     assert _local_bounds(maya_om, shape.full_path) == _CUBE_BOUNDS
+    mode = f"{shape.full_path}.deformType"
+    assert maya_cmds.attributeQuery(
+        "deformType", node=shape.full_path, listEnum=True
+    ) == ["Matrix:Scale"]
+    assert shape.deformType.get() == shape.deformType.MATRIX == 0
+    assert shape.deformType.SCALE == 1
+    assert not maya_cmds.getAttr(mode, keyable=True)
+    assert maya_cmds.getAttr(mode, channelBox=True)
+    assert maya_cmds.attributeQuery(
+        "deformType", node=shape.full_path, storable=True
+    )
+    assert not maya_cmds.attributeQuery(
+        "deformType", node=shape.full_path, connectable=True
+    )
+    with pytest.raises(RuntimeError):
+        maya_cmds.connectAttr(f"{transform.full_path}.rotateOrder", mode)
+    with suppress(RuntimeError):
+        maya_cmds.setKeyframe(
+            shape.full_path, attribute="deformType", time=1, value=0
+        )
+    assert not maya_cmds.listConnections(mode, source=True, destination=False)
+    assert not maya_cmds.keyframe(mode, query=True, keyframeCount=True)
+    scale = f"{shape.full_path}.deformScale"
+    assert maya_cmds.getAttr(scale, type=True) == "double3"
+    assert maya_cmds.getAttr(scale) == [(1.0, 1.0, 1.0)]
+    for attr in (
+        "deformScale",
+        "deformScaleX",
+        "deformScaleY",
+        "deformScaleZ",
+    ):
+        assert (
+            maya_cmds.attributeQuery(
+                attr, node=shape.full_path, shortName=True
+            )
+            == attr
+        )
+        for flag in ("storable", "connectable", "writable"):
+            assert maya_cmds.attributeQuery(
+                attr, node=shape.full_path, **{flag: True}
+            )
     assert (
         maya_cmds.attributeQuery(
             "deformMatrix", node=shape.full_path, shortName=True
@@ -1713,6 +1762,22 @@ def test_deformable_cube_public_type_and_matrix_input(
     edit_mod.redo_it()
     assert shape.guideLine.get() is True
     assert _local_bounds(maya_om, shape.full_path)[0] == pytest.approx(1.5)
+
+    scale_mod = bdu.ModifierManager()
+    scale_nodes = bdu.Nodes(modifier_manager=scale_mod)
+    scale_shape = scale_nodes.existing.bdCtrlShp_DeformableCube(
+        shape.full_path
+    )
+    scale_shape.deformType.set(scale_shape.deformType.SCALE)
+    scale_shape.deformScale.set(bdu.Double3(-2.0, 0.0, 0.5))
+    scale_mod.do_it_dg()
+    scaled = (-1.0, 0.0, -0.25, 1.0, 0.0, 0.25)
+    assert _local_bounds(maya_om, shape.full_path) == pytest.approx(scaled)
+    scale_mod.undo_it()
+    assert shape.deformType.get() == shape.deformType.MATRIX
+    assert _local_bounds(maya_om, shape.full_path)[0] == pytest.approx(1.5)
+    scale_mod.redo_it()
+    assert _local_bounds(maya_om, shape.full_path) == pytest.approx(scaled)
 
 
 @pytest.mark.parametrize(
@@ -1900,6 +1965,133 @@ def test_deformable_cube_connected_matrix_follows_time_and_disconnects(
     )
     maya_cmds.setAttr(destination, *list(maya_om.MMatrix()), type="matrix")
     assert _local_bounds(maya_om, shape) == _CUBE_BOUNDS
+
+
+@pytest.mark.parametrize("draw_style", (0, 1), ids=("line", "filled"))
+def test_deformable_cube_signed_scale_bounds_include_shape_additions(
+    maya_cmds, maya_om, new_scene, draw_style
+):
+    """Part、Fin、Offset Line を含む形状全体に符号付きスケールを適用する。"""
+    c = maya_cmds
+    _load_bd_util_nodes(c)
+    parent = c.createNode("transform", name="scaleCtrl")
+    shape = c.createNode(
+        _DEFORMABLE_CUBE_TYPE, parent=parent, name="scaleShape"
+    )
+    distance = maya_om.MDistance.internalToUI
+    for name, value in {
+        "drawStyle": draw_style,
+        "offset1P": distance(1.25),
+        "offset2N": distance(0.62),
+        "fin": True,
+        "finType": 1,
+        "finOffsetH": distance(0.31),
+        "finScaleW": 1.35,
+        "wide": True,
+        "wideWidth": distance(0.12),
+        "part": True,
+        "partType": 1,
+        "guideLine": True,
+        "offsetLine": True,
+    }.items():
+        c.setAttr(f"{shape}.{name}", value)
+    c.setAttr(
+        f"{shape}.geoOffset",
+        *(distance(v) for v in (4.0, -0.45, 0.7)),
+        type="double3",
+    )
+    initial = _local_bounds(maya_om, shape)
+    assert initial[0] == pytest.approx(0.0)
+    scale = (-1.75, 0.0, 0.5)
+    c.setAttr(f"{shape}.deformScale", *scale, type="double3")
+    assert _local_bounds(maya_om, shape) == pytest.approx(initial)
+
+    c.setAttr(f"{shape}.deformType", 1)
+    ends = tuple(
+        sorted((initial[axis] * value, initial[axis + 3] * value))
+        for axis, value in enumerate(scale)
+    )
+    expected = tuple(bound[side] for side in (0, 1) for bound in ends)
+    assert _local_bounds(maya_om, shape) == pytest.approx(expected)
+    (duplicate,) = c.duplicate(parent, name="duplicateScaleCtrl")
+    (duplicate_shape,) = c.listRelatives(duplicate, shapes=True, fullPath=True)
+    assert c.getAttr(f"{duplicate_shape}.deformType") == 1
+    assert _local_bounds(maya_om, duplicate_shape) == pytest.approx(expected)
+
+
+@pytest.mark.parametrize(
+    "wire_children", (False, True), ids=("compound", "axes")
+)
+def test_deformable_cube_switches_connected_deform_inputs(
+    maya_cmds, maya_om, new_scene, tmp_path, wire_children
+):
+    """両方を接続したまま入力を切り替え、シーンを開き直しても接続を保持する。"""
+    c = maya_cmds
+    _load_bd_util_nodes(c)
+    shape = c.createNode(_DEFORMABLE_CUBE_TYPE, name="switchCubeShape")
+    matrix_driver = c.createNode("transform", name="matrixDriver")
+    scale_driver = c.createNode("transform", name="scaleDriver")
+    to_ui = maya_om.MDistance.internalToUI
+    c.setAttr(f"{shape}.offset1P", to_ui(1.25))
+    c.setKeyframe(
+        matrix_driver, attribute="translateX", time=1, value=to_ui(2.0)
+    )
+    c.setKeyframe(
+        matrix_driver, attribute="translateX", time=12, value=to_ui(4.0)
+    )
+    c.setKeyframe(scale_driver, attribute="scaleX", time=1, value=-2.0)
+    c.setKeyframe(scale_driver, attribute="scaleX", time=12, value=3.0)
+    c.setKeyframe(scale_driver, attribute="scaleZ", time=1, value=1.5)
+    c.setKeyframe(scale_driver, attribute="scaleZ", time=12, value=2.0)
+    c.setAttr(f"{scale_driver}.scaleY", 0.0)
+
+    links = [(f"{matrix_driver}.matrix", f"{shape}.deformMatrix")]
+    if wire_children:
+        c.setAttr(f"{shape}.deformScaleY", 0.0)
+        links.extend(
+            (f"{scale_driver}.scale{axis}", f"{shape}.deformScale{axis}")
+            for axis in "XZ"
+        )
+    else:
+        links.append((f"{scale_driver}.scale", f"{shape}.deformScale"))
+    for source, destination in links:
+        c.connectAttr(source, destination)
+
+    mode = f"{shape}.deformType"
+    assert c.getAttr(mode) == 0
+    for frame, matrix_x, scaled in (
+        (1, 2.0, (-2.5, 0.0, -0.75, 1.0, 0.0, 0.75)),
+        (12, 4.0, (-1.5, 0.0, -1.0, 3.75, 0.0, 1.0)),
+    ):
+        c.currentTime(frame)
+        c.setAttr(mode, 0)
+        assert _local_bounds(maya_om, shape) == pytest.approx(
+            (matrix_x - 0.5, -0.5, -0.5, matrix_x + 1.25, 0.5, 0.5)
+        )
+        c.setAttr(mode, 1)
+        assert _local_bounds(maya_om, shape) == pytest.approx(scaled)
+
+    path = str(tmp_path / "deformable_cube_scale.ma")
+    c.file(rename=path)
+    c.file(save=True, type="mayaAscii", force=True)
+    c.file(path, open=True, force=True)
+    assert c.getAttr(mode) == 1
+    assert all(
+        c.isConnected(source, destination) for source, destination in links
+    )
+    c.currentTime(1)
+    assert _local_bounds(maya_om, shape) == pytest.approx(
+        (-2.5, 0.0, -0.75, 1.0, 0.0, 0.75)
+    )
+
+    if wire_children:
+        source, destination = links[1]
+        c.disconnectAttr(source, destination)
+        c.setAttr(destination, 1.0)
+        c.currentTime(12)
+        assert _local_bounds(maya_om, shape) == pytest.approx(
+            (-0.5, 0.0, -1.0, 1.25, 0.0, 1.0)
+        )
 
 
 def test_focus_shape_public_type_and_static_attributes(
