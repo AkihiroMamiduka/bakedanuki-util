@@ -841,6 +841,59 @@ Maya 2026.3.3／OpenGL で、各1,000本、Channel Box を閉じた同じ条件�
 計測は `build/line_nodes` の `final_a_*`、`final_b_*`、`final_deform_pair_*`、`final_deform_repeat_*` に記録しています。
 両型の線・塗り・透過・クリック選択は `final_gate_*` で確認し、`verify.cmd -IncludeNative` も通過しました。
 
+### コントローラー用 ColorCube
+
+ColorCube は、親 transform のローカル座標 `±0.5 cm` の立方体です。
+`+X` は赤、`+Y` は緑、`+Z` は青で、負側の面は Maya のオブジェクトの表示色を使います。
+`drawStyle` の既定値は `Line` です。正側3面の枠を面内へ `0.005 cm` 寄せ、負側の角に集まる3辺を通常色で描きます。
+`Fill` は Shaded（5キー）と Wireframe（4キー）の両方で6面を描きます。
+選択ハイライトが有効なビューポートでは Maya の選択色に従います。
+
+| ノード | 描画方式 |
+| --- | --- |
+| `bdCtrlShp_ColorCube` | Geometry |
+| `bdCtrlShp_DeformableColorCube` | SubScene |
+
+変形版の `deformScale` は、形状のローカル X／Y／Z 方向の倍率です。既定値は `(1, 1, 1)` です。
+`deformScale` への一括接続と、`deformScaleX`、`deformScaleY`、`deformScaleZ` への個別接続に対応します。
+各値の絶対値を形状に反映し、`0` でその軸の幅が `0` になります。属性値には元の符号が保持されます。
+形状を拡縮してから親 transform を適用するため、RGB はコントローラーのローカル軸を示します。
+
+```python
+ctrl, shape = bd_nodes.create.with_transform.bdCtrlShp_ColorCube(
+    name="color_cube_ctrl",
+)
+mod.do_it_dag()
+shape.drawStyle.set(shape.drawStyle.FILL)
+mod.do_it_dg()
+```
+
+通常表示は、RGB を頂点色でまとめた描画項目と Maya の表示色を使う描画項目の2つで描きます。
+選択状態や表示オーバーライドに応じて、面・辺ごとの表示色を切り替えられる描画項目を使います。
+
+Maya 2026.3.3／OpenGL で、Channel Box を閉じて1,000個ずつ再生し、色別の4描画項目と比較しました。
+変形版では頂点色を使うと Line が 1.615／1.726 ms、Fill が 1.330／1.372 ms 短縮しました
+（順に Cached Playback OFF／充填済み、1実描画あたり）。
+通常版の差は計測順によって変わり、順序を入れ替えた試行では Line／Fill の両方が短縮しました。
+再生から取得した代表画像は両方式で一致しました。
+
+変形版は未接続で既定値のとき、プラグ参照と拡縮計算を省きます。接続時も頂点・色・インデックスのバッファを再利用します。
+`deformScale` の追加前後を未接続の状態で比較し、Line は同じ配布先で DLL を順に入れ替えて2組の隣接した起動で確認しました。
+各値は、71実描画で割った再生時間の5試行の中央値です。
+
+| 条件 | Cached Playback OFF（ms／実描画） | 充填済み（ms／実描画） |
+| --- | ---: | ---: |
+| 未接続 Line、1組目の追加前 → 最終版 | 7.331 → 7.621 | 8.056 → 8.011 |
+| 未接続 Line、2組目の追加前 → 最終版 | 7.370 → 7.312 | 7.772 → 7.694 |
+| 未接続 Fill、追加前 → 最終版 | 7.509 → 7.571 | 8.148 → 7.866 |
+| 1,000個の `deformScale` が変化する Line | 15.011 | 13.485 |
+| 1,000個の `deformScale` が変化する Fill | 14.905 | 13.342 |
+
+未接続時に追加前より遅くなる傾向は再現せず、各条件で追加前と最終版の再生画像が一致しました。
+接続時も、Cached Playback の OFF と充填済みで代表画像が一致しました。
+計測記録は `build/color_cube` の `scale_line_pair_*`、`compact_fill_checked_deformable_fill`、
+`scale_fast_a_*` にあります。
+
 ### コントローラー形状の Gallery
 
 `bdCtrlShp_Gallery` は、複数の本体形状や Part、Fin、表示設定の組み合わせをビューポートで閲覧するシェイプです。

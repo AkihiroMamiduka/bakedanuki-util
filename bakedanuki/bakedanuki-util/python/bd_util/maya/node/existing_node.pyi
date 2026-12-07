@@ -407,7 +407,11 @@ from .operator.node.dg.bd_condition_dbl_l_case_compose import (
 from .operator.node.dg.bd_condition_dbl_l_extra_compose import (
     BdConditionDblLExtraCompose,
 )
+from .operator.node.dag.shape.bd_ctrl_shp_color_cube import BdCtrlShpColorCube
 from .operator.node.dag.shape.bd_ctrl_shp_cube import BdCtrlShpCube
+from .operator.node.dag.shape.bd_ctrl_shp_deformable_color_cube import (
+    BdCtrlShpDeformableColorCube,
+)
 from .operator.node.dag.shape.bd_ctrl_shp_deformable_cube import (
     BdCtrlShpDeformableCube,
 )
@@ -3602,11 +3606,23 @@ class ExistingNode:
         auto_add_attr: bool = False,
     ) -> BdConditionDblLExtraCompose: ...
     @staticmethod
+    def bdCtrlShp_ColorCube(
+        node: str | om.MObject,
+        modifier_manager: ModifierManager | None = None,
+        auto_add_attr: bool = False,
+    ) -> BdCtrlShpColorCube: ...
+    @staticmethod
     def bdCtrlShp_Cube(
         node: str | om.MObject,
         modifier_manager: ModifierManager | None = None,
         auto_add_attr: bool = False,
     ) -> BdCtrlShpCube: ...
+    @staticmethod
+    def bdCtrlShp_DeformableColorCube(
+        node: str | om.MObject,
+        modifier_manager: ModifierManager | None = None,
+        auto_add_attr: bool = False,
+    ) -> BdCtrlShpDeformableColorCube: ...
     @staticmethod
     def bdCtrlShp_DeformableCube(
         node: str | om.MObject,

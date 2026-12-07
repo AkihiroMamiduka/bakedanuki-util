@@ -511,8 +511,14 @@ from .operator.node.dg.bd_condition_dbl_l_case_compose import (
 from .operator.node.dg.bd_condition_dbl_l_extra_compose import (
     BdConditionDblLExtraCompose as _BdConditionDblLExtraCompose,
 )
+from .operator.node.dag.shape.bd_ctrl_shp_color_cube import (
+    BdCtrlShpColorCube as _BdCtrlShpColorCube,
+)
 from .operator.node.dag.shape.bd_ctrl_shp_cube import (
     BdCtrlShpCube as _BdCtrlShpCube,
+)
+from .operator.node.dag.shape.bd_ctrl_shp_deformable_color_cube import (
+    BdCtrlShpDeformableColorCube as _BdCtrlShpDeformableColorCube,
 )
 from .operator.node.dag.shape.bd_ctrl_shp_deformable_cube import (
     BdCtrlShpDeformableCube as _BdCtrlShpDeformableCube,
@@ -3035,7 +3041,13 @@ class NodeTypes:
         self,
     ) -> type[_BdConditionDblLExtraCompose]: ...
     @property
+    def BdCtrlShpColorCube(self) -> type[_BdCtrlShpColorCube]: ...
+    @property
     def BdCtrlShpCube(self) -> type[_BdCtrlShpCube]: ...
+    @property
+    def BdCtrlShpDeformableColorCube(
+        self,
+    ) -> type[_BdCtrlShpDeformableColorCube]: ...
     @property
     def BdCtrlShpDeformableCube(self) -> type[_BdCtrlShpDeformableCube]: ...
     @property

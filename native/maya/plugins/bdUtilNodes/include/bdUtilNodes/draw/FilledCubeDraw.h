@@ -51,6 +51,7 @@ DisplayState displayState(const MDagPath&, bool highlighting, MHWRender::Display
 void configureItem(MHWRender::MRenderItem&, bool edges);
 bool setItemShader(MHWRender::MRenderItem&, const MColor&, bool edges, bool mirrored,
     const MColor* dormantColor = nullptr, float lineWidth = 1.0f);
+bool setItemCPVShader(MHWRender::MRenderItem&, bool edges, bool mirrored, bool dagGeometry);
 void cleanupShaders();
 bool drawStatesReadyForUnload();
 void cleanupSubSceneResources();

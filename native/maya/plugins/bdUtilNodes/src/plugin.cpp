@@ -10,6 +10,7 @@
 #include "bdUtilNodes/nodes/BdShpLCubeNode.h"
 #include "bdUtilNodes/nodes/BdShpLDeformableCubeNode.h"
 #include "bdUtilNodes/nodes/BdShpUnifiedCubeNode.h"
+#include "bdUtilNodes/nodes/ColorCubeShape.h"
 #include "bdUtilNodes/nodes/SquareShape.h"
 #include "bdUtilNodes/nodes/LineShape.h"
 #include "bdUtilNodes/nodes/BdCtrlShpFocusBoundingBoxNode.h"
@@ -221,9 +222,10 @@ namespace filled = bdUtilNodes::filledCube;
 namespace unified = bdUtilNodes::unifiedCube;
 namespace square = bdUtilNodes::squareShape;
 namespace line = bdUtilNodes::lineShape;
+namespace colorCube = bdUtilNodes::colorCube;
 
-const std::array<DrawOverrideRegistration, 8>& drawOverrides() {
-    static const std::array<DrawOverrideRegistration, 8> overrides = {{
+const std::array<DrawOverrideRegistration, 10>& drawOverrides() {
+    static const std::array<DrawOverrideRegistration, 10> overrides = {{
         {
             BdControllerShapeNode::drawClassification,
             BdControllerShapeNode::drawRegistrantId,
@@ -242,12 +244,14 @@ const std::array<DrawOverrideRegistration, 8>& drawOverrides() {
         {square::deformable.classification, square::registrant, nullptr, square::createDeformableSubSceneOverride},
         {line::fixed.classification, line::registrant, line::createFixedGeometryOverride},
         {line::deformable.classification, line::registrant, nullptr, line::createDeformableSubSceneOverride},
+        {colorCube::fixed.classification, colorCube::registrant, colorCube::createFixedGeometryOverride},
+        {colorCube::deformable.classification, colorCube::registrant, nullptr, colorCube::createDeformableSubSceneOverride},
     }};
     return overrides;
 }
 
-const std::array<NodeRegistration, 165>& nodeRegistrations() {
-    static const std::array<NodeRegistration, 165> registrations = {{
+const std::array<NodeRegistration, 167>& nodeRegistrations() {
+    static const std::array<NodeRegistration, 167> registrations = {{
         {
             unified::fixedName, unified::fixedId, unified::createFixed, unified::initializeFixed,
             MPxNode::kLocatorNode, &unified::fixedClassification,
@@ -271,6 +275,14 @@ const std::array<NodeRegistration, 165>& nodeRegistrations() {
         {
             line::deformable.name, line::deformable.id, line::createDeformableNode,
             line::initializeDeformableNode, MPxNode::kLocatorNode, &line::deformable.classification,
+        },
+        {
+            colorCube::fixed.name, colorCube::fixed.id, colorCube::createFixedNode, colorCube::initializeFixedNode,
+            MPxNode::kLocatorNode, &colorCube::fixed.classification,
+        },
+        {
+            colorCube::deformable.name, colorCube::deformable.id, colorCube::createDeformableNode,
+            colorCube::initializeDeformableNode, MPxNode::kLocatorNode, &colorCube::deformable.classification,
         },
         {
             BdCtrlShpFocusBoundingBoxNode::typeName,
@@ -1388,6 +1400,7 @@ MStatus uninitializePlugin(MObject pluginObject) {
     BdShpLDeformableCubeNode::cleanupDrawResources();
     square::cleanupDrawResources();
     line::cleanupDrawResources();
+    colorCube::cleanupDrawResources();
     filled::cleanupSubSceneResources();
     bdUtilNodes::filledCube::cleanupShaders();
     return MS::kSuccess;

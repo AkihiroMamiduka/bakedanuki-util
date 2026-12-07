@@ -639,8 +639,14 @@ from .operator.node.dg.bd_condition_dbl_l_case_compose import (
 from .operator.node.dg.bd_condition_dbl_l_extra_compose import (
     BdConditionDblLExtraCompose as _BdConditionDblLExtraCompose,
 )
+from .operator.node.dag.shape.bd_ctrl_shp_color_cube import (
+    BdCtrlShpColorCube as _BdCtrlShpColorCube,
+)
 from .operator.node.dag.shape.bd_ctrl_shp_cube import (
     BdCtrlShpCube as _BdCtrlShpCube,
+)
+from .operator.node.dag.shape.bd_ctrl_shp_deformable_color_cube import (
+    BdCtrlShpDeformableColorCube as _BdCtrlShpDeformableColorCube,
 )
 from .operator.node.dag.shape.bd_ctrl_shp_deformable_cube import (
     BdCtrlShpDeformableCube as _BdCtrlShpDeformableCube,
@@ -3273,6 +3279,15 @@ class _ShapeWithTransformCreatorCommon:
         parent: DAG | None = None,
         namespace: str | None = None,
     ) -> tuple[Transform, _BaseLattice]: ...
+    def bdCtrlShp_ColorCube(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        shape_name: str | None = None,
+        parent: DAG | None = None,
+        namespace: str | None = None,
+    ) -> tuple[Transform, _BdCtrlShpColorCube]: ...
     def bdCtrlShp_Cube(
         self,
         name: str | None = None,
@@ -3282,6 +3297,15 @@ class _ShapeWithTransformCreatorCommon:
         parent: DAG | None = None,
         namespace: str | None = None,
     ) -> tuple[Transform, _BdCtrlShpCube]: ...
+    def bdCtrlShp_DeformableColorCube(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        shape_name: str | None = None,
+        parent: DAG | None = None,
+        namespace: str | None = None,
+    ) -> tuple[Transform, _BdCtrlShpDeformableColorCube]: ...
     def bdCtrlShp_DeformableCube(
         self,
         name: str | None = None,
@@ -7133,6 +7157,14 @@ class _NodeCreatorCommon:
         *,
         namespace: str | None = None,
     ) -> _BdConditionDblLExtraCompose: ...
+    def bdCtrlShp_ColorCube(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        parent: Transform,
+        namespace: str | None = None,
+    ) -> _BdCtrlShpColorCube: ...
     def bdCtrlShp_Cube(
         self,
         name: str | None = None,
@@ -7141,6 +7173,14 @@ class _NodeCreatorCommon:
         parent: Transform,
         namespace: str | None = None,
     ) -> _BdCtrlShpCube: ...
+    def bdCtrlShp_DeformableColorCube(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        parent: Transform,
+        namespace: str | None = None,
+    ) -> _BdCtrlShpDeformableColorCube: ...
     def bdCtrlShp_DeformableCube(
         self,
         name: str | None = None,
@@ -21446,11 +21486,21 @@ class _ExistingNodeAccessorCommon:
         node: str | om.MObject,
         auto_add_attr: bool = False,
     ) -> _BdConditionDblLExtraCompose: ...
+    def bdCtrlShp_ColorCube(
+        self,
+        node: str | om.MObject,
+        auto_add_attr: bool = False,
+    ) -> _BdCtrlShpColorCube: ...
     def bdCtrlShp_Cube(
         self,
         node: str | om.MObject,
         auto_add_attr: bool = False,
     ) -> _BdCtrlShpCube: ...
+    def bdCtrlShp_DeformableColorCube(
+        self,
+        node: str | om.MObject,
+        auto_add_attr: bool = False,
+    ) -> _BdCtrlShpDeformableColorCube: ...
     def bdCtrlShp_DeformableCube(
         self,
         node: str | om.MObject,

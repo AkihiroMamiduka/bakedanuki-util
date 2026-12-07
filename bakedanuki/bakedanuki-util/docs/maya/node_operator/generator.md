@@ -619,13 +619,13 @@ CLI が生成するのは、`version_schema.py` に記録した次の対象で�
 
 | Maya | 登録 node | 生成対象 | skip | sparse生成 target |
 | --- | ---: | ---: | ---: | ---: |
-| 2025 | 1422 | 1302 | 120 | 18 baseline補完 |
+| 2025 | 1422 | 1302 | 120 | 20 baseline補完 |
 | 2026 | 1481 | 1361 | 120 | 153（新規64 + 変更89） |
 | 2027 | 1490 | 1370 | 120 | 64（新規9 + 変更55） |
 
 左3列は固定profileで取得したversion全体のinventoryです。右端はCLIが実際に
 再生成する差分数で、全登録nodeを毎version複製する数ではありません。
-Maya 2025の15件は、後続versionとの比較や対応ノードの追加のために既存の基準snapshotへ
+Maya 2025の20件は、後続versionとの比較や対応ノードの追加のために既存の基準snapshotへ
 追加したnodeです。
 Maya 2026で廃止された5件はoverlayの生成対象には含めず、`version_schema.py`の
 廃止一覧とruntimeのversion registryで利用可能期間を管理します。

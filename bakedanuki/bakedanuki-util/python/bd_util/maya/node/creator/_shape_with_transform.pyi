@@ -24,7 +24,11 @@ from ..operator.node.dag.shape.annotation_shape import AnnotationShape
 from ..operator.node.dag.shape.arc_length_dimension import ArcLengthDimension
 from ..operator.node.dag.shape.area_light import AreaLight
 from ..operator.node.dag.shape.base_lattice import BaseLattice
+from ..operator.node.dag.shape.bd_ctrl_shp_color_cube import BdCtrlShpColorCube
 from ..operator.node.dag.shape.bd_ctrl_shp_cube import BdCtrlShpCube
+from ..operator.node.dag.shape.bd_ctrl_shp_deformable_color_cube import (
+    BdCtrlShpDeformableColorCube,
+)
 from ..operator.node.dag.shape.bd_ctrl_shp_deformable_cube import (
     BdCtrlShpDeformableCube,
 )
@@ -272,6 +276,15 @@ class ShapeWithTransformCreator:
         parent: DAG | None = None,
         namespace: str | None = None,
     ) -> tuple[Transform, BaseLattice]: ...
+    def bdCtrlShp_ColorCube(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        shape_name: str | None = None,
+        parent: DAG | None = None,
+        namespace: str | None = None,
+    ) -> tuple[Transform, BdCtrlShpColorCube]: ...
     def bdCtrlShp_Cube(
         self,
         name: str | None = None,
@@ -281,6 +294,15 @@ class ShapeWithTransformCreator:
         parent: DAG | None = None,
         namespace: str | None = None,
     ) -> tuple[Transform, BdCtrlShpCube]: ...
+    def bdCtrlShp_DeformableColorCube(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        shape_name: str | None = None,
+        parent: DAG | None = None,
+        namespace: str | None = None,
+    ) -> tuple[Transform, BdCtrlShpDeformableColorCube]: ...
     def bdCtrlShp_DeformableCube(
         self,
         name: str | None = None,

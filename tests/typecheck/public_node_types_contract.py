@@ -210,6 +210,27 @@ def deformable_cube_public_node_contract() -> None:
     assert_type(shape, bdu.node_types.maya2025_plus.BdCtrlShpDeformableCube)
 
 
+def color_cube_public_node_contract() -> None:
+    bd_nodes = bdu.Nodes()
+    transform, shape = bd_nodes.create.with_transform.bdCtrlShp_ColorCube()
+    assert_type(transform, bdu.node_types.Transform)
+    assert_type(shape, bdu.node_types.BdCtrlShpColorCube)
+    assert_type(shape.drawStyle.get(), int)
+    shape.drawStyle.set(shape.drawStyle.FILL)
+    deformable = bd_nodes.create.bdCtrlShp_DeformableColorCube(
+        parent=transform
+    )
+    assert_type(deformable, bdu.node_types.BdCtrlShpDeformableColorCube)
+    assert_type(deformable.deformScale.get(), bdu.Double3)
+    assert_type(deformable.deformScaleX, DoublePlugOperator)
+    assert_type(deformable.deformScale.deformScaleY, DoublePlugOperator)
+    assert_type(deformable.deformScale.deformScaleZ, DoublePlugOperator)
+    assert_type(
+        bd_nodes.existing.bdCtrlShp_DeformableColorCube("colorCubeShape"),
+        bdu.node_types.BdCtrlShpDeformableColorCube,
+    )
+
+
 def line_public_node_contract() -> None:
     bd_nodes = bdu.Nodes()
     transform, line = bd_nodes.create.with_transform.bdCtrlShp_Line()

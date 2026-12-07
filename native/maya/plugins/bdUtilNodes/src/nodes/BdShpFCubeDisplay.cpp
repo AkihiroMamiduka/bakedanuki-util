@@ -48,6 +48,12 @@ void configureItem(MRenderItem& item, bool edges) {
 }
 
 namespace {
+void releaseManagedShader(MRenderer* renderer, const MShaderManager* manager, MShaderInstance* shader) {
+    auto* current = MRenderer::theRenderer(false);
+    if (shader && current == renderer && current && current->getShaderManager() == manager)
+        manager->releaseShader(shader);
+}
+
 struct ShaderData final : public MUserData {
     MRenderer* renderer = nullptr;
     const MShaderManager* manager = nullptr;
@@ -56,11 +62,16 @@ struct ShaderData final : public MUserData {
     MColor color, dormant;
     float lineWidth = 1.0f;
     bool edges = false, mirrored = false, dagGeometry = false;
-    ~ShaderData() override {
-        auto* current = MRenderer::theRenderer(false);
-        if (shader && current == renderer && current && current->getShaderManager() == manager)
-            manager->releaseShader(shader);
-    }
+    ~ShaderData() override { releaseManagedShader(renderer, manager, shader); }
+};
+
+struct CPVShaderData final : public MUserData {
+    MRenderer* renderer = nullptr;
+    const MShaderManager* manager = nullptr;
+    DrawAPI api = kNone;
+    MShaderInstance* shader = nullptr;
+    bool edges = false, mirrored = false, dagGeometry = false;
+    ~CPVShaderData() override { releaseManagedShader(renderer, manager, shader); }
 };
 
 struct CachedRaster {
@@ -252,6 +263,13 @@ MShaderInstance* createShader(const MShaderManager& manager, bool changeColor, b
 
 std::mutex shaderMutex;
 std::vector<MSharedPtr<ShaderData>> shaderCache;
+std::vector<MSharedPtr<CPVShaderData>> cpvShaderCache;
+
+template<bool mirrored, bool dagGeometry>
+MShaderInstance* createCPVFaceShader(const MShaderManager& manager) {
+    return manager.getStockShader(MShaderManager::k3dCPVSolidShader,
+        drawState<false, mirrored, false, false, dagGeometry>, drawState<false, mirrored, false, true, dagGeometry>);
+}
 
 MColor premultiplied(const MColor& color) {
     return MColor(color.r * color.a, color.g * color.a, color.b * color.a, color.a);
@@ -313,10 +331,53 @@ bool setItemShader(MRenderItem& item, const MColor& color, bool edges, bool mirr
     return true;
 }
 
+bool setItemCPVShader(MRenderItem& item, bool edges, bool mirrored, bool dagGeometry) {
+    auto* renderer = MRenderer::theRenderer();
+    const auto* manager = renderer ? renderer->getShaderManager() : nullptr;
+    if (!manager) return false;
+    const auto api = renderer->drawAPI();
+    mirrored = !edges && mirrored;
+    dagGeometry = !edges && dagGeometry;
+    const auto match = [&](const CPVShaderData& data) {
+        return data.renderer == renderer && data.manager == manager && data.api == api &&
+            data.edges == edges && data.mirrored == mirrored && data.dagGeometry == dagGeometry;
+    };
+    const auto applied = item.getCustomData();
+    const auto bound = MSharedPtr<CPVShaderData>::dynamic_pointer_cast(applied);
+    if (bound && match(*bound)) return true;
+
+    const std::lock_guard<std::mutex> lock(shaderMutex);
+    MSharedPtr<CPVShaderData> entry;
+    for (const auto& cached : cpvShaderCache) if (match(*cached)) { entry = cached; break; }
+    if (!entry) {
+        entry = MSharedPtr<CPVShaderData>::make();
+        entry->renderer = renderer;
+        entry->manager = manager;
+        entry->api = api;
+        entry->edges = edges;
+        entry->mirrored = mirrored;
+        entry->dagGeometry = dagGeometry;
+        if (edges) entry->shader = manager->getStockShader(MShaderManager::k3dCPVSolidShader);
+        else if (dagGeometry) entry->shader = mirrored ? createCPVFaceShader<true, true>(*manager)
+                                                       : createCPVFaceShader<false, true>(*manager);
+        else entry->shader = mirrored ? createCPVFaceShader<true, false>(*manager)
+                                      : createCPVFaceShader<false, false>(*manager);
+        if (!entry->shader) return false;
+        if (cpvShaderCache.size() == 128) cpvShaderCache.erase(cpvShaderCache.begin());
+        cpvShaderCache.push_back(entry);
+    }
+    if (!item.setShader(entry->shader)) return false;
+    const auto uniform = MSharedPtr<ShaderData>::dynamic_pointer_cast(applied);
+    if (uniform && uniform->color.a < 1.0f) item.setTreatAsTransparent(false);
+    item.setCustomData(MSharedPtr<MUserData>(entry));
+    return true;
+}
+
 void cleanupShaders() {
     {
         const std::lock_guard<std::mutex> lock(shaderMutex);
         shaderCache.clear();
+        cpvShaderCache.clear();
     }
     const std::lock_guard<std::mutex> lock(rasterMutex);
     auto* renderer = MRenderer::theRenderer(false);

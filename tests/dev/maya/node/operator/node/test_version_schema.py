@@ -28,7 +28,7 @@ _EXPECTED_SELECTION_COUNTS = {
         "introduced": 0,
         "removed": 0,
         "changed": 0,
-        "generation": 18,
+        "generation": 20,
     },
     2026: {
         "introduced": 64,

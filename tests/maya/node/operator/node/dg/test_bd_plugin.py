@@ -18,6 +18,11 @@ _FIXED_CUBE_TYPE = "bdCtrlShp_Cube"
 _DEFORMABLE_CUBE_TYPE = "bdCtrlShp_DeformableCube"
 _CUBE_TYPES = (_FIXED_CUBE_TYPE, _DEFORMABLE_CUBE_TYPE)
 _CUBE_BOUNDS = (-0.5, -0.5, -0.5, 0.5, 0.5, 0.5)
+_DEFORMABLE_COLOR_CUBE_TYPE = "bdCtrlShp_DeformableColorCube"
+_COLOR_CUBE_TYPES = {
+    "bdCtrlShp_ColorCube": ("geometry", 0x00142727),
+    _DEFORMABLE_COLOR_CUBE_TYPE: ("subscene", 0x00142728),
+}
 _DEFORMABLE_LINE_TYPE = "bdCtrlShp_DeformableLine"
 _LINE_TYPES = {
     "bdCtrlShp_Line": ("geometry", 0x00142725),
@@ -168,8 +173,9 @@ def test_node_type_ids_are_unique_and_in_registered_block(maya_cmds, maya_om):
     plugin_name = _load_bd_util_nodes(maya_cmds)
     node_types = maya_cmds.pluginInfo(plugin_name, query=True, dependNode=True)
 
-    assert len(node_types) == 165
+    assert len(node_types) == 167
     assert {
+        *_COLOR_CUBE_TYPES,
         *_CUBE_TYPES,
         *_LINE_TYPES,
         *_SQUARE_TYPES,
@@ -212,7 +218,13 @@ def test_node_type_ids_are_unique_and_in_registered_block(maya_cmds, maya_om):
 
 @pytest.mark.parametrize(
     "node_type",
-    ("bdCtrlShp_Gallery", _FOCUS_BOX_TYPE, *_CUBE_TYPES, *_SQUARE_TYPES),
+    (
+        "bdCtrlShp_Gallery",
+        _FOCUS_BOX_TYPE,
+        *_COLOR_CUBE_TYPES,
+        *_CUBE_TYPES,
+        *_SQUARE_TYPES,
+    ),
 )
 def test_controller_custom_attributes_use_long_names(maya_cmds, node_type):
     c = maya_cmds
@@ -226,6 +238,151 @@ def test_controller_custom_attributes_use_long_names(maya_cmds, node_type):
             c.attributeQuery(attribute, node=node, shortName=True) == attribute
         )
     assert c.attributeQuery("visibility", node=node, shortName=True) == "v"
+
+
+@pytest.mark.parametrize("node_type", _COLOR_CUBE_TYPES)
+def test_color_cube_default_schema_and_bounds(
+    maya_cmds, maya_om, new_scene, node_type
+):
+    c = maya_cmds
+    _load_bd_util_nodes(c)
+    classification, type_id = _COLOR_CUBE_TYPES[node_type]
+    modifier = bdu.ModifierManager()
+    bd_nodes = bdu.Nodes(modifier_manager=modifier)
+    parent, shape = getattr(bd_nodes.create.with_transform, node_type)(
+        name="color_cube_ctrl"
+    )
+    modifier.do_it_dag()
+    node = shape.full_path
+
+    assert maya_om.MNodeClass(node_type).typeId.id() == type_id
+    assert f"drawdb/{classification}/{node_type}" in c.getClassification(
+        node_type
+    )
+    assert type(shape) is bdu.node_types.resolve(node_type)
+    assert getattr(bd_nodes.existing, node_type)(node).m_obj == shape.m_obj
+    inherited = set(c.listAttr(c.createNode("locator")))
+    expected_attrs = {"drawStyle"}
+    if node_type == _DEFORMABLE_COLOR_CUBE_TYPE:
+        expected_attrs.update(
+            ("deformScale", "deformScaleX", "deformScaleY", "deformScaleZ")
+        )
+    assert set(c.listAttr(node)) - inherited == expected_attrs
+    assert c.attributeQuery("drawStyle", node=node, listEnum=True) == [
+        "Line:Fill"
+    ]
+    assert not c.attributeQuery("drawStyle", node=node, connectable=True)
+    assert shape.drawStyle.get() == 0
+    assert _local_bounds(maya_om, node) == _CUBE_BOUNDS
+    c.setAttr(f"{node}.drawStyle", 1)
+    assert _local_bounds(maya_om, node) == _CUBE_BOUNDS
+    c.setAttr(f"{parent.full_path}.scale", 2, 3, 4)
+    convert = maya_om.MDistance.internalToUI
+    assert c.exactWorldBoundingBox(node) == pytest.approx(
+        tuple(convert(value) for value in (-1, -1.5, -2, 1, 1.5, 2))
+    )
+
+
+def test_deformable_color_cube_scale_connections_and_bounds(
+    maya_cmds, maya_om, new_scene
+):
+    c = maya_cmds
+    _load_bd_util_nodes(c)
+    shape = c.createNode(_DEFORMABLE_COLOR_CUBE_TYPE)
+    scale = f"{shape}.deformScale"
+    assert c.getAttr(scale, type=True) == "double3"
+    assert c.getAttr(scale) == [(1.0, 1.0, 1.0)]
+    assert c.attributeQuery("deformScale", node=shape, listChildren=True) == [
+        "deformScaleX",
+        "deformScaleY",
+        "deformScaleZ",
+    ]
+    for attr in (
+        "deformScale",
+        "deformScaleX",
+        "deformScaleY",
+        "deformScaleZ",
+    ):
+        assert c.attributeQuery(attr, node=shape, connectable=True)
+    c.setAttr(scale, -2.0, 0.5, 0.0, type="double3")
+    assert c.getAttr(scale) == [(-2.0, 0.5, 0.0)]
+    assert _local_bounds(maya_om, shape) == pytest.approx(
+        (-1, -0.25, 0, 1, 0.25, 0)
+    )
+
+    driver = c.createNode("transform")
+    c.setKeyframe(driver, attribute="scaleX", time=1, value=1)
+    c.setKeyframe(driver, attribute="scaleX", time=12, value=4)
+    source = f"{driver}.scale"
+    c.connectAttr(source, scale)
+    for frame, bound in ((1, 0.5), (12, 2), (1, 0.5), (12, 2)):
+        c.currentTime(frame)
+        assert _local_bounds(maya_om, shape) == pytest.approx(
+            (-bound, -0.5, -0.5, bound, 0.5, 0.5)
+        )
+    c.disconnectAttr(source, scale)
+    c.setAttr(scale, 1, 1, 1, type="double3")
+    assert _local_bounds(maya_om, shape) == _CUBE_BOUNDS
+
+    child = f"{shape}.deformScaleY"
+    source = f"{driver}.scaleY"
+    c.connectAttr(source, child)
+    c.setAttr(source, -3)
+    assert _local_bounds(maya_om, shape) == pytest.approx(
+        (-0.5, -1.5, -0.5, 0.5, 1.5, 0.5)
+    )
+    c.disconnectAttr(source, child)
+    c.setAttr(child, 1)
+    assert _local_bounds(maya_om, shape) == _CUBE_BOUNDS
+
+
+def test_deformable_color_cube_keeps_other_axis_after_disconnect(
+    maya_cmds, maya_om, new_scene
+):
+    c = maya_cmds
+    _load_bd_util_nodes(c)
+    shape = c.createNode(_DEFORMABLE_COLOR_CUBE_TYPE)
+    driver = c.createNode("transform")
+    x_input = f"{shape}.deformScaleX"
+    z_input = f"{shape}.deformScaleZ"
+    x_output = f"{driver}.scaleX"
+    c.setAttr(x_output, -3)
+    c.setKeyframe(driver, attribute="scaleZ", time=1, value=1)
+    c.setKeyframe(driver, attribute="scaleZ", time=12, value=4)
+    c.connectAttr(x_output, x_input)
+    c.connectAttr(f"{driver}.scaleZ", z_input)
+    c.currentTime(1)
+    assert _local_bounds(maya_om, shape) == (-1.5, -0.5, -0.5, 1.5, 0.5, 0.5)
+    c.disconnectAttr(x_output, x_input)
+    c.undo()
+    assert c.isConnected(x_output, x_input)
+    c.redo()
+    assert not c.isConnected(x_output, x_input)
+    c.currentTime(12)
+    assert _local_bounds(maya_om, shape)[2::3] == (-2, 2)
+    c.currentTime(1)
+    assert _local_bounds(maya_om, shape)[2::3] == (-0.5, 0.5)
+
+
+def test_deformable_color_cube_reopens_with_scale(
+    maya_cmds, maya_om, new_scene, tmp_path
+):
+    c = maya_cmds
+    _load_bd_util_nodes(c)
+    shape = c.createNode(
+        _DEFORMABLE_COLOR_CUBE_TYPE, name="reopenColorCubeShape"
+    )
+    c.setAttr(f"{shape}.drawStyle", 1)
+    c.setAttr(f"{shape}.deformScale", -2, 0.5, 0, type="double3")
+    path = str(tmp_path / "color_cube.ma")
+    c.file(rename=path)
+    c.file(save=True, type="mayaAscii", force=True)
+    c.file(new=True, force=True)
+    c.file(path, open=True, force=True)
+
+    assert c.getAttr(f"{shape}.drawStyle") == 1
+    assert c.getAttr(f"{shape}.deformScale") == [(-2.0, 0.5, 0.0)]
+    assert _local_bounds(maya_om, shape) == (-1, -0.25, 0, 1, 0.25, 0)
 
 
 @pytest.mark.parametrize("node_type", _LINE_TYPES)
