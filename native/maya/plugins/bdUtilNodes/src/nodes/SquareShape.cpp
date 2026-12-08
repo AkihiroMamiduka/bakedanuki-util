@@ -358,13 +358,23 @@ public:
         }
         return needsBuffers();
     }
+    bool requiresUpdateRenderItems(const MDagPath& path) const override {
+        const auto* node = adjustment_.node;
+        return (node && node->needsDrawUpdate(adjustment_.renderedDraw.load(std::memory_order_acquire))) ||
+            MPxGeometryOverride::requiresUpdateRenderItems(path);
+    }
     bool isStreamDirty(const MVertexBufferDescriptor&) override { return needsBuffers(); }
     bool isIndexingDirty(const MRenderItem&) override { return needsBuffers(); }
 
     void updateDG() override {
         const auto* node = adjustment_.node;
         if (!node) return;
+        const bool wasTransparent = adjustment_.draw.values.transparency == 1.0f;
         node->readDrawSettings(adjustment_.draw);
+        const bool fullyTransparent = adjustment_.draw.values.transparency == 1.0f;
+        // 転送待ちは保持し、完全透過中の繰り返し要求だけを止める。
+        if (fullyTransparent != wasTransparent)
+            deferGeometryUploads_.store(fullyTransparent, std::memory_order_release);
         const auto style = node->styleRevision();
         const bool styleChanged = style != adjustment_.style.load(std::memory_order_relaxed);
         const auto revision = adjustment_.revision.load(std::memory_order_relaxed);
@@ -442,7 +452,8 @@ private:
             if (adjustment_.revision.load(std::memory_order_acquire) != node->geometryRevision() ||
                 adjustment_.style.load(std::memory_order_acquire) != node->styleRevision()) return true;
         }
-        return buffersDirty_.load(std::memory_order_relaxed);
+        return buffersDirty_.load(std::memory_order_relaxed) &&
+            !deferGeometryUploads_.load(std::memory_order_acquire);
     }
 
     static bool removeItem(MRenderItemList& items, const MString& name) {
@@ -484,6 +495,7 @@ private:
 
     GeometryAdjustment adjustment_;
     std::atomic<bool> buffersDirty_{true};
+    std::atomic<bool> deferGeometryUploads_{false};
 };
 
 struct Buffers {
@@ -569,6 +581,19 @@ public:
     DrawAPI supportedDrawAPIs() const override { return kAllDevices; }
 
     bool requiresUpdate(const MSubSceneContainer& container, const MFrameContext& frame) const override {
+        const auto* node = deformation_.node;
+        const bool readDrawEarly = node && deformation_.draw.values.transparency == 1.0f &&
+            !current_.display.visible && !current_.display.selectable;
+        if (readDrawEarly) {
+            node->readDrawSettings(deformation_.draw);
+            if (deformation_.draw.values.transparency == 1.0f && transparentItemsAreCurrent(container, *node)) {
+                // 再表示時に、非表示中のパスと変形を読み直す。
+                pathRevision_ = 0;
+                deformation_.sample.revision = 0;
+                pending_.display.visible = pending_.display.selectable = false;
+                return false;
+            }
+        }
         auto* monitor = displayCache::activeSubSceneDisplayMonitor();
         const auto graph = monitor && monitor->ready() ? monitor->graphRevision() : 0;
         if (readPathAndMatrix(graph)) {
@@ -584,7 +609,7 @@ public:
         }
         if (!pending_.display.visible) return current_.display.visible && container.count() != 0;
         unsigned int expectedItems = 1;
-        if (const auto* node = deformation_.node) {
+        if (node) {
             const auto style = node->styleRevision();
             if (style != deformation_.style || deformation_.shape.revision != node->geometryRevision()) {
                 auto next = node->geometry(isFill(style));
@@ -593,7 +618,7 @@ public:
                     deformation_.style = style;
                 }
             }
-            node->readDrawSettings(deformation_.draw);
+            if (!readDrawEarly) node->readDrawSettings(deformation_.draw);
             const auto* shape = deformation_.shape.geometry.get();
             const bool fill = isFill(deformation_.style);
             expectedItems = static_cast<unsigned int>(indicesFor(shape, fill ? ItemKind::fillLine : ItemKind::line).count != 0);
@@ -663,6 +688,26 @@ public:
 private:
     bool currentFill() const {
         return isFill(deformation_.style);
+    }
+
+    bool transparentItemsAreCurrent(const MSubSceneContainer& container, const DeformableSquareNode& node) const {
+        const auto count = container.count();
+        if (count == 0) return true;
+        if (!ready_ || !buffers_ || !buffers_->matches(MRenderer::theRenderer()) ||
+            buffers_->geometry != deformation_.shape.geometry ||
+            node.geometryRevision() != deformation_.shape.revision ||
+            node.styleRevision() != deformation_.appliedStyle) return false;
+
+        const auto disabled = [&](const MString& name, MUint64 id) {
+            const auto* item = container.find(name);
+            return item && item->InternalObjectId() == id && !item->isEnabled();
+        };
+        if (!buffers_->fill) return count == 1 && disabled(lineItemName, itemId_);
+        const bool hasLines = indicesFor(buffers_->geometry.get(), ItemKind::fillLine).count != 0;
+        const auto expected = static_cast<unsigned int>(buffers_->faceIndices != nullptr) + hasLines;
+        return count == expected &&
+            (!buffers_->faceIndices || disabled(faceItemName, deformation_.faceId)) &&
+            (!hasLines || disabled(fillLineItemName, itemId_));
     }
 
     bool drawChanged(bool fill) const {

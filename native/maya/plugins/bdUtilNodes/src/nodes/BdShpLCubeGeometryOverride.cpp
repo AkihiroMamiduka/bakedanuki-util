@@ -276,7 +276,9 @@ public:
 #ifdef BD_CUBE_PROFILE
         cubeResearch::profiling::Scope scope(cubeResearch::profiling::Method::requiresGeometry);
 #endif
-        bool required = pendingBuffers_.load(std::memory_order_relaxed) != 0 ||
+        const bool uploadPending = pendingBuffers_.load(std::memory_order_relaxed) != 0 &&
+            !deferGeometryUploads_.load(std::memory_order_acquire);
+        bool required = uploadPending ||
             (node_ && (node_->geometryRevision() != geometryRevision_.load(std::memory_order_acquire) ||
                 node_->needsDrawSettingsUpdate(appliedDrawSettingsRevision_.load(std::memory_order_acquire))));
 #ifdef BD_CUBE_UNIFIED_DRAW
@@ -314,7 +316,12 @@ public:
         cubeResearch::profiling::Scope scope(cubeResearch::profiling::Method::updateDG);
 #endif
         if (!node_) return;
+        const bool wasTransparent = drawSettings_.transparency == 1.0f;
         node_->readDrawSettings(drawSettings_, drawSettingsRevision_);
+        const bool fullyTransparent = drawSettings_.transparency == 1.0f;
+        // 無効な描画項目への転送を再試行せず、再表示に必要な更新ビットを保持する。
+        if (fullyTransparent != wasTransparent)
+            deferGeometryUploads_.store(fullyTransparent, std::memory_order_release);
 #ifdef BD_CUBE_UNIFIED_DRAW
         if (const auto styleRevision = style_ ? style_->revision() : 0) {
             if (bdUtilNodes::unifiedCube::StyleState::isFill(styleRevision)) {
@@ -852,6 +859,7 @@ private:
     const MHWRender::MShaderManager* manager_ = nullptr;
     MHWRender::DrawAPI api_ = MHWRender::kNone;
     std::atomic<unsigned int> pendingBuffers_{kAllBuffers};
+    std::atomic<bool> deferGeometryUploads_{false};
 #ifdef BD_CUBE_FRAME_TRACE
     frameTrace::Record trace_;
 #endif

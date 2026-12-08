@@ -305,6 +305,17 @@ public:
             readFullState(frame, nullptr, nullptr, graphRevision());
             return true;
         }
+#ifdef BD_CUBE_UNIFIED_DRAW
+        if constexpr (Unified) {
+            if (drawSettings_.values.transparency == 1.0f && transparentItemsAreCurrent(container)) {
+                // 再表示するフレームでは、非表示中に動いた親と変形入力を読み直す。
+                drawMatrixCache_.revision = 0;
+                localValid_ = false;
+                canSkip_ = false;
+                return false;
+            }
+        }
+#endif
         const bool deformChanged = drawMatrixCache_.revision != 0 &&
             (drawMatrixCache_.revision != node_->shapeMatrixRevision() ||
                 !drawMatrixCache_.validAtCurrentTime());
@@ -613,6 +624,28 @@ private:
 #endif
         return 1;
     }
+
+#if defined(BD_CUBE_UNIFIED_DRAW) && defined(BD_CUBE_CACHE_DISPLAY_STATE)
+    bool transparentItemsAreCurrent(const MSubSceneContainer& container) const {
+        if (!ready_ || !geometryReady_ || current_.settings.transparency != 1.0f ||
+            current_.linesVisible || current_.linesSelectable || !activeGeometryIsCurrent() ||
+            !activeResourcesMatch(MRenderer::theRenderer())) return false;
+        const auto count = container.count();
+        if (count == 0 || count != activeItemCount()) return false;
+
+        const auto disabled = [&](const MString& name, MUint64 id) {
+            const auto* item = container.find(name);
+            return item && item->InternalObjectId() == id && !item->isEnabled();
+        };
+        if constexpr (Unified) {
+            if (fill_.active) {
+                return (!fill_.hasFaces() || (fill_.bound[0] && disabled(fillItemName(false), fill_.itemIds[0]))) &&
+                    (!fill_.hasLines() || (fill_.bound[1] && disabled(fillItemName(true), fill_.itemIds[1])));
+            }
+        }
+        return disabled(itemName(), lastItemId_);
+    }
+#endif
 
     const MString& activeItemName() const {
 #ifdef BD_CUBE_UNIFIED_DRAW

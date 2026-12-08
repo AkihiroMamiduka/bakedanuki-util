@@ -516,7 +516,7 @@ public:
     bool supportsVP2CustomCaching() const override { return false; }
     bool requiresGeometryUpdate() const override {
         const bool desired = node_ && node_->filled();
-        return buffersDirty_.load(std::memory_order_relaxed) ||
+        return uploadsPending() ||
             desired != fill_.load(std::memory_order_acquire) ||
             static_cast<int>(desired) != renderedStyle_.load(std::memory_order_acquire) ||
             geometryChanged() || (node_ && node_->needsDrawUpdate(renderedDraw_.load(std::memory_order_acquire)));
@@ -529,7 +529,12 @@ public:
 
     void updateDG() override {
         const bool desired = node_ && node_->filled();
+        const bool wasTransparent = draw_.values.transparency == 1.0f;
         if (node_) node_->readDrawSettings(draw_);
+        const bool fullyTransparent = draw_.values.transparency == 1.0f;
+        // 転送待ちは保持し、完全透過中の繰り返し要求だけを止める。
+        if (fullyTransparent != wasTransparent)
+            deferGeometryUploads_.store(fullyTransparent, std::memory_order_release);
         if (fill_.exchange(desired, std::memory_order_acq_rel) != desired)
             buffersDirty_.store(true, std::memory_order_relaxed);
         const auto revision = node_ ? node_->geometryRevision() : 0;
@@ -619,8 +624,13 @@ private:
     }
 
     bool needsBuffers() const {
-        return buffersDirty_.load(std::memory_order_relaxed) || geometryChanged() ||
+        return uploadsPending() || geometryChanged() ||
             (node_ && node_->filled() != fill_.load(std::memory_order_acquire));
+    }
+
+    bool uploadsPending() const {
+        return buffersDirty_.load(std::memory_order_relaxed) &&
+            !deferGeometryUploads_.load(std::memory_order_acquire);
     }
 
     bool updateItems(MRenderItemList& items, ItemSet set, const MeshView& mesh, const DisplayState& display,
@@ -709,6 +719,7 @@ private:
     const ColorCubeNode* node_;
     std::atomic<bool> fill_{false};
     std::atomic<bool> buffersDirty_{true};
+    std::atomic<bool> deferGeometryUploads_{false};
     std::atomic<int> renderedStyle_{-1};
     std::atomic<std::uint64_t> renderedDraw_{0};
     std::atomic<bool> renderedOnTop_{false};
@@ -829,6 +840,19 @@ public:
     DrawAPI supportedDrawAPIs() const override { return kAllDevices; }
 
     bool requiresUpdate(const MSubSceneContainer& container, const MFrameContext& frame) const override {
+        const bool readDrawEarly = node_ && draw_.values.transparency == 1.0f &&
+            !current_.appearance.display.visible && !current_.appearance.display.selectable;
+        if (readDrawEarly) {
+            const bool fill = node_->filled();
+            refreshDrawSettings(fill);
+            if (draw_.values.transparency == 1.0f && transparentItemsAreCurrent(container, fill)) {
+                // 再表示時に、非表示中のパスと変形を読み直す。
+                pathRevision_ = 0;
+                scale_.stamp = 0;
+                pending_.appearance.display.visible = pending_.appearance.display.selectable = false;
+                return false;
+            }
+        }
         auto* monitor = displayCache::activeSubSceneDisplayMonitor();
         const auto graph = monitor && monitor->ready() ? monitor->graphRevision() : 0;
         if (readPathAndMatrix(graph)) {
@@ -847,12 +871,7 @@ public:
         if (!pending_.appearance.display.visible)
             return current_.appearance.display.visible && container.count() != 0;
         pending_.fill = node_ && node_->filled();
-        if (node_ && node_->readDrawSettings(draw_)) {
-            const auto& settings = draw_.values;
-            drawDirty_ = settings.drawOnTop != appliedDraw_.drawOnTop ||
-                settings.transparency != appliedDraw_.transparency ||
-                (!pending_.fill && settings.lineWidth != appliedDraw_.lineWidth);
-        }
+        if (node_ && !readDrawEarly) refreshDrawSettings(pending_.fill);
         if (draw_.values.transparency >= 1.0f) {
             pending_.appearance.display.visible = false;
             pending_.appearance.display.selectable = false;
@@ -947,6 +966,41 @@ public:
     }
 
 private:
+    void refreshDrawSettings(bool fill) const {
+        if (!node_->readDrawSettings(draw_)) return;
+        const auto& settings = draw_.values;
+        drawDirty_ = settings.drawOnTop != appliedDraw_.drawOnTop ||
+            settings.transparency != appliedDraw_.transparency ||
+            (!fill && settings.lineWidth != appliedDraw_.lineWidth);
+    }
+
+    bool transparentItemsAreCurrent(const MSubSceneContainer& container, bool fill) const {
+        const auto count = container.count();
+        if (count == 0) return true;
+        if (!ready_ || !buffers_ || !buffers_->matches(MRenderer::theRenderer()) || fill != bufferFill_ ||
+            node_->geometryRevision() != bufferRevision_ || geometryRevision_ != bufferRevision_) return false;
+        const auto expected = geometry_ ? itemCounts_[fill][compactActive_] : (compactActive_ ? 2U : groupCount);
+        if (count != expected) return false;
+
+        const auto disabled = [&](ItemSet set, unsigned int group) {
+            const auto* item = container.find(itemNames[set][group]);
+            const auto slot = (set == fillLineItems ? itemCount : 0U) + group;
+            return item && item->InternalObjectId() == itemIds_[slot] && !item->isEnabled();
+        };
+        const auto allDisabled = [&](ItemSet set, const auto& indices) {
+            if (compactActive_) {
+                const bool hasColor = indices[detail::axisX] || indices[detail::axisY] || indices[detail::axisZ];
+                return (!indices[detail::normal] || disabled(set, detail::normal)) &&
+                    (!hasColor || disabled(set, rgbGroup));
+            }
+            for (unsigned int group = 0; group < groupCount; ++group)
+                if (indices[group] && !disabled(set, group)) return false;
+            return true;
+        };
+        return allDisabled(bodyItems(fill), buffers_->indices) &&
+            (!fill || allDisabled(fillLineItems, buffers_->fillLineIndices));
+    }
+
     void commitUpdate(bool mirrored) {
         if (drawDirty_ || pending_.fill != current_.fill || !ready_) {
             appliedDraw_ = draw_.values;
