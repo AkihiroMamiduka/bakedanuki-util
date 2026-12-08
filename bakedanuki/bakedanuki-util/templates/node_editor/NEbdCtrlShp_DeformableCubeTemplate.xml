@@ -8,6 +8,15 @@
         <attribute name="deformScale" type="maya.double3">
             <label>Deform Scale</label>
         </attribute>
+        <attribute name="deformQuat" type="maya.TdataCompound">
+            <label>Deform Quat</label>
+        </attribute>
+        <attribute name="deformRotate" type="maya.double3">
+            <label>Deform Rotate</label>
+        </attribute>
+        <attribute name="deformRotateOrder" type="maya.enum">
+            <label>Deform Rotate Order</label>
+        </attribute>
         <attribute name="drawOnTop" type="maya.bool">
             <label>Draw On Top</label>
         </attribute>
@@ -21,6 +30,9 @@
     <view name="NEDefault" template="NEbdCtrlShp_DeformableCube">
         <property name="deformMatrix"/>
         <property name="deformScale"/>
+        <property name="deformQuat"/>
+        <property name="deformRotate"/>
+        <property name="deformRotateOrder"/>
         <property name="drawOnTop"/>
         <property name="transparency"/>
         <property name="drawWidth"/>

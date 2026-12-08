@@ -75,9 +75,12 @@ Maya 2026 / 2027を対象にする場合は、対応するbuild scriptへ読み�
 
 `bdCtrlShp_Cube` は Viewport 2.0 の Geometry、`bdCtrlShp_DeformableCube` は SubScene で描画します。どちらも通常の `bdUtilNodes.mll` に含まれ、`drawStyle` で `Line`（既定）と `Fill` を切り替えます。
 
-既定形状は各軸 `±0.5 cm` の8頂点を使います。`Line` は12辺、`Fill` は12三角形です。静的な形状属性が変わると形状を作り直し、親 transform と変形行列の再生では同じ形状を再利用します。補助線の描画項目は必要な形状で作ります。`drawOnTop` と `transparency` は形状キャッシュと独立して扱います。
+既定形状は各軸 `±0.5 cm` の8頂点を使います。`Line` は12辺、`Fill` は12三角形です。静的な形状属性が変わると形状を作り直し、親 transform と変形入力の再生では同じ形状を再利用します。補助線の描画項目は必要な形状で作ります。`drawOnTop` と `transparency` は形状キャッシュと独立して扱います。
 
-変形型は `deformMatrix`（`dm`）をローカル形状に適用してから、親の DAG 階層を反映します。既定値は単位行列です。接続先の行列は評価時の時刻と更新世代を記録し、同じ時刻と世代では再利用します。Cached Playback では各フレームの入力行列を復元します。Node Editor の Custom Mode には `deformMatrix` が表示されます。
+変形型は `deformType` で選んだ変形をローカル形状に適用してから、親の DAG 階層を反映します。
+既定の `Matrix` は `deformMatrix` の単位行列から始まり、必要に応じて `Scale`、`Quat`、`Rotate` を選べます。
+`Rotate` は Maya 標準の `deformRotateOrder` を使います。評価済みの変形は時刻と更新世代が一致する場合に再利用し、
+Cached Playback では選択中の方式の接続済み入力を各フレームで復元します。
 
 ```python
 from maya import cmds

@@ -3,6 +3,7 @@
 #include "bdUtilNodes/draw/FixedCubeGeometry.h"
 #include "bdUtilNodes/nodes/FixedCubeShape.h"
 #include "bdUtilNodes/nodes/LocatorChannelBox.h"
+#include "CubeRotationInputs.h"
 #ifdef BD_CUBE_PROFILE
 #include "CubeDiagnostics.h"
 #endif
@@ -39,8 +40,11 @@ const MString BdShpLDeformableCubeNode::drawRegistrantId("bdCtrlShpLDeformableCu
 bdUtilNodes::fixedCube::ShapeAttributes BdShpLDeformableCubeNode::attributes_;
 MObject BdShpLDeformableCubeNode::matrixAttribute_;
 MObject BdShpLDeformableCubeNode::deformTypeAttribute_;
+MObject BdShpLDeformableCubeNode::deformSeparator_;
 MObject BdShpLDeformableCubeNode::scaleAttribute_;
 std::array<MObject, 3> BdShpLDeformableCubeNode::scaleChildren_;
+BdShpLDeformableCubeNode::RotationInputs BdShpLDeformableCubeNode::quaternionAttributes_;
+BdShpLDeformableCubeNode::RotationInputs BdShpLDeformableCubeNode::eulerAttributes_;
 
 namespace {
 
@@ -71,23 +75,32 @@ MStatus BdShpLDeformableCubeNode::initialize() {
 }
 
 MStatus BdShpLDeformableCubeNode::initializeAttributes(const MObject& drawStyle) {
-    MStatus status = attributes_.initialize(true, drawStyle);
+    MStatus status;
+    if (!drawStyle.isNull()) {
+        MFnEnumAttribute mode;
+        deformTypeAttribute_ = mode.create("deformType", "deformType", 0, &status);
+        if (!status) return status;
+        for (const auto flag : {mode.addField("Matrix", 0), mode.addField("Scale", 1),
+                mode.addField("Quat", 2), mode.addField("Rotate", 3),
+                bdUtilNodes::fixedCube::configureStaticShapeAttribute(deformTypeAttribute_)}) {
+            if (!flag) return flag;
+        }
+        status = addAttribute(deformTypeAttribute_);
+        if (!status) return status;
+
+        MFnEnumAttribute separator;
+        status = attributes_.createSeparator(separator, "__________", deformSeparator_);
+        if (!status) return status;
+        status = addAttribute(deformSeparator_);
+        if (!status) return status;
+    }
+    status = attributes_.initialize(true, drawStyle);
     if (!status) return status;
 
     status = bdUtilNodes::fixedCube::createDeformMatrixAttribute(matrixAttribute_);
     if (!status) return status;
     status = addAttribute(matrixAttribute_);
     if (!status || drawStyle.isNull()) return status;
-
-    MFnEnumAttribute mode;
-    deformTypeAttribute_ = mode.create("deformType", "deformType", 0, &status);
-    if (!status) return status;
-    for (const auto flag : {mode.addField("Matrix", 0), mode.addField("Scale", 1),
-            bdUtilNodes::fixedCube::configureStaticShapeAttribute(deformTypeAttribute_)}) {
-        if (!flag) return flag;
-    }
-    status = addAttribute(deformTypeAttribute_);
-    if (!status) return status;
 
     MFnNumericAttribute scale;
     status = bd_util_nodes::createDouble3Attribute(scale, scaleAttribute_, scaleChildren_[0],
@@ -101,13 +114,25 @@ MStatus BdShpLDeformableCubeNode::initializeAttributes(const MObject& drawStyle)
             if (!flag) return flag;
         }
     }
-    return addAttribute(scaleAttribute_);
+    status = addAttribute(scaleAttribute_);
+    if (!status) return status;
+    status = quaternionAttributes_.createQuat();
+    if (!status) return status;
+    status = eulerAttributes_.createEuler();
+    if (!status) return status;
+    for (const auto& attribute : {quaternionAttributes_.compound, eulerAttributes_.compound, eulerAttributes_.order}) {
+        status = addAttribute(attribute);
+        if (!status) return status;
+    }
+    return status;
 }
 
 void BdShpLDeformableCubeNode::postConstructor() {
     MPxLocatorNode::postConstructor();
-    bdUtilNodes::hideLocatorPositionAndScale(thisMObject());
-    attributes_.lockSeparators(thisMObject());
+    const auto node = thisMObject();
+    bdUtilNodes::hideLocatorPositionAndScale(node);
+    if (!deformSeparator_.isNull()) MPlug(node, deformSeparator_).setLocked(true);
+    attributes_.lockSeparators(node);
 }
 
 void BdShpLDeformableCubeNode::copyInternalData(MPxNode* source) {
@@ -115,8 +140,10 @@ void BdShpLDeformableCubeNode::copyInternalData(MPxNode* source) {
     // 複製元から方式だけを引き継ぎ、変形入力と接続は複製先から読み直す。
     geometryRevision_.fetch_add(1, std::memory_order_release);
     if (const auto* original = dynamic_cast<const BdShpLDeformableCubeNode*>(source)) {
-        setScaleMode(usesScale(original->shapeMatrixRevision()));
+        setDeformMode(deformMode(original->shapeMatrixRevision()));
         if (!scaleAttribute_.isNull()) scaleConnections_.fetch_or(scaleConnectionsUnknown, std::memory_order_release);
+        for (auto& connections : rotationConnections_)
+            connections.fetch_or(RotationInputs::unknown, std::memory_order_release);
     } else {
         matrixRevision_.fetch_add(1, std::memory_order_release);
     }
@@ -147,8 +174,10 @@ bool BdShpLDeformableCubeNode::excludeAsLocator() const {
 
 MStatus BdShpLDeformableCubeNode::setDependentsDirty(const MPlug& plug, MPlugArray& affected) {
     const auto attribute = plug.attribute();
-    const bool scale = usesScale(matrixRevision_.load(std::memory_order_relaxed));
-    if (scale ? isScaleInput(attribute) : attribute == matrixAttribute_) {
+    const auto mode = deformMode(matrixRevision_.load(std::memory_order_relaxed));
+    const bool relevant = mode == DeformMode::matrix ? attribute == matrixAttribute_ :
+        (mode == DeformMode::scale ? isScaleInput(attribute) : rotationInputs(mode).contains(attribute));
+    if (relevant) {
         matrixRevision_.fetch_add(1, std::memory_order_release);
     }
     return MPxLocatorNode::setDependentsDirty(plug, affected);
@@ -158,17 +187,22 @@ MStatus BdShpLDeformableCubeNode::postEvaluation(
     const MDGContext& context, const MEvaluationNode& evaluationNode, PostEvaluationType evalType
 ) {
     const auto revision = shapeMatrixRevision();
-    if ((revision & (scaleModeBit | matrixConnectionBit)) == matrixConnectionBit) {
+    if ((revision & (modeMask | matrixConnectionBit)) == matrixConnectionBit) {
         return bdUtilNodes::fixedCube::evaluateDeformMatrix(
             context, evaluationNode, evalType, matrixAttribute_, true, evaluationMatrixCache_, matrixRevision_,
             [&] { return MPxLocatorNode::postEvaluation(context, evaluationNode, evalType); },
-            [&] { return forceCache(); }, scaleModeBit, matrixConnectionBit
+            [&] { return forceCache(); }, modeMask, matrixConnectionBit
         );
     }
-    if (usesScale(revision)) {
+    const auto mode = deformMode(revision);
+    if (mode == DeformMode::scale) {
         const auto connections = scaleConnections_.load(std::memory_order_acquire);
         if (context.isNormal() && (connections & (scaleInputMask | scaleConnectionsUnknown)))
             return evaluateScale(context, evaluationNode, evalType);
+    } else if (mode != DeformMode::matrix && context.isNormal()) {
+        const auto connections = rotationConnections(mode).load(std::memory_order_acquire);
+        if (connections & (RotationInputs::inputMask | RotationInputs::unknown))
+            return evaluateRotation(context, evaluationNode, evalType, mode);
     }
     return MPxLocatorNode::postEvaluation(context, evaluationNode, evalType);
 }
@@ -176,9 +210,9 @@ MStatus BdShpLDeformableCubeNode::postEvaluation(
 bool BdShpLDeformableCubeNode::setInternalValue(const MPlug& plug, const MDataHandle& data) {
     const auto attribute = plug.attribute();
     if (attribute == matrixAttribute_) {
-        if (usesScale(matrixRevision_.load(std::memory_order_relaxed))) return false;
+        if (deformMode(matrixRevision_.load(std::memory_order_relaxed)) != DeformMode::matrix) return false;
         const auto revision = matrixRevision_.fetch_add(1, std::memory_order_release) + 1;
-        if (usesScale(revision)) return false;
+        if (deformMode(revision) != DeformMode::matrix) return false;
         // 描画自身のプラグ取得で呼ばれた場合は、評価側の候補として保留しない。
         if ((revision & matrixConnectionBit) && !evaluationMatrixCache_.readActive()
             && MDGContext::current().isNormal()) {
@@ -188,7 +222,8 @@ bool BdShpLDeformableCubeNode::setInternalValue(const MPlug& plug, const MDataHa
         return false;
     }
     if (attribute == deformTypeAttribute_) {
-        setScaleMode(data.asShort() == 1);
+        const auto mode = static_cast<DeformMode>(data.asShort());
+        setDeformMode(mode >= DeformMode::matrix && mode <= DeformMode::rotate ? mode : DeformMode::matrix);
         MHWRender::MRenderer::setGeometryDrawDirty(thisMObject(), false);
         return false;
     }
@@ -202,6 +237,19 @@ bool BdShpLDeformableCubeNode::setInternalValue(const MPlug& plug, const MDataHa
             MMatrix localMatrix;
             readScaleMatrix(data, localMatrix);
             evaluationMatrixCache_.stageValue(localMatrix, time, revision, matrixRevision_);
+        }
+        MHWRender::MRenderer::setGeometryDrawDirty(thisMObject(), false);
+        return false;
+    }
+    const auto mode = deformMode(matrixRevision_.load(std::memory_order_relaxed));
+    if (mode >= DeformMode::quat && rotationInputs(mode).contains(attribute)) {
+        if (evaluationMatrixCache_.readActive()) return false;
+        const auto revision = matrixRevision_.fetch_add(1, std::memory_order_release) + 1;
+        if (deformMode(revision) != mode) return false;
+        if (mode == DeformMode::quat && attribute == quaternionAttributes_.compound &&
+            rotationCanPublish(mode) && MDGContext::current().isNormal()) {
+            const auto time = MAnimControl::currentTime();
+            evaluationMatrixCache_.stageValue(RotationInputs::quaternionMatrix(data), time, revision, matrixRevision_);
         }
         MHWRender::MRenderer::setGeometryDrawDirty(thisMObject(), false);
         return false;
@@ -236,6 +284,8 @@ MStatus BdShpLDeformableCubeNode::connectionMade(const MPlug& plug, const MPlug&
         dirtyScaleConnections();
     } else if (!asSrc && isDrawSetting(plug.attribute())) {
         dirtyDrawSettings();
+    } else if (!asSrc) {
+        dirtyRotationConnections(plug.attribute());
     }
     return MPxLocatorNode::connectionMade(plug, otherPlug, asSrc);
 }
@@ -247,6 +297,8 @@ MStatus BdShpLDeformableCubeNode::connectionBroken(const MPlug& plug, const MPlu
         dirtyScaleConnections();
     } else if (!asSrc && isDrawSetting(plug.attribute())) {
         dirtyDrawSettings();
+    } else if (!asSrc) {
+        dirtyRotationConnections(plug.attribute());
     }
     return MPxLocatorNode::connectionBroken(plug, otherPlug, asSrc);
 }
@@ -266,7 +318,8 @@ void BdShpLDeformableCubeNode::configCache(const MEvaluationNode& evalNode, MCac
     MPxLocatorNode::configCache(evalNode, schema);
     // 描画更新が参照する接続済みの入力を、キャッシュからフレームごとに復元する。
     const auto revision = shapeMatrixRevision();
-    if (usesScale(revision)) {
+    const auto mode = deformMode(revision);
+    if (mode == DeformMode::scale) {
         const auto connections = scaleConnectedInputs();
         if (connections & scaleCompoundInput) {
             const auto status = schema.add(scaleAttribute_);
@@ -279,6 +332,8 @@ void BdShpLDeformableCubeNode::configCache(const MEvaluationNode& evalNode, MCac
                 }
             }
         }
+    } else if (mode != DeformMode::matrix) {
+        rotationInputs(mode).configureCache(connectedRotationInputs(mode), schema);
     } else if (revision & matrixConnectionBit) {
         const auto status = schema.add(matrixAttribute_);
         if (!status) status.perror("Could not cache deformMatrix");
@@ -380,9 +435,9 @@ void BdShpLDeformableCubeNode::setMatrixConnection(bool connected) {
     auto revision = matrixRevision_.load(std::memory_order_relaxed);
     const auto connection = connected ? matrixConnectionBit : 0;
     for (;;) {
-        const bool affectsDrawing = !usesScale(revision);
+        const bool affectsDrawing = deformMode(revision) == DeformMode::matrix;
         const auto generation = (revision + affectsDrawing) & matrixGenerationMask;
-        const auto next = (revision & scaleModeBit) | connection | generation;
+        const auto next = (revision & modeMask) | connection | generation;
         if (matrixRevision_.compare_exchange_weak(revision, next, std::memory_order_release,
                 std::memory_order_relaxed)) {
             if (affectsDrawing) MHWRender::MRenderer::setGeometryDrawDirty(thisMObject(), false);
@@ -391,12 +446,12 @@ void BdShpLDeformableCubeNode::setMatrixConnection(bool connected) {
     }
 }
 
-void BdShpLDeformableCubeNode::setScaleMode(bool scale) {
+void BdShpLDeformableCubeNode::setDeformMode(DeformMode mode) {
     auto revision = matrixRevision_.load(std::memory_order_relaxed);
     // 描画側では、方式・Matrix の接続状態・値の世代を一度に取得する。
-    const auto mode = scale ? scaleModeBit : 0;
+    const auto modeBits = static_cast<std::uint64_t>(mode) << modeShift;
     while (!matrixRevision_.compare_exchange_weak(revision,
-            mode | (revision & matrixConnectionBit) | ((revision + 1) & matrixGenerationMask),
+            modeBits | (revision & matrixConnectionBit) | ((revision + 1) & matrixGenerationMask),
             std::memory_order_release, std::memory_order_relaxed)) {}
 }
 
@@ -431,6 +486,76 @@ std::uint64_t BdShpLDeformableCubeNode::scaleConnectedInputs() const {
 bool BdShpLDeformableCubeNode::scaleCompoundConnected() const {
     const auto connections = scaleConnections_.load(std::memory_order_acquire);
     return (connections & (scaleConnectionsUnknown | scaleCompoundInput)) == scaleCompoundInput;
+}
+
+const BdShpLDeformableCubeNode::RotationInputs& BdShpLDeformableCubeNode::rotationInputs(DeformMode mode) {
+    return mode == DeformMode::quat ? quaternionAttributes_ : eulerAttributes_;
+}
+
+std::atomic<std::uint64_t>& BdShpLDeformableCubeNode::rotationConnections(DeformMode mode) const {
+    return rotationConnections_[mode == DeformMode::quat ? 0 : 1];
+}
+
+void BdShpLDeformableCubeNode::dirtyRotationConnections(const MObject& attribute) {
+    for (const auto mode : {DeformMode::quat, DeformMode::rotate}) {
+        if (!rotationInputs(mode).contains(attribute)) continue;
+        auto& connections = rotationConnections(mode);
+        auto stamp = connections.load(std::memory_order_relaxed);
+        while (!connections.compare_exchange_weak(stamp, (stamp + RotationInputs::generationStep) |
+                RotationInputs::unknown, std::memory_order_release, std::memory_order_relaxed)) {}
+        if (deformMode(matrixRevision_.load(std::memory_order_relaxed)) == mode) dirtyMatrix();
+        return;
+    }
+}
+
+unsigned int BdShpLDeformableCubeNode::connectedRotationInputs(DeformMode mode) const {
+    auto& connections = rotationConnections(mode);
+    auto stamp = connections.load(std::memory_order_acquire);
+    if (!(stamp & RotationInputs::unknown)) return static_cast<unsigned int>(stamp) & RotationInputs::inputMask;
+
+    const auto inputs = rotationInputs(mode).connectedInputs(thisMObject());
+    const auto resolved = (stamp & ~std::uint64_t(RotationInputs::inputMask | RotationInputs::unknown)) | inputs;
+    connections.compare_exchange_strong(stamp, resolved, std::memory_order_acq_rel);
+    return inputs;
+}
+
+bool BdShpLDeformableCubeNode::rotationCanPublish(DeformMode mode) const {
+    const auto connected = rotationConnections(mode).load(std::memory_order_acquire);
+    const auto supported = mode == DeformMode::quat ? RotationInputs::compoundInput : RotationInputs::inputMask;
+    return (connected & RotationInputs::unknown) == 0 && (connected & supported) != 0;
+}
+
+MStatus BdShpLDeformableCubeNode::evaluateRotation(const MDGContext& context, const MEvaluationNode& evaluation,
+    PostEvaluationType type, DeformMode mode) {
+    const auto& attributes = rotationInputs(mode);
+    const bool dirty = type == kLeaveDirty || attributes.isDirty(evaluation);
+    const auto previous = dirty ? matrixRevision_.fetch_add(1, std::memory_order_release) :
+        matrixRevision_.load(std::memory_order_acquire);
+    const auto result = MPxLocatorNode::postEvaluation(context, evaluation, type);
+    if (deformMode(previous) != mode) return result;
+    if (result && dirty && mode == DeformMode::quat && type == kEvaluatedIndirectly &&
+        MDGContext::current().isNormal() && evaluationMatrixCache_.hasPending(previous) &&
+        evaluationMatrixCache_.publishPending(previous, matrixRevision_)) return result;
+    evaluationMatrixCache_.discard(previous);
+
+    const auto revision = previous + 1;
+    const bool evaluated = type == kEvaluatedDirectly || (mode == DeformMode::rotate && type == kEvaluatedIndirectly);
+    if (!result || !dirty || !evaluated || !MDGContext::current().isNormal() ||
+        matrixRevision_.load(std::memory_order_acquire) != revision || !rotationCanPublish(mode)) return result;
+
+    const EvaluationMatrixCache::ReadScope read(evaluationMatrixCache_, true, true);
+    if (!read.active()) return result;
+    const auto time = MAnimControl::currentTime();
+    const auto inputs = static_cast<unsigned int>(rotationConnections(mode).load(std::memory_order_acquire)) &
+        RotationInputs::inputMask;
+    MMatrix localMatrix;
+    auto block = forceCache();
+    // Euler は同じ評価コンテキストで角度と回転順序を読み取れる場合だけ発行する。
+    if (attributes.readEvaluated(block, inputs, localMatrix) && MDGContext::current().isNormal() &&
+        MAnimControl::currentTime() == time) {
+        evaluationMatrixCache_.publishDirect(localMatrix, time, revision, matrixRevision_);
+    }
+    return result;
 }
 
 MStatus BdShpLDeformableCubeNode::evaluateScale(const MDGContext& context, const MEvaluationNode& evaluation,
@@ -482,8 +607,10 @@ bool BdShpLDeformableCubeNode::readShapeMatrix(MMatrix& deformMatrix) const {
 bool BdShpLDeformableCubeNode::tryPublishedShapeMatrix(
     std::uint64_t revision, MMatrix& local, MTime& time
 ) const {
-    if (usesScale(revision) ? !scaleCompoundConnected() : !(revision & matrixConnectionBit))
-        return false;
+    const auto mode = deformMode(revision);
+    const bool connected = mode == DeformMode::matrix ? (revision & matrixConnectionBit) != 0 :
+        (mode == DeformMode::scale ? scaleCompoundConnected() : rotationCanPublish(mode));
+    if (!connected) return false;
     const auto value = evaluationMatrixCache_.lookup(revision, matrixRevision_);
     if (!value) return false;
     local = value->matrix;
@@ -497,7 +624,11 @@ MMatrix BdShpLDeformableCubeNode::shapeDrawMatrixAtRevision(
 ) const {
     if (connectedReadRevision) *connectedReadRevision = 0;
     if (publicationTime) publicationTime->reset();
-    if (usesScale(revision)) return shapeDrawScale(revision, drawCache, connectedReadRevision, publicationTime);
+    const auto mode = deformMode(revision);
+    if (mode != DeformMode::matrix) {
+        if (mode == DeformMode::scale) return shapeDrawScale(revision, drawCache, connectedReadRevision, publicationTime);
+        return shapeDrawRotation(mode, revision, drawCache, connectedReadRevision, publicationTime);
+    }
     const bool connected = (revision & matrixConnectionBit) != 0;
     const bool reuseConnected = connected && drawCache && MDGContext::current().isNormal();
     if (reuseConnected) {
@@ -529,7 +660,7 @@ MMatrix BdShpLDeformableCubeNode::shapeDrawMatrixAtRevision(
     }
     if (reuseConnected) {
         const auto revisionAfterRead = matrixRevision_.load(std::memory_order_acquire);
-        if (connectedReadRevision && !usesScale(revisionAfterRead)) *connectedReadRevision = revisionAfterRead;
+        if (connectedReadRevision && deformMode(revisionAfterRead) == mode) *connectedReadRevision = revisionAfterRead;
         if (revisionAfterRead == revision) {
             *drawCache = {deformMatrix, revision, std::nullopt};
         }
@@ -568,7 +699,7 @@ MMatrix BdShpLDeformableCubeNode::shapeDrawScale(std::uint64_t revision, DrawMat
     const auto time = normal && inputs ? std::optional<MTime>(MAnimControl::currentTime()) : std::nullopt;
     if (normal) {
         const std::lock_guard<std::mutex> lock(dataMutex_);
-        if (cachedMatrixRevision_ == revision && cachedScaleTime_ == time) {
+        if (cachedMatrixRevision_ == revision && cachedNonMatrixTime_ == time) {
             if (drawCache) *drawCache = {cachedMatrix_, revision, time};
             return cachedMatrix_;
         }
@@ -591,7 +722,53 @@ MMatrix BdShpLDeformableCubeNode::shapeDrawScale(std::uint64_t revision, DrawMat
     if (matrixRevision_.load(std::memory_order_acquire) == revision) {
         cachedMatrix_ = localMatrix;
         cachedMatrixRevision_ = revision;
-        cachedScaleTime_ = time;
+        cachedNonMatrixTime_ = time;
+        if (drawCache) *drawCache = {localMatrix, revision, time};
+    }
+    return localMatrix;
+}
+
+MMatrix BdShpLDeformableCubeNode::shapeDrawRotation(DeformMode mode, std::uint64_t revision, DrawMatrixCache* drawCache,
+    std::uint64_t* connectedReadRevision, std::optional<MTime>* publicationTime) const {
+    const auto inputs = connectedRotationInputs(mode);
+    const bool normal = MDGContext::current().isNormal();
+    if (normal && drawCache && drawCache->revision == revision && drawCache->validAtCurrentTime())
+        return drawCache->matrix;
+    const bool canPublish = mode == DeformMode::quat ? (inputs & RotationInputs::compoundInput) != 0 : inputs != 0;
+    if (normal && canPublish) {
+        if (const auto published = evaluationMatrixCache_.lookup(revision, matrixRevision_)) {
+            if (connectedReadRevision) {
+                *connectedReadRevision = revision;
+                if (publicationTime) *publicationTime = published->time;
+            } else if (drawCache) {
+                *drawCache = {published->matrix, revision, published->time};
+            }
+            return published->matrix;
+        }
+    }
+
+    const auto time = normal && inputs ? std::optional<MTime>(MAnimControl::currentTime()) : std::nullopt;
+    if (normal) {
+        const std::lock_guard<std::mutex> lock(dataMutex_);
+        if (cachedMatrixRevision_ == revision && cachedNonMatrixTime_ == time) {
+            if (drawCache) *drawCache = {cachedMatrix_, revision, time};
+            return cachedMatrix_;
+        }
+    }
+
+    MMatrix localMatrix;
+    {
+        const EvaluationMatrixCache::ReadScope read(evaluationMatrixCache_, inputs != 0);
+        if (!rotationInputs(mode).readPlug(thisMObject(), inputs, localMatrix)) return MMatrix::identity;
+    }
+    if (!normal || matrixRevision_.load(std::memory_order_acquire) != revision ||
+            (time && MAnimControl::currentTime() != *time)) return localMatrix;
+
+    const std::lock_guard<std::mutex> lock(dataMutex_);
+    if (matrixRevision_.load(std::memory_order_acquire) == revision) {
+        cachedMatrix_ = localMatrix;
+        cachedMatrixRevision_ = revision;
+        cachedNonMatrixTime_ = time;
         if (drawCache) *drawCache = {localMatrix, revision, time};
     }
     return localMatrix;

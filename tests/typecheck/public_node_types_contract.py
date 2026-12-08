@@ -47,6 +47,7 @@ from bd_util.maya.node.operator.node.dag.shape._generated.bd_ctrl_shp_cube impor
     PartTypeEnumPlugOperator as CubePartTypeEnumPlugOperator,
 )
 from bd_util.maya.node.operator.node.dag.shape._generated.bd_ctrl_shp_deformable_cube import (
+    DeformRotateOrderEnumPlugOperator,
     DeformTypeEnumPlugOperator,
     FinTypeEnumPlugOperator as DeformableCubeFinTypeEnumPlugOperator,
     PartShapeEnumPlugOperator as DeformableCubePartShapeEnumPlugOperator,
@@ -173,11 +174,23 @@ def deformable_cube_public_node_contract() -> None:
     assert_type(shape.deformType.get(), int)
     shape.deformType.set(shape.deformType.MATRIX)
     shape.deformType.set(shape.deformType.SCALE)
+    shape.deformType.set(shape.deformType.QUAT)
+    shape.deformType.set(shape.deformType.ROTATE)
     assert_type(shape.deformScale.get(), bdu.Double3)
     assert_type(shape.deformScaleX, DoublePlugOperator)
     assert_type(shape.deformScale.deformScaleY, DoublePlugOperator)
     assert_type(shape.deformScale.deformScaleZ, DoublePlugOperator)
     shape.deformScale.set(bdu.Double3(-2.0, 0.0, 0.5))
+    assert_type(shape.deformQuat.get(), bdu.Quat)
+    assert_type(shape.deformQuatX, DoublePlugOperator)
+    assert_type(shape.deformQuat.deformQuatW, DoublePlugOperator)
+    shape.deformQuat.set(bdu.Quat(0.0, 0.0, 1.0, 1.0))
+    assert_type(shape.deformRotate.get(), bdu.DoubleAngle3)
+    assert_type(shape.deformRotateX, DoubleAnglePlugOperator)
+    assert_type(shape.deformRotate.deformRotateZ, DoubleAnglePlugOperator)
+    shape.deformRotate.set(bdu.DoubleAngle3(0.0, 0.0, 90.0))
+    assert_type(shape.deformRotateOrder, DeformRotateOrderEnumPlugOperator)
+    shape.deformRotateOrder.set(shape.deformRotateOrder.ZYX)
     assert_type(shape.offset1P, DoubleLinearPlugOperator)
     assert_type(shape.guideLine, BoolPlugOperator)
     assert_type(shape.guideLine.get(), bool)

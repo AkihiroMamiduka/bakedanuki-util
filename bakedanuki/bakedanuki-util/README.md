@@ -284,7 +284,7 @@ Windows 版 Maya 2025 / 2026 / 2027 向けの `bdUtilNodes.mll` に、線と面�
 | ノード | 描画方式 | 変形入力 |
 | --- | --- | --- |
 | `bdCtrlShp_Cube` | Geometry | — |
-| `bdCtrlShp_DeformableCube` | SubScene | `deformMatrix`／`deformScale` |
+| `bdCtrlShp_DeformableCube` | SubScene | `deformMatrix`／`deformScale`／`deformQuat`／`deformRotate` |
 
 各ノードの `drawStyle` で `Line`（既定）または `Fill` を選べます。Channel Box で編集する静的属性です。軸、面位置、面スケール、静的変換、Wide、Part、Fin、GuideLine と OffsetLine は両モードに適用されます。輪郭全体を調整する `geoOffset`、`geoRotate`、`geoScale` とその XYZ 子属性は、親 transform の変換と独立しています。[統合型の描画・速度検証](../../native/maya/experiments/filled_cube/README.md#統合-cube-の試作)
 
@@ -350,7 +350,9 @@ cmds.select(ctrl)
 形状調整属性は、Channel Box や NodeOperator で直接編集する静的な設定です。
 親属性・子属性ともに `keyable=False`、`connectable=False` です。
 
-標準2種の Channel Box では、独自属性を `axis1` から並べ、設定グループの間に区切り線を置きます。
+固定版の Channel Box では、独自属性は `axis1` から始まります。
+変形版では `deformType`、ロックされた区切り線、`axis1` の順に表示します。
+両型とも、設定グループの間に区切り線を置きます。
 付属線の設定は Fin、Part、Wide、GuideLine、OffsetLine の順です。
 `size` の次に区切り線があり、末尾に `drawOnTop`、`transparency`、`drawStyle`、`drawWidth` が並びます。
 
@@ -488,10 +490,15 @@ OFF にしたパネルでは選択中も非選択時と同じ線色で描き、�
 | --- | --- | --- |
 | `Matrix`（既定） | アフィン変換用の `deformMatrix` | 単位行列 |
 | `Scale` | ローカル X／Y／Z の倍率 `deformScale` | `(1, 1, 1)` |
+| `Quat` | XYZW の Quaternion `deformQuat` | `(0, 0, 0, 1)` |
+| `Rotate` | XYZ の Euler 角 `deformRotate` と回転順序 `deformRotateOrder` | `(0°, 0°, 0°)`、`xyz` |
 
-入力は直接設定するか、変形を制御する属性に接続します。`deformScale` は3成分まとめて接続でき、
-`deformScaleX`、`deformScaleY`、`deformScaleZ` への個別接続もできます。
-負の倍率はその軸で形状を反転し、ゼロはその軸の幅をゼロにします。切り替えた後も各入力の値と接続は保持されます。
+入力は直接設定するか、変形を制御する属性に接続します。`deformScale`、`deformQuat`、`deformRotate` は
+複合属性への一括接続と各成分への個別接続に対応します。切り替えた後も各入力の値と接続は保持されます。
+
+- `Scale` の負の倍率はその軸で形状を反転し、ゼロはその軸の幅をゼロにします。
+- `Quat` は Quaternion を正規化して回転に使います。`q` と `-q` は同じ回転になり、全成分がゼロの場合は単位回転になります。
+- `Rotate` の `deformRotateOrder` は Maya 標準の6種類の回転順序に対応し、`rotateOrder` などから独立して接続できます。
 
 静的に組み立てた本体と付属形状に選択した変形を適用し、その結果を親の DAG 階層で変換します。
 SubScene で描画し、Cached Playback の各フレームでも変形を反映します。独立した DAG ノードのオブジェクト選択に対応しています。
@@ -509,6 +516,15 @@ mod.do_it_dg()
 ```python
 shape.deformType.set(shape.deformType.SCALE)
 shape.deformScale.connect_from(driver.scale)
+mod.do_it_dg()
+```
+
+`Rotate` では角度と回転順序を接続します。既存の Quaternion 出力を使う場合は `Quat` を選び、`deformQuat` へ接続します。
+
+```python
+shape.deformType.set(shape.deformType.ROTATE)
+shape.deformRotate.connect_from(driver.rotate)
+shape.deformRotateOrder.connect_from(driver.rotateOrder)
 mod.do_it_dg()
 ```
 
@@ -1187,7 +1203,8 @@ plug-ins: plug-ins/maya2025
 
 Node Editor の Custom Mode（`4` キー）では、`bdCtrlShp_Gallery` に `transformMatrix` を表示します。
 Cube と Square には `drawOnTop`、`transparency`、`drawWidth` の順に接続ポートを表示します。
-変形版では `deformMatrix` を先頭に表示し、DeformableCube では続けて `deformScale` を表示します。
+変形版では `deformMatrix` を先頭に表示し、DeformableCube では続けて `deformScale`、`deformQuat`、
+`deformRotate`、`deformRotateOrder` を表示します。
 `bdCtrlShp_FocusBoundingBox` はノード名だけを表示します。
 ユーザーの `prefs` に同名のテンプレートがある場合はそちらを優先し、
 テンプレート保存先と既定表示モードのpreferenceは変更しません。

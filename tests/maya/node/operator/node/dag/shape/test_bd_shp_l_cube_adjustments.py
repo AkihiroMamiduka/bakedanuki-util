@@ -269,9 +269,11 @@ def test_adjustment_schema_contract(node_type):
 
 @pytest.mark.parametrize("node_type", NODE_TYPES)
 def test_channel_groups_and_locked_separators(node_type):
-    """軸から始まる10区画と、間に置く9本の区切りの制約を確認する。"""
+    """固定版と変形版の表示順、区画を分ける区切りの制約を確認する。"""
     _, shape = _create(node_type)
-    ordered = ["axis1", "axis2", "axisSwap", "_"]
+    deformable = node_type == "bdCtrlShp_DeformableCube"
+    ordered = ["deformType", "__________"] if deformable else []
+    ordered += ["axis1", "axis2", "axisSwap", "_"]
     ordered += [f"offset{axis}{side}" for axis in AXES for side in ("P", "N")]
     ordered += ["__"]
     for _, _, parent, children in FACE_PARENTS:
@@ -309,9 +311,11 @@ def test_channel_groups_and_locked_separators(node_type):
         for name in cmds.listAttr(shape, channelBox=True)
         if name in set(ordered)
     ] == ordered
-    assert not cmds.attributeQuery("__________", node=shape, exists=True)
-    for index in range(1, 10):
-        name = "_" * index
+    assert (
+        cmds.attributeQuery("__________", node=shape, exists=True)
+        == deformable
+    )
+    for name in (name for name in ordered if name.startswith("_")):
         plug = f"{shape}.{name}"
         assert cmds.attributeQuery(name, node=shape, shortName=True) == name
         assert cmds.attributeQuery(name, node=shape, listEnum=True) == [

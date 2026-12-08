@@ -1645,23 +1645,36 @@ def test_deformable_cube_public_type_and_matrix_input(
         bd_nodes.existing.bdCtrlShp_DeformableCube(shape.full_path).m_obj
         == shape.m_obj
     )
-    assert set(maya_cmds.listAttr(shape.full_path)) - set(
-        maya_cmds.listAttr(fixed.full_path)
-    ) == {
-        "deformMatrix",
-        "deformType",
+    deform_inputs = (
         "deformScale",
         "deformScaleX",
         "deformScaleY",
         "deformScaleZ",
-    }
+        "deformQuat",
+        "deformQuatX",
+        "deformQuatY",
+        "deformQuatZ",
+        "deformQuatW",
+        "deformRotate",
+        "deformRotateX",
+        "deformRotateY",
+        "deformRotateZ",
+        "deformRotateOrder",
+    )
+    separator = "__________"
+    assert not hasattr(type(shape), separator)
+    assert set(maya_cmds.listAttr(shape.full_path)) - set(
+        maya_cmds.listAttr(fixed.full_path)
+    ) == {"deformMatrix", "deformType", separator, *deform_inputs}
     assert _local_bounds(maya_om, shape.full_path) == _CUBE_BOUNDS
     mode = f"{shape.full_path}.deformType"
     assert maya_cmds.attributeQuery(
         "deformType", node=shape.full_path, listEnum=True
-    ) == ["Matrix:Scale"]
+    ) == ["Matrix:Scale:Quat:Rotate"]
     assert shape.deformType.get() == shape.deformType.MATRIX == 0
     assert shape.deformType.SCALE == 1
+    assert shape.deformType.QUAT == 2
+    assert shape.deformType.ROTATE == 3
     assert not maya_cmds.getAttr(mode, keyable=True)
     assert maya_cmds.getAttr(mode, channelBox=True)
     assert maya_cmds.attributeQuery(
@@ -1681,12 +1694,7 @@ def test_deformable_cube_public_type_and_matrix_input(
     scale = f"{shape.full_path}.deformScale"
     assert maya_cmds.getAttr(scale, type=True) == "double3"
     assert maya_cmds.getAttr(scale) == [(1.0, 1.0, 1.0)]
-    for attr in (
-        "deformScale",
-        "deformScaleX",
-        "deformScaleY",
-        "deformScaleZ",
-    ):
+    for attr in deform_inputs:
         assert (
             maya_cmds.attributeQuery(
                 attr, node=shape.full_path, shortName=True
@@ -1697,6 +1705,12 @@ def test_deformable_cube_public_type_and_matrix_input(
             assert maya_cmds.attributeQuery(
                 attr, node=shape.full_path, **{flag: True}
             )
+    assert shape.deformQuat.get() == bdu.Quat()
+    assert shape.deformRotate.get() == bdu.DoubleAngle3(0.0, 0.0, 0.0)
+    assert maya_cmds.attributeQuery(
+        "deformRotateOrder", node=shape.full_path, listEnum=True
+    ) == ["xyz:yzx:zxy:xzy:yxz:zyx"]
+    assert shape.deformRotateOrder.get() == shape.deformRotateOrder.XYZ == 0
     assert (
         maya_cmds.attributeQuery(
             "deformMatrix", node=shape.full_path, shortName=True
@@ -2092,6 +2106,120 @@ def test_deformable_cube_switches_connected_deform_inputs(
         assert _local_bounds(maya_om, shape) == pytest.approx(
             (-0.5, 0.0, -1.0, 1.25, 0.0, 1.0)
         )
+
+
+@pytest.mark.parametrize("draw_style", (0, 1), ids=("line", "filled"))
+@pytest.mark.parametrize("individual", (False, True), ids=("compound", "axes"))
+def test_deformable_cube_connected_rotation_modes_follow_time_and_order(
+    maya_cmds, maya_om, new_scene, individual, draw_style
+):
+    """同時接続中も Matrix、Quat、Rotate が選択された入力を使う。"""
+    c = maya_cmds
+    _load_bd_util_nodes(c)
+    c.loadPlugin("quatNodes", quiet=True)
+    c.currentUnit(linear="cm", angle="deg")
+    shape = c.createNode(_DEFORMABLE_CUBE_TYPE)
+    c.setAttr(f"{shape}.drawStyle", draw_style)
+    c.setAttr(f"{shape}.offset1P", 1.25)
+    c.setAttr(f"{shape}.offset2N", 0.62)
+    c.setAttr(f"{shape}.fin", True)
+    c.setAttr(f"{shape}.part", True)
+    c.setAttr(f"{shape}.offsetLine", True)
+    c.setAttr(f"{shape}.geoOffset", 0.2, -0.35, 0.41, type="double3")
+    driver = c.createNode("transform")
+    converter = c.createNode("eulerToQuat")
+    translate = (1.2, -0.65, 0.3)
+    c.setAttr(f"{driver}.translate", *translate)
+    c.connectAttr(f"{driver}.rotate", f"{converter}.inputRotate")
+    c.connectAttr(f"{driver}.rotateOrder", f"{converter}.inputRotateOrder")
+    c.connectAttr(f"{driver}.matrix", f"{shape}.deformMatrix")
+    c.connectAttr(f"{driver}.rotateOrder", f"{shape}.deformRotateOrder")
+    for source, target, axes in (
+        (f"{converter}.outputQuat", f"{shape}.deformQuat", "XYZW"),
+        (f"{driver}.rotate", f"{shape}.deformRotate", "XYZ"),
+    ):
+        for axis in axes if individual else ("",):
+            c.connectAttr(source + axis, target + axis)
+    for order in range(6):
+        c.setKeyframe(f"{driver}.rotateOrder", time=order + 1, value=order)
+    for axis, start, end in zip("XYZ", (12, -19, 22), (44, 29, -31)):
+        c.setKeyframe(f"{driver}.rotate{axis}", time=1, value=start)
+        c.setKeyframe(f"{driver}.rotate{axis}", time=6, value=end)
+    c.setKeyframe(f"{driver}.rotateOrder", time=7, value=0)
+
+    bounds_by_frame = {}
+    for frame in (1, 4, 2, 6, 7, 3, 5, 1):
+        c.currentTime(frame)
+        assert c.getAttr(f"{shape}.deformRotateOrder") == (frame - 1) % 6
+        c.setAttr(f"{shape}.deformType", 0)
+        matrix_bounds = _local_bounds(maya_om, shape)
+        bounds_by_frame[frame] = matrix_bounds
+        expected = tuple(
+            value - translate[index % 3]
+            for index, value in enumerate(matrix_bounds)
+        )
+        for mode in (2, 3):
+            c.setAttr(f"{shape}.deformType", mode)
+            assert _local_bounds(maya_om, shape) == pytest.approx(
+                expected, abs=1e-9
+            )
+    assert bounds_by_frame[6] != pytest.approx(bounds_by_frame[7])
+
+
+def test_deformable_cube_authored_rotations_duplicate_and_reopen(
+    maya_cmds, maya_om, new_scene, tmp_path
+):
+    """保存した Quaternion と Euler が複製および再読込後も形状を回転する。"""
+    c = maya_cmds
+    _load_bd_util_nodes(c)
+    c.currentUnit(linear="cm", angle="deg")
+    parent = c.createNode("transform", name="rotationCtrl")
+    shape = c.createNode(
+        _DEFORMABLE_CUBE_TYPE, parent=parent, name="rotationShape"
+    )
+    shape = c.ls(shape, long=True)[0]
+    c.setAttr(f"{shape}.drawStyle", 1)
+    c.setAttr(f"{shape}.offset1P", 1.25)
+    rest = (-0.5, -0.5, -0.5, 1.25, 0.5, 0.5)
+    quat_bounds = (-0.5, -0.5, -0.5, 0.5, 1.25, 0.5)
+    c.setAttr(f"{shape}.deformType", 2)
+    assert _local_bounds(maya_om, shape) == pytest.approx(rest)
+    for quat, expected in (
+        ((0.0, 0.0, 0.0, 0.0), rest),
+        ((0.0, 0.0, 1.0, 1.0), quat_bounds),
+        ((0.0, 0.0, 1e200, 1e200), quat_bounds),
+        ((0.0, 0.0, -1e-200, -1e-200), quat_bounds),
+        ((0.0, 0.0, -2.0, -2.0), quat_bounds),
+    ):
+        for axis, value in zip("XYZW", quat):
+            c.setAttr(f"{shape}.deformQuat{axis}", value)
+        assert _local_bounds(maya_om, shape) == pytest.approx(expected)
+
+    (duplicate,) = c.duplicate(parent, name="rotationDuplicateCtrl")
+    (duplicate_shape,) = c.listRelatives(duplicate, shapes=True, fullPath=True)
+    assert c.getAttr(f"{duplicate_shape}.deformType") == 2
+    assert _local_bounds(maya_om, duplicate_shape) == pytest.approx(
+        quat_bounds
+    )
+
+    c.setAttr(f"{shape}.deformRotateY", -90.0)
+    c.setAttr(f"{shape}.deformRotateOrder", 5)
+    c.setAttr(f"{shape}.deformType", 3)
+    euler_bounds = (-0.5, -0.5, -0.5, 0.5, 0.5, 1.25)
+    assert _local_bounds(maya_om, shape) == pytest.approx(euler_bounds)
+    path = str(tmp_path / "cube_authored_rotations.ma")
+    c.file(rename=path)
+    c.file(save=True, type="mayaAscii", force=True)
+    c.file(path, open=True, force=True)
+
+    assert c.getAttr(f"{shape}.deformType") == 3
+    assert c.getAttr(f"{shape}.deformRotateOrder") == 5
+    assert _local_bounds(maya_om, shape) == pytest.approx(euler_bounds)
+    assert c.getAttr(f"{duplicate_shape}.deformType") == 2
+    assert c.getAttr(f"{duplicate_shape}.deformQuatW") == -2.0
+    assert _local_bounds(maya_om, duplicate_shape) == pytest.approx(
+        quat_bounds
+    )
 
 
 def test_focus_shape_public_type_and_static_attributes(

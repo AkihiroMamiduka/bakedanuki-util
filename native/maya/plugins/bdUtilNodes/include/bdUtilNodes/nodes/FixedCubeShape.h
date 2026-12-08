@@ -150,6 +150,18 @@ struct ShapeAttributes {
     FinAttributes finAttributes;
 #endif
 
+    static MStatus createSeparator(MFnEnumAttribute& attribute, const char* name, MObject& result) {
+        MStatus status;
+        result = attribute.create(name, name, 0, &status);
+        if (!status) return status;
+        for (const auto flag : {attribute.addField("-----------------------------------", 0),
+                attribute.setStorable(false), attribute.setConnectable(false), attribute.setKeyable(false),
+                attribute.setChannelBox(true)}) {
+            if (!flag) return flag;
+        }
+        return MS::kSuccess;
+    }
+
     MStatus initialize(bool includeDrawWidth = true, const MObject& drawStyle = MObject::kNullObj) {
 #ifdef BD_CUBE_RESEARCH_FIXED_BASE
         (void)includeDrawWidth;
@@ -228,17 +240,7 @@ struct ShapeAttributes {
         MFnEnumAttribute enumAttribute;
         const char* separatorNames[] = {"_", "__", "___", "____", "_____", "______", "_______", "________", "_________"};
         for (std::size_t i = 0; i < std::size(separators); ++i) {
-            separators[i] = enumAttribute.create(separatorNames[i], separatorNames[i], 0, &status);
-            if (!status) return status;
-            status = enumAttribute.addField("-----------------------------------", 0);
-            if (!status) return status;
-            status = enumAttribute.setStorable(false);
-            if (!status) return status;
-            status = enumAttribute.setConnectable(false);
-            if (!status) return status;
-            status = enumAttribute.setKeyable(false);
-            if (!status) return status;
-            status = enumAttribute.setChannelBox(true);
+            status = createSeparator(enumAttribute, separatorNames[i], separators[i]);
             if (!status) return status;
         }
         // 区切りは表示だけに使い、形状の dirty 判定へ含めない。

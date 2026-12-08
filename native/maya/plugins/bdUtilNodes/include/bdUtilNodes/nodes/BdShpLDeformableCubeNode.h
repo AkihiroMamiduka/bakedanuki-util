@@ -25,6 +25,7 @@ class MPxSubSceneOverride;
 }
 
 namespace bdUtilNodes::fixedCube {
+struct RotationInputs;
 struct ShapeAttributes;
 }
 
@@ -95,7 +96,7 @@ public:
     std::uint64_t shapeMatrixRevision() const {
         return matrixRevision_.load(std::memory_order_acquire);
     }
-    static bool usesScale(std::uint64_t revision) { return (revision & scaleModeBit) != 0; }
+    static bool usesScale(std::uint64_t revision) { return deformMode(revision) == DeformMode::scale; }
     bool tryPublishedShapeMatrix(std::uint64_t revision, MMatrix& local, MTime& time) const;
     MMatrix shapeDrawMatrix(
         DrawMatrixCache* drawCache = nullptr, std::uint64_t* connectedReadRevision = nullptr,
@@ -123,11 +124,17 @@ private:
     static bdUtilNodes::fixedCube::ShapeAttributes attributes_;
     static MObject matrixAttribute_;
     static MObject deformTypeAttribute_;
+    static MObject deformSeparator_;
     static MObject scaleAttribute_;
     static std::array<MObject, 3> scaleChildren_;
-    static constexpr std::uint64_t scaleModeBit = std::uint64_t{1} << 63;
-    static constexpr std::uint64_t matrixConnectionBit = std::uint64_t{1} << 62;
-    static constexpr std::uint64_t matrixGenerationMask = ~(scaleModeBit | matrixConnectionBit);
+    enum class DeformMode : short { matrix, scale, quat, rotate };
+    using RotationInputs = bdUtilNodes::fixedCube::RotationInputs;
+    static RotationInputs quaternionAttributes_;
+    static RotationInputs eulerAttributes_;
+    static constexpr unsigned int modeShift = 62;
+    static constexpr std::uint64_t modeMask = std::uint64_t{3} << modeShift;
+    static constexpr std::uint64_t matrixConnectionBit = std::uint64_t{1} << 61;
+    static constexpr std::uint64_t matrixGenerationMask = ~(modeMask | matrixConnectionBit);
     static constexpr std::uint64_t scaleCompoundInput = 1;
     static constexpr std::uint64_t scaleInputMask = 0xF;
     static constexpr std::uint64_t scaleConnectionsUnknown = 0x10;
@@ -135,7 +142,16 @@ private:
 
     void dirtyMatrix();
     void setMatrixConnection(bool connected);
-    void setScaleMode(bool useScale);
+    void setDeformMode(DeformMode mode);
+    static DeformMode deformMode(std::uint64_t revision) { return static_cast<DeformMode>(revision >> modeShift); }
+    static const RotationInputs& rotationInputs(DeformMode mode);
+    std::atomic<std::uint64_t>& rotationConnections(DeformMode mode) const;
+    unsigned int connectedRotationInputs(DeformMode mode) const;
+    bool rotationCanPublish(DeformMode mode) const;
+    void dirtyRotationConnections(const MObject& attribute);
+    MStatus evaluateRotation(const MDGContext&, const MEvaluationNode&, PostEvaluationType, DeformMode);
+    MMatrix shapeDrawRotation(DeformMode mode, std::uint64_t revision, DrawMatrixCache* drawCache,
+        std::uint64_t* connectedReadRevision, std::optional<MTime>* publicationTime) const;
     void dirtyScaleConnections();
     std::uint64_t scaleConnectedInputs() const;
     bool scaleCompoundConnected() const;
@@ -158,5 +174,6 @@ private:
     mutable Geometry baseGeometry_;
     mutable MMatrix cachedMatrix_;
     mutable std::uint64_t cachedMatrixRevision_ = 0;
-    mutable std::optional<MTime> cachedScaleTime_;
+    mutable std::optional<MTime> cachedNonMatrixTime_;
+    mutable std::atomic<std::uint64_t> rotationConnections_[2] = {{0}, {0}};
 };

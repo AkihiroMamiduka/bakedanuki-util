@@ -117,8 +117,9 @@ Maya が管理する出力の dirty と、ノードや Viewport 2.0 のオーバ
 [Cached Playback の検証手順](testing-debugging.md#cached-playback-and-context)
 
 `bdCtrlShp_Cube`、`bdCtrlShp_DeformableCube`、`bdCtrlShp_FocusBoundingBox` は、静的属性の直接編集時に形状・プレビューのキャッシュを失効させます。
-`bdCtrlShp_DeformableCube` は、通常コンテキストの SubScene 描画で接続済みの変形行列を再利用し、
-dirty 通知や接続変更で読み直します。
+`bdCtrlShp_DeformableCube` は、通常コンテキストの SubScene 描画で、選択中の入力から得た変形行列を
+時刻と更新世代が一致する場合に再利用します。dirty 通知、方式の切り替え、接続変更で読み直します。
+Euler 角と回転順序は、同じ評価コンテキストから両方を取得できたときに評価済みの結果を共有します。
 [統合 Cube の検証記録](../experiments/filled_cube/README.md#統合-cube-の試作)
 
 ## Evaluation Manager

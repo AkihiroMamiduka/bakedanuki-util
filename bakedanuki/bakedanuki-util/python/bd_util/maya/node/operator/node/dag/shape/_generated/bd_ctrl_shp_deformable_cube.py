@@ -6,6 +6,8 @@ from .....attr.define.node_attr.bd_ctrl_shp_deformable_cube import (
     AxisScaleField,
     CompInstObjGroupsField,
     ComponentTagsField,
+    DeformQuatField,
+    DeformRotateField,
     DeformScaleField,
     GeoOffsetField,
     GeoRotateField,
@@ -35,6 +37,42 @@ from .....attr.define.std.at.scalar.unit.range.double_linear import (
     DoubleLinearField,
 )
 from .....attr.define.std.dt.matrix import DataMatrixField
+
+
+class DeformTypeEnumPlugOperator(
+    EnumPlugOperator["DeformTypeEnumAttrOperator"]
+):
+    __slots__ = ()
+
+    MATRIX = 0
+    SCALE = 1
+    QUAT = 2
+    ROTATE = 3
+
+
+class DeformTypeEnumAttrOperator(EnumAttrOperator[DeformTypeEnumPlugOperator]):
+    __slots__ = ()
+
+    MATRIX = 0
+    SCALE = 1
+    QUAT = 2
+    ROTATE = 3
+
+    NAME_MAP = {
+        MATRIX: "Matrix",
+        SCALE: "Scale",
+        QUAT: "Quat",
+        ROTATE: "Rotate",
+    }
+
+
+class DeformTypeEnumField(
+    EnumField[DeformTypeEnumAttrOperator, DeformTypeEnumPlugOperator]
+):
+    __slots__ = ()
+
+    ATTR_CLS = DeformTypeEnumAttrOperator
+    PLUG_CLS = DeformTypeEnumPlugOperator
 
 
 class Axis1EnumPlugOperator(EnumPlugOperator["Axis1EnumAttrOperator"]):
@@ -252,34 +290,50 @@ class DrawStyleEnumField(
     PLUG_CLS = DrawStyleEnumPlugOperator
 
 
-class DeformTypeEnumPlugOperator(
-    EnumPlugOperator["DeformTypeEnumAttrOperator"]
+class DeformRotateOrderEnumPlugOperator(
+    EnumPlugOperator["DeformRotateOrderEnumAttrOperator"]
 ):
     __slots__ = ()
 
-    MATRIX = 0
-    SCALE = 1
+    XYZ = 0
+    YZX = 1
+    ZXY = 2
+    XZY = 3
+    YXZ = 4
+    ZYX = 5
 
 
-class DeformTypeEnumAttrOperator(EnumAttrOperator[DeformTypeEnumPlugOperator]):
+class DeformRotateOrderEnumAttrOperator(
+    EnumAttrOperator[DeformRotateOrderEnumPlugOperator]
+):
     __slots__ = ()
 
-    MATRIX = 0
-    SCALE = 1
+    XYZ = 0
+    YZX = 1
+    ZXY = 2
+    XZY = 3
+    YXZ = 4
+    ZYX = 5
 
     NAME_MAP = {
-        MATRIX: "Matrix",
-        SCALE: "Scale",
+        XYZ: "xyz",
+        YZX: "yzx",
+        ZXY: "zxy",
+        XZY: "xzy",
+        YXZ: "yxz",
+        ZYX: "zyx",
     }
 
 
-class DeformTypeEnumField(
-    EnumField[DeformTypeEnumAttrOperator, DeformTypeEnumPlugOperator]
+class DeformRotateOrderEnumField(
+    EnumField[
+        DeformRotateOrderEnumAttrOperator, DeformRotateOrderEnumPlugOperator
+    ]
 ):
     __slots__ = ()
 
-    ATTR_CLS = DeformTypeEnumAttrOperator
-    PLUG_CLS = DeformTypeEnumPlugOperator
+    ATTR_CLS = DeformRotateOrderEnumAttrOperator
+    PLUG_CLS = DeformRotateOrderEnumPlugOperator
 
 
 class GeneratedBdCtrlShpDeformableCube(Shape):
@@ -401,6 +455,8 @@ class GeneratedBdCtrlShpDeformableCube(Shape):
     lsy = localScaleY
     localScaleZ = localScale.localScaleZ
     lsz = localScaleZ
+
+    deformType = DeformTypeEnumField(default_value=0)
 
     axis1 = Axis1EnumField(default_value=0)
 
@@ -524,9 +580,20 @@ class GeneratedBdCtrlShpDeformableCube(Shape):
 
     deformMatrix = DataMatrixField()
 
-    deformType = DeformTypeEnumField(default_value=0)
-
     deformScale = DeformScaleField(default_value=(1.0, 1.0, 1.0))
     deformScaleX = deformScale.deformScaleX
     deformScaleY = deformScale.deformScaleY
     deformScaleZ = deformScale.deformScaleZ
+
+    deformQuat = DeformQuatField(default_value=(0.0, 0.0, 0.0, 1.0))
+    deformQuatX = deformQuat.deformQuatX
+    deformQuatY = deformQuat.deformQuatY
+    deformQuatZ = deformQuat.deformQuatZ
+    deformQuatW = deformQuat.deformQuatW
+
+    deformRotate = DeformRotateField(default_value=(0.0, 0.0, 0.0))
+    deformRotateX = deformRotate.deformRotateX
+    deformRotateY = deformRotate.deformRotateY
+    deformRotateZ = deformRotate.deformRotateZ
+
+    deformRotateOrder = DeformRotateOrderEnumField(default_value=0)
