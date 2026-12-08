@@ -3,7 +3,7 @@
 #include "bdUtilNodes/draw/FixedCubeGeometry.h"
 #include "bdUtilNodes/nodes/FixedCubeShape.h"
 #include "bdUtilNodes/nodes/LocatorChannelBox.h"
-#include "CubeRotationInputs.h"
+#include "ControllerDeformationInputs.h"
 #ifdef BD_CUBE_PROFILE
 #include "CubeDiagnostics.h"
 #endif

@@ -600,13 +600,13 @@ mod.do_it_dag()
 `Fill` は Shaded（5キー）と Wireframe（4キー）の両方で面を描きます。Square の表裏から面をクリック選択できます。
 `wide` は外周と内枠の間を塗ります。開口が閉じたときは面全体を塗り、幅がゼロのときは外周線を描きます。
 Part と Fin にも面を使い、GuideLine と OffsetLine は固定幅の補助線で描きます。
-変形版では面と補助線に同じ `deformMatrix` を適用します。
+変形版では面と補助線に同じ変形を適用します。
 
 #### 変形対応 Square
 
-`bdCtrlShp_DeformableSquare` はアフィン変換用の `deformMatrix` を持ちます。
-既定値は単位行列で、直接設定または他のノードからの接続ができます。
-本体と表示中の付属形状に入力行列を適用した後、親の DAG 階層で変換します。
+`bdCtrlShp_DeformableSquare` は [変形対応 Cube](#変形対応-cube) と同じ4種類の入力を持ちます。
+Channel Box の先頭にある静的な `deformType` で `Matrix`（既定）、`Scale`、`Quat`、`Rotate` を選びます。
+本体と表示中の付属形状に選んだ変形を適用した後、親の DAG 階層で変換します。
 描画とクリック選択は同じ SubScene の行列に従い、境界は変形後の頂点から求めます。
 接続中は Cached Playback の各フレームでも変形を反映します。
 
@@ -750,10 +750,12 @@ mod.do_it_dag()
 
 #### 変形対応 Line
 
-`bdCtrlShp_DeformableLine` の `deformMatrix` は、親 transform の変換より先にローカルの形状へ適用します。
-行列入力の既定値は単位行列です。接続または直接設定ができ、変形後の両端点が境界に反映されます。
+`bdCtrlShp_DeformableLine` は [変形対応 Cube](#変形対応-cube) と同じ4種類の入力を持ちます。
+Channel Box の先頭にある静的な `deformType` で `Matrix`（既定）、`Scale`、`Quat`、`Rotate` を選びます。
+選んだ入力を親 transform より先にローカル形状へ適用し、変形後の本体と付属形状を境界に反映します。
+接続中は Cached Playback の各フレームでも変形を反映します。
 
-#### Line の専用変形入力の比較
+#### Line の専用変形入力の初期試作
 
 Matrix、Scale、Quat、Rotate を切り替える `deformType` を試作しました。Maya 2026.3.3／OpenGL で
 変形版1,000本を同じ動きで再生し、71実描画を5回ずつ計測しました。Channel Box は閉じています。
@@ -765,8 +767,8 @@ Matrix、Scale、Quat、Rotate を切り替える `deformType` を試作しま�
 | `transform.rotate` | 11.49／10.00 | 12.37／10.14 | 14.96／13.29 |
 | 同じ変換ノードから出力した Quaternion |  | 12.46／10.53 | 13.45／11.43 |
 
-同じ行の代表フレームの画像は一致しました。専用入力の直結は、比較したすべての配線で行列入力より
-再生に時間がかかったため、`deformType` の採用を見送りました。計測結果は
+同じ行の代表フレームの画像は一致しました。初期試作では、専用入力の直結は行列入力より
+再生に時間がかかりました。計測結果は
 `build/line_deform_modes/deform_modes_a_*` にあります。
 
 #### Line の再生速度の基準
@@ -1186,6 +1188,8 @@ bakedanuki/
         NEbdCtrlShp_DeformableCubeTemplate.xml
         NEbdCtrlShp_SquareTemplate.xml
         NEbdCtrlShp_DeformableSquareTemplate.xml
+        NEbdCtrlShp_DeformableLineTemplate.xml
+        NEbdCtrlShp_DeformableColorCubeTemplate.xml
         NEbdCtrlShp_GalleryTemplate.xml
         NEbdCtrlShp_FocusBoundingBoxTemplate.xml
 ```
@@ -1202,9 +1206,10 @@ plug-ins: plug-ins/maya2025
 ```
 
 Node Editor の Custom Mode（`4` キー）では、`bdCtrlShp_Gallery` に `transformMatrix` を表示します。
-Cube と Square には `drawOnTop`、`transparency`、`drawWidth` の順に接続ポートを表示します。
-変形版では `deformMatrix` を先頭に表示し、DeformableCube では続けて `deformScale`、`deformQuat`、
-`deformRotate`、`deformRotateOrder` を表示します。
+Cube と Square、および変形版の Cube・Square・Line・ColorCube には、`drawOnTop`、`transparency`、
+`drawWidth` の順に描画ポートを表示します。変形版の Cube・Square・Line では、その後に `deformMatrix`、
+`deformScale`、`deformQuat`、`deformRotate`、`deformRotateOrder` を表示します。変形版の ColorCube では
+描画ポートの後に `deformScale` を表示します。
 `bdCtrlShp_FocusBoundingBox` はノード名だけを表示します。
 ユーザーの `prefs` に同名のテンプレートがある場合はそちらを優先し、
 テンプレート保存先と既定表示モードのpreferenceは変更しません。

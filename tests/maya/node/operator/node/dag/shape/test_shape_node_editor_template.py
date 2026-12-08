@@ -25,20 +25,22 @@ _DRAW_PORTS = (
     _TRANSPARENCY,
     ("drawWidth", "float"),
 )
+_DEFORM_PORTS = (
+    _DEFORM_MATRIX,
+    _DEFORM_SCALE,
+    _DEFORM_QUAT,
+    _DEFORM_ROTATE,
+    _DEFORM_ROTATE_ORDER,
+)
 _FOCUS_BOX_TYPE = "bdCtrlShp_FocusBoundingBox"
 _GALLERY_TYPE = "bdCtrlShp_Gallery"
 _SHAPE_PORTS = {
     "bdCtrlShp_Cube": _DRAW_PORTS,
-    "bdCtrlShp_DeformableCube": (
-        _DEFORM_MATRIX,
-        _DEFORM_SCALE,
-        _DEFORM_QUAT,
-        _DEFORM_ROTATE,
-        _DEFORM_ROTATE_ORDER,
-        *_DRAW_PORTS,
-    ),
+    "bdCtrlShp_DeformableCube": (*_DRAW_PORTS, *_DEFORM_PORTS),
     "bdCtrlShp_Square": _DRAW_PORTS,
-    "bdCtrlShp_DeformableSquare": (_DEFORM_MATRIX, *_DRAW_PORTS),
+    "bdCtrlShp_DeformableSquare": (*_DRAW_PORTS, *_DEFORM_PORTS),
+    "bdCtrlShp_DeformableLine": (*_DRAW_PORTS, *_DEFORM_PORTS),
+    "bdCtrlShp_DeformableColorCube": (*_DRAW_PORTS, _DEFORM_SCALE),
     _FOCUS_BOX_TYPE: (),
 }
 
@@ -94,15 +96,7 @@ def test_custom_view_ports(maya_cmds, load_plugin, node_type, ports):
         == expected_ports
     )
     if node_type in _SHAPE_PORTS:
-        for port in (
-            _TRANSFORM_MATRIX,
-            _DEFORM_MATRIX,
-            _DEFORM_SCALE,
-            _DEFORM_QUAT,
-            _DEFORM_ROTATE,
-            _DEFORM_ROTATE_ORDER,
-            *_DRAW_PORTS,
-        ):
+        for port in (_TRANSFORM_MATRIX, *_DEFORM_PORTS, *_DRAW_PORTS):
             if port in ports:
                 continue
             name, _ = port

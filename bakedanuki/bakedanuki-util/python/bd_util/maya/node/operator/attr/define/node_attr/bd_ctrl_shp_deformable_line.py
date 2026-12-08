@@ -5,6 +5,7 @@ from ..std.at.compound import (
     CompoundPlugOperator,
     CompoundField,
 )
+from ..std.at.scalar.numeric.range.double import DoubleField
 from ..std.at.scalar.numeric.range.long import LongField
 from ..std.at.scalar.unit.range.double_angle import DoubleAngleField
 from ..std.at.scalar.unit.range.double_linear import DoubleLinearField
@@ -17,6 +18,12 @@ from ..custom import (
     DoubleAngle3CompoundBaseAttrOperator,
     DoubleAngle3CompoundBasePlugOperator,
     DoubleAngle3CompoundBaseField,
+    Double3CompoundBaseAttrOperator,
+    Double3CompoundBasePlugOperator,
+    Double3CompoundBaseField,
+    QuatCompoundBaseAttrOperator,
+    QuatCompoundBasePlugOperator,
+    QuatCompoundBaseField,
 )
 
 
@@ -461,3 +468,144 @@ class AxisRotateField(
     axisRotate2 = DoubleAngleField(default_value=0.0)
 
     axisRotate3 = DoubleAngleField(default_value=0.0)
+
+
+class DeformScalePlugOperator(
+    Double3CompoundBasePlugOperator["DeformScaleAttrOperator"]
+):
+    __slots__ = ()
+    CHILD_ATTR_NAMES = (
+        ("deformScaleX", "deformScaleX"),
+        ("deformScaleY", "deformScaleY"),
+        ("deformScaleZ", "deformScaleZ"),
+    )
+
+    deformScaleX = DoubleField(default_value=1.0)
+
+    deformScaleY = DoubleField(default_value=1.0)
+
+    deformScaleZ = DoubleField(default_value=1.0)
+
+
+class DeformScaleAttrOperator(
+    Double3CompoundBaseAttrOperator[DeformScalePlugOperator]
+):
+    __slots__ = ()
+
+    deformScaleX = DoubleField(default_value=1.0)
+
+    deformScaleY = DoubleField(default_value=1.0)
+
+    deformScaleZ = DoubleField(default_value=1.0)
+
+
+class DeformScaleField(
+    Double3CompoundBaseField[DeformScaleAttrOperator, DeformScalePlugOperator]
+):
+    __slots__ = ()
+
+    ATTR_CLS = DeformScaleAttrOperator
+    PLUG_CLS = DeformScalePlugOperator
+
+    deformScaleX = DoubleField(default_value=1.0)
+
+    deformScaleY = DoubleField(default_value=1.0)
+
+    deformScaleZ = DoubleField(default_value=1.0)
+
+
+class DeformQuatPlugOperator(
+    QuatCompoundBasePlugOperator["DeformQuatAttrOperator"]
+):
+    __slots__ = ()
+    CHILD_ATTR_NAMES = (
+        ("deformQuatX", "deformQuatX"),
+        ("deformQuatY", "deformQuatY"),
+        ("deformQuatZ", "deformQuatZ"),
+        ("deformQuatW", "deformQuatW"),
+    )
+
+    deformQuatX = DoubleField(default_value=0.0)
+
+    deformQuatY = DoubleField(default_value=0.0)
+
+    deformQuatZ = DoubleField(default_value=0.0)
+
+    deformQuatW = DoubleField(default_value=1.0)
+
+
+class DeformQuatAttrOperator(
+    QuatCompoundBaseAttrOperator[DeformQuatPlugOperator]
+):
+    __slots__ = ()
+
+    deformQuatX = DoubleField(default_value=0.0)
+
+    deformQuatY = DoubleField(default_value=0.0)
+
+    deformQuatZ = DoubleField(default_value=0.0)
+
+    deformQuatW = DoubleField(default_value=1.0)
+
+
+class DeformQuatField(
+    QuatCompoundBaseField[DeformQuatAttrOperator, DeformQuatPlugOperator]
+):
+    __slots__ = ()
+
+    ATTR_CLS = DeformQuatAttrOperator
+    PLUG_CLS = DeformQuatPlugOperator
+
+    deformQuatX = DoubleField(default_value=0.0)
+
+    deformQuatY = DoubleField(default_value=0.0)
+
+    deformQuatZ = DoubleField(default_value=0.0)
+
+    deformQuatW = DoubleField(default_value=1.0)
+
+
+class DeformRotatePlugOperator(
+    DoubleAngle3CompoundBasePlugOperator["DeformRotateAttrOperator"]
+):
+    __slots__ = ()
+    CHILD_ATTR_NAMES = (
+        ("deformRotateX", "deformRotateX"),
+        ("deformRotateY", "deformRotateY"),
+        ("deformRotateZ", "deformRotateZ"),
+    )
+
+    deformRotateX = DoubleAngleField(default_value=0.0)
+
+    deformRotateY = DoubleAngleField(default_value=0.0)
+
+    deformRotateZ = DoubleAngleField(default_value=0.0)
+
+
+class DeformRotateAttrOperator(
+    DoubleAngle3CompoundBaseAttrOperator[DeformRotatePlugOperator]
+):
+    __slots__ = ()
+
+    deformRotateX = DoubleAngleField(default_value=0.0)
+
+    deformRotateY = DoubleAngleField(default_value=0.0)
+
+    deformRotateZ = DoubleAngleField(default_value=0.0)
+
+
+class DeformRotateField(
+    DoubleAngle3CompoundBaseField[
+        DeformRotateAttrOperator, DeformRotatePlugOperator
+    ]
+):
+    __slots__ = ()
+
+    ATTR_CLS = DeformRotateAttrOperator
+    PLUG_CLS = DeformRotatePlugOperator
+
+    deformRotateX = DoubleAngleField(default_value=0.0)
+
+    deformRotateY = DoubleAngleField(default_value=0.0)
+
+    deformRotateZ = DoubleAngleField(default_value=0.0)

@@ -166,7 +166,7 @@
 | `bdCtrlShp_Cube` | `0x00142721` | Line・Fill 統合版の固定 Cube |
 | `bdCtrlShp_DeformableCube` | `0x00142722` | Line・Fill 統合版の変形対応 Cube |
 | `bdCtrlShp_Square` | `0x00142723` | 固定 Square |
-| `bdCtrlShp_DeformableSquare` | `0x00142724` | deformMatrix を持つ変形型 Square |
+| `bdCtrlShp_DeformableSquare` | `0x00142724` | 変形型 Square |
 | `bdCtrlShp_Line` | `0x00142725` | 固定 Line |
 | `bdCtrlShp_DeformableLine` | `0x00142726` | 変形型 Line |
 | `bdCtrlShp_ColorCube` | `0x00142727` | 固定 ColorCube |

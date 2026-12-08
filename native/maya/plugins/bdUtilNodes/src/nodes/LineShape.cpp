@@ -1,18 +1,17 @@
 #include "bdUtilNodes/nodes/LineShape.h"
 #include "bdUtilNodes/draw/CubeDisplayColor.h"
 #include "bdUtilNodes/draw/FilledCubeDraw.h"
-#include "bdUtilNodes/nodes/CubeDeformEvaluation.h"
 #include "bdUtilNodes/nodes/LineAdjustment.h"
 #include "bdUtilNodes/nodes/LocatorChannelBox.h"
 #include "DeformableCubeDisplayStateCache.h"
 #include "LineDrawSettings.h"
+#include "PlanarDeformationNode.h"
 
 #include <atomic>
 #include <cstdint>
 #include <cstring>
 #include <memory>
 #include <mutex>
-#include <optional>
 #include <utility>
 
 #include <maya/MBoundingBox.h>
@@ -226,159 +225,37 @@ private:
     mutable StaticShapeSample shapes_[2];
 };
 
-class DeformableLineNode final : public AdjustableLineNode {
+using LineDeformation = deform::PlanarDeformationNode<AdjustableLineNode>;
+
+class DeformableLineNode final : public LineDeformation {
 public:
-    DeformableLineNode() : AdjustableLineNode(deformableAttributes, deformableDrawAttributes, false) {}
-
-    struct MatrixSample {
-        MatrixSample() = default;
-        MatrixSample(const MMatrix& value, std::uint64_t revision, std::optional<MTime> time = {})
-            : value(value), revision(revision), time(time), identity(value == MMatrix::identity) {}
-
-        MMatrix value;
-        std::uint64_t revision = 0;
-        std::optional<MTime> time;
-        bool identity = true;
-    };
+    DeformableLineNode() : LineDeformation(deformableAttributes, deformableDrawAttributes, false) {}
 
     static MStatus initialize() {
+        if (const auto status = initializeMode("_________"); !status) return status;
         if (const auto status = deformableAttributes.initialize(); !status) return status;
         if (const auto status = deformableDrawAttributes.initialize(); !status) return status;
-        const auto status = fixedCube::createDeformMatrixAttribute(matrixAttribute_);
-        return status ? addAttribute(matrixAttribute_) : status;
-    }
-
-    void copyInternalData(MPxNode* source) override {
-        AdjustableLineNode::copyInternalData(source);
-        matrixRevision_.fetch_add(1, std::memory_order_release);
-    }
-
-    MStatus setDependentsDirty(const MPlug& plug, MPlugArray& affected) override {
-        if (plug.attribute() == matrixAttribute_) matrixRevision_.fetch_add(1, std::memory_order_release);
-        return LineNode::setDependentsDirty(plug, affected);
-    }
-
-    MStatus postEvaluation(const MDGContext& context, const MEvaluationNode& evaluation,
-        PostEvaluationType type) override {
-        return fixedCube::evaluateDeformMatrix(
-            context, evaluation, type, matrixAttribute_, connected_, evaluated_, matrixRevision_,
-            [&] { return LineNode::postEvaluation(context, evaluation, type); },
-            [&] { return forceCache(); }
-        );
-    }
-
-    bool setInternalValue(const MPlug& plug, const MDataHandle& data) override {
-        if (plug.attribute() != matrixAttribute_) return AdjustableLineNode::setInternalValue(plug, data);
-        const auto revision = matrixRevision_.fetch_add(1, std::memory_order_release) + 1;
-        // 接続入力を取得中の再入で、新しい描画を要求しない。
-        if (!evaluated_.readActive()) {
-            if (connected_.load(std::memory_order_acquire) && MDGContext::current().isNormal())
-                evaluated_.stage(data, revision, matrixRevision_);
-            MRenderer::setGeometryDrawDirty(thisMObject(), false);
-        }
-        return false;
-    }
-
-    MStatus connectionMade(const MPlug& plug, const MPlug& other, bool asSrc) override {
-        if (!asSrc && plug.attribute() == matrixAttribute_) updateConnection(true);
-        return AdjustableLineNode::connectionMade(plug, other, asSrc);
-    }
-
-    MStatus connectionBroken(const MPlug& plug, const MPlug& other, bool asSrc) override {
-        if (!asSrc && plug.attribute() == matrixAttribute_) updateConnection(false);
-        return AdjustableLineNode::connectionBroken(plug, other, asSrc);
-    }
-
-    void configCache(const MEvaluationNode& evaluation, MCacheSchema& schema) const override {
-        AdjustableLineNode::configCache(evaluation, schema);
-        if (connected_.load(std::memory_order_acquire)) {
-            const auto status = schema.add(matrixAttribute_);
-            if (!status) status.perror("Could not cache deformMatrix");
-        }
+        return initializeInputs();
     }
 
     MBoundingBox boundingBox() const override {
         const auto shape = geometry(geometryRevision(), isFill(styleRevision())).geometry;
-        const auto revision = matrixRevision_.load(std::memory_order_acquire);
-        if (identityRevision_.load(std::memory_order_acquire) == revision)
-            return shape ? shape->bounds : stockBounds();
-        const auto sample = readMatrix(revision);
+        const auto revision = deformationRevision();
+        if (hasIdentityDeformation(revision)) return shape ? shape->bounds : stockBounds();
+        const auto sample = readDeformation(revision);
         if (sample.identity) return shape ? shape->bounds : stockBounds();
+        if (shape && shape->positions.empty()) return shape->bounds;
+        if (usesScale(sample)) return fixedCube::scaledBounds(shape ? shape->bounds : stockBounds(), sample.value);
 
         MBoundingBox box;
         if (shape) {
-            if (shape->positions.empty()) return shape->bounds;
             for (const auto& point : shape->positions) box.expand(point * sample.value);
         } else {
             for (const auto& point : points) box.expand(MPoint(point[0], point[1], point[2]) * sample.value);
         }
         return box;
     }
-
-    void applyDeformation(MMatrix& world, MatrixSample& sample) const {
-        const auto revision = matrixRevision_.load(std::memory_order_acquire);
-        if (sample.revision != revision ||
-            (sample.time && (!MDGContext::current().isNormal() || MAnimControl::currentTime() != *sample.time))) {
-            sample = readMatrix(revision);
-        }
-        if (!sample.identity) world = sample.value * world;
-    }
-
-private:
-    void updateConnection(bool connected) {
-        connected_.store(connected, std::memory_order_release);
-        matrixRevision_.fetch_add(1, std::memory_order_release);
-        MRenderer::setGeometryDrawDirty(thisMObject(), false);
-    }
-
-    MatrixSample readMatrix(std::uint64_t revision) const {
-        const bool connected = connected_.load(std::memory_order_acquire);
-        const bool normal = MDGContext::current().isNormal();
-        if (normal && !connected) {
-            if (identityRevision_.load(std::memory_order_acquire) == revision)
-                return {MMatrix::identity, revision};
-            const std::lock_guard<std::mutex> lock(matrixMutex_);
-            if (staticMatrix_.revision == revision) return staticMatrix_;
-        }
-        if (normal && connected) {
-            if (const auto published = evaluated_.lookup(revision, matrixRevision_))
-                return {published->matrix, revision, published->time};
-        }
-        const auto time = normal && connected ? std::optional<MTime>(MAnimControl::currentTime()) : std::nullopt;
-
-        MMatrix value;
-        {
-            const fixedCube::EvaluationMatrixCache::ReadScope read(evaluated_, connected);
-            MStatus status;
-            const auto data = MPlug(thisMObject(), matrixAttribute_).asMObject(&status);
-            if (!status || !fixedCube::readAffineMatrix(data, value)) return {};
-        }
-        // 読み取り中に世代が変わった値は、次の描画へ持ち越さない。
-        MatrixSample sample(value, 0, time);
-        if (!normal || matrixRevision_.load(std::memory_order_acquire) != revision ||
-            (time && MAnimControl::currentTime() != *time)) return sample;
-        sample.revision = revision;
-        if (!connected) {
-            if (sample.identity) {
-                identityRevision_.store(revision, std::memory_order_release);
-            } else {
-                const std::lock_guard<std::mutex> lock(matrixMutex_);
-                if (matrixRevision_.load(std::memory_order_acquire) == revision) staticMatrix_ = sample;
-            }
-        }
-        return sample;
-    }
-
-    static MObject matrixAttribute_;
-    std::atomic<std::uint64_t> matrixRevision_{1};
-    std::atomic<bool> connected_{false};
-    mutable fixedCube::EvaluationMatrixCache evaluated_;
-    mutable std::atomic<std::uint64_t> identityRevision_{0};
-    mutable std::mutex matrixMutex_;
-    mutable MatrixSample staticMatrix_;
 };
-
-MObject DeformableLineNode::matrixAttribute_;
 
 enum class ItemKind { line, fillStroke, face };
 

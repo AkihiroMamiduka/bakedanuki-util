@@ -24,9 +24,10 @@ _COLOR_CUBE_TYPES = {
     "bdCtrlShp_ColorCube": ("geometry", 0x00142727),
     _DEFORMABLE_COLOR_CUBE_TYPE: ("subscene", 0x00142728),
 }
+_FIXED_LINE_TYPE = "bdCtrlShp_Line"
 _DEFORMABLE_LINE_TYPE = "bdCtrlShp_DeformableLine"
 _LINE_TYPES = {
-    "bdCtrlShp_Line": ("geometry", 0x00142725),
+    _FIXED_LINE_TYPE: ("geometry", 0x00142725),
     _DEFORMABLE_LINE_TYPE: ("subscene", 0x00142726),
 }
 _LINE_BOUNDS = (-0.5, 0.0, 0.0, 0.5, 0.0, 0.0)
@@ -119,6 +120,22 @@ _CONTROLLER_DRAW_ATTRIBUTES = (
     "drawStyle",
     "drawWidth",
 )
+_DEFORMATION_INPUTS = {
+    "deformScale",
+    "deformScaleX",
+    "deformScaleY",
+    "deformScaleZ",
+    "deformQuat",
+    "deformQuatX",
+    "deformQuatY",
+    "deformQuatZ",
+    "deformQuatW",
+    "deformRotate",
+    "deformRotateX",
+    "deformRotateY",
+    "deformRotateZ",
+    "deformRotateOrder",
+}
 
 
 def _load_bd_util_nodes(maya_cmds) -> str:
@@ -148,6 +165,55 @@ def _local_bounds(maya_om, node):
     selection.add(node)
     box = maya_om.MFnDagNode(selection.getDagPath(0)).boundingBox
     return (*tuple(box.min)[:3], *tuple(box.max)[:3])
+
+
+def _assert_deformation_attributes(c, parent, shape, fixed_type, separator):
+    node = shape.full_path
+    fixed = c.createNode(fixed_type)
+    fixed_channels = c.listAttr(fixed, channelBox=True)
+    axis_index = fixed_channels.index("axis1")
+    assert c.listAttr(node, channelBox=True) == [
+        *fixed_channels[:axis_index],
+        "deformType",
+        separator,
+        *fixed_channels[axis_index:],
+    ]
+    extra = {"deformMatrix", "deformType", separator, *_DEFORMATION_INPUTS}
+    assert set(c.listAttr(node)) == set(c.listAttr(fixed)) | extra
+    assert not hasattr(type(shape), separator)
+    assert c.attributeQuery(separator, node=node, listEnum=True) == ["-" * 35]
+    assert c.getAttr(f"{node}.{separator}", lock=True)
+    assert not c.getAttr(f"{node}.{separator}", keyable=True)
+    for flag in ("connectable", "storable"):
+        assert not c.attributeQuery(separator, node=node, **{flag: True})
+
+    mode = f"{node}.deformType"
+    assert c.attributeQuery("deformType", node=node, listEnum=True) == [
+        "Matrix:Scale:Quat:Rotate"
+    ]
+    assert shape.deformType.get() == shape.deformType.MATRIX == 0
+    assert not c.getAttr(mode, keyable=True)
+    assert c.attributeQuery("deformType", node=node, storable=True)
+    assert not c.attributeQuery("deformType", node=node, connectable=True)
+    with pytest.raises(RuntimeError):
+        c.connectAttr(f"{parent.full_path}.rotateOrder", mode)
+    with suppress(RuntimeError):
+        c.setKeyframe(mode, time=1, value=0)
+    assert not c.keyframe(mode, query=True, keyframeCount=True)
+
+    assert shape.deformScale.get() == bdu.Double3(1.0, 1.0, 1.0)
+    assert shape.deformQuat.get() == bdu.Quat()
+    assert shape.deformRotate.get() == bdu.DoubleAngle3(0.0, 0.0, 0.0)
+    assert shape.deformRotateOrder.get() == shape.deformRotateOrder.XYZ == 0
+    assert c.attributeQuery("deformRotateOrder", node=node, listEnum=True) == [
+        "xyz:yzx:zxy:xzy:yxz:zyx"
+    ]
+    for attr in extra:
+        assert c.attributeQuery(attr, node=node, shortName=True) == attr
+    for attr in (*_DEFORMATION_INPUTS, "deformMatrix"):
+        for flag in ("storable", "connectable", "writable"):
+            assert c.attributeQuery(attr, node=node, **{flag: True})
+    return extra
 
 
 def _framed_x(maya_cmds, maya_om):
@@ -593,7 +659,9 @@ def test_line_default_schema_and_bounds(
         | set(_CONTROLLER_DRAW_ATTRIBUTES)
     )
     if node_type == _DEFORMABLE_LINE_TYPE:
-        expected_attrs.add("deformMatrix")
+        expected_attrs |= _assert_deformation_attributes(
+            c, parent, shape, _FIXED_LINE_TYPE, "_________"
+        )
     inherited = set(c.listAttr(c.createNode("locator")))
     assert set(c.listAttr(node)) - inherited == expected_attrs
     for attribute in expected_attrs:
@@ -745,12 +813,26 @@ def test_deformable_line_affine_matrix_undo_redo_and_save(
     world_bounds = tuple(convert(v) for v in (5, 11.5, -7, 9, 14.5, 9))
     assert c.exactWorldBoundingBox(node) == pytest.approx(world_bounds)
 
+    c.setAttr(f"{node}.deformScale", -3.0, 0.5, 1.0, type="double3")
+    c.setAttr(f"{node}.deformType", 1)
+    (duplicate,) = c.duplicate(parent.full_path, name="scaledLineCtrl")
+    (duplicate_shape,) = c.listRelatives(duplicate, shapes=True, fullPath=True)
+    scale_bounds = (-1.5, 0, 0, 1.5, 0, 0)
+    assert _local_bounds(maya_om, duplicate_shape) == pytest.approx(
+        scale_bounds
+    )
+    c.setAttr(f"{node}.deformType", 0)
+
     path = (tmp_path / "deformable_line.ma").as_posix()
     c.file(rename=path)
     c.file(save=True, type="mayaAscii", force=True)
     c.file(path, open=True, force=True)
     assert _local_bounds(maya_om, node) == pytest.approx(local_bounds)
     assert c.exactWorldBoundingBox(node) == pytest.approx(world_bounds)
+    assert c.getAttr(f"{duplicate_shape}.deformType") == 1
+    assert _local_bounds(maya_om, duplicate_shape) == pytest.approx(
+        scale_bounds
+    )
 
 
 def test_deformable_line_connected_matrix_follows_time_and_disconnects(
@@ -809,7 +891,9 @@ def test_square_planar_bounds_and_scene_round_trip(
         | set(_CONTROLLER_DRAW_ATTRIBUTES)
     )
     if node_type == _DEFORMABLE_SQUARE_TYPE:
-        extra_attributes.add("deformMatrix")
+        extra_attributes |= _assert_deformation_attributes(
+            c, parent, shape, _FIXED_SQUARE_TYPE, "__________"
+        )
     assert (
         set(c.listAttr(node)) - set(c.listAttr(c.createNode("locator")))
         == extra_attributes
@@ -1003,12 +1087,25 @@ def test_deformable_square_matrix_compose_and_round_trip(
     assert _local_bounds(maya_om, duplicate_shape) == pytest.approx(
         expected_local
     )
+    c.currentUnit(angle="deg")
+    c.setAttr(f"{duplicate_shape}.deformRotateX", 90.0)
+    c.setAttr(f"{duplicate_shape}.deformRotateOrder", 5)
+    c.setAttr(f"{duplicate_shape}.deformType", 3)
+    rotated_bounds = (-0.5, -0.5, 0, 0.5, 0.5, 0)
+    assert _local_bounds(maya_om, duplicate_shape) == pytest.approx(
+        rotated_bounds
+    )
     path = (tmp_path / "deformable_square.ma").as_posix()
     c.file(rename=path)
     c.file(save=True, type="mayaAscii", force=True)
     c.file(path, open=True, force=True)
     assert _local_bounds(maya_om, node) == pytest.approx(expected_local)
     assert c.exactWorldBoundingBox(node) == pytest.approx(expected_world)
+    assert c.getAttr(f"{duplicate_shape}.deformType") == 3
+    assert c.getAttr(f"{duplicate_shape}.deformRotateOrder") == 5
+    assert _local_bounds(maya_om, duplicate_shape) == pytest.approx(
+        rotated_bounds
+    )
 
 
 def test_deformable_square_matrix_bounds_use_adjusted_vertices(
@@ -1067,6 +1164,139 @@ def test_deformable_square_connected_matrix_follows_time_and_disconnects(
     assert _local_bounds(maya_om, shape) == pytest.approx(
         (-0.5, 2, -0.5, 0.5, 2, 0.5)
     )
+
+
+@pytest.mark.parametrize(
+    "node_type", (_DEFORMABLE_LINE_TYPE, _DEFORMABLE_SQUARE_TYPE)
+)
+@pytest.mark.parametrize(
+    ("rotate_axes", "draw_style"),
+    ((True, 0), (False, 1)),
+    ids=("line", "fill"),
+)
+def test_line_and_square_connected_deform_modes(
+    maya_cmds, maya_om, new_scene, node_type, rotate_axes, draw_style
+):
+    """各モードを独立した変換で駆動し、現在の入力の境界を確認する。"""
+    c = maya_cmds
+    _load_bd_util_nodes(c)
+    c.loadPlugin("quatNodes", quiet=True)
+    c.currentUnit(linear="cm", angle="deg")
+    shape, scale_ref, quat_ref, rotate_ref = (
+        c.createNode(node_type) for _ in range(4)
+    )
+    for node in (shape, scale_ref, quat_ref, rotate_ref):
+        for attr, value in {
+            "drawStyle": draw_style,
+            "offset1P": 1.25,
+            "geoOffsetY": 0.35,
+            "fin": True,
+            "finOffsetH": 0.45,
+            "wide": True,
+            "wideWidth": 0.2,
+            "offsetLine": True,
+        }.items():
+            c.setAttr(f"{node}.{attr}", value)
+    rest = _local_bounds(maya_om, shape)
+    scale_driver = c.createNode("transform")
+    quat_driver = c.createNode("transform")
+    rotate_driver = c.createNode("transform")
+    scale_matrix = c.createNode("composeMatrix")
+    rotate_matrix = c.createNode("composeMatrix")
+    quaternion = c.createNode("eulerToQuat")
+    shift = (1.2, -0.65, 0.3)
+    c.setAttr(f"{rotate_driver}.translate", *shift)
+    c.setAttr(f"{quat_driver}.rotate", 32.0, 15.0, -46.0)
+    c.setAttr(f"{quat_driver}.rotateOrder", 4)
+    c.setAttr(f"{scale_driver}.scale", -2.0, 0.0, 1.0)
+    for source, target in (
+        (f"{rotate_driver}.matrix", f"{shape}.deformMatrix"),
+        (f"{rotate_driver}.rotateOrder", f"{shape}.deformRotateOrder"),
+        (f"{rotate_driver}.rotateOrder", f"{rotate_matrix}.inputRotateOrder"),
+        (f"{rotate_driver}.rotate", f"{rotate_matrix}.inputRotate"),
+        (f"{rotate_matrix}.outputMatrix", f"{rotate_ref}.deformMatrix"),
+        (f"{quat_driver}.rotate", f"{quaternion}.inputRotate"),
+        (f"{quat_driver}.rotateOrder", f"{quaternion}.inputRotateOrder"),
+        (f"{quat_driver}.matrix", f"{quat_ref}.deformMatrix"),
+        (f"{scale_driver}.scale", f"{scale_matrix}.inputScale"),
+        (f"{scale_matrix}.outputMatrix", f"{scale_ref}.deformMatrix"),
+    ):
+        c.connectAttr(source, target)
+    for source, target, axes in (
+        (
+            f"{rotate_driver}.rotate",
+            f"{shape}.deformRotate",
+            "XYZ" if rotate_axes else ("",),
+        ),
+        (
+            f"{quaternion}.outputQuat",
+            f"{shape}.deformQuat",
+            ("",) if rotate_axes else "XYZW",
+        ),
+        (
+            f"{scale_driver}.scale",
+            f"{shape}.deformScale",
+            "XYZ" if rotate_axes else ("",),
+        ),
+    ):
+        for axis in axes:
+            c.connectAttr(source + axis, target + axis)
+
+    for frame in range(1, 8):
+        c.setKeyframe(
+            f"{rotate_driver}.rotateOrder", time=frame, value=(frame - 1) % 6
+        )
+    for axis, start, end in zip("XYZ", (12, -19, 22), (44, 29, -31)):
+        c.setKeyframe(f"{rotate_driver}.rotate{axis}", time=1, value=start)
+        c.setKeyframe(f"{rotate_driver}.rotate{axis}", time=6, value=end)
+    c.setKeyframe(f"{quat_driver}.rotateZ", time=1, value=-46.0)
+    c.setKeyframe(f"{quat_driver}.rotateZ", time=6, value=23.0)
+    c.setKeyframe(f"{scale_driver}.scaleZ", time=1, value=1.0)
+    c.setKeyframe(f"{scale_driver}.scaleZ", time=6, value=1.5)
+
+    mode_attr = f"{shape}.deformType"
+    rotation_by_frame = {}
+    for frame in (1, 4, 2, 6, 7, 3, 5, 1):
+        c.currentTime(frame)
+        rotate_bounds = _local_bounds(maya_om, rotate_ref)
+        rotation_by_frame[frame] = rotate_bounds
+        matrix_bounds = tuple(
+            value + shift[index % 3]
+            for index, value in enumerate(rotate_bounds)
+        )
+        quat_bounds = _local_bounds(maya_om, quat_ref)
+        scale_bounds = _local_bounds(maya_om, scale_ref)
+        scale = c.getAttr(f"{scale_driver}.scale")[0]
+        ends = tuple(
+            sorted((rest[axis] * value, rest[axis + 3] * value))
+            for axis, value in enumerate(scale)
+        )
+        assert scale_bounds == pytest.approx(
+            tuple(pair[side] for side in (0, 1) for pair in ends)
+        )
+        assert quat_bounds != pytest.approx(rotate_bounds)
+        for mode, expected in enumerate(
+            (matrix_bounds, scale_bounds, quat_bounds, rotate_bounds)
+        ):
+            c.setAttr(mode_attr, mode)
+            assert _local_bounds(maya_om, shape) == pytest.approx(
+                expected, abs=1e-9
+            )
+    assert rotation_by_frame[6] != pytest.approx(rotation_by_frame[7])
+    for frame in (6, 7, 6):
+        c.currentTime(frame)
+        assert _local_bounds(maya_om, shape) == pytest.approx(
+            rotation_by_frame[frame], abs=1e-9
+        )
+
+    c.currentTime(1)
+    c.setAttr(mode_attr, 1)
+    c.setAttr(f"{rotate_driver}.translateX", -2.5)
+    assert _local_bounds(maya_om, shape) == pytest.approx(scale_bounds)
+    c.setAttr(f"{scale_driver}.scaleY", 0.4)
+    edited_bounds = _local_bounds(maya_om, scale_ref)
+    assert edited_bounds != pytest.approx(scale_bounds)
+    assert _local_bounds(maya_om, shape) == pytest.approx(edited_bounds)
 
 
 @pytest.mark.parametrize("node_type", _ADJUSTABLE_SQUARE_TYPES)
@@ -1645,27 +1875,11 @@ def test_deformable_cube_public_type_and_matrix_input(
         bd_nodes.existing.bdCtrlShp_DeformableCube(shape.full_path).m_obj
         == shape.m_obj
     )
-    deform_inputs = (
-        "deformScale",
-        "deformScaleX",
-        "deformScaleY",
-        "deformScaleZ",
-        "deformQuat",
-        "deformQuatX",
-        "deformQuatY",
-        "deformQuatZ",
-        "deformQuatW",
-        "deformRotate",
-        "deformRotateX",
-        "deformRotateY",
-        "deformRotateZ",
-        "deformRotateOrder",
-    )
     separator = "__________"
     assert not hasattr(type(shape), separator)
     assert set(maya_cmds.listAttr(shape.full_path)) - set(
         maya_cmds.listAttr(fixed.full_path)
-    ) == {"deformMatrix", "deformType", separator, *deform_inputs}
+    ) == {"deformMatrix", "deformType", separator, *_DEFORMATION_INPUTS}
     assert _local_bounds(maya_om, shape.full_path) == _CUBE_BOUNDS
     mode = f"{shape.full_path}.deformType"
     assert maya_cmds.attributeQuery(
@@ -1694,7 +1908,7 @@ def test_deformable_cube_public_type_and_matrix_input(
     scale = f"{shape.full_path}.deformScale"
     assert maya_cmds.getAttr(scale, type=True) == "double3"
     assert maya_cmds.getAttr(scale) == [(1.0, 1.0, 1.0)]
-    for attr in deform_inputs:
+    for attr in _DEFORMATION_INPUTS:
         assert (
             maya_cmds.attributeQuery(
                 attr, node=shape.full_path, shortName=True

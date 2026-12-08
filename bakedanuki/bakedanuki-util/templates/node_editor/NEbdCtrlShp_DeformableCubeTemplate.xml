@@ -2,6 +2,15 @@
 <templates>
     <using package="maya"/>
     <template name="NEbdCtrlShp_DeformableCube">
+        <attribute name="drawOnTop" type="maya.bool">
+            <label>Draw On Top</label>
+        </attribute>
+        <attribute name="transparency" type="maya.float">
+            <label>Transparency</label>
+        </attribute>
+        <attribute name="drawWidth" type="maya.float">
+            <label>Draw Width</label>
+        </attribute>
         <attribute name="deformMatrix" type="maya.matrix">
             <label>Deform Matrix</label>
         </attribute>
@@ -17,24 +26,15 @@
         <attribute name="deformRotateOrder" type="maya.enum">
             <label>Deform Rotate Order</label>
         </attribute>
-        <attribute name="drawOnTop" type="maya.bool">
-            <label>Draw On Top</label>
-        </attribute>
-        <attribute name="transparency" type="maya.float">
-            <label>Transparency</label>
-        </attribute>
-        <attribute name="drawWidth" type="maya.float">
-            <label>Draw Width</label>
-        </attribute>
     </template>
     <view name="NEDefault" template="NEbdCtrlShp_DeformableCube">
+        <property name="drawOnTop"/>
+        <property name="transparency"/>
+        <property name="drawWidth"/>
         <property name="deformMatrix"/>
         <property name="deformScale"/>
         <property name="deformQuat"/>
         <property name="deformRotate"/>
         <property name="deformRotateOrder"/>
-        <property name="drawOnTop"/>
-        <property name="transparency"/>
-        <property name="drawWidth"/>
     </view>
 </templates>

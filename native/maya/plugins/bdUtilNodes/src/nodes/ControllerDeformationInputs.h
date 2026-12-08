@@ -1,5 +1,6 @@
 #pragma once
 
+#include "bdUtilNodes/attributes/Double3Attribute.h"
 #include "bdUtilNodes/attributes/QuaternionAttribute.h"
 #include "bdUtilNodes/attributes/RotateAttribute.h"
 
@@ -20,7 +21,7 @@
 
 namespace bdUtilNodes::fixedCube {
 
-struct RotationInputs {
+struct CompoundDeformInputs {
     static constexpr unsigned int compoundInput = 1;
     static constexpr unsigned int orderInput = 0x20;
     static constexpr unsigned int inputMask = 0x3F;
@@ -31,9 +32,17 @@ struct RotationInputs {
     std::array<MObject, 4> children;
     MObject order;
 
-    bool isEuler() const { return !order.isNull(); }
+    MStatus createScale() {
+        kind_ = Kind::scale;
+        MFnNumericAttribute numericFn;
+        const auto status = bd_util_nodes::createDouble3Attribute(numericFn, compound, children[0], children[1],
+            children[2], "deformScale", "deformScale", "deformScaleX", "deformScaleX", "deformScaleY",
+            "deformScaleY", "deformScaleZ", "deformScaleZ", 1.0);
+        return status ? configure() : status;
+    }
 
     MStatus createQuat() {
+        kind_ = Kind::quat;
         MFnNumericAttribute numericFn;
         const auto status = bd_util_nodes::createQuaternionAttribute(numericFn, compound, children[0], children[1],
             children[2], children[3], "deformQuat", "deformQuat", "deformQuatX", "deformQuatX",
@@ -42,6 +51,7 @@ struct RotationInputs {
     }
 
     MStatus createEuler() {
+        kind_ = Kind::euler;
         MFnNumericAttribute numericFn;
         MFnUnitAttribute unitFn;
         MStatus status = bd_util_nodes::createRotateAttribute(numericFn, unitFn, compound, children[0], children[1],
@@ -97,13 +107,18 @@ struct RotationInputs {
         return quaternionMatrix(q);
     }
 
+    MMatrix matrixValue(MDataHandle data) const {
+        if (isScale()) return scaleMatrix(data.asDouble3());
+        return quaternionMatrix(data);
+    }
+
     bool readEvaluated(MDataBlock& block, unsigned int inputs, MMatrix& matrix) const {
         MStatus status;
         if (!isEuler()) {
             if (!(inputs & compoundInput) || !block.isClean(compound, &status) || !status) return false;
             const auto data = block.inputValue(compound, &status);
             if (!status) return false;
-            matrix = quaternionMatrix(data);
+            matrix = matrixValue(data);
             return true;
         }
 
@@ -135,12 +150,15 @@ struct RotationInputs {
     bool readPlug(const MObject& node, unsigned int inputs, MMatrix& matrix) const {
         MStatus status;
         if (!isEuler() && inputs && !(inputs & compoundInput)) {
-            double q[4];
-            for (unsigned int axis = 0; axis < children.size(); ++axis) {
-                q[axis] = MPlug(node, children[axis]).asDouble(&status);
-                if (!status) return false;
+            if (isScale()) {
+                double scale[3];
+                if (!readNumericChildren(node, scale)) return false;
+                matrix = scaleMatrix(scale);
+            } else {
+                double q[4];
+                if (!readNumericChildren(node, q)) return false;
+                matrix = quaternionMatrix(q);
             }
-            matrix = quaternionMatrix(q);
             return true;
         }
         if (!isEuler() || (inputs & compoundInput)) {
@@ -151,7 +169,7 @@ struct RotationInputs {
                 const auto orderValue = MPlug(node, order).asShort(&status);
                 if (status) matrix = readEulerHandle(data, orderValue);
             } else {
-                matrix = quaternionMatrix(data);
+                matrix = matrixValue(data);
             }
             plug.destructHandle(data);
             return status;
@@ -168,6 +186,29 @@ struct RotationInputs {
     }
 
 private:
+    enum class Kind { scale, quat, euler };
+    Kind kind_ = Kind::scale;
+
+    bool isEuler() const { return kind_ == Kind::euler; }
+    bool isScale() const { return kind_ == Kind::scale; }
+
+    template<std::size_t Count>
+    bool readNumericChildren(const MObject& node, double (&values)[Count]) const {
+        MStatus status;
+        for (unsigned int axis = 0; axis < Count; ++axis) {
+            values[axis] = MPlug(node, children[axis]).asDouble(&status);
+            if (!status) return false;
+        }
+        return true;
+    }
+
+    static MMatrix scaleMatrix(const double (&scale)[3]) {
+        MMatrix matrix;
+        for (unsigned int axis = 0; axis < 3; ++axis)
+            matrix[axis][axis] = std::isfinite(scale[axis]) ? scale[axis] : 1.0;
+        return matrix;
+    }
+
     static MMatrix quaternionMatrix(const double (&q)[4]) {
         if (!std::isfinite(q[0]) || !std::isfinite(q[1]) || !std::isfinite(q[2]) || !std::isfinite(q[3]))
             return MMatrix::identity;

@@ -25,7 +25,7 @@ class MPxSubSceneOverride;
 }
 
 namespace bdUtilNodes::fixedCube {
-struct RotationInputs;
+struct CompoundDeformInputs;
 struct ShapeAttributes;
 }
 
@@ -128,7 +128,7 @@ private:
     static MObject scaleAttribute_;
     static std::array<MObject, 3> scaleChildren_;
     enum class DeformMode : short { matrix, scale, quat, rotate };
-    using RotationInputs = bdUtilNodes::fixedCube::RotationInputs;
+    using RotationInputs = bdUtilNodes::fixedCube::CompoundDeformInputs;
     static RotationInputs quaternionAttributes_;
     static RotationInputs eulerAttributes_;
     static constexpr unsigned int modeShift = 62;

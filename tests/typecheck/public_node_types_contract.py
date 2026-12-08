@@ -53,6 +53,14 @@ from bd_util.maya.node.operator.node.dag.shape._generated.bd_ctrl_shp_deformable
     PartShapeEnumPlugOperator as DeformableCubePartShapeEnumPlugOperator,
     PartTypeEnumPlugOperator as DeformableCubePartTypeEnumPlugOperator,
 )
+from bd_util.maya.node.operator.node.dag.shape._generated.bd_ctrl_shp_deformable_line import (
+    DeformRotateOrderEnumPlugOperator as LineDeformRotateOrderEnumPlugOperator,
+    DeformTypeEnumPlugOperator as LineDeformTypeEnumPlugOperator,
+)
+from bd_util.maya.node.operator.node.dag.shape._generated.bd_ctrl_shp_deformable_square import (
+    DeformRotateOrderEnumPlugOperator as SquareDeformRotateOrderEnumPlugOperator,
+    DeformTypeEnumPlugOperator as SquareDeformTypeEnumPlugOperator,
+)
 from bd_util.maya.node.operator.node.dag.shape._generated.bd_ctrl_shp_focus_bounding_box import (
     Axis1EnumPlugOperator as FocusAxis1EnumPlugOperator,
     Axis2EnumPlugOperator as FocusAxis2EnumPlugOperator,
@@ -288,6 +296,18 @@ def line_public_node_contract() -> None:
     assert_type(deformable, bdu.node_types.BdCtrlShpDeformableLine)
     assert_type(deformable.visibility, BoolPlugOperator)
     assert_type(deformable.deformMatrix, DataMatrixPlugOperator)
+    assert_type(deformable.deformType, LineDeformTypeEnumPlugOperator)
+    deformable.deformType.set(deformable.deformType.QUAT)
+    assert_type(deformable.deformScale.get(), bdu.Double3)
+    assert_type(deformable.deformScaleY, DoublePlugOperator)
+    assert_type(deformable.deformQuat.get(), bdu.Quat)
+    assert_type(deformable.deformQuat.deformQuatW, DoublePlugOperator)
+    assert_type(deformable.deformRotate.get(), bdu.DoubleAngle3)
+    assert_type(deformable.deformRotateZ, DoubleAnglePlugOperator)
+    assert_type(
+        deformable.deformRotateOrder, LineDeformRotateOrderEnumPlugOperator
+    )
+    deformable.deformRotateOrder.set(deformable.deformRotateOrder.ZYX)
     assert_type(deformable.wideWidth, DoubleLinearPlugOperator)
     assert_type(deformable.offsetLine, BoolPlugOperator)
     assert_type(deformable.transparency, FloatPlugOperator)
@@ -332,6 +352,23 @@ def square_public_node_contract() -> None:
     )
     assert_type(deformable_shape, bdu.node_types.BdCtrlShpDeformableSquare)
     assert_type(deformable_shape.deformMatrix, DataMatrixPlugOperator)
+    assert_type(deformable_shape.deformType, SquareDeformTypeEnumPlugOperator)
+    deformable_shape.deformType.set(deformable_shape.deformType.ROTATE)
+    assert_type(deformable_shape.deformScale.get(), bdu.Double3)
+    assert_type(deformable_shape.deformScale.deformScaleY, DoublePlugOperator)
+    assert_type(deformable_shape.deformQuat.get(), bdu.Quat)
+    assert_type(deformable_shape.deformQuatW, DoublePlugOperator)
+    assert_type(deformable_shape.deformRotate.get(), bdu.DoubleAngle3)
+    assert_type(
+        deformable_shape.deformRotate.deformRotateZ, DoubleAnglePlugOperator
+    )
+    assert_type(
+        deformable_shape.deformRotateOrder,
+        SquareDeformRotateOrderEnumPlugOperator,
+    )
+    deformable_shape.deformRotateOrder.set(
+        deformable_shape.deformRotateOrder.ZYX
+    )
     assert_type(deformable_shape.drawOnTop, BoolPlugOperator)
     assert_type(deformable_shape.transparency, FloatPlugOperator)
     deformable_shape.drawStyle.set(deformable_shape.drawStyle.LINE)
