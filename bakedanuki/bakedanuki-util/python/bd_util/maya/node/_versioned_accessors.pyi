@@ -639,11 +639,23 @@ from .operator.node.dg.bd_condition_dbl_l_case_compose import (
 from .operator.node.dg.bd_condition_dbl_l_extra_compose import (
     BdConditionDblLExtraCompose as _BdConditionDblLExtraCompose,
 )
+from .operator.node.dag.shape.bd_ctrl_shp_arc_axial import (
+    BdCtrlShpArcAxial as _BdCtrlShpArcAxial,
+)
+from .operator.node.dag.shape.bd_ctrl_shp_arc_radial import (
+    BdCtrlShpArcRadial as _BdCtrlShpArcRadial,
+)
 from .operator.node.dag.shape.bd_ctrl_shp_color_cube import (
     BdCtrlShpColorCube as _BdCtrlShpColorCube,
 )
 from .operator.node.dag.shape.bd_ctrl_shp_cube import (
     BdCtrlShpCube as _BdCtrlShpCube,
+)
+from .operator.node.dag.shape.bd_ctrl_shp_deformable_arc_axial import (
+    BdCtrlShpDeformableArcAxial as _BdCtrlShpDeformableArcAxial,
+)
+from .operator.node.dag.shape.bd_ctrl_shp_deformable_arc_radial import (
+    BdCtrlShpDeformableArcRadial as _BdCtrlShpDeformableArcRadial,
 )
 from .operator.node.dag.shape.bd_ctrl_shp_deformable_color_cube import (
     BdCtrlShpDeformableColorCube as _BdCtrlShpDeformableColorCube,
@@ -3279,6 +3291,24 @@ class _ShapeWithTransformCreatorCommon:
         parent: DAG | None = None,
         namespace: str | None = None,
     ) -> tuple[Transform, _BaseLattice]: ...
+    def bdCtrlShp_ArcAxial(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        shape_name: str | None = None,
+        parent: DAG | None = None,
+        namespace: str | None = None,
+    ) -> tuple[Transform, _BdCtrlShpArcAxial]: ...
+    def bdCtrlShp_ArcRadial(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        shape_name: str | None = None,
+        parent: DAG | None = None,
+        namespace: str | None = None,
+    ) -> tuple[Transform, _BdCtrlShpArcRadial]: ...
     def bdCtrlShp_ColorCube(
         self,
         name: str | None = None,
@@ -3297,6 +3327,24 @@ class _ShapeWithTransformCreatorCommon:
         parent: DAG | None = None,
         namespace: str | None = None,
     ) -> tuple[Transform, _BdCtrlShpCube]: ...
+    def bdCtrlShp_DeformableArcAxial(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        shape_name: str | None = None,
+        parent: DAG | None = None,
+        namespace: str | None = None,
+    ) -> tuple[Transform, _BdCtrlShpDeformableArcAxial]: ...
+    def bdCtrlShp_DeformableArcRadial(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        shape_name: str | None = None,
+        parent: DAG | None = None,
+        namespace: str | None = None,
+    ) -> tuple[Transform, _BdCtrlShpDeformableArcRadial]: ...
     def bdCtrlShp_DeformableColorCube(
         self,
         name: str | None = None,
@@ -7157,6 +7205,22 @@ class _NodeCreatorCommon:
         *,
         namespace: str | None = None,
     ) -> _BdConditionDblLExtraCompose: ...
+    def bdCtrlShp_ArcAxial(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        parent: Transform,
+        namespace: str | None = None,
+    ) -> _BdCtrlShpArcAxial: ...
+    def bdCtrlShp_ArcRadial(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        parent: Transform,
+        namespace: str | None = None,
+    ) -> _BdCtrlShpArcRadial: ...
     def bdCtrlShp_ColorCube(
         self,
         name: str | None = None,
@@ -7173,6 +7237,22 @@ class _NodeCreatorCommon:
         parent: Transform,
         namespace: str | None = None,
     ) -> _BdCtrlShpCube: ...
+    def bdCtrlShp_DeformableArcAxial(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        parent: Transform,
+        namespace: str | None = None,
+    ) -> _BdCtrlShpDeformableArcAxial: ...
+    def bdCtrlShp_DeformableArcRadial(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        parent: Transform,
+        namespace: str | None = None,
+    ) -> _BdCtrlShpDeformableArcRadial: ...
     def bdCtrlShp_DeformableColorCube(
         self,
         name: str | None = None,
@@ -21486,6 +21566,16 @@ class _ExistingNodeAccessorCommon:
         node: str | om.MObject,
         auto_add_attr: bool = False,
     ) -> _BdConditionDblLExtraCompose: ...
+    def bdCtrlShp_ArcAxial(
+        self,
+        node: str | om.MObject,
+        auto_add_attr: bool = False,
+    ) -> _BdCtrlShpArcAxial: ...
+    def bdCtrlShp_ArcRadial(
+        self,
+        node: str | om.MObject,
+        auto_add_attr: bool = False,
+    ) -> _BdCtrlShpArcRadial: ...
     def bdCtrlShp_ColorCube(
         self,
         node: str | om.MObject,
@@ -21496,6 +21586,16 @@ class _ExistingNodeAccessorCommon:
         node: str | om.MObject,
         auto_add_attr: bool = False,
     ) -> _BdCtrlShpCube: ...
+    def bdCtrlShp_DeformableArcAxial(
+        self,
+        node: str | om.MObject,
+        auto_add_attr: bool = False,
+    ) -> _BdCtrlShpDeformableArcAxial: ...
+    def bdCtrlShp_DeformableArcRadial(
+        self,
+        node: str | om.MObject,
+        auto_add_attr: bool = False,
+    ) -> _BdCtrlShpDeformableArcRadial: ...
     def bdCtrlShp_DeformableColorCube(
         self,
         node: str | om.MObject,

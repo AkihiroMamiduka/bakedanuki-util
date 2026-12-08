@@ -15,7 +15,7 @@
 
 namespace bdUtilNodes::deform {
 
-template<class Base>
+template<class Base, class AttributeTag = void>
 class PlanarDeformationNode : public Base {
 public:
     using Base::Base;

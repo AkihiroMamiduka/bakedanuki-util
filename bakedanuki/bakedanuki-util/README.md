@@ -703,6 +703,38 @@ Maya 2026.3.3／OpenGL で同じ条件を使い、各型1,000個を別々の起�
 全3条件でフレーム2の1,000個すべての面を検出し、再生中の代表フレームが静止参照と一致しました。
 計測記録は `build/square_draw` の `fill_a_*` にあります。
 
+### コントローラー用 Arc
+
+`bdCtrlShp_ArcRadial` と `bdCtrlShp_ArcAxial` は Geometry、`bdCtrlShp_DeformableArcRadial` と
+`bdCtrlShp_DeformableArcAxial` は SubScene で描画します。既定は半径 0.5 cm の半円です。
+第1軸・第3軸が円弧の平面で、第2軸が法線です。`arcAngle` は静的な角度属性で、既定の `180°` から
+`0〜360°` に設定できます。第1軸の正側を中央に両端が開閉し、`0°` では円弧と Part を省略します。
+
+`wide` を有効にすると、Radial は円の平面内、Axial は円軸方向に `wideWidth` の帯を作ります。
+`drawStyle = Fill` は帯と Part の面を描きます。幅のない円弧本体は `Line` と `Fill` の両方で線として表示します。
+円弧端の Part は Radial では円の平面内、Axial では円筒側面に沿います。`AtEnd` は代表端、`AtEnds` は両端を使い、
+`AtApex` は円弧中央から外向きに配置して `partOffset` を適用します。両端の Part には同じサイズと倍率を使います。
+[Gallery の Arc と Wide の仕様](../../native/maya/docs/controller-shape.md#arcとwide)
+
+`offset1P`・`offset1N`・`offset3P`・`offset3N` と `scale1P3`・`scale1N3`・`scale3P1`・`scale3N1` は
+Square と同じ軸の意味を持ちます。`offset2` は帯幅を保ちながら円弧の平面位置を移動します。
+円弧・帯・Part は形状属性を編集した時点で更新し、変形版は `deformType` で選んだ入力を組み立て済みの形状に適用します。
+描画設定と完全透明時の動作は Square と共通です。
+
+#### Arc の既定値の再生速度
+
+Maya 2026 で同型の1,000ノードを共通の親で動かし、追加属性を持たない半円と実装版の既定値を比較しました。
+各試行は71実描画です。代表フレームの画像は4型とも一致しました。値は中央値の Cache OFF／充填済み Cached Playback で、単位は ms／実描画です。
+
+| ノード | 最小版 | 実装版 |
+| --- | ---: | ---: |
+| ArcRadial | 2.801／3.849 | 2.627／3.574 |
+| DeformableArcRadial | 6.934／7.576 | 6.555／7.123 |
+| ArcAxial | 2.796／3.378 | 2.693／3.424 |
+| DeformableArcAxial | 6.823／7.337 | 6.495／7.146 |
+
+通常版 ArcAxial は、Cache OFF と充填済みを計測する順序を入れ替えて追試し、合わせた各10試行の中央値を表に記載しました。
+
 ### コントローラー用 Line
 
 Line はローカル X 軸上の `−0.5 cm` と `+0.5 cm` を結ぶ1本の直線です。

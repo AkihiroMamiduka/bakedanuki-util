@@ -511,11 +511,23 @@ from .operator.node.dg.bd_condition_dbl_l_case_compose import (
 from .operator.node.dg.bd_condition_dbl_l_extra_compose import (
     BdConditionDblLExtraCompose as _BdConditionDblLExtraCompose,
 )
+from .operator.node.dag.shape.bd_ctrl_shp_arc_axial import (
+    BdCtrlShpArcAxial as _BdCtrlShpArcAxial,
+)
+from .operator.node.dag.shape.bd_ctrl_shp_arc_radial import (
+    BdCtrlShpArcRadial as _BdCtrlShpArcRadial,
+)
 from .operator.node.dag.shape.bd_ctrl_shp_color_cube import (
     BdCtrlShpColorCube as _BdCtrlShpColorCube,
 )
 from .operator.node.dag.shape.bd_ctrl_shp_cube import (
     BdCtrlShpCube as _BdCtrlShpCube,
+)
+from .operator.node.dag.shape.bd_ctrl_shp_deformable_arc_axial import (
+    BdCtrlShpDeformableArcAxial as _BdCtrlShpDeformableArcAxial,
+)
+from .operator.node.dag.shape.bd_ctrl_shp_deformable_arc_radial import (
+    BdCtrlShpDeformableArcRadial as _BdCtrlShpDeformableArcRadial,
 )
 from .operator.node.dag.shape.bd_ctrl_shp_deformable_color_cube import (
     BdCtrlShpDeformableColorCube as _BdCtrlShpDeformableColorCube,
@@ -3041,9 +3053,21 @@ class NodeTypes:
         self,
     ) -> type[_BdConditionDblLExtraCompose]: ...
     @property
+    def BdCtrlShpArcAxial(self) -> type[_BdCtrlShpArcAxial]: ...
+    @property
+    def BdCtrlShpArcRadial(self) -> type[_BdCtrlShpArcRadial]: ...
+    @property
     def BdCtrlShpColorCube(self) -> type[_BdCtrlShpColorCube]: ...
     @property
     def BdCtrlShpCube(self) -> type[_BdCtrlShpCube]: ...
+    @property
+    def BdCtrlShpDeformableArcAxial(
+        self,
+    ) -> type[_BdCtrlShpDeformableArcAxial]: ...
+    @property
+    def BdCtrlShpDeformableArcRadial(
+        self,
+    ) -> type[_BdCtrlShpDeformableArcRadial]: ...
     @property
     def BdCtrlShpDeformableColorCube(
         self,

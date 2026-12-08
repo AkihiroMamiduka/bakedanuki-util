@@ -31,7 +31,8 @@ struct ShapeGeometry;
 namespace bdUtilNodes::fixedCube {
 
 #ifndef BD_CUBE_RESEARCH_LEGACY_NAMES
-struct PartAttributes {
+template<bool IsArc>
+struct PartAttributeSet {
     MObject enabled;
     MObject shape;
     MObject type;
@@ -44,8 +45,12 @@ struct PartAttributes {
     MObject heightScale;
 
     auto inputs() const {
-        return std::array<MObject, 10>{enabled, shape, type, offset, size, primarySizeScale,
-            otherSizeScale, lengthScale, widthScale, heightScale};
+        if constexpr (IsArc) {
+            return std::array{enabled, shape, type, offset, size, lengthScale, widthScale, heightScale};
+        } else {
+            return std::array{enabled, shape, type, offset, size, primarySizeScale, otherSizeScale,
+                lengthScale, widthScale, heightScale};
+        }
     }
 
     bool contains(const MObject& attribute) const {
@@ -72,8 +77,8 @@ struct PartAttributes {
         }
         type = enumeration.create("partType", attributeShortName("partType", "ptp"), 0, &status);
         if (!status) return status;
-        constexpr const char* types[] = {"AtEnd", "AtEnds"};
-        for (short index = 0; index < 2; ++index) {
+        constexpr const char* types[] = {"AtEnd", "AtEnds", "AtApex"};
+        for (short index = 0; index < (IsArc ? 3 : 2); ++index) {
             status = enumeration.addField(types[index], index);
             if (!status) return status;
         }
@@ -90,8 +95,6 @@ struct PartAttributes {
         };
         const DoubleInput values[] = {
             {size, "partSize", "ps", 1.0},
-            {primarySizeScale, "partMainSize", "pms", 1.0},
-            {otherSizeScale, "partSubSize", "pss", 0.5},
             {lengthScale, "partScaleL", "pscl", 1.0},
             {widthScale, "partScaleW", "pscw", 1.0},
             {heightScale, "partScaleH", "psch", 1.0},
@@ -99,6 +102,14 @@ struct PartAttributes {
         for (const auto& value : values) {
             value.attribute = numeric.create(value.name, attributeShortName(value.name, value.shortName), MFnNumericData::kDouble,
                 value.defaultValue, &status);
+            if (!status) return status;
+        }
+        if constexpr (!IsArc) {
+            primarySizeScale = numeric.create("partMainSize", attributeShortName("partMainSize", "pms"),
+                MFnNumericData::kDouble, 1.0, &status);
+            if (!status) return status;
+            otherSizeScale = numeric.create("partSubSize", attributeShortName("partSubSize", "pss"),
+                MFnNumericData::kDouble, 0.5, &status);
             if (!status) return status;
         }
         return MS::kSuccess;
@@ -113,17 +124,28 @@ struct PartAttributes {
         settings.offset = MPlug(object, offset).asMDistance(&status).asCentimeters();
         if (!status) return false;
         const std::pair<const MObject&, double&> values[] = {
-            {size, settings.size}, {primarySizeScale, settings.primarySizeScale},
-            {otherSizeScale, settings.otherSizeScale}, {lengthScale, settings.lengthScale},
+            {size, settings.size}, {lengthScale, settings.lengthScale},
             {widthScale, settings.widthScale}, {heightScale, settings.heightScale},
         };
         for (const auto& value : values) {
             value.second = MPlug(object, value.first).asDouble(&status);
             if (!status) return false;
         }
+        if constexpr (IsArc) {
+            settings.primarySizeScale = 1.0;
+            settings.otherSizeScale = 1.0;
+        } else {
+            settings.primarySizeScale = MPlug(object, primarySizeScale).asDouble(&status);
+            if (!status) return false;
+            settings.otherSizeScale = MPlug(object, otherSizeScale).asDouble(&status);
+            if (!status) return false;
+        }
         return true;
     }
 };
+
+using PartAttributes = PartAttributeSet<false>;
+using ArcPartAttributes = PartAttributeSet<true>;
 #endif
 
 struct ShapeAttributes {

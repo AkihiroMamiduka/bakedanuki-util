@@ -407,8 +407,16 @@ from .operator.node.dg.bd_condition_dbl_l_case_compose import (
 from .operator.node.dg.bd_condition_dbl_l_extra_compose import (
     BdConditionDblLExtraCompose,
 )
+from .operator.node.dag.shape.bd_ctrl_shp_arc_axial import BdCtrlShpArcAxial
+from .operator.node.dag.shape.bd_ctrl_shp_arc_radial import BdCtrlShpArcRadial
 from .operator.node.dag.shape.bd_ctrl_shp_color_cube import BdCtrlShpColorCube
 from .operator.node.dag.shape.bd_ctrl_shp_cube import BdCtrlShpCube
+from .operator.node.dag.shape.bd_ctrl_shp_deformable_arc_axial import (
+    BdCtrlShpDeformableArcAxial,
+)
+from .operator.node.dag.shape.bd_ctrl_shp_deformable_arc_radial import (
+    BdCtrlShpDeformableArcRadial,
+)
 from .operator.node.dag.shape.bd_ctrl_shp_deformable_color_cube import (
     BdCtrlShpDeformableColorCube,
 )
@@ -3606,6 +3614,18 @@ class ExistingNode:
         auto_add_attr: bool = False,
     ) -> BdConditionDblLExtraCompose: ...
     @staticmethod
+    def bdCtrlShp_ArcAxial(
+        node: str | om.MObject,
+        modifier_manager: ModifierManager | None = None,
+        auto_add_attr: bool = False,
+    ) -> BdCtrlShpArcAxial: ...
+    @staticmethod
+    def bdCtrlShp_ArcRadial(
+        node: str | om.MObject,
+        modifier_manager: ModifierManager | None = None,
+        auto_add_attr: bool = False,
+    ) -> BdCtrlShpArcRadial: ...
+    @staticmethod
     def bdCtrlShp_ColorCube(
         node: str | om.MObject,
         modifier_manager: ModifierManager | None = None,
@@ -3617,6 +3637,18 @@ class ExistingNode:
         modifier_manager: ModifierManager | None = None,
         auto_add_attr: bool = False,
     ) -> BdCtrlShpCube: ...
+    @staticmethod
+    def bdCtrlShp_DeformableArcAxial(
+        node: str | om.MObject,
+        modifier_manager: ModifierManager | None = None,
+        auto_add_attr: bool = False,
+    ) -> BdCtrlShpDeformableArcAxial: ...
+    @staticmethod
+    def bdCtrlShp_DeformableArcRadial(
+        node: str | om.MObject,
+        modifier_manager: ModifierManager | None = None,
+        auto_add_attr: bool = False,
+    ) -> BdCtrlShpDeformableArcRadial: ...
     @staticmethod
     def bdCtrlShp_DeformableColorCube(
         node: str | om.MObject,

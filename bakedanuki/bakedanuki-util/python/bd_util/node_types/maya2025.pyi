@@ -1033,6 +1033,14 @@ from ..maya.node._versioned_accessors import _BdConditionDblLExtraCompose
 
 BdConditionDblLExtraCompose: TypeAlias = _BdConditionDblLExtraCompose
 
+from ..maya.node._versioned_accessors import _BdCtrlShpArcAxial
+
+BdCtrlShpArcAxial: TypeAlias = _BdCtrlShpArcAxial
+
+from ..maya.node._versioned_accessors import _BdCtrlShpArcRadial
+
+BdCtrlShpArcRadial: TypeAlias = _BdCtrlShpArcRadial
+
 from ..maya.node._versioned_accessors import _BdCtrlShpColorCube
 
 BdCtrlShpColorCube: TypeAlias = _BdCtrlShpColorCube
@@ -1040,6 +1048,14 @@ BdCtrlShpColorCube: TypeAlias = _BdCtrlShpColorCube
 from ..maya.node._versioned_accessors import _BdCtrlShpCube
 
 BdCtrlShpCube: TypeAlias = _BdCtrlShpCube
+
+from ..maya.node._versioned_accessors import _BdCtrlShpDeformableArcAxial
+
+BdCtrlShpDeformableArcAxial: TypeAlias = _BdCtrlShpDeformableArcAxial
+
+from ..maya.node._versioned_accessors import _BdCtrlShpDeformableArcRadial
+
+BdCtrlShpDeformableArcRadial: TypeAlias = _BdCtrlShpDeformableArcRadial
 
 from ..maya.node._versioned_accessors import _BdCtrlShpDeformableColorCube
 

@@ -382,6 +382,28 @@ def square_public_node_contract() -> None:
     )
 
 
+def arc_public_node_contract() -> None:
+    bd_nodes = bdu.Nodes()
+    transform, radial = bd_nodes.create.with_transform.bdCtrlShp_ArcRadial()
+    assert_type(transform, bdu.node_types.Transform)
+    assert_type(radial, bdu.node_types.BdCtrlShpArcRadial)
+    assert_type(radial.arcAngle, DoubleAnglePlugOperator)
+    assert_type(radial.scale1P3, DoublePlugOperator)
+    radial.partType.set(radial.partType.ATAPEX)
+    axial = bd_nodes.create.bdCtrlShp_DeformableArcAxial(parent=transform)
+    assert_type(axial, bdu.node_types.BdCtrlShpDeformableArcAxial)
+    assert_type(axial.deformMatrix, DataMatrixPlugOperator)
+    assert_type(axial.deformQuat.get(), bdu.Quat)
+    assert_type(
+        bd_nodes.existing.bdCtrlShp_DeformableArcRadial("radialShape"),
+        bdu.node_types.BdCtrlShpDeformableArcRadial,
+    )
+    assert_type(
+        bd_nodes.existing.bdCtrlShp_ArcAxial("axialShape"),
+        bdu.node_types.BdCtrlShpArcAxial,
+    )
+
+
 def focus_bounding_box_public_node_contract() -> None:
     bd_nodes = bdu.Nodes()
     transform, paired_shape = (

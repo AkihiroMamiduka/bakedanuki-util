@@ -13,6 +13,7 @@
 #include <string>
 #include <tuple>
 #include <unordered_map>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -67,6 +68,7 @@
 #include "bdUtilNodes/nodes/FixedCubePart.h"
 #include "bdUtilNodes/nodes/FixedCubeShape.h"
 #if !defined(BD_CUBE_RESEARCH_LEGACY_NAMES) && !defined(BD_FILLED_CUBE_RESEARCH)
+#include "bdUtilNodes/nodes/ArcGeometry.h"
 #include "bdUtilNodes/nodes/LineAdjustment.h"
 #include "bdUtilNodes/nodes/SquareAdjustment.h"
 #endif
@@ -3255,6 +3257,88 @@ void bdUtilNodes::squareShape::detail::buildFilledGeometry(StaticGeometry& geome
     }
     geometry.triangles = std::move(filled.triangles);
     geometry.bounds = filled.box;
+}
+
+std::shared_ptr<const bdUtilNodes::squareShape::StaticGeometry> bdUtilNodes::arcShape::buildGeometry(
+    const GeometrySettings& source, bool axial, bool filled) {
+    ShapeSettings settings;
+    settings.shape = partPreset(axial ? 120 : 27);
+    settings.fill = filled;
+    settings.circleAngle = std::clamp(source.angle, 0.0, 2.0 * kPi);
+    settings.partOffsetAngle = (settings.circleAngle - kPi) * 0.5;
+    settings.firstAxis = source.firstAxis;
+    settings.secondAxis = source.secondAxis;
+    settings.wide = source.wide;
+    settings.wideWidth = source.wideWidth;
+    settings.showOffsetLine = source.offsetLine;
+
+    // offset2 は円の平面位置を動かし、軸方向の帯幅と Part の高さを保つ。
+    const auto& offset = source.offsets;
+    settings.baseSpaceMinus = MVector(-offset[1], offset[2] - 0.5, -offset[4]);
+    settings.baseSpacePlus = MVector(offset[0], offset[2] + 0.5, offset[3]);
+    const auto& adjustment = source.adjustment;
+    settings.baseSpaceFaceScale = adjustment.faceScale;
+    settings.rootSize = adjustment.rootSize;
+    settings.size = adjustment.size;
+    settings.translate = adjustment.translate;
+    settings.rotateAngles = adjustment.rotate;
+    settings.scale = adjustment.scale;
+    settings.axisTranslate = adjustment.axisTranslate;
+    settings.axisRotateAngles = adjustment.axisRotate;
+    settings.axisScale = adjustment.axisScale;
+
+    const auto& part = source.part;
+    if (part && settings.circleAngle > 0.0 && part->size != 0.0) {
+        settings.part = true;
+        settings.partShape = std::clamp<short>(part->shape, 0, 10);
+        settings.partType = std::clamp<short>(part->type, 0, 2);
+        settings.partOffset = part->offset;
+        settings.partSize = part->size;
+        settings.partOtherSizeScale = 1.0;
+        settings.partLengthScale = part->lengthScale;
+        settings.partWidthScale = part->widthScale;
+        settings.partHeightScale = part->heightScale;
+    }
+    normalizeShapeSettings(settings);
+    const auto arc = makeBaseGeometry(settings);
+
+    // Gallery と同じ頂点を Square の描画バッファ形式へ変換する。
+    const fixedCube::AdjustmentSettings identity;
+    const fixedCube::AdjustmentTransform transform(identity, MVector::xAxis, MVector::yAxis, MVector::zAxis);
+    filledCube::ShapeGeometry buffers;
+    FilledCubeGeometryBuilder builder(buffers, transform);
+    if (filled) builder.appendFaces(*arc);
+    for (const auto& stroke : arc->strokes) {
+        for (unsigned int i = 1; i < stroke.length(); ++i) {
+            builder.appendTransformedLine({stroke[i - 1], stroke[i]});
+        }
+    }
+    if (arc->offsetLine.length() == 2) builder.appendTransformedLine({arc->offsetLine[0], arc->offsetLine[1]});
+    if (!builder.finish(std::array{arc->bounds.min(), arc->bounds.max()})) {
+        buffers.vertices.push_back(MPoint::origin);
+        buffers.box.expand(MPoint::origin);
+    }
+
+    auto result = std::make_shared<squareShape::StaticGeometry>();
+    result->positions = std::move(buffers.vertices);
+    result->triangles = std::move(buffers.triangles);
+    result->bounds = buffers.box;
+    std::unordered_set<std::uint64_t> segments;
+    segments.reserve(buffers.lines.size() / 2);
+    result->indices.reserve(buffers.lines.size());
+    for (std::size_t i = 0; i < buffers.lines.size(); i += 2) {
+        const auto a = buffers.lines[i], b = buffers.lines[i + 1];
+        if (a == b) continue;
+        const auto [first, second] = std::minmax(a, b);
+        const auto key = (static_cast<std::uint64_t>(first) << 32) | second;
+        if (segments.insert(key).second) result->indices.insert(result->indices.end(), {a, b});
+    }
+    return result;
+}
+
+const std::shared_ptr<const bdUtilNodes::squareShape::StaticGeometry>& bdUtilNodes::arcShape::stockGeometry() {
+    static const auto geometry = buildGeometry({}, false, false);
+    return geometry;
 }
 
 void bdUtilNodes::lineShape::detail::buildGeometry(StaticGeometry& geometry, const LineSettings& line,
