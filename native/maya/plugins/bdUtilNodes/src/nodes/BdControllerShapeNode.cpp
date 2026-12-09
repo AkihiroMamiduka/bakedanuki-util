@@ -72,6 +72,7 @@
 #include "bdUtilNodes/nodes/LineAdjustment.h"
 #include "bdUtilNodes/nodes/CircleAdjustment.h"
 #include "bdUtilNodes/nodes/SquareAdjustment.h"
+#include "bdUtilNodes/nodes/SphereAdjustment.h"
 #endif
 
 #include "BdControllerShapeDrawData.inc"
@@ -229,6 +230,7 @@ struct ShapeSettings {
     bool crossLineBodyFacesOnly = false;
     bool crossLinePartFacesOnly = false;
     bool crossLineFinFacesOnly = false;
+    bool individualSphere = false;
     bool part = false;
     short partShape = 0;
     short partType = 0;
@@ -455,6 +457,7 @@ bool sameSettings(const ShapeSettings& left, const ShapeSettings& right) {
         left.crossLineBodyFacesOnly == right.crossLineBodyFacesOnly &&
         left.crossLinePartFacesOnly == right.crossLinePartFacesOnly &&
         left.crossLineFinFacesOnly == right.crossLineFinFacesOnly &&
+        left.individualSphere == right.individualSphere &&
         left.part == right.part && left.partShape == right.partShape &&
         left.partType == right.partType && left.wideWidth == right.wideWidth &&
         left.circleAngle == right.circleAngle &&
@@ -3384,6 +3387,102 @@ void writePlanarShapeGeometry(Geometry& result, const PartGeometry& shape, bool 
     appendUnique(templateLines, result.templateIndices);
 }
 
+std::shared_ptr<const bdUtilNodes::squareShape::StaticGeometry> buildSphereGeometry(
+    ShapeSettings settings, bool filled, bool offsetTemplate) {
+    settings.shape = partPreset(33);
+    settings.fill = filled;
+    settings.individualSphere = true;
+    normalizeShapeSettings(settings);
+    if (filled) {
+        const ShapeTransform transform(settings);
+        const auto origin = transformPoint(MPoint::origin, transform);
+        const auto span = settings.baseSpacePlus - settings.baseSpaceMinus;
+        const auto x = transformPoint(MPoint(1, 0, 0), transform) - origin;
+        const auto y = transformPoint(MPoint(0, 1, 0), transform) - origin;
+        const auto z = transformPoint(MPoint(0, 0, 1), transform) - origin;
+        const bool firstSecondArea = (x ^ y).length() > 1e-12;
+        settings.crossLineBodyFacesOnly = (span.x != 0 && span.y != 0 && firstSecondArea) ||
+            (span.x != 0 && span.z != 0 && (x ^ z).length() > 1e-12) ||
+            (span.y != 0 && span.z != 0 && (y ^ z).length() > 1e-12);
+        settings.crossLineFinFacesOnly = span[settings.axisSwap ? 1 : 0] != 0 && firstSecondArea;
+        settings.crossLinePartFacesOnly = span.x != 0 && span.y != 0 && span.z != 0 && std::abs((x ^ y) * z) > 1e-12;
+    }
+    auto result = std::make_shared<bdUtilNodes::squareShape::StaticGeometry>();
+    writePlanarShapeGeometry(*result, *makeBaseGeometry(settings), filled, offsetTemplate);
+    return result;
+}
+
+}
+
+#if !defined(BD_CUBE_RESEARCH_FIXED_BASE) && !defined(BD_CUBE_RESEARCH_FIN)
+bool bdUtilNodes::sphereShape::SphereAttributes::read(const MObject& node,
+    std::shared_ptr<const squareShape::StaticGeometry>& output, bool filled) const {
+    ShapeSettings settings;
+    bool drawFin;
+    double endpoints[3][2];
+    fixedCube::AdjustmentSettings adjustment;
+    if (!readBaseSettings(node, settings.firstAxis, settings.secondAxis, endpoints, settings.guideLine, drawFin) ||
+        !adjustments.read(node, adjustment)) return false;
+    for (unsigned int axis = 0; axis < 3; ++axis) {
+        const auto first = endpoints[axis][0], last = endpoints[axis][1];
+        if (!std::isfinite(first) || !std::isfinite(last) || !std::isfinite(last - first)) {
+            auto empty = std::make_shared<squareShape::StaticGeometry>();
+            empty->positions.push_back(MPoint::origin);
+            empty->bounds.expand(MPoint::origin);
+            output = std::move(empty);
+            return true;
+        }
+        settings.baseSpaceMinus[axis] = first;
+        settings.baseSpacePlus[axis] = last;
+    }
+    applyPlanarShapeAdjustment(settings, adjustment);
+
+    MStatus status;
+    settings.axisSwap = MPlug(node, axisSwap).asBool(&status);
+    if (!status) return false;
+    settings.wide = MPlug(node, wide).asBool(&status);
+    if (!status) return false;
+    if (settings.wide) {
+        const auto width = MPlug(node, wideWidth).asMDistance(&status).asCentimeters();
+        if (!status) return false;
+        settings.wideWidth = std::isfinite(width) ? std::max(0.0, width) : 0.0;
+    }
+    settings.showOffsetLine = MPlug(node, offsetLine).asBool(&status);
+    if (!status) return false;
+
+    std::optional<fixedCube::PartSettings> part;
+    std::optional<fixedCube::FinSettings> finSettings;
+    if (!readPartSettings(node, part)) return false;
+    if (drawFin && !finAttributes.read(node, finSettings.emplace())) return false;
+    if (finSettings && finSettings->height == 0.0) finSettings.reset();
+    applyPartAndFinSettings(settings, part, finSettings);
+
+    controllerTemplate::Settings templating;
+    if (!templateAttributes.read(node, filled, templating)) return false;
+    settings.templateLine = templating.body;
+    settings.templateLineRate = filled ? 1.0 : templating.rate;
+    settings.templateLineInvert = !filled && templating.invert;
+    settings.templateFill = filled && templating.body;
+    settings.partTemplate = templating.part;
+    settings.finTemplate = templating.fin;
+    settings.guideLineTemplate = templating.guideLine;
+
+    if (settings.firstAxis == 0 && settings.secondAxis == 2 && !settings.axisSwap &&
+        !settings.wide && !settings.guideLine && !settings.showOffsetLine && !settings.part && !settings.fin &&
+        !templating.body && !adjustment.hasFaceScale() && !adjustment.hasTransform() && !hasBaseSpaceMapping(settings)) {
+        output.reset();
+    } else output = buildSphereGeometry(settings, filled, templating.offsetLine);
+    return true;
+}
+#endif
+
+const bdUtilNodes::squareShape::StaticGeometry& bdUtilNodes::sphereShape::stockGeometry(bool filled) {
+    if (filled) {
+        static const auto sphere = buildSphereGeometry({}, true, false);
+        return *sphere;
+    }
+    static const auto rings = buildSphereGeometry({}, false, false);
+    return *rings;
 }
 
 std::shared_ptr<const bdUtilNodes::squareShape::StaticGeometry> bdUtilNodes::circleShape::detail::buildGeometry(

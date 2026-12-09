@@ -458,6 +458,9 @@ from .operator.node.dag.shape.bd_ctrl_shp_deformable_cube import (
 from .operator.node.dag.shape.bd_ctrl_shp_deformable_line import (
     BdCtrlShpDeformableLine,
 )
+from .operator.node.dag.shape.bd_ctrl_shp_deformable_sphere import (
+    BdCtrlShpDeformableSphere,
+)
 from .operator.node.dag.shape.bd_ctrl_shp_deformable_square import (
     BdCtrlShpDeformableSquare,
 )
@@ -466,6 +469,7 @@ from .operator.node.dag.shape.bd_ctrl_shp_focus_bounding_box import (
 )
 from .operator.node.dag.shape.bd_ctrl_shp_gallery import BdCtrlShpGallery
 from .operator.node.dag.shape.bd_ctrl_shp_line import BdCtrlShpLine
+from .operator.node.dag.shape.bd_ctrl_shp_sphere import BdCtrlShpSphere
 from .operator.node.dag.shape.bd_ctrl_shp_square import BdCtrlShpSquare
 from .operator.node.dg.bd_dbl3_abs import BdDbl3Abs
 from .operator.node.dg.bd_dbl3_add import BdDbl3Add
@@ -3772,6 +3776,12 @@ class ExistingNode:
         auto_add_attr: bool = False,
     ) -> BdCtrlShpDeformableLine: ...
     @staticmethod
+    def bdCtrlShp_DeformableSphere(
+        node: str | om.MObject,
+        modifier_manager: ModifierManager | None = None,
+        auto_add_attr: bool = False,
+    ) -> BdCtrlShpDeformableSphere: ...
+    @staticmethod
     def bdCtrlShp_DeformableSquare(
         node: str | om.MObject,
         modifier_manager: ModifierManager | None = None,
@@ -3795,6 +3805,12 @@ class ExistingNode:
         modifier_manager: ModifierManager | None = None,
         auto_add_attr: bool = False,
     ) -> BdCtrlShpLine: ...
+    @staticmethod
+    def bdCtrlShp_Sphere(
+        node: str | om.MObject,
+        modifier_manager: ModifierManager | None = None,
+        auto_add_attr: bool = False,
+    ) -> BdCtrlShpSphere: ...
     @staticmethod
     def bdCtrlShp_Square(
         node: str | om.MObject,

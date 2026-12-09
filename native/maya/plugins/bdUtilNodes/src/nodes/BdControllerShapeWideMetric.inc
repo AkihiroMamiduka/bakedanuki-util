@@ -216,6 +216,7 @@ bool makeMetricWideSphereBands(const ShapeSettings& settings, PartGeometry& geom
     }
     if (!settings.fill) return true;
     PartBuilder bands(true);
+    bool fullyCovered = true;
     const auto append = [&](const std::array<MPoint, 3>& triangle) {
         std::vector<GenericWideSpherePiece> pieces = {{std::vector<MPoint>(triangle.begin(), triangle.end()), 0}};
         for (unsigned int axis = 0; axis < 3; ++axis) {
@@ -233,7 +234,10 @@ bool makeMetricWideSphereBands(const ShapeSettings& settings, PartGeometry& geom
         constexpr std::array<StrokeStyle, 8> palette = {StrokeStyle::Normal, StrokeStyle::AxisX,
             StrokeStyle::AxisY, StrokeStyle::AxisXY, StrokeStyle::AxisZ, StrokeStyle::AxisXZ, StrokeStyle::AxisYZ, StrokeStyle::AxisXYZ};
         for (const auto& piece : pieces) {
-            if (piece.mask == 0) continue;
+            if (piece.mask == 0) {
+                fullyCovered = false;
+                continue;
+            }
             unsigned int color = 0;
             for (unsigned int axis = 0; axis < 3; ++axis) if ((piece.mask & (1u << axis)) != 0) {
                 if (styles[axis] == StrokeStyle::AxisX) color |= 1;
@@ -254,7 +258,7 @@ bool makeMetricWideSphereBands(const ShapeSettings& settings, PartGeometry& geom
             if (i + j + 1 < divisions) append({at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)});
         }
     }
-    mergeGenericWideBandFills(geometry, std::move(bands.geometry));
+    mergeGenericWideBandFills(geometry, std::move(bands.geometry), settings.individualSphere && fullyCovered);
     return true;
 }
 

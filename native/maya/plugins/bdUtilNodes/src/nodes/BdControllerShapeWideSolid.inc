@@ -161,15 +161,17 @@ struct GenericWideSpherePiece {
     unsigned int mask = 0;
 };
 
-void mergeGenericWideBandFills(PartGeometry& geometry, PartGeometry&& bands) {
+void mergeGenericWideBandFills(PartGeometry& geometry, PartGeometry&& bands, bool outwardOnly = false) {
     std::array<MPointArray, static_cast<std::size_t>(StrokeStyle::Count)> triangles;
     for (const auto& part : bands.fillParts) {
         auto& points = triangles[static_cast<unsigned int>(part.style)];
         for (const auto& point : part.triangles) points.append(point);
     }
     for (unsigned int style = 0; style < triangles.size(); ++style) {
-        if (triangles[style].length() != 0) geometry.fillParts.push_back(
-            {std::move(triangles[style]), static_cast<StrokeStyle>(style)});
+        if (triangles[style].length() == 0) continue;
+        auto& part = geometry.fillParts.emplace_back(PartGeometry::FillPart{
+            std::move(triangles[style]), static_cast<StrokeStyle>(style)});
+        if (outwardOnly) orientSolidFill(part, MPoint::origin);
     }
 }
 
@@ -276,7 +278,7 @@ void makeGenericWideSphereBands(const ShapeSettings& settings, PartGeometry& geo
                 {at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)}, halfBand, styles);
         }
     }
-    mergeGenericWideBandFills(geometry, std::move(bands.geometry));
+    mergeGenericWideBandFills(geometry, std::move(bands.geometry), settings.individualSphere && covered);
 }
 
 MPoint genericWideCylinderPoint(double x, double angle) {

@@ -8,12 +8,15 @@
 #include "bdUtilNodes/draw/CubeDrawSettings.h"
 #include "bdUtilNodes/draw/FilledCubeDraw.h"
 #include "bdUtilNodes/nodes/LocatorChannelBox.h"
+#include "bdUtilNodes/nodes/SphereAdjustment.h"
+#include "bdUtilNodes/nodes/SphereShape.h"
 #include "bdUtilNodes/nodes/SquareAdjustment.h"
 #include "ControllerDrawAttributes.h"
 #include "PlanarDeformationNode.h"
 #include "DeformableCubeDisplayStateCache.h"
 
 #include <atomic>
+#include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <iterator>
@@ -34,6 +37,7 @@
 #include <maya/MPxSubSceneOverride.h>
 #include <maya/MPlug.h>
 #include <maya/MSelectionMask.h>
+#include <maya/MVector.h>
 #include <maya/MViewport2Renderer.h>
 
 namespace bdUtilNodes::squareShape {
@@ -49,6 +53,7 @@ using filledCube::DisplayState;
 using fixedCube::DrawSettings;
 using arcShape::ArcAttributes;
 using circleShape::CircleAttributes;
+using sphereShape::SphereAttributes;
 namespace displayCache = bdUtilNodes::deformableCubeDisplay;
 
 constexpr float points[][3] = {
@@ -64,6 +69,9 @@ const MString arcFillLineItemName("bdArcFillLines");
 const MString circleLineItemName("bdCircleLines");
 const MString circleFaceItemName("bdCircleFillFaces");
 const MString circleFillLineItemName("bdCircleFillLines");
+const MString sphereLineItemName("bdSphereLines");
+const MString sphereFaceItemName("bdSphereFillFaces");
+const MString sphereFillLineItemName("bdSphereFillLines");
 const MString templateStrokeItemName("bdSquareTemplateStroke");
 const MString templateFaceItemName("bdSquareTemplateFace");
 constexpr unsigned int faces[] = {0, 1, 2, 0, 2, 3, 0, 2, 1, 0, 3, 2};
@@ -75,37 +83,44 @@ ArcAttributes fixedAxialAttributes(true);
 ArcAttributes deformableAxialAttributes(true);
 CircleAttributes fixedCircleAttributes;
 CircleAttributes deformableCircleAttributes;
+SphereAttributes fixedSphereAttributes;
+SphereAttributes deformableSphereAttributes;
 
 template<class Attributes>
 MBoundingBox stockBounds() {
     if constexpr (std::is_same_v<Attributes, ArcAttributes>) {
         return arcShape::stockGeometry()->bounds;
+    } else if constexpr (std::is_same_v<Attributes, SphereAttributes>) {
+        return sphereShape::stockGeometry(false).bounds;
     } else {
         return MBoundingBox(MPoint(-0.5, 0.0, -0.5), MPoint(0.5, 0.0, 0.5));
     }
 }
 
 template<class Attributes>
-const StaticGeometry* stockShape() {
+const StaticGeometry* stockShape(bool fill = false) {
     if constexpr (std::is_same_v<Attributes, ArcAttributes>) {
         return arcShape::stockGeometry().get();
     } else if constexpr (std::is_same_v<Attributes, CircleAttributes>) {
-        return &circleShape::stockGeometry(false);
+        return &circleShape::stockGeometry(fill);
+    } else if constexpr (std::is_same_v<Attributes, SphereAttributes>) {
+        return &sphereShape::stockGeometry(fill);
     } else {
         return nullptr;
     }
 }
 
-template<class Attributes>
+template<class Attributes, bool SeparateStyles =
+    std::is_same_v<Attributes, CircleAttributes> || std::is_same_v<Attributes, SphereAttributes>>
 struct StockShapes {
     const StaticGeometry* get(bool) const { return shape; }
     const StaticGeometry* const shape = stockShape<Attributes>();
 };
 
-template<>
-struct StockShapes<CircleAttributes> {
+template<class Attributes>
+struct StockShapes<Attributes, true> {
     const StaticGeometry* get(bool fill) const { return shapes[fill]; }
-    const StaticGeometry* const shapes[2] = {stockShape<CircleAttributes>(), &circleShape::stockGeometry(true)};
+    const StaticGeometry* const shapes[2] = {stockShape<Attributes>(), stockShape<Attributes>(true)};
 };
 
 MSelectionMask selectionMask(bool selectable) {
@@ -152,6 +167,8 @@ DrawAttributes fixedAxialDrawAttributes;
 DrawAttributes deformableAxialDrawAttributes;
 DrawAttributes fixedCircleDrawAttributes;
 DrawAttributes deformableCircleDrawAttributes;
+DrawAttributes fixedSphereDrawAttributes;
+DrawAttributes deformableSphereDrawAttributes;
 
 struct DrawSample {
     DrawSettings values;
@@ -327,6 +344,19 @@ public:
         if (Base::usesScale(sample))
             return fixedCube::scaledBounds(shape ? shape->bounds : stockBounds<Attributes>(), sample.value);
 
+        if constexpr (std::is_same_v<Attributes, SphereAttributes>) {
+            if (!shape) {
+                const auto& matrix = sample.value;
+                const MPoint center(matrix[3][0], matrix[3][1], matrix[3][2]);
+                // 既定球の境界を三大円と Fill の分割数に依存させない。
+                const auto radius = [&](unsigned int axis) {
+                    return 0.5 * std::hypot(matrix[0][axis], matrix[1][axis], matrix[2][axis]);
+                };
+                const MVector extent(radius(0), radius(1), radius(2));
+                return MBoundingBox(center - extent, center + extent);
+            }
+        }
+
         MBoundingBox box;
         const auto* source = shape ? shape.get() : stockShape<Attributes>();
         if (source) {
@@ -346,6 +376,8 @@ using DeformableRadialNode = DeformablePlanarNode<ArcAttributes>;
 using DeformableAxialNode = DeformablePlanarNode<ArcAttributes, AxialDeformationAttributes>;
 using AdjustableCircleNode = AdjustablePlanarNode<CircleAttributes>;
 using DeformableCircleNode = DeformablePlanarNode<CircleAttributes>;
+using AdjustableSphereNode = AdjustablePlanarNode<SphereAttributes>;
+using DeformableSphereNode = DeformablePlanarNode<SphereAttributes>;
 
 enum class ItemKind { line, fillFace, fillLine, templateStroke, templateFace };
 
@@ -371,6 +403,9 @@ const MString& shapeItemName(ItemKind kind) {
     } else if constexpr (std::is_same_v<Attributes, CircleAttributes>) {
         if (kind == ItemKind::fillFace) return circleFaceItemName;
         return kind == ItemKind::fillLine ? circleFillLineItemName : circleLineItemName;
+    } else if constexpr (std::is_same_v<Attributes, SphereAttributes>) {
+        if (kind == ItemKind::fillFace) return sphereFaceItemName;
+        return kind == ItemKind::fillLine ? sphereFillLineItemName : sphereLineItemName;
     } else {
         if (kind == ItemKind::fillFace) return faceItemName;
         return kind == ItemKind::fillLine ? fillLineItemName : lineItemName;
@@ -863,8 +898,9 @@ public:
 
         const bool rebuild = !ready_ || !current_.display.visible;
         const bool hasLines = templateItems_.hasNormalLines;
-        // 既定の両面四角形には反転専用のシェーダーが不要。
-        const bool mirrored = fill && shape && pending_.matrix.det3x3() < 0.0;
+        // 既定形状では、外向き片面の球だけに反転専用のシェーダーを使う。
+        const bool mirrored = fill && (shape || std::is_same_v<Attributes, SphereAttributes>) &&
+            pending_.matrix.det3x3() < 0.0;
         bool applied = false;
         if (fill) {
             applied = (!buffers_->faceIndices || updateItem(container, ItemKind::fillFace, *buffers_->faceIndices,
@@ -1129,6 +1165,44 @@ MHWRender::MPxSubSceneOverride* createDeformableSubSceneOverride(const MObject& 
 void cleanupDrawResources() {
     const std::lock_guard<std::mutex> lock(squareShape::buffersMutex);
     for (auto& buffers : squareShape::sharedBuffers<CircleAttributes>) buffers.reset();
+}
+
+}
+
+namespace bdUtilNodes::sphereShape {
+
+using squareShape::ShapeType;
+
+const ShapeType fixed{"bdCtrlShp_Sphere", MTypeId(0x00142739), "drawdb/geometry/bdCtrlShp_Sphere"};
+const ShapeType deformable{"bdCtrlShp_DeformableSphere", MTypeId(0x0014273A),
+    "drawdb/subscene/bdCtrlShp_DeformableSphere"};
+const MString registrant("bdSphereShape");
+
+void* createFixedNode() {
+    return new squareShape::AdjustableSphereNode(squareShape::fixedSphereAttributes,
+        squareShape::fixedSphereDrawAttributes, true);
+}
+MStatus initializeFixedNode() {
+    const auto status = squareShape::fixedSphereAttributes.initialize();
+    return status ? squareShape::fixedSphereDrawAttributes.initialize() : status;
+}
+void* createDeformableNode() {
+    return new squareShape::DeformableSphereNode(squareShape::deformableSphereAttributes,
+        squareShape::deformableSphereDrawAttributes);
+}
+MStatus initializeDeformableNode() {
+    return squareShape::DeformableSphereNode::initialize(squareShape::deformableSphereAttributes,
+        squareShape::deformableSphereDrawAttributes, "__________", "_________");
+}
+MHWRender::MPxGeometryOverride* createFixedGeometryOverride(const MObject& object) {
+    return new squareShape::GeometryOverride<SphereAttributes>(object);
+}
+MHWRender::MPxSubSceneOverride* createDeformableSubSceneOverride(const MObject& object) {
+    return new squareShape::SubSceneOverride<squareShape::DeformableSphereNode>(object);
+}
+void cleanupDrawResources() {
+    const std::lock_guard<std::mutex> lock(squareShape::buffersMutex);
+    for (auto& buffers : squareShape::sharedBuffers<SphereAttributes>) buffers.reset();
 }
 
 }

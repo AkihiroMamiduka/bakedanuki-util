@@ -188,9 +188,19 @@ struct ShapeAttributes {
     }
 
     MStatus initialize(bool includeDrawWidth = true, const MObject& drawStyle = MObject::kNullObj) {
+        return initializeAttributes(includeDrawWidth, drawStyle, false);
+    }
+
+    MStatus initializeShapeOnly() {
+        return initializeAttributes(false, MObject::kNullObj, true);
+    }
+
+private:
+    MStatus initializeAttributes(bool includeDrawWidth, const MObject& drawStyle, bool shapeOnly) {
 #ifdef BD_CUBE_RESEARCH_FIXED_BASE
         (void)includeDrawWidth;
         (void)drawStyle;
+        (void)shapeOnly;
         return MS::kSuccess;
 #else
         auto status = baseSpace.create();
@@ -201,37 +211,40 @@ struct ShapeAttributes {
         axisSwap = numeric.create("axisSwap", attributeShortName("axisSwap", "asw"),
             MFnNumericData::kBoolean, false, &status);
         if (!status) return status;
-        drawOnTop = numeric.create("drawOnTop", attributeShortName("drawOnTop", "dot"),
-            MFnNumericData::kBoolean, false, &status);
-        if (!status) return status;
-        if (includeDrawWidth) {
-            lineWidth = numeric.create("drawWidth", attributeShortName("drawWidth", "dw"),
-                MFnNumericData::kFloat, 1.0f, &status);
+        if (!shapeOnly) {
+            drawOnTop = numeric.create("drawOnTop", attributeShortName("drawOnTop", "dot"),
+                MFnNumericData::kBoolean, false, &status);
             if (!status) return status;
-            status = numeric.setMin(1.0f);
+            if (includeDrawWidth) {
+                lineWidth = numeric.create("drawWidth", attributeShortName("drawWidth", "dw"),
+                    MFnNumericData::kFloat, 1.0f, &status);
+                if (!status) return status;
+                status = numeric.setMin(1.0f);
+                if (!status) return status;
+            }
+            transparency = numeric.create("transparency", attributeShortName("transparency", "tp"),
+                MFnNumericData::kFloat, 0.0f, &status);
             if (!status) return status;
-        }
-        transparency = numeric.create("transparency", attributeShortName("transparency", "tp"),
-            MFnNumericData::kFloat, 0.0f, &status);
-        if (!status) return status;
-        status = numeric.setMin(0.0f);
-        if (!status) return status;
-        status = numeric.setMax(1.0f);
-        if (!status) return status;
-        for (const auto& attribute : {drawOnTop, lineWidth, transparency}) {
-            if (attribute.isNull()) continue;
-            MFnNumericAttribute display(attribute, &status);
+            status = numeric.setMin(0.0f);
             if (!status) return status;
-            status = display.setChannelBox(true);
+            status = numeric.setMax(1.0f);
             if (!status) return status;
-            status = display.setInternal(true);
-            if (!status) return status;
-            status = display.setAffectsAppearance(true);
-            if (!status) return status;
+            for (const auto& attribute : {drawOnTop, lineWidth, transparency}) {
+                if (attribute.isNull()) continue;
+                MFnNumericAttribute display(attribute, &status);
+                if (!status) return status;
+                status = display.setChannelBox(true);
+                if (!status) return status;
+                status = display.setInternal(true);
+                if (!status) return status;
+                status = display.setAffectsAppearance(true);
+                if (!status) return status;
+            }
         }
 #else
         (void)includeDrawWidth;
         (void)drawStyle;
+        (void)shapeOnly;
 #endif
         guideLine = numeric.create("guideLine", attributeShortName("guideLine", "gl"),
             MFnNumericData::kBoolean, false, &status);
@@ -264,7 +277,12 @@ struct ShapeAttributes {
         if (!status) return status;
         MFnEnumAttribute enumAttribute;
         const char* separatorNames[] = {"_", "__", "___", "____", "_____", "______", "_______", "________", "_________"};
-        for (std::size_t i = 0; i < std::size(separators); ++i) {
+#ifdef BD_CUBE_RESEARCH_LEGACY_NAMES
+        const auto separatorCount = std::size(separators);
+#else
+        const auto separatorCount = std::size(separators) - (shapeOnly ? 1 : 0);
+#endif
+        for (std::size_t i = 0; i < separatorCount; ++i) {
             status = createSeparator(enumAttribute, separatorNames[i], separators[i]);
             if (!status) return status;
         }
@@ -334,11 +352,12 @@ struct ShapeAttributes {
             if (!status) return status;
         }
 #ifndef BD_CUBE_RESEARCH_LEGACY_NAMES
-        if (!drawStyle.isNull()) {
+        if (shapeOnly || !drawStyle.isNull()) {
             status = templateAttributes.initialize("___________");
             if (!status) return status;
             hasTemplateAttributes = true;
         }
+        if (shapeOnly) return MS::kSuccess;
         status = addSeparator();
         if (!status) return status;
         // 統合型では Line と Fill の共通設定から登録し、線幅を最後に並べる。
@@ -355,6 +374,7 @@ struct ShapeAttributes {
 #endif
     }
 
+public:
     bool contains(const MObject& attribute) const {
 #ifdef BD_CUBE_RESEARCH_FIXED_BASE
         (void)attribute;
@@ -472,6 +492,7 @@ private:
     }
 
 #ifndef BD_CUBE_RESEARCH_LEGACY_NAMES
+protected:
     bool readPartSettings(const MObject& object, std::optional<PartSettings>& part) const {
         MStatus status;
         const bool enabled = MPlug(object, partAttributes.enabled).asBool(&status);
@@ -484,6 +505,7 @@ private:
         return true;
     }
 
+private:
     bool readIndexedLines(const MObject& object, const FaceWarp& warp, const double (&endpoints)[3][2],
         const AdjustmentTransform& transform, bool drawGuideLine, const MPoint* finPositions,
         bool swapAxes, bool hasOffset, IndexedLines& lines) const {
@@ -533,6 +555,7 @@ private:
     }
 
 #ifndef BD_CUBE_RESEARCH_FIXED_BASE
+protected:
     bool readBaseSettings(const MObject& object, short& first, short& second,
         double (&endpoints)[3][2], bool& drawGuideLine, bool& drawFin) const {
 #ifdef BD_CUBE_PROFILE
@@ -552,6 +575,7 @@ private:
     }
 #endif
 
+private:
     static MStatus addStaticAttribute(const MObject& attribute) {
         const auto status = configureStaticShapeAttribute(attribute);
         if (!status) return status;

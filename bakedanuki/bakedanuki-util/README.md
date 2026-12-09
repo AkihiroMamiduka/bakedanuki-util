@@ -705,7 +705,7 @@ Maya 2026.3.3／OpenGL で同じ条件を使い、各型1,000個を別々の起�
 
 ### コントローラーの Template 表示
 
-Cube、Square、Circle、Line、CrossLine、CrossLine3Axis、ColorCube、ColorCornerCube、ColorCrossLine3Axis、ColorSphere、ArcRadial、ArcAxial の通常版と変形版で使えます。
+Cube、Sphere、Square、Circle、Line、CrossLine、CrossLine3Axis、ColorCube、ColorCornerCube、ColorCrossLine3Axis、ColorSphere、ArcRadial、ArcAxial の通常版と変形版で使えます。
 本体と付属形状を Maya の Template 色で表示し、その部分をビューポートのクリック選択から外せます。
 通常表示の部分からは、同じ親 transform を選択できます。
 
@@ -723,7 +723,7 @@ Square、Cube、ColorCube、ColorCornerCube の Line は各辺の両端を Templ
 ColorCornerCube の角の色面は、本体の Template 表示を切り替えても軸色とクリック選択を保ちます。
 Line と Arc は、Part を付けていないときは本体の中央を Template 区間にし、片側の端に Part を付けた場合は反対側から区間を取ります。
 CrossLine、CrossLine3Axis、ColorCrossLine3Axis は各腕の交差点側を Template 区間にします。
-Circle と ColorSphere は各円を四分円に分け、その両端を Template 区間にします。
+Circle、Sphere、ColorSphere は各円を四分円に分け、その両端を Template 区間にします。
 Arc の `AtApex` は円弧の両端を Template 区間にします。Arc の付属形状には `partTmp` と `offsetTmp` を使います。
 
 #### Template が既定で OFF のときの再生速度
@@ -1092,6 +1092,49 @@ Maya 2026.3.3／OpenGL で、幅を付けていない通常版・変形版を各
 実画面では、両型の6方向の腕・Wide 外殻・Fin の選択、Template 部分と完全透明時の選択除外、幅ゼロ時の線表示を確認しました。
 計測と描画の記録は `build/template_square/cross_line` の `cross_line_3axis_r1_*`、`cross_line_3axis_r2_*`、
 `cross_line_3axis_visual_r2` にあります。
+
+### コントローラー用 Sphere
+
+Sphere の既定形状は、親 transform のローカル原点を中心とする半径 `0.5 cm` の球です。
+
+| ノード | 描画方式 |
+| --- | --- |
+| `bdCtrlShp_Sphere` | Geometry |
+| `bdCtrlShp_DeformableSphere` | SubScene |
+
+`drawStyle` が Line のときは64分割の直交する3本の大円、Fill のときは経度32・緯度16分割の球面を描きます。
+`wide` を有効にすると、3本の大円に沿う球面上の帯を合成します。Line は帯の外周、Fill は両面から見える帯の面を描きます。
+幅0では大円に戻ります。帯が球面全体を覆う幅では、Line は大円、Fill は外向きの球面を描きます。
+
+形状調整、Part、Fin、Guide、Template の属性は Cube と共通です。`partType` の `AtEnd` は基準軸の正側、
+`AtEnds` は6方向に Part を配置します。変形版は Matrix、Scale、Quat、Rotate を `deformType` で切り替えます。
+
+```python
+ctrl, shape = bd_nodes.create.with_transform.bdCtrlShp_Sphere(name="sphere_ctrl")
+shape.wide.set(True)
+shape.drawStyle.set(shape.drawStyle.FILL)
+mod.do_it_dag()
+```
+
+#### Sphere の既定形状の再生速度
+
+Maya 2026／OpenGL で通常版・変形版を各1,000個表示し、親 transform を再生しました。
+比較用の最小構成は追加属性を `drawStyle` だけに絞り、両構成で同じ大円と球面を使いました。
+変形入力を未接続とし、起動順を入れ替えて各条件を5試行ずつ測りました。
+両比較で1試行あたり71回の描画を確認し、8・36・72フレーム目の代表画像は全条件で一致しました。
+
+表は実装版と最小構成の中央値の差を2回分の範囲で示します。単位は ms／実描画で、正値は実装版の所要時間が長いことを示します。
+
+| 条件 | Cache OFF | Cached Playback 充填済み |
+| --- | ---: | ---: |
+| 通常版 Line | +0.011 ～ +0.310 | +0.179 ～ +0.209 |
+| 通常版 Fill | −0.012 ～ +0.548 | +0.160 ～ +0.484 |
+| 変形版 Line | −0.317 ～ +0.219 | −0.385 ～ +0.705 |
+| 変形版 Fill | +0.059 ～ +0.095 | −2.879 ～ +0.287 |
+
+充填済みの通常版は、両比較で中央値が増加しました。充填済みの変形版 Fill は最小構成自体の中央値が
+7.317 と 10.483 ms／実描画に変動し、実装版は両方とも 7.604 ms／実描画でした。
+計測記録は `build/template_square/cross_line` の `sphere_playback_01_*` と `sphere_playback_02_*` にあります。
 
 ### コントローラー用 ColorCube
 
@@ -1514,6 +1557,8 @@ bakedanuki/
         NEbdCtrlShp_DeformableSquareTemplate.xml
         NEbdCtrlShp_CircleTemplate.xml
         NEbdCtrlShp_DeformableCircleTemplate.xml
+        NEbdCtrlShp_SphereTemplate.xml
+        NEbdCtrlShp_DeformableSphereTemplate.xml
         NEbdCtrlShp_DeformableLineTemplate.xml
         NEbdCtrlShp_CrossLineTemplate.xml
         NEbdCtrlShp_CrossLine3AxisTemplate.xml
@@ -1542,8 +1587,8 @@ plug-ins: plug-ins/maya2025
 ```
 
 Node Editor の Custom Mode（`4` キー）では、`bdCtrlShp_Gallery` に `transformMatrix` を表示します。
-Cube・Square・Circle・CrossLine・CrossLine3Axis・ColorCornerCube・ColorCrossLine3Axis・ColorSphere の両型と、変形版の Line・ColorCube には、`drawOnTop`、`transparency`、
-`drawWidth` の順に描画ポートを表示します。変形版の Cube・Square・Circle・Line・CrossLine・CrossLine3Axis では、その後に `deformMatrix`、
+Cube・Sphere・Square・Circle・CrossLine・CrossLine3Axis・ColorCornerCube・ColorCrossLine3Axis・ColorSphere の両型と、変形版の Line・ColorCube には、`drawOnTop`、`transparency`、
+`drawWidth` の順に描画ポートを表示します。変形版の Cube・Sphere・Square・Circle・Line・CrossLine・CrossLine3Axis では、その後に `deformMatrix`、
 `deformScale`、`deformQuat`、`deformRotate`、`deformRotateOrder` を表示します。変形版の ColorCube・ColorCornerCube・ColorCrossLine3Axis・ColorSphere では
 描画ポートの後に `deformScale` を表示します。
 `bdCtrlShp_FocusBoundingBox` はノード名だけを表示します。

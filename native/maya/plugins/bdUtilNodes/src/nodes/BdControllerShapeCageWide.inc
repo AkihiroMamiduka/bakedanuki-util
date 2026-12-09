@@ -566,7 +566,8 @@ void makeCageSurfaceWide(const ShapeSettings& settings, const PartGeometry& cano
     if (referenceLines) appendCageWideReference(result, paths, settings, outline, corner);
     PartBuilder fills(settings.fill), markers(true);
     markers.singleSided = true;
-    fills.singleSided = corner && !settings.wide;
+    fills.singleSided = (corner && !settings.wide) || settings.individualSphere;
+    bool fullyCovered = true;
     const double halfWidth = settings.wideWidth * 0.5;
     constexpr std::array<StrokeStyle, 8> palette = {StrokeStyle::Normal, StrokeStyle::AxisX,
         StrokeStyle::AxisY, StrokeStyle::AxisXY, StrokeStyle::AxisZ, StrokeStyle::AxisXZ, StrokeStyle::AxisYZ, StrokeStyle::AxisXYZ};
@@ -610,12 +611,18 @@ void makeCageSurfaceWide(const ShapeSettings& settings, const PartGeometry& cano
                 triangle.face, corner, outline == 46 ? kAxisStyles[group] : triangle.style);
         }
         if (settings.fill) for (const auto& piece : pieces) {
-            if (piece.mask == 0) continue;
+            if (piece.mask == 0) {
+                fullyCovered = false;
+                continue;
+            }
             const auto style = outline == 46 ? palette[piece.mask] : triangle.style;
             if (marker) for (const auto& outside : cageWideOutsideCorner(piece.points, markerField)) {
                 appendCageWidePolygon(fills, outside, style, false, settings);
             } else appendCageWidePolygon(fills, piece.points, style, false, settings);
         }
+    }
+    if (settings.individualSphere && !fullyCovered) for (auto& part : fills.geometry.fillParts) {
+        part.singleSided = false;
     }
     mergeOptionGeometry(result, std::move(fills.geometry));
     mergeOptionGeometry(result, std::move(markers.geometry));
@@ -697,7 +704,7 @@ void makeCageWideBody(const ShapeSettings& settings, const PartGeometry& canonic
         return;
     }
     makeCageSurfaceWide(settings, canonicalFullGeometry, paths, geometry, corner);
-    if (outline == kSphereArrowOutline && !settings.fill && geometry.strokes.empty()) {
+    if ((outline == kSphereArrowOutline || settings.individualSphere) && !settings.fill && geometry.strokes.empty()) {
         // 全被覆では帯の外周が消えるため、球と同じく通常の輪郭を残す。
         geometry.strokes = actualBodyPhysical.strokes;
         geometry.strokeStyles = actualBodyPhysical.strokeStyles;

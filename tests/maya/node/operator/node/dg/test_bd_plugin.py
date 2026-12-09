@@ -42,6 +42,10 @@ _CIRCLE_TYPES = {
     "bdCtrlShp_Circle": ("geometry", 0x00142737),
     "bdCtrlShp_DeformableCircle": ("subscene", 0x00142738),
 }
+_SPHERE_TYPES = {
+    "bdCtrlShp_Sphere": ("geometry", 0x00142739),
+    "bdCtrlShp_DeformableSphere": ("subscene", 0x0014273A),
+}
 _CROSS_LINE_TYPES = {
     "bdCtrlShp_CrossLine": ("geometry", 0x0014272D),
     "bdCtrlShp_DeformableCrossLine": ("subscene", 0x0014272E),
@@ -287,7 +291,7 @@ def test_node_type_ids_are_unique_and_in_registered_block(maya_cmds, maya_om):
     plugin_name = _load_bd_util_nodes(maya_cmds)
     node_types = maya_cmds.pluginInfo(plugin_name, query=True, dependNode=True)
 
-    assert len(node_types) == 183
+    assert len(node_types) == 185
     assert {
         *_ARC_TYPE_IDS,
         *_CIRCLE_TYPES,
@@ -297,6 +301,7 @@ def test_node_type_ids_are_unique_and_in_registered_block(maya_cmds, maya_om):
         *_CUBE_TYPES,
         *_LINE_TYPES,
         *_SQUARE_TYPES,
+        *_SPHERE_TYPES,
         _FOCUS_BOX_TYPE,
         "bdCtrlShp_Gallery",
     }.issubset(node_types)
@@ -333,7 +338,10 @@ def test_node_type_ids_are_unique_and_in_registered_block(maya_cmds, maya_om):
     for shape_type, shape_id in _ARC_TYPE_IDS.items():
         assert maya_om.MNodeClass(shape_type).typeId.id() == shape_id
     for shape_type, (classification, type_id) in (
-        _CIRCLE_TYPES | _CROSS_LINE_TYPES | _ADDITIONAL_COLOR_SHAPE_TYPES
+        _CIRCLE_TYPES
+        | _SPHERE_TYPES
+        | _CROSS_LINE_TYPES
+        | _ADDITIONAL_COLOR_SHAPE_TYPES
     ).items():
         assert maya_om.MNodeClass(shape_type).typeId.id() == type_id
         assert (
@@ -358,6 +366,7 @@ def test_node_type_ids_are_unique_and_in_registered_block(maya_cmds, maya_om):
         *_CROSS_LINE_TYPES,
         *_CUBE_TYPES,
         *_SQUARE_TYPES,
+        *_SPHERE_TYPES,
     ),
 )
 def test_controller_custom_attributes_use_long_names(maya_cmds, node_type):
