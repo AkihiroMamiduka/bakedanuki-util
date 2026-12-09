@@ -461,6 +461,9 @@ from .operator.node.dag.shape.bd_ctrl_shp_deformable_diamond import (
 from .operator.node.dag.shape.bd_ctrl_shp_deformable_line import (
     BdCtrlShpDeformableLine,
 )
+from .operator.node.dag.shape.bd_ctrl_shp_deformable_octahedron import (
+    BdCtrlShpDeformableOctahedron,
+)
 from .operator.node.dag.shape.bd_ctrl_shp_deformable_sphere import (
     BdCtrlShpDeformableSphere,
 )
@@ -476,6 +479,7 @@ from .operator.node.dag.shape.bd_ctrl_shp_focus_bounding_box import (
 )
 from .operator.node.dag.shape.bd_ctrl_shp_gallery import BdCtrlShpGallery
 from .operator.node.dag.shape.bd_ctrl_shp_line import BdCtrlShpLine
+from .operator.node.dag.shape.bd_ctrl_shp_octahedron import BdCtrlShpOctahedron
 from .operator.node.dag.shape.bd_ctrl_shp_sphere import BdCtrlShpSphere
 from .operator.node.dag.shape.bd_ctrl_shp_square import BdCtrlShpSquare
 from .operator.node.dag.shape.bd_ctrl_shp_triangle import BdCtrlShpTriangle
@@ -3790,6 +3794,12 @@ class ExistingNode:
         auto_add_attr: bool = False,
     ) -> BdCtrlShpDeformableLine: ...
     @staticmethod
+    def bdCtrlShp_DeformableOctahedron(
+        node: str | om.MObject,
+        modifier_manager: ModifierManager | None = None,
+        auto_add_attr: bool = False,
+    ) -> BdCtrlShpDeformableOctahedron: ...
+    @staticmethod
     def bdCtrlShp_DeformableSphere(
         node: str | om.MObject,
         modifier_manager: ModifierManager | None = None,
@@ -3831,6 +3841,12 @@ class ExistingNode:
         modifier_manager: ModifierManager | None = None,
         auto_add_attr: bool = False,
     ) -> BdCtrlShpLine: ...
+    @staticmethod
+    def bdCtrlShp_Octahedron(
+        node: str | om.MObject,
+        modifier_manager: ModifierManager | None = None,
+        auto_add_attr: bool = False,
+    ) -> BdCtrlShpOctahedron: ...
     @staticmethod
     def bdCtrlShp_Sphere(
         node: str | om.MObject,

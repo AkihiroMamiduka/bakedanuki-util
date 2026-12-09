@@ -43,6 +43,8 @@ _SHAPE_PORTS = {
     "bdCtrlShp_DeformableCircle": (*_DRAW_PORTS, *_DEFORM_PORTS),
     "bdCtrlShp_Sphere": _DRAW_PORTS,
     "bdCtrlShp_DeformableSphere": (*_DRAW_PORTS, *_DEFORM_PORTS),
+    "bdCtrlShp_Octahedron": _DRAW_PORTS,
+    "bdCtrlShp_DeformableOctahedron": (*_DRAW_PORTS, *_DEFORM_PORTS),
     "bdCtrlShp_Diamond": _DRAW_PORTS,
     "bdCtrlShp_DeformableDiamond": (*_DRAW_PORTS, *_DEFORM_PORTS),
     "bdCtrlShp_Triangle": _DRAW_PORTS,

@@ -577,6 +577,9 @@ from .operator.node.dag.shape.bd_ctrl_shp_deformable_diamond import (
 from .operator.node.dag.shape.bd_ctrl_shp_deformable_line import (
     BdCtrlShpDeformableLine as _BdCtrlShpDeformableLine,
 )
+from .operator.node.dag.shape.bd_ctrl_shp_deformable_octahedron import (
+    BdCtrlShpDeformableOctahedron as _BdCtrlShpDeformableOctahedron,
+)
 from .operator.node.dag.shape.bd_ctrl_shp_deformable_sphere import (
     BdCtrlShpDeformableSphere as _BdCtrlShpDeformableSphere,
 )
@@ -597,6 +600,9 @@ from .operator.node.dag.shape.bd_ctrl_shp_gallery import (
 )
 from .operator.node.dag.shape.bd_ctrl_shp_line import (
     BdCtrlShpLine as _BdCtrlShpLine,
+)
+from .operator.node.dag.shape.bd_ctrl_shp_octahedron import (
+    BdCtrlShpOctahedron as _BdCtrlShpOctahedron,
 )
 from .operator.node.dag.shape.bd_ctrl_shp_sphere import (
     BdCtrlShpSphere as _BdCtrlShpSphere,
@@ -3173,6 +3179,10 @@ class NodeTypes:
     @property
     def BdCtrlShpDeformableLine(self) -> type[_BdCtrlShpDeformableLine]: ...
     @property
+    def BdCtrlShpDeformableOctahedron(
+        self,
+    ) -> type[_BdCtrlShpDeformableOctahedron]: ...
+    @property
     def BdCtrlShpDeformableSphere(
         self,
     ) -> type[_BdCtrlShpDeformableSphere]: ...
@@ -3194,6 +3204,8 @@ class NodeTypes:
     def BdCtrlShpGallery(self) -> type[_BdCtrlShpGallery]: ...
     @property
     def BdCtrlShpLine(self) -> type[_BdCtrlShpLine]: ...
+    @property
+    def BdCtrlShpOctahedron(self) -> type[_BdCtrlShpOctahedron]: ...
     @property
     def BdCtrlShpSphere(self) -> type[_BdCtrlShpSphere]: ...
     @property

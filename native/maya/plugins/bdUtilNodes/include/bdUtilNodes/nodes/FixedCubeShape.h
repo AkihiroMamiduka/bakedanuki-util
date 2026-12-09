@@ -16,6 +16,7 @@
 #include <array>
 #include <initializer_list>
 #include <iterator>
+#include <memory>
 #include <optional>
 
 #include <maya/MDistance.h>
@@ -29,7 +30,13 @@ namespace bdUtilNodes::filledCube {
 struct ShapeGeometry;
 }
 
+namespace bdUtilNodes::squareShape {
+struct StaticGeometry;
+}
+
 namespace bdUtilNodes::fixedCube {
+
+enum class SolidShapeKind : short { octahedron = 24, sphere = 33 };
 
 #ifndef BD_CUBE_RESEARCH_LEGACY_NAMES
 template<bool IsArc>
@@ -554,8 +561,11 @@ private:
         return MS::kSuccess;
     }
 
-#ifndef BD_CUBE_RESEARCH_FIXED_BASE
 protected:
+    bool readSolidGeometry(SolidShapeKind kind, const MObject& node,
+        std::shared_ptr<const squareShape::StaticGeometry>& output, bool filled) const;
+
+#ifndef BD_CUBE_RESEARCH_FIXED_BASE
     bool readBaseSettings(const MObject& object, short& first, short& second,
         double (&endpoints)[3][2], bool& drawGuideLine, bool& drawFin) const {
 #ifdef BD_CUBE_PROFILE

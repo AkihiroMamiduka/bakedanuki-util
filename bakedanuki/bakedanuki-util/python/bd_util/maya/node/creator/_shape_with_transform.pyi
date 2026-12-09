@@ -78,6 +78,9 @@ from ..operator.node.dag.shape.bd_ctrl_shp_deformable_diamond import (
 from ..operator.node.dag.shape.bd_ctrl_shp_deformable_line import (
     BdCtrlShpDeformableLine,
 )
+from ..operator.node.dag.shape.bd_ctrl_shp_deformable_octahedron import (
+    BdCtrlShpDeformableOctahedron,
+)
 from ..operator.node.dag.shape.bd_ctrl_shp_deformable_sphere import (
     BdCtrlShpDeformableSphere,
 )
@@ -93,6 +96,9 @@ from ..operator.node.dag.shape.bd_ctrl_shp_focus_bounding_box import (
 )
 from ..operator.node.dag.shape.bd_ctrl_shp_gallery import BdCtrlShpGallery
 from ..operator.node.dag.shape.bd_ctrl_shp_line import BdCtrlShpLine
+from ..operator.node.dag.shape.bd_ctrl_shp_octahedron import (
+    BdCtrlShpOctahedron,
+)
 from ..operator.node.dag.shape.bd_ctrl_shp_sphere import BdCtrlShpSphere
 from ..operator.node.dag.shape.bd_ctrl_shp_square import BdCtrlShpSquare
 from ..operator.node.dag.shape.bd_ctrl_shp_triangle import BdCtrlShpTriangle
@@ -526,6 +532,15 @@ class ShapeWithTransformCreator:
         parent: DAG | None = None,
         namespace: str | None = None,
     ) -> tuple[Transform, BdCtrlShpDeformableLine]: ...
+    def bdCtrlShp_DeformableOctahedron(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        shape_name: str | None = None,
+        parent: DAG | None = None,
+        namespace: str | None = None,
+    ) -> tuple[Transform, BdCtrlShpDeformableOctahedron]: ...
     def bdCtrlShp_DeformableSphere(
         self,
         name: str | None = None,
@@ -589,6 +604,15 @@ class ShapeWithTransformCreator:
         parent: DAG | None = None,
         namespace: str | None = None,
     ) -> tuple[Transform, BdCtrlShpLine]: ...
+    def bdCtrlShp_Octahedron(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        shape_name: str | None = None,
+        parent: DAG | None = None,
+        namespace: str | None = None,
+    ) -> tuple[Transform, BdCtrlShpOctahedron]: ...
     def bdCtrlShp_Sphere(
         self,
         name: str | None = None,

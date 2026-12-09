@@ -72,6 +72,7 @@
 #include "bdUtilNodes/nodes/LineAdjustment.h"
 #include "bdUtilNodes/nodes/CircleAdjustment.h"
 #include "bdUtilNodes/nodes/DiamondAdjustment.h"
+#include "bdUtilNodes/nodes/OctahedronAdjustment.h"
 #include "bdUtilNodes/nodes/SquareAdjustment.h"
 #include "bdUtilNodes/nodes/SphereAdjustment.h"
 #include "bdUtilNodes/nodes/TriangleAdjustment.h"
@@ -3392,11 +3393,11 @@ void writePlanarShapeGeometry(Geometry& result, const PartGeometry& shape, bool 
     appendUnique(templateLines, result.templateIndices);
 }
 
-std::shared_ptr<const bdUtilNodes::squareShape::StaticGeometry> buildSphereGeometry(
-    ShapeSettings settings, bool filled, bool offsetTemplate) {
-    settings.shape = partPreset(33);
+std::shared_ptr<const bdUtilNodes::squareShape::StaticGeometry> buildSolidGeometry(
+    bdUtilNodes::fixedCube::SolidShapeKind kind, ShapeSettings settings, bool filled, bool offsetTemplate) {
+    settings.shape = partPreset(static_cast<short>(kind));
     settings.fill = filled;
-    settings.individualSphere = true;
+    settings.individualSphere = kind == bdUtilNodes::fixedCube::SolidShapeKind::sphere;
     normalizeShapeSettings(settings);
     if (filled) {
         const ShapeTransform transform(settings);
@@ -3420,7 +3421,7 @@ std::shared_ptr<const bdUtilNodes::squareShape::StaticGeometry> buildSphereGeome
 }
 
 #if !defined(BD_CUBE_RESEARCH_FIXED_BASE) && !defined(BD_CUBE_RESEARCH_FIN)
-bool bdUtilNodes::sphereShape::SphereAttributes::read(const MObject& node,
+bool bdUtilNodes::fixedCube::ShapeAttributes::readSolidGeometry(SolidShapeKind kind, const MObject& node,
     std::shared_ptr<const squareShape::StaticGeometry>& output, bool filled) const {
     ShapeSettings settings;
     bool drawFin;
@@ -3476,18 +3477,27 @@ bool bdUtilNodes::sphereShape::SphereAttributes::read(const MObject& node,
         !settings.wide && !settings.guideLine && !settings.showOffsetLine && !settings.part && !settings.fin &&
         !templating.body && !adjustment.hasFaceScale() && !adjustment.hasTransform() && !hasBaseSpaceMapping(settings)) {
         output.reset();
-    } else output = buildSphereGeometry(settings, filled, templating.offsetLine);
+    } else output = buildSolidGeometry(kind, settings, filled, templating.offsetLine);
     return true;
 }
 #endif
 
 const bdUtilNodes::squareShape::StaticGeometry& bdUtilNodes::sphereShape::stockGeometry(bool filled) {
     if (filled) {
-        static const auto sphere = buildSphereGeometry({}, true, false);
+        static const auto sphere = buildSolidGeometry(fixedCube::SolidShapeKind::sphere, {}, true, false);
         return *sphere;
     }
-    static const auto rings = buildSphereGeometry({}, false, false);
+    static const auto rings = buildSolidGeometry(fixedCube::SolidShapeKind::sphere, {}, false, false);
     return *rings;
+}
+
+const bdUtilNodes::squareShape::StaticGeometry& bdUtilNodes::octahedronShape::stockGeometry(bool filled) {
+    if (filled) {
+        static const auto surface = buildSolidGeometry(fixedCube::SolidShapeKind::octahedron, {}, true, false);
+        return *surface;
+    }
+    static const auto edges = buildSolidGeometry(fixedCube::SolidShapeKind::octahedron, {}, false, false);
+    return *edges;
 }
 
 std::shared_ptr<const bdUtilNodes::squareShape::StaticGeometry> bdUtilNodes::squareShape::detail::buildPresetGeometry(

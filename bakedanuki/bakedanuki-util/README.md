@@ -705,7 +705,7 @@ Maya 2026.3.3／OpenGL で同じ条件を使い、各型1,000個を別々の起�
 
 ### コントローラーの Template 表示
 
-Cube、Sphere、Square、Triangle、Diamond、Circle、Line、CrossLine、CrossLine3Axis、ColorCube、ColorCornerCube、ColorCrossLine3Axis、ColorSphere、ArcRadial、ArcAxial の通常版と変形版で使えます。
+Cube、Octahedron、Sphere、Square、Triangle、Diamond、Circle、Line、CrossLine、CrossLine3Axis、ColorCube、ColorCornerCube、ColorCrossLine3Axis、ColorSphere、ArcRadial、ArcAxial の通常版と変形版で使えます。
 本体と付属形状を Maya の Template 色で表示し、その部分をビューポートのクリック選択から外せます。
 通常表示の部分からは、同じ親 transform を選択できます。
 
@@ -723,7 +723,7 @@ Square、Cube、ColorCube、ColorCornerCube の Line は各辺の両端を Templ
 ColorCornerCube の角の色面は、本体の Template 表示を切り替えても軸色とクリック選択を保ちます。
 Line と Arc は、Part を付けていないときは本体の中央を Template 区間にし、片側の端に Part を付けた場合は反対側から区間を取ります。
 CrossLine、CrossLine3Axis、ColorCrossLine3Axis は各腕の交差点側を Template 区間にします。
-Triangle と Diamond は各辺の中央を Template 区間にします。
+Triangle、Diamond、Octahedron は各辺の中央を Template 区間にします。
 Circle、Sphere、ColorSphere は各円を四分円に分け、その両端を Template 区間にします。
 Arc の `AtApex` は円弧の両端を Template 区間にします。Arc の付属形状には `partTmp` と `offsetTmp` を使います。
 
@@ -1176,6 +1176,50 @@ Maya 2026.3.3／OpenGL で、幅を付けていない通常版・変形版を各
 実画面では、両型の6方向の腕・Wide 外殻・Fin の選択、Template 部分と完全透明時の選択除外、幅ゼロ時の線表示を確認しました。
 計測と描画の記録は `build/template_square/cross_line` の `cross_line_3axis_r1_*`、`cross_line_3axis_r2_*`、
 `cross_line_3axis_visual_r2` にあります。
+
+### コントローラー用 Octahedron
+
+Octahedron は、既定で親 transform のローカル X・Y・Z 各軸の正負 `0.5 cm` に6頂点を置く正八面体です。
+
+| ノード | 描画方式 |
+| --- | --- |
+| `bdCtrlShp_Octahedron` | Geometry |
+| `bdCtrlShp_DeformableOctahedron` | SubScene |
+
+`drawStyle` が Line のときは12辺、Fill のときは外向きの8面を描きます。
+`wide` を有効にすると、各稜線から隣り合う三角面の内側に向かって帯を作ります。Line は稜線と帯の内周を、Fill は両面から見える帯の面を描きます。
+幅0ではどちらの描画スタイルでも稜線を表示し、帯が各面を覆う幅では内周が消えます。
+
+形状調整、Part、Fin、Guide、Template の属性は Cube と共通です。Gallery と同じく `partType` の `AtEnd` は既定で第1軸の正側、
+`axisSwap` 時は第2軸の正側です。`AtEnds` では6頂点に Part を配置します。
+変形版は Matrix、Scale、Quat、Rotate を `deformType` で切り替えます。
+
+```python
+ctrl, shape = bd_nodes.create.with_transform.bdCtrlShp_Octahedron(name="octahedron_ctrl")
+shape.wide.set(True)
+shape.drawStyle.set(shape.drawStyle.FILL)
+mod.do_it_dag()
+```
+
+#### Octahedron の既定形状の再生速度
+
+Maya 2026／OpenGL で斜めから通常版・変形版を各1,000個表示し、親 transform を再生しました。変形入力は未接続です。
+比較用の最小構成の追加属性は `drawStyle` のみで、両構成は同じ12辺または外向き8面を描きます。
+起動順を入れ替え、各条件を71実描画、5試行ずつ計測しました。8フレーム目は通常版 Fill の再生時と停止時で1画素の差が出たため、
+両構成とも代表画像は12・36・72フレーム目を使いました。採用した両比較では全条件で代表画像が一致しました。
+実装版の通常版 Fill は、片方の比較で初回の参照画像に1個欠け、再試行で1,000個すべての表示を確認しました。
+
+表は実装版と最小構成の中央値の差を2回分の範囲で示します。単位は ms／実描画で、正値は実装版の所要時間が長いことを示します。
+
+| 条件 | Cache OFF | Cached Playback 充填済み |
+| --- | ---: | ---: |
+| 通常版 Line | +0.067 ～ +0.196 | +0.114 ～ +0.267 |
+| 通常版 Fill | +0.011 ～ +0.113 | −0.333 ～ −0.032 |
+| 変形版 Line | +0.252 ～ +0.262 | +0.279 ～ +0.286 |
+| 変形版 Fill | +0.310 ～ +0.391 | +0.346 ～ +0.592 |
+
+変形版は Line・Fill とも両比較で実装版の中央値が増加しました。
+計測記録は `build/template_square/cross_line` の `octahedron_playback_02_*` と `octahedron_playback_03_*` にあります。
 
 ### コントローラー用 Sphere
 
@@ -1645,6 +1689,8 @@ bakedanuki/
         NEbdCtrlShp_DeformableDiamondTemplate.xml
         NEbdCtrlShp_CircleTemplate.xml
         NEbdCtrlShp_DeformableCircleTemplate.xml
+        NEbdCtrlShp_OctahedronTemplate.xml
+        NEbdCtrlShp_DeformableOctahedronTemplate.xml
         NEbdCtrlShp_SphereTemplate.xml
         NEbdCtrlShp_DeformableSphereTemplate.xml
         NEbdCtrlShp_DeformableLineTemplate.xml
@@ -1675,8 +1721,8 @@ plug-ins: plug-ins/maya2025
 ```
 
 Node Editor の Custom Mode（`4` キー）では、`bdCtrlShp_Gallery` に `transformMatrix` を表示します。
-Cube・Sphere・Square・Triangle・Diamond・Circle・CrossLine・CrossLine3Axis・ColorCornerCube・ColorCrossLine3Axis・ColorSphere の両型と、変形版の Line・ColorCube には、`drawOnTop`、`transparency`、
-`drawWidth` の順に描画ポートを表示します。変形版の Cube・Sphere・Square・Triangle・Diamond・Circle・Line・CrossLine・CrossLine3Axis では、その後に `deformMatrix`、
+Cube・Octahedron・Sphere・Square・Triangle・Diamond・Circle・CrossLine・CrossLine3Axis・ColorCornerCube・ColorCrossLine3Axis・ColorSphere の両型と、変形版の Line・ColorCube には、`drawOnTop`、`transparency`、
+`drawWidth` の順に描画ポートを表示します。変形版の Cube・Octahedron・Sphere・Square・Triangle・Diamond・Circle・Line・CrossLine・CrossLine3Axis では、その後に `deformMatrix`、
 `deformScale`、`deformQuat`、`deformRotate`、`deformRotateOrder` を表示します。変形版の ColorCube・ColorCornerCube・ColorCrossLine3Axis・ColorSphere では
 描画ポートの後に `deformScale` を表示します。
 `bdCtrlShp_FocusBoundingBox` はノード名だけを表示します。

@@ -705,6 +705,9 @@ from .operator.node.dag.shape.bd_ctrl_shp_deformable_diamond import (
 from .operator.node.dag.shape.bd_ctrl_shp_deformable_line import (
     BdCtrlShpDeformableLine as _BdCtrlShpDeformableLine,
 )
+from .operator.node.dag.shape.bd_ctrl_shp_deformable_octahedron import (
+    BdCtrlShpDeformableOctahedron as _BdCtrlShpDeformableOctahedron,
+)
 from .operator.node.dag.shape.bd_ctrl_shp_deformable_sphere import (
     BdCtrlShpDeformableSphere as _BdCtrlShpDeformableSphere,
 )
@@ -725,6 +728,9 @@ from .operator.node.dag.shape.bd_ctrl_shp_gallery import (
 )
 from .operator.node.dag.shape.bd_ctrl_shp_line import (
     BdCtrlShpLine as _BdCtrlShpLine,
+)
+from .operator.node.dag.shape.bd_ctrl_shp_octahedron import (
+    BdCtrlShpOctahedron as _BdCtrlShpOctahedron,
 )
 from .operator.node.dag.shape.bd_ctrl_shp_sphere import (
     BdCtrlShpSphere as _BdCtrlShpSphere,
@@ -3543,6 +3549,15 @@ class _ShapeWithTransformCreatorCommon:
         parent: DAG | None = None,
         namespace: str | None = None,
     ) -> tuple[Transform, _BdCtrlShpDeformableLine]: ...
+    def bdCtrlShp_DeformableOctahedron(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        shape_name: str | None = None,
+        parent: DAG | None = None,
+        namespace: str | None = None,
+    ) -> tuple[Transform, _BdCtrlShpDeformableOctahedron]: ...
     def bdCtrlShp_DeformableSphere(
         self,
         name: str | None = None,
@@ -3606,6 +3621,15 @@ class _ShapeWithTransformCreatorCommon:
         parent: DAG | None = None,
         namespace: str | None = None,
     ) -> tuple[Transform, _BdCtrlShpLine]: ...
+    def bdCtrlShp_Octahedron(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        shape_name: str | None = None,
+        parent: DAG | None = None,
+        namespace: str | None = None,
+    ) -> tuple[Transform, _BdCtrlShpOctahedron]: ...
     def bdCtrlShp_Sphere(
         self,
         name: str | None = None,
@@ -7597,6 +7621,14 @@ class _NodeCreatorCommon:
         parent: Transform,
         namespace: str | None = None,
     ) -> _BdCtrlShpDeformableLine: ...
+    def bdCtrlShp_DeformableOctahedron(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        parent: Transform,
+        namespace: str | None = None,
+    ) -> _BdCtrlShpDeformableOctahedron: ...
     def bdCtrlShp_DeformableSphere(
         self,
         name: str | None = None,
@@ -7653,6 +7685,14 @@ class _NodeCreatorCommon:
         parent: Transform,
         namespace: str | None = None,
     ) -> _BdCtrlShpLine: ...
+    def bdCtrlShp_Octahedron(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        parent: Transform,
+        namespace: str | None = None,
+    ) -> _BdCtrlShpOctahedron: ...
     def bdCtrlShp_Sphere(
         self,
         name: str | None = None,
@@ -22036,6 +22076,11 @@ class _ExistingNodeAccessorCommon:
         node: str | om.MObject,
         auto_add_attr: bool = False,
     ) -> _BdCtrlShpDeformableLine: ...
+    def bdCtrlShp_DeformableOctahedron(
+        self,
+        node: str | om.MObject,
+        auto_add_attr: bool = False,
+    ) -> _BdCtrlShpDeformableOctahedron: ...
     def bdCtrlShp_DeformableSphere(
         self,
         node: str | om.MObject,
@@ -22071,6 +22116,11 @@ class _ExistingNodeAccessorCommon:
         node: str | om.MObject,
         auto_add_attr: bool = False,
     ) -> _BdCtrlShpLine: ...
+    def bdCtrlShp_Octahedron(
+        self,
+        node: str | om.MObject,
+        auto_add_attr: bool = False,
+    ) -> _BdCtrlShpOctahedron: ...
     def bdCtrlShp_Sphere(
         self,
         node: str | om.MObject,

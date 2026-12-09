@@ -10,6 +10,8 @@
 #include "bdUtilNodes/nodes/DiamondAdjustment.h"
 #include "bdUtilNodes/nodes/DiamondShape.h"
 #include "bdUtilNodes/nodes/LocatorChannelBox.h"
+#include "bdUtilNodes/nodes/OctahedronAdjustment.h"
+#include "bdUtilNodes/nodes/OctahedronShape.h"
 #include "bdUtilNodes/nodes/SphereAdjustment.h"
 #include "bdUtilNodes/nodes/SphereShape.h"
 #include "bdUtilNodes/nodes/SquareAdjustment.h"
@@ -58,6 +60,7 @@ using fixedCube::DrawSettings;
 using arcShape::ArcAttributes;
 using circleShape::CircleAttributes;
 using diamondShape::DiamondAttributes;
+using octahedronShape::OctahedronAttributes;
 using sphereShape::SphereAttributes;
 using triangleShape::TriangleAttributes;
 namespace displayCache = bdUtilNodes::deformableCubeDisplay;
@@ -78,6 +81,9 @@ const MString circleFillLineItemName("bdCircleFillLines");
 const MString diamondLineItemName("bdDiamondLines");
 const MString diamondFaceItemName("bdDiamondFillFaces");
 const MString diamondFillLineItemName("bdDiamondFillLines");
+const MString octahedronLineItemName("bdOctahedronLines");
+const MString octahedronFaceItemName("bdOctahedronFillFaces");
+const MString octahedronFillLineItemName("bdOctahedronFillLines");
 const MString sphereLineItemName("bdSphereLines");
 const MString sphereFaceItemName("bdSphereFillFaces");
 const MString sphereFillLineItemName("bdSphereFillLines");
@@ -97,6 +103,8 @@ CircleAttributes fixedCircleAttributes;
 CircleAttributes deformableCircleAttributes;
 DiamondAttributes fixedDiamondAttributes;
 DiamondAttributes deformableDiamondAttributes;
+OctahedronAttributes fixedOctahedronAttributes;
+OctahedronAttributes deformableOctahedronAttributes;
 SphereAttributes fixedSphereAttributes;
 SphereAttributes deformableSphereAttributes;
 TriangleAttributes fixedTriangleAttributes;
@@ -106,6 +114,8 @@ template<class Attributes>
 MBoundingBox stockBounds() {
     if constexpr (std::is_same_v<Attributes, ArcAttributes>) {
         return arcShape::stockGeometry()->bounds;
+    } else if constexpr (std::is_same_v<Attributes, OctahedronAttributes>) {
+        return octahedronShape::stockGeometry(false).bounds;
     } else if constexpr (std::is_same_v<Attributes, SphereAttributes>) {
         return sphereShape::stockGeometry(false).bounds;
     } else if constexpr (std::is_same_v<Attributes, TriangleAttributes>) {
@@ -123,6 +133,8 @@ const StaticGeometry* stockShape(bool fill = false) {
         return &circleShape::stockGeometry(fill);
     } else if constexpr (std::is_same_v<Attributes, DiamondAttributes>) {
         return &diamondShape::stockGeometry(fill);
+    } else if constexpr (std::is_same_v<Attributes, OctahedronAttributes>) {
+        return &octahedronShape::stockGeometry(fill);
     } else if constexpr (std::is_same_v<Attributes, SphereAttributes>) {
         return &sphereShape::stockGeometry(fill);
     } else if constexpr (std::is_same_v<Attributes, TriangleAttributes>) {
@@ -134,7 +146,8 @@ const StaticGeometry* stockShape(bool fill = false) {
 
 template<class Attributes, bool SeparateStyles =
     std::is_same_v<Attributes, CircleAttributes> || std::is_same_v<Attributes, DiamondAttributes> ||
-    std::is_same_v<Attributes, SphereAttributes> || std::is_same_v<Attributes, TriangleAttributes>>
+    std::is_same_v<Attributes, OctahedronAttributes> || std::is_same_v<Attributes, SphereAttributes> ||
+    std::is_same_v<Attributes, TriangleAttributes>>
 struct StockShapes {
     const StaticGeometry* get(bool) const { return shape; }
     const StaticGeometry* const shape = stockShape<Attributes>();
@@ -192,6 +205,8 @@ DrawAttributes fixedCircleDrawAttributes;
 DrawAttributes deformableCircleDrawAttributes;
 DrawAttributes fixedDiamondDrawAttributes;
 DrawAttributes deformableDiamondDrawAttributes;
+DrawAttributes fixedOctahedronDrawAttributes;
+DrawAttributes deformableOctahedronDrawAttributes;
 DrawAttributes fixedSphereDrawAttributes;
 DrawAttributes deformableSphereDrawAttributes;
 DrawAttributes fixedTriangleDrawAttributes;
@@ -405,6 +420,8 @@ using AdjustableCircleNode = AdjustablePlanarNode<CircleAttributes>;
 using DeformableCircleNode = DeformablePlanarNode<CircleAttributes>;
 using AdjustableDiamondNode = AdjustablePlanarNode<DiamondAttributes>;
 using DeformableDiamondNode = DeformablePlanarNode<DiamondAttributes>;
+using AdjustableOctahedronNode = AdjustablePlanarNode<OctahedronAttributes>;
+using DeformableOctahedronNode = DeformablePlanarNode<OctahedronAttributes>;
 using AdjustableSphereNode = AdjustablePlanarNode<SphereAttributes>;
 using DeformableSphereNode = DeformablePlanarNode<SphereAttributes>;
 using AdjustableTriangleNode = AdjustablePlanarNode<TriangleAttributes>;
@@ -437,6 +454,9 @@ const MString& shapeItemName(ItemKind kind) {
     } else if constexpr (std::is_same_v<Attributes, DiamondAttributes>) {
         if (kind == ItemKind::fillFace) return diamondFaceItemName;
         return kind == ItemKind::fillLine ? diamondFillLineItemName : diamondLineItemName;
+    } else if constexpr (std::is_same_v<Attributes, OctahedronAttributes>) {
+        if (kind == ItemKind::fillFace) return octahedronFaceItemName;
+        return kind == ItemKind::fillLine ? octahedronFillLineItemName : octahedronLineItemName;
     } else if constexpr (std::is_same_v<Attributes, SphereAttributes>) {
         if (kind == ItemKind::fillFace) return sphereFaceItemName;
         return kind == ItemKind::fillLine ? sphereFillLineItemName : sphereLineItemName;
@@ -935,9 +955,10 @@ public:
 
         const bool rebuild = !ready_ || !current_.display.visible;
         const bool hasLines = templateItems_.hasNormalLines;
-        // 既定形状では、外向き片面の球だけに反転専用のシェーダーを使う。
-        const bool mirrored = fill && (shape || std::is_same_v<Attributes, SphereAttributes>) &&
-            pending_.matrix.det3x3() < 0.0;
+        // 既定形状では、外向き片面の Fill に反転専用のシェーダーを使う。
+        constexpr bool stockSingleSided = std::is_same_v<Attributes, OctahedronAttributes> ||
+            std::is_same_v<Attributes, SphereAttributes>;
+        const bool mirrored = fill && (shape || stockSingleSided) && pending_.matrix.det3x3() < 0.0;
         bool applied = false;
         if (fill) {
             applied = (!buffers_->faceIndices || updateItem(container, ItemKind::fillFace, *buffers_->faceIndices,
@@ -1316,6 +1337,44 @@ MHWRender::MPxSubSceneOverride* createDeformableSubSceneOverride(const MObject& 
 void cleanupDrawResources() {
     const std::lock_guard<std::mutex> lock(squareShape::buffersMutex);
     for (auto& buffers : squareShape::sharedBuffers<TriangleAttributes>) buffers.reset();
+}
+
+}
+
+namespace bdUtilNodes::octahedronShape {
+
+using squareShape::ShapeType;
+
+const ShapeType fixed{"bdCtrlShp_Octahedron", MTypeId(0x0014273F), "drawdb/geometry/bdCtrlShp_Octahedron"};
+const ShapeType deformable{"bdCtrlShp_DeformableOctahedron", MTypeId(0x00142740),
+    "drawdb/subscene/bdCtrlShp_DeformableOctahedron"};
+const MString registrant("bdOctahedronShape");
+
+void* createFixedNode() {
+    return new squareShape::AdjustableOctahedronNode(squareShape::fixedOctahedronAttributes,
+        squareShape::fixedOctahedronDrawAttributes, true);
+}
+MStatus initializeFixedNode() {
+    const auto status = squareShape::fixedOctahedronAttributes.initialize();
+    return status ? squareShape::fixedOctahedronDrawAttributes.initialize() : status;
+}
+void* createDeformableNode() {
+    return new squareShape::DeformableOctahedronNode(squareShape::deformableOctahedronAttributes,
+        squareShape::deformableOctahedronDrawAttributes);
+}
+MStatus initializeDeformableNode() {
+    return squareShape::DeformableOctahedronNode::initialize(squareShape::deformableOctahedronAttributes,
+        squareShape::deformableOctahedronDrawAttributes, "__________", "_________");
+}
+MHWRender::MPxGeometryOverride* createFixedGeometryOverride(const MObject& object) {
+    return new squareShape::GeometryOverride<OctahedronAttributes>(object);
+}
+MHWRender::MPxSubSceneOverride* createDeformableSubSceneOverride(const MObject& object) {
+    return new squareShape::SubSceneOverride<squareShape::DeformableOctahedronNode>(object);
+}
+void cleanupDrawResources() {
+    const std::lock_guard<std::mutex> lock(squareShape::buffersMutex);
+    for (auto& buffers : squareShape::sharedBuffers<OctahedronAttributes>) buffers.reset();
 }
 
 }
