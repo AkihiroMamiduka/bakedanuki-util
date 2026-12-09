@@ -571,6 +571,9 @@ from .operator.node.dag.shape.bd_ctrl_shp_deformable_cross_line3_axis import (
 from .operator.node.dag.shape.bd_ctrl_shp_deformable_cube import (
     BdCtrlShpDeformableCube as _BdCtrlShpDeformableCube,
 )
+from .operator.node.dag.shape.bd_ctrl_shp_deformable_diamond import (
+    BdCtrlShpDeformableDiamond as _BdCtrlShpDeformableDiamond,
+)
 from .operator.node.dag.shape.bd_ctrl_shp_deformable_line import (
     BdCtrlShpDeformableLine as _BdCtrlShpDeformableLine,
 )
@@ -579,6 +582,9 @@ from .operator.node.dag.shape.bd_ctrl_shp_deformable_sphere import (
 )
 from .operator.node.dag.shape.bd_ctrl_shp_deformable_square import (
     BdCtrlShpDeformableSquare as _BdCtrlShpDeformableSquare,
+)
+from .operator.node.dag.shape.bd_ctrl_shp_diamond import (
+    BdCtrlShpDiamond as _BdCtrlShpDiamond,
 )
 from .operator.node.dag.shape.bd_ctrl_shp_focus_bounding_box import (
     BdCtrlShpFocusBoundingBox as _BdCtrlShpFocusBoundingBox,
@@ -3155,6 +3161,10 @@ class NodeTypes:
     @property
     def BdCtrlShpDeformableCube(self) -> type[_BdCtrlShpDeformableCube]: ...
     @property
+    def BdCtrlShpDeformableDiamond(
+        self,
+    ) -> type[_BdCtrlShpDeformableDiamond]: ...
+    @property
     def BdCtrlShpDeformableLine(self) -> type[_BdCtrlShpDeformableLine]: ...
     @property
     def BdCtrlShpDeformableSphere(
@@ -3164,6 +3174,8 @@ class NodeTypes:
     def BdCtrlShpDeformableSquare(
         self,
     ) -> type[_BdCtrlShpDeformableSquare]: ...
+    @property
+    def BdCtrlShpDiamond(self) -> type[_BdCtrlShpDiamond]: ...
     @property
     def BdCtrlShpFocusBoundingBox(
         self,

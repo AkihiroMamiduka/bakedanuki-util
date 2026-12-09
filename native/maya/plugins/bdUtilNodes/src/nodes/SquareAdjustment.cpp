@@ -1,4 +1,4 @@
-#include "bdUtilNodes/nodes/CircleAdjustment.h"
+#include "bdUtilNodes/nodes/SquareAdjustment.h"
 
 #include <algorithm>
 #include <cmath>
@@ -497,8 +497,8 @@ bool SquareAttributes::read(const MObject& node, std::shared_ptr<const StaticGeo
     if (!status) return false;
 
     if (settings.usesStockGeometry(filled) && !templateSettings.body) output.reset();
-    else if (circle_) output = circleShape::detail::buildGeometry(settings, filled, templateSettings);
-    else output = buildGeometry(settings, filled, templateSettings);
+    else if (kind_ == detail::PlanarKind::square) output = buildGeometry(settings, filled, templateSettings);
+    else output = detail::buildPresetGeometry(kind_, settings, filled, templateSettings);
     return true;
 }
 

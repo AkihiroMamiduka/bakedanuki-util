@@ -71,6 +71,7 @@
 #include "bdUtilNodes/nodes/ArcGeometry.h"
 #include "bdUtilNodes/nodes/LineAdjustment.h"
 #include "bdUtilNodes/nodes/CircleAdjustment.h"
+#include "bdUtilNodes/nodes/DiamondAdjustment.h"
 #include "bdUtilNodes/nodes/SquareAdjustment.h"
 #include "bdUtilNodes/nodes/SphereAdjustment.h"
 #endif
@@ -1912,7 +1913,10 @@ std::shared_ptr<const BdControllerShapeNode::Geometry> makeBaseGeometry(
         result->strokes = makeStrokes(sourceTransform, result->strokeStyles);
         result->fillParts = makeFillParts(sourceTransform);
     }
-    if (!optionGeometry) applyGenericWideBody(source, *result);
+    if (!optionGeometry) {
+        applyGenericWideBody(source, *result);
+        omitCrossLineFilledOutline(source.fill && source.crossLineBodyFacesOnly, *result);
+    }
     if (source.templateLine || source.templateFill || source.partTemplate) {
         ShapeSettings templateSettings = source;
         templateSettings.part = source.part || source.baseSpaceBodyPart;
@@ -3485,9 +3489,8 @@ const bdUtilNodes::squareShape::StaticGeometry& bdUtilNodes::sphereShape::stockG
     return *rings;
 }
 
-std::shared_ptr<const bdUtilNodes::squareShape::StaticGeometry> bdUtilNodes::circleShape::detail::buildGeometry(
-    const squareShape::detail::PlanarSettings& source, bool filled,
-    const squareShape::detail::TemplateSettings& templating) {
+std::shared_ptr<const bdUtilNodes::squareShape::StaticGeometry> bdUtilNodes::squareShape::detail::buildPresetGeometry(
+    PlanarKind kind, const PlanarSettings& source, bool filled, const TemplateSettings& templating) {
     auto result = std::make_shared<squareShape::StaticGeometry>();
     const auto& offset = source.offsets;
     if (!std::all_of(offset.begin(), offset.end(), [](double value) { return std::isfinite(value); }) ||
@@ -3498,7 +3501,7 @@ std::shared_ptr<const bdUtilNodes::squareShape::StaticGeometry> bdUtilNodes::cir
     }
 
     ShapeSettings settings;
-    settings.shape = partPreset(116);
+    settings.shape = partPreset(kind == PlanarKind::diamond ? 79 : 116);
     settings.fill = filled;
     settings.firstAxis = source.firstAxis;
     settings.secondAxis = source.secondAxis;
@@ -3538,11 +3541,22 @@ std::shared_ptr<const bdUtilNodes::squareShape::StaticGeometry> bdUtilNodes::cir
 }
 
 const bdUtilNodes::squareShape::StaticGeometry& bdUtilNodes::circleShape::stockGeometry(bool filled) {
+    using namespace squareShape::detail;
     if (filled) {
-        static const auto disk = detail::buildGeometry({}, true, {});
+        static const auto disk = buildPresetGeometry(PlanarKind::circle, {}, true, {});
         return *disk;
     }
-    static const auto outline = detail::buildGeometry({}, false, {});
+    static const auto outline = buildPresetGeometry(PlanarKind::circle, {}, false, {});
+    return *outline;
+}
+
+const bdUtilNodes::squareShape::StaticGeometry& bdUtilNodes::diamondShape::stockGeometry(bool filled) {
+    using namespace squareShape::detail;
+    if (filled) {
+        static const auto surface = buildPresetGeometry(PlanarKind::diamond, {}, true, {});
+        return *surface;
+    }
+    static const auto outline = buildPresetGeometry(PlanarKind::diamond, {}, false, {});
     return *outline;
 }
 

@@ -189,6 +189,8 @@
 | `bdCtrlShp_DeformableCircle` | `0x00142738` | 変形型 Circle |
 | `bdCtrlShp_Sphere` | `0x00142739` | 固定 Sphere |
 | `bdCtrlShp_DeformableSphere` | `0x0014273A` | 変形型 Sphere |
+| `bdCtrlShp_Diamond` | `0x0014273B` | 固定 Diamond |
+| `bdCtrlShp_DeformableDiamond` | `0x0014273C` | 変形型 Diamond |
 | `bdShpL_Cube` | `0x00142770` | 研究用 DLL の固定 Line Cube |
 | `bdShpL_DeformableCube` | `0x00142771` | 研究用 DLL の変形 Line Cube |
 | `bdShpL_CubeWithFin` | `0x00142772` | Fin の比較研究用 |
@@ -205,10 +207,10 @@
 - block size: 256
 
 既存ノードは、開発用 ID の相対順序を保って `0x00142680` から `0x0014271F` までへ割り当てました。
-配布版の CtrlShp 28型は `0x0014271F` から `0x0014273A` までにまとまっています。
+配布版の CtrlShp 30型は `0x0014271F` から `0x0014273C` までにまとまっています。
 Fin 寸法固定版と静的属性版は、研究用 DLL の比較条件を揃えるため `0x00142772` と `0x00142773` を共有します。
 未使用 ID は `0x001426AA`、`0x001426AB`、および
-`0x0014273B` から `0x0014276F`、`0x00142776` から `0x0014277F` までです。
+`0x0014273D` から `0x0014276F`、`0x00142776` から `0x0014277F` までです。
 
 新しい node type は未使用 ID から割り当て、この表へ登録します。
 正式リリースまたは保存済みのシーンで使用した `MTypeId` は、そのノードの廃止後も予約します。

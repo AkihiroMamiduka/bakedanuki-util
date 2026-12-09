@@ -6,15 +6,9 @@ namespace bdUtilNodes::circleShape {
 
 class CircleAttributes : public squareShape::SquareAttributes {
 public:
-    CircleAttributes() : squareShape::SquareAttributes(true) {}
+    CircleAttributes() : squareShape::SquareAttributes(squareShape::detail::PlanarKind::circle) {}
 };
 
 [[nodiscard]] const squareShape::StaticGeometry& stockGeometry(bool filled);
-
-namespace detail {
-[[nodiscard]] std::shared_ptr<const squareShape::StaticGeometry> buildGeometry(
-    const squareShape::detail::PlanarSettings& source, bool filled,
-    const squareShape::detail::TemplateSettings& templating);
-}
 
 }

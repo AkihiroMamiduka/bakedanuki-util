@@ -46,6 +46,10 @@ _SPHERE_TYPES = {
     "bdCtrlShp_Sphere": ("geometry", 0x00142739),
     "bdCtrlShp_DeformableSphere": ("subscene", 0x0014273A),
 }
+_DIAMOND_TYPES = {
+    "bdCtrlShp_Diamond": ("geometry", 0x0014273B),
+    "bdCtrlShp_DeformableDiamond": ("subscene", 0x0014273C),
+}
 _CROSS_LINE_TYPES = {
     "bdCtrlShp_CrossLine": ("geometry", 0x0014272D),
     "bdCtrlShp_DeformableCrossLine": ("subscene", 0x0014272E),
@@ -291,7 +295,7 @@ def test_node_type_ids_are_unique_and_in_registered_block(maya_cmds, maya_om):
     plugin_name = _load_bd_util_nodes(maya_cmds)
     node_types = maya_cmds.pluginInfo(plugin_name, query=True, dependNode=True)
 
-    assert len(node_types) == 185
+    assert len(node_types) == 187
     assert {
         *_ARC_TYPE_IDS,
         *_CIRCLE_TYPES,
@@ -299,6 +303,7 @@ def test_node_type_ids_are_unique_and_in_registered_block(maya_cmds, maya_om):
         *_COLOR_CUBE_TYPES,
         *_CROSS_LINE_TYPES,
         *_CUBE_TYPES,
+        *_DIAMOND_TYPES,
         *_LINE_TYPES,
         *_SQUARE_TYPES,
         *_SPHERE_TYPES,
@@ -340,6 +345,7 @@ def test_node_type_ids_are_unique_and_in_registered_block(maya_cmds, maya_om):
     for shape_type, (classification, type_id) in (
         _CIRCLE_TYPES
         | _SPHERE_TYPES
+        | _DIAMOND_TYPES
         | _CROSS_LINE_TYPES
         | _ADDITIONAL_COLOR_SHAPE_TYPES
     ).items():
@@ -361,6 +367,7 @@ def test_node_type_ids_are_unique_and_in_registered_block(maya_cmds, maya_om):
         _FOCUS_BOX_TYPE,
         *_ARC_TYPE_IDS,
         *_CIRCLE_TYPES,
+        *_DIAMOND_TYPES,
         *_ADDITIONAL_COLOR_SHAPE_TYPES,
         *_COLOR_CUBE_TYPES,
         *_CROSS_LINE_TYPES,

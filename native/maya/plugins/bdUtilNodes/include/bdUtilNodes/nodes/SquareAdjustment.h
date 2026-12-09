@@ -28,6 +28,7 @@ struct StaticGeometry {
 
 namespace detail {
 using TemplateSettings = controllerTemplate::Settings;
+enum class PlanarKind { square, circle, diamond };
 
 struct PlanarSettings {
     static constexpr std::array<double, 5> defaultOffsets{0.5, 0.5, 0, 0.5, 0.5};
@@ -48,6 +49,9 @@ struct PlanarSettings {
             !fin && !part && wideWidth == 0 && (!filled || !wide) && !guideLine && !offsetLine;
     }
 };
+
+[[nodiscard]] std::shared_ptr<const StaticGeometry> buildPresetGeometry(PlanarKind kind,
+    const PlanarSettings& source, bool filled, const TemplateSettings& templating);
 }
 
 class SquareAttributes {
@@ -59,12 +63,12 @@ public:
     bool read(const MObject& node, std::shared_ptr<const StaticGeometry>& output, bool filled = false) const;
 
 protected:
-    explicit SquareAttributes(bool circle) : circle_(circle) {}
+    explicit SquareAttributes(detail::PlanarKind kind) : kind_(kind) {}
 
 private:
     using Triple = fixedCube::AdjustmentAttributes::Triple;
 
-    bool circle_ = false;
+    detail::PlanarKind kind_ = detail::PlanarKind::square;
     std::array<MObject, 2> axes_;
     std::array<MObject, 5> offsets_;
     std::array<MObject, 4> scales_;

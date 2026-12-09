@@ -705,7 +705,7 @@ Maya 2026.3.3／OpenGL で同じ条件を使い、各型1,000個を別々の起�
 
 ### コントローラーの Template 表示
 
-Cube、Sphere、Square、Circle、Line、CrossLine、CrossLine3Axis、ColorCube、ColorCornerCube、ColorCrossLine3Axis、ColorSphere、ArcRadial、ArcAxial の通常版と変形版で使えます。
+Cube、Sphere、Square、Diamond、Circle、Line、CrossLine、CrossLine3Axis、ColorCube、ColorCornerCube、ColorCrossLine3Axis、ColorSphere、ArcRadial、ArcAxial の通常版と変形版で使えます。
 本体と付属形状を Maya の Template 色で表示し、その部分をビューポートのクリック選択から外せます。
 通常表示の部分からは、同じ親 transform を選択できます。
 
@@ -723,6 +723,7 @@ Square、Cube、ColorCube、ColorCornerCube の Line は各辺の両端を Templ
 ColorCornerCube の角の色面は、本体の Template 表示を切り替えても軸色とクリック選択を保ちます。
 Line と Arc は、Part を付けていないときは本体の中央を Template 区間にし、片側の端に Part を付けた場合は反対側から区間を取ります。
 CrossLine、CrossLine3Axis、ColorCrossLine3Axis は各腕の交差点側を Template 区間にします。
+Diamond は各辺の中央を Template 区間にします。
 Circle、Sphere、ColorSphere は各円を四分円に分け、その両端を Template 区間にします。
 Arc の `AtApex` は円弧の両端を Template 区間にします。Arc の付属形状には `partTmp` と `offsetTmp` を使います。
 
@@ -734,6 +735,48 @@ Maya 2026／OpenGL で各型1,000個を表示しました。6形状について�
 
 接続時の一部の条件では、初回の中央値に `+0.57〜+0.69 ms／実描画` の差がありました。新しい DLL を先に起動して
 追試すると、同じ条件の差は `−0.71〜−0.17 ms／実描画` となり、速度低下は再現しませんでした。
+
+### コントローラー用 Diamond
+
+Diamond は、既定でローカル XZ 平面に置くひし形です。X と Z の正負 `0.5 cm` に頂点を持ちます。
+`axis1` と `axis2` で平面の向きを指定します。
+
+| ノード | 描画方式 |
+| --- | --- |
+| `bdCtrlShp_Diamond` | Geometry |
+| `bdCtrlShp_DeformableDiamond` | SubScene |
+
+`drawStyle` が Line のときは4辺、Fill のときは両面から見える面を描きます。
+`wide` を有効にすると、輪郭を中心に幅 `wideWidth` の帯を描きます。幅0では Line と Fill の両方で元の輪郭を表示します。
+
+形状調整、Part、Fin、Guide、Template の属性は Square と共通です。
+`partType` の `AtEnd` は第1軸の正側の頂点、`AtEnds` は4頂点に Part を配置します。
+変形版は Matrix、Scale、Quat、Rotate を `deformType` で切り替えます。
+
+```python
+ctrl, shape = bd_nodes.create.with_transform.bdCtrlShp_Diamond(name="diamond_ctrl")
+shape.wide.set(True)
+shape.drawStyle.set(shape.drawStyle.FILL)
+mod.do_it_dag()
+```
+
+#### Diamond の既定形状の再生速度
+
+Maya 2026／OpenGL で正面から通常版・変形版を各1,000個表示し、親 transform を再生しました。変形入力は未接続です。
+比較用の最小構成の追加属性は `drawStyle` のみで、両構成は同じ4辺または両面のひし形を描きます。
+起動順を入れ替えて各条件を5試行ずつ計測しました。1試行あたり71回の描画を確認し、2・36・72フレーム目の代表画像は全条件で一致しました。
+
+表は実装版と最小構成の中央値の差を2回分の範囲で示します。単位は ms／実描画で、負値は実装版の所要時間が短いことを示します。
+
+| 条件 | Cache OFF | Cached Playback 充填済み |
+| --- | ---: | ---: |
+| 通常版 Line | −0.422 ～ −0.068 | −0.554 ～ −0.167 |
+| 通常版 Fill | −0.109 ～ +0.079 | −0.015 ～ +0.650 |
+| 変形版 Line | −0.048 ～ −0.039 | −0.037 ～ +0.054 |
+| 変形版 Fill | −0.233 ～ −0.104 | −0.290 ～ +0.169 |
+
+充填済みの通常版 Fill は、実装版を先に起動した比較で `+0.650 ms／実描画`、起動順を逆にした比較で `−0.015 ms／実描画` でした。
+計測記録は `build/template_square/cross_line` の `diamond_playback_01_*` と `diamond_playback_02_*` にあります。
 
 ### コントローラー用 Circle
 
@@ -1555,6 +1598,8 @@ bakedanuki/
         NEbdCtrlShp_DeformableCubeTemplate.xml
         NEbdCtrlShp_SquareTemplate.xml
         NEbdCtrlShp_DeformableSquareTemplate.xml
+        NEbdCtrlShp_DiamondTemplate.xml
+        NEbdCtrlShp_DeformableDiamondTemplate.xml
         NEbdCtrlShp_CircleTemplate.xml
         NEbdCtrlShp_DeformableCircleTemplate.xml
         NEbdCtrlShp_SphereTemplate.xml
@@ -1587,8 +1632,8 @@ plug-ins: plug-ins/maya2025
 ```
 
 Node Editor の Custom Mode（`4` キー）では、`bdCtrlShp_Gallery` に `transformMatrix` を表示します。
-Cube・Sphere・Square・Circle・CrossLine・CrossLine3Axis・ColorCornerCube・ColorCrossLine3Axis・ColorSphere の両型と、変形版の Line・ColorCube には、`drawOnTop`、`transparency`、
-`drawWidth` の順に描画ポートを表示します。変形版の Cube・Sphere・Square・Circle・Line・CrossLine・CrossLine3Axis では、その後に `deformMatrix`、
+Cube・Sphere・Square・Diamond・Circle・CrossLine・CrossLine3Axis・ColorCornerCube・ColorCrossLine3Axis・ColorSphere の両型と、変形版の Line・ColorCube には、`drawOnTop`、`transparency`、
+`drawWidth` の順に描画ポートを表示します。変形版の Cube・Sphere・Square・Diamond・Circle・Line・CrossLine・CrossLine3Axis では、その後に `deformMatrix`、
 `deformScale`、`deformQuat`、`deformRotate`、`deformRotateOrder` を表示します。変形版の ColorCube・ColorCornerCube・ColorCrossLine3Axis・ColorSphere では
 描画ポートの後に `deformScale` を表示します。
 `bdCtrlShp_FocusBoundingBox` はノード名だけを表示します。

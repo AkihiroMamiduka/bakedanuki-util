@@ -699,6 +699,9 @@ from .operator.node.dag.shape.bd_ctrl_shp_deformable_cross_line3_axis import (
 from .operator.node.dag.shape.bd_ctrl_shp_deformable_cube import (
     BdCtrlShpDeformableCube as _BdCtrlShpDeformableCube,
 )
+from .operator.node.dag.shape.bd_ctrl_shp_deformable_diamond import (
+    BdCtrlShpDeformableDiamond as _BdCtrlShpDeformableDiamond,
+)
 from .operator.node.dag.shape.bd_ctrl_shp_deformable_line import (
     BdCtrlShpDeformableLine as _BdCtrlShpDeformableLine,
 )
@@ -707,6 +710,9 @@ from .operator.node.dag.shape.bd_ctrl_shp_deformable_sphere import (
 )
 from .operator.node.dag.shape.bd_ctrl_shp_deformable_square import (
     BdCtrlShpDeformableSquare as _BdCtrlShpDeformableSquare,
+)
+from .operator.node.dag.shape.bd_ctrl_shp_diamond import (
+    BdCtrlShpDiamond as _BdCtrlShpDiamond,
 )
 from .operator.node.dag.shape.bd_ctrl_shp_focus_bounding_box import (
     BdCtrlShpFocusBoundingBox as _BdCtrlShpFocusBoundingBox,
@@ -3513,6 +3519,15 @@ class _ShapeWithTransformCreatorCommon:
         parent: DAG | None = None,
         namespace: str | None = None,
     ) -> tuple[Transform, _BdCtrlShpDeformableCube]: ...
+    def bdCtrlShp_DeformableDiamond(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        shape_name: str | None = None,
+        parent: DAG | None = None,
+        namespace: str | None = None,
+    ) -> tuple[Transform, _BdCtrlShpDeformableDiamond]: ...
     def bdCtrlShp_DeformableLine(
         self,
         name: str | None = None,
@@ -3540,6 +3555,15 @@ class _ShapeWithTransformCreatorCommon:
         parent: DAG | None = None,
         namespace: str | None = None,
     ) -> tuple[Transform, _BdCtrlShpDeformableSquare]: ...
+    def bdCtrlShp_Diamond(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        shape_name: str | None = None,
+        parent: DAG | None = None,
+        namespace: str | None = None,
+    ) -> tuple[Transform, _BdCtrlShpDiamond]: ...
     def bdCtrlShp_FocusBoundingBox(
         self,
         name: str | None = None,
@@ -7533,6 +7557,14 @@ class _NodeCreatorCommon:
         parent: Transform,
         namespace: str | None = None,
     ) -> _BdCtrlShpDeformableCube: ...
+    def bdCtrlShp_DeformableDiamond(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        parent: Transform,
+        namespace: str | None = None,
+    ) -> _BdCtrlShpDeformableDiamond: ...
     def bdCtrlShp_DeformableLine(
         self,
         name: str | None = None,
@@ -7557,6 +7589,14 @@ class _NodeCreatorCommon:
         parent: Transform,
         namespace: str | None = None,
     ) -> _BdCtrlShpDeformableSquare: ...
+    def bdCtrlShp_Diamond(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        parent: Transform,
+        namespace: str | None = None,
+    ) -> _BdCtrlShpDiamond: ...
     def bdCtrlShp_FocusBoundingBox(
         self,
         name: str | None = None,
@@ -21946,6 +21986,11 @@ class _ExistingNodeAccessorCommon:
         node: str | om.MObject,
         auto_add_attr: bool = False,
     ) -> _BdCtrlShpDeformableCube: ...
+    def bdCtrlShp_DeformableDiamond(
+        self,
+        node: str | om.MObject,
+        auto_add_attr: bool = False,
+    ) -> _BdCtrlShpDeformableDiamond: ...
     def bdCtrlShp_DeformableLine(
         self,
         node: str | om.MObject,
@@ -21961,6 +22006,11 @@ class _ExistingNodeAccessorCommon:
         node: str | om.MObject,
         auto_add_attr: bool = False,
     ) -> _BdCtrlShpDeformableSquare: ...
+    def bdCtrlShp_Diamond(
+        self,
+        node: str | om.MObject,
+        auto_add_attr: bool = False,
+    ) -> _BdCtrlShpDiamond: ...
     def bdCtrlShp_FocusBoundingBox(
         self,
         node: str | om.MObject,

@@ -7,6 +7,8 @@
 #include "bdUtilNodes/draw/CubeDisplayColor.h"
 #include "bdUtilNodes/draw/CubeDrawSettings.h"
 #include "bdUtilNodes/draw/FilledCubeDraw.h"
+#include "bdUtilNodes/nodes/DiamondAdjustment.h"
+#include "bdUtilNodes/nodes/DiamondShape.h"
 #include "bdUtilNodes/nodes/LocatorChannelBox.h"
 #include "bdUtilNodes/nodes/SphereAdjustment.h"
 #include "bdUtilNodes/nodes/SphereShape.h"
@@ -53,6 +55,7 @@ using filledCube::DisplayState;
 using fixedCube::DrawSettings;
 using arcShape::ArcAttributes;
 using circleShape::CircleAttributes;
+using diamondShape::DiamondAttributes;
 using sphereShape::SphereAttributes;
 namespace displayCache = bdUtilNodes::deformableCubeDisplay;
 
@@ -69,6 +72,9 @@ const MString arcFillLineItemName("bdArcFillLines");
 const MString circleLineItemName("bdCircleLines");
 const MString circleFaceItemName("bdCircleFillFaces");
 const MString circleFillLineItemName("bdCircleFillLines");
+const MString diamondLineItemName("bdDiamondLines");
+const MString diamondFaceItemName("bdDiamondFillFaces");
+const MString diamondFillLineItemName("bdDiamondFillLines");
 const MString sphereLineItemName("bdSphereLines");
 const MString sphereFaceItemName("bdSphereFillFaces");
 const MString sphereFillLineItemName("bdSphereFillLines");
@@ -83,6 +89,8 @@ ArcAttributes fixedAxialAttributes(true);
 ArcAttributes deformableAxialAttributes(true);
 CircleAttributes fixedCircleAttributes;
 CircleAttributes deformableCircleAttributes;
+DiamondAttributes fixedDiamondAttributes;
+DiamondAttributes deformableDiamondAttributes;
 SphereAttributes fixedSphereAttributes;
 SphereAttributes deformableSphereAttributes;
 
@@ -103,6 +111,8 @@ const StaticGeometry* stockShape(bool fill = false) {
         return arcShape::stockGeometry().get();
     } else if constexpr (std::is_same_v<Attributes, CircleAttributes>) {
         return &circleShape::stockGeometry(fill);
+    } else if constexpr (std::is_same_v<Attributes, DiamondAttributes>) {
+        return &diamondShape::stockGeometry(fill);
     } else if constexpr (std::is_same_v<Attributes, SphereAttributes>) {
         return &sphereShape::stockGeometry(fill);
     } else {
@@ -111,7 +121,8 @@ const StaticGeometry* stockShape(bool fill = false) {
 }
 
 template<class Attributes, bool SeparateStyles =
-    std::is_same_v<Attributes, CircleAttributes> || std::is_same_v<Attributes, SphereAttributes>>
+    std::is_same_v<Attributes, CircleAttributes> || std::is_same_v<Attributes, DiamondAttributes> ||
+    std::is_same_v<Attributes, SphereAttributes>>
 struct StockShapes {
     const StaticGeometry* get(bool) const { return shape; }
     const StaticGeometry* const shape = stockShape<Attributes>();
@@ -167,6 +178,8 @@ DrawAttributes fixedAxialDrawAttributes;
 DrawAttributes deformableAxialDrawAttributes;
 DrawAttributes fixedCircleDrawAttributes;
 DrawAttributes deformableCircleDrawAttributes;
+DrawAttributes fixedDiamondDrawAttributes;
+DrawAttributes deformableDiamondDrawAttributes;
 DrawAttributes fixedSphereDrawAttributes;
 DrawAttributes deformableSphereDrawAttributes;
 
@@ -376,6 +389,8 @@ using DeformableRadialNode = DeformablePlanarNode<ArcAttributes>;
 using DeformableAxialNode = DeformablePlanarNode<ArcAttributes, AxialDeformationAttributes>;
 using AdjustableCircleNode = AdjustablePlanarNode<CircleAttributes>;
 using DeformableCircleNode = DeformablePlanarNode<CircleAttributes>;
+using AdjustableDiamondNode = AdjustablePlanarNode<DiamondAttributes>;
+using DeformableDiamondNode = DeformablePlanarNode<DiamondAttributes>;
 using AdjustableSphereNode = AdjustablePlanarNode<SphereAttributes>;
 using DeformableSphereNode = DeformablePlanarNode<SphereAttributes>;
 
@@ -403,6 +418,9 @@ const MString& shapeItemName(ItemKind kind) {
     } else if constexpr (std::is_same_v<Attributes, CircleAttributes>) {
         if (kind == ItemKind::fillFace) return circleFaceItemName;
         return kind == ItemKind::fillLine ? circleFillLineItemName : circleLineItemName;
+    } else if constexpr (std::is_same_v<Attributes, DiamondAttributes>) {
+        if (kind == ItemKind::fillFace) return diamondFaceItemName;
+        return kind == ItemKind::fillLine ? diamondFillLineItemName : diamondLineItemName;
     } else if constexpr (std::is_same_v<Attributes, SphereAttributes>) {
         if (kind == ItemKind::fillFace) return sphereFaceItemName;
         return kind == ItemKind::fillLine ? sphereFillLineItemName : sphereLineItemName;
@@ -1203,6 +1221,44 @@ MHWRender::MPxSubSceneOverride* createDeformableSubSceneOverride(const MObject& 
 void cleanupDrawResources() {
     const std::lock_guard<std::mutex> lock(squareShape::buffersMutex);
     for (auto& buffers : squareShape::sharedBuffers<SphereAttributes>) buffers.reset();
+}
+
+}
+
+namespace bdUtilNodes::diamondShape {
+
+using squareShape::ShapeType;
+
+const ShapeType fixed{"bdCtrlShp_Diamond", MTypeId(0x0014273B), "drawdb/geometry/bdCtrlShp_Diamond"};
+const ShapeType deformable{"bdCtrlShp_DeformableDiamond", MTypeId(0x0014273C),
+    "drawdb/subscene/bdCtrlShp_DeformableDiamond"};
+const MString registrant("bdDiamondShape");
+
+void* createFixedNode() {
+    return new squareShape::AdjustableDiamondNode(squareShape::fixedDiamondAttributes,
+        squareShape::fixedDiamondDrawAttributes, true);
+}
+MStatus initializeFixedNode() {
+    const auto status = squareShape::fixedDiamondAttributes.initialize();
+    return status ? squareShape::fixedDiamondDrawAttributes.initialize() : status;
+}
+void* createDeformableNode() {
+    return new squareShape::DeformableDiamondNode(squareShape::deformableDiamondAttributes,
+        squareShape::deformableDiamondDrawAttributes);
+}
+MStatus initializeDeformableNode() {
+    return squareShape::DeformableDiamondNode::initialize(squareShape::deformableDiamondAttributes,
+        squareShape::deformableDiamondDrawAttributes, "__________", "_________");
+}
+MHWRender::MPxGeometryOverride* createFixedGeometryOverride(const MObject& object) {
+    return new squareShape::GeometryOverride<DiamondAttributes>(object);
+}
+MHWRender::MPxSubSceneOverride* createDeformableSubSceneOverride(const MObject& object) {
+    return new squareShape::SubSceneOverride<squareShape::DeformableDiamondNode>(object);
+}
+void cleanupDrawResources() {
+    const std::lock_guard<std::mutex> lock(squareShape::buffersMutex);
+    for (auto& buffers : squareShape::sharedBuffers<DiamondAttributes>) buffers.reset();
 }
 
 }
