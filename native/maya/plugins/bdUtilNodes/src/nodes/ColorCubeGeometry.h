@@ -5,7 +5,17 @@
 namespace bdUtilNodes::colorCube::detail {
 
 using Point = std::array<float, 3>;
-enum Group : unsigned int { normal, axisX, axisY, axisZ, groupCount, templated = groupCount };
+enum Group : unsigned int { normal, axisX, axisY, axisZ, axisXY, axisXZ, axisYZ, axisXYZ, groupCount,
+    templated = groupCount };
+inline constexpr unsigned int primaryGroupCount = axisZ + 1;
+
+constexpr Point axisColor(unsigned int group) {
+    constexpr Point colors[] = {
+        {1.0f, 0.0f, 0.0f}, {0.0f, 1.0f, 0.0f}, {0.0f, 0.0f, 1.0f},
+        {1.0f, 1.0f, 0.0f}, {1.0f, 0.0f, 1.0f}, {0.0f, 1.0f, 1.0f}, {1.0f, 1.0f, 1.0f},
+    };
+    return colors[group - axisX];
+}
 
 struct IndexRange {
     unsigned int start = 0;

@@ -12,6 +12,10 @@ Group colorGroup(StrokeStyle style) {
     case StrokeStyle::AxisX: return axisX;
     case StrokeStyle::AxisY: return axisY;
     case StrokeStyle::AxisZ: return axisZ;
+    case StrokeStyle::AxisXY: return axisXY;
+    case StrokeStyle::AxisXZ: return axisXZ;
+    case StrokeStyle::AxisYZ: return axisYZ;
+    case StrokeStyle::AxisXYZ: return axisXYZ;
     case StrokeStyle::Template: return templated;
     default: return normal;
     }
@@ -109,7 +113,7 @@ MPoint bodyPoint(const Point& point, const cube::FaceWarp& warp) {
 PartGeometry bodySurface(const cube::FaceWarp& warp, bool corner) {
     PartBuilder builder(true);
     builder.singleSided = true;
-    for (unsigned int group = 0; group < groupCount; ++group) {
+    for (unsigned int group = 0; group < primaryGroupCount; ++group) {
         const auto range = fillMesh.groups[group];
         const auto style = corner || group == normal ? StrokeStyle::Normal : kAxisStyles[group - 1];
         for (unsigned int i = range.start; i < range.start + range.count; i += 3) {
@@ -267,7 +271,7 @@ void appendBodyLines(StaticMeshBuilder& builder, const cube::FaceWarp& warp,
         }
         return;
     }
-    for (unsigned int group = 0; group < groupCount; ++group) {
+    for (unsigned int group = 0; group < primaryGroupCount; ++group) {
         const auto range = lineMesh.groups[group];
         for (unsigned int i = range.start; i < range.start + range.count; i += 2) {
             appendBodyEdge(builder, {bodyPoint(lineMesh.positions[lineMesh.indices[i]], warp),
@@ -363,15 +367,17 @@ void buildMode(StaticMeshBuilder& builder, const ShapeSettings& settings, const 
     builder.finish();
 }
 
-void buildColorCrossLine3Axis(StaticMeshBuilder& builder, const ShapeSettings& settings, bool fill) {
+void buildColorAxisGeometry(StaticMeshBuilder& builder, const ShapeSettings& settings, bool fill) {
+    const bool sphere = settings.kind == ShapeKind::sphere;
     auto source = fixedCubeSettings(settings.endpoints, settings.adjustment.faceScale, settings.axisSwap);
-    source.shape = partPreset(45);
+    source.shape = partPreset(sphere ? 46 : 45);
     source.firstAxis = settings.firstAxis;
     source.secondAxis = settings.secondAxis;
     source.fill = fill;
-    source.wide = settings.wide && std::isfinite(settings.wideWidth) && settings.wideWidth > 2e-12;
+    // 球の幅0は Gallery と同じく塗り面のない大円表示にする。
+    source.wide = settings.wide && std::isfinite(settings.wideWidth) && (sphere || settings.wideWidth > 2e-12);
     source.wideWidth = source.wide ? settings.wideWidth : 0.0;
-    source.guideLine = source.wide && settings.guideLine;
+    source.guideLine = settings.guideLine && (sphere || source.wide);
     source.showOffsetLine = settings.offsetLine;
     const auto& templates = settings.templateSettings;
     source.templateLine = fill ? settings.fillBodyTemplate : templates.body;
@@ -392,7 +398,8 @@ void buildColorCrossLine3Axis(StaticMeshBuilder& builder, const ShapeSettings& s
                 source.baseSpaceMinus[axis] != source.baseSpacePlus[axis];
         }
         const auto rank = std::count(retained.begin(), retained.end(), true);
-        source.crossLineBodyFacesOnly = rank >= 2;
+        // 球は狭幅の Fill でも3本の大円を表示する。
+        source.crossLineBodyFacesOnly = rank >= 2 && (!sphere || source.wide);
         source.crossLinePartFacesOnly = rank == 3;
         // Fin の幅と高さは、本体の XYZ とは別に選択された取付け軸に従う。
         const auto retainsAttachmentAxis = [&](const MVector& axis) {
@@ -414,7 +421,7 @@ void buildColorCrossLine3Axis(StaticMeshBuilder& builder, const ShapeSettings& s
 
 std::shared_ptr<const StaticGeometry> buildStaticGeometry(const ShapeSettings& settings) {
     auto geometry = std::make_shared<StaticGeometry>();
-    if (settings.kind == ShapeKind::crossLine3Axis) {
+    if (settings.kind == ShapeKind::crossLine3Axis || settings.kind == ShapeKind::sphere) {
         const auto finiteInterval = [](const auto& interval) {
             return std::isfinite(interval[0]) && std::isfinite(interval[1]) &&
                 std::isfinite(interval[1] - interval[0]);
@@ -427,8 +434,8 @@ std::shared_ptr<const StaticGeometry> buildStaticGeometry(const ShapeSettings& s
         const cube::AdjustmentTransform transform(identity, MVector::xAxis, MVector::yAxis, MVector::zAxis);
         StaticMeshBuilder line(geometry->line, geometry->line, geometry->bounds, transform);
         StaticMeshBuilder fill(geometry->fill, geometry->fillLines, geometry->bounds, transform);
-        buildColorCrossLine3Axis(line, settings, false);
-        buildColorCrossLine3Axis(fill, settings, true);
+        buildColorAxisGeometry(line, settings, false);
+        buildColorAxisGeometry(fill, settings, true);
         if (geometry->line.positions.empty() && geometry->fill.positions.empty()) {
             const cube::FaceWarp warp(settings.adjustment, settings.endpoints);
             const cube::AdjustmentTransform adjustment(settings.adjustment, MVector::xAxis, MVector::yAxis, MVector::zAxis);
@@ -481,6 +488,15 @@ const StaticGeometry& crossLine3AxisStockGeometry() {
     static const auto geometry = [] {
         ShapeSettings settings;
         settings.kind = ShapeKind::crossLine3Axis;
+        return buildStaticGeometry(settings);
+    }();
+    return *geometry;
+}
+
+const StaticGeometry& sphereStockGeometry() {
+    static const auto geometry = [] {
+        ShapeSettings settings;
+        settings.kind = ShapeKind::sphere;
         return buildStaticGeometry(settings);
     }();
     return *geometry;

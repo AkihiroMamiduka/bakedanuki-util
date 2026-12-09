@@ -12,7 +12,7 @@ namespace bdUtilNodes::colorCube::detail {
 
 inline constexpr double kDefaultCornerWidth = 0.2;
 
-enum class ShapeKind { cube, cornerCube, crossLine3Axis };
+enum class ShapeKind { cube, cornerCube, crossLine3Axis, sphere };
 
 struct ShapeSettings {
     double endpoints[3][2] = {{-0.5, 0.5}, {-0.5, 0.5}, {-0.5, 0.5}};
@@ -44,6 +44,7 @@ public:
     bool read(const MObject& object, ShapeSettings& settings) const;
 
 private:
+    bool hasFaceScale() const { return kind_ == ShapeKind::cube || kind_ == ShapeKind::cornerCube; }
     MStatus initializeAdditions();
     bool readAdditions(const MObject& object, ShapeSettings& settings) const;
     MStatus addSeparator();

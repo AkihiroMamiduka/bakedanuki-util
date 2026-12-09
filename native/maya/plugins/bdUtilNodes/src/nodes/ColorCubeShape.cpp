@@ -54,6 +54,9 @@ const ShapeType fixedCrossLine3Axis{"bdCtrlShp_ColorCrossLine3Axis", MTypeId(0x0
     "drawdb/geometry/bdCtrlShp_ColorCrossLine3Axis"};
 const ShapeType deformableCrossLine3Axis{"bdCtrlShp_DeformableColorCrossLine3Axis", MTypeId(0x00142734),
     "drawdb/subscene/bdCtrlShp_DeformableColorCrossLine3Axis"};
+const ShapeType fixedSphere{"bdCtrlShp_ColorSphere", MTypeId(0x00142735), "drawdb/geometry/bdCtrlShp_ColorSphere"};
+const ShapeType deformableSphere{"bdCtrlShp_DeformableColorSphere", MTypeId(0x00142736),
+    "drawdb/subscene/bdCtrlShp_DeformableColorSphere"};
 const MString registrant("bdColorCubeShape");
 
 namespace {
@@ -68,16 +71,27 @@ using detail::ShapeKind;
 constexpr unsigned int rgbGroup = groupCount;
 constexpr unsigned int templateItemGroup = rgbGroup + 1;
 constexpr unsigned int itemCount = templateItemGroup + 1;
+template<ShapeKind Kind>
+constexpr unsigned int renderGroupCount = Kind == ShapeKind::sphere ? groupCount : detail::primaryGroupCount;
+
 enum ItemSet : unsigned int { lineItems, fillItems, fillLineItems };
 const MString itemNames[3][itemCount] = {
-    {"bdColorCubeLine", "bdColorCubeLineX", "bdColorCubeLineY", "bdColorCubeLineZ", "bdColorCubeLineRGB",
-        "bdColorCubeLineTemplate"},
-    {"bdColorCubeFill", "bdColorCubeFillX", "bdColorCubeFillY", "bdColorCubeFillZ", "bdColorCubeFillRGB",
-        "bdColorCubeFillTemplate"},
-    {"bdColorCubeFillLine", "bdColorCubeFillLineX", "bdColorCubeFillLineY", "bdColorCubeFillLineZ",
-        "bdColorCubeFillLineRGB", "bdColorCubeFillLineTemplate"},
+    {"bdColorCubeLine", "bdColorCubeLineX", "bdColorCubeLineY", "bdColorCubeLineZ", "bdColorCubeLineXY",
+        "bdColorCubeLineXZ", "bdColorCubeLineYZ", "bdColorCubeLineXYZ", "bdColorCubeLineRGB", "bdColorCubeLineTemplate"},
+    {"bdColorCubeFill", "bdColorCubeFillX", "bdColorCubeFillY", "bdColorCubeFillZ", "bdColorCubeFillXY",
+        "bdColorCubeFillXZ", "bdColorCubeFillYZ", "bdColorCubeFillXYZ", "bdColorCubeFillRGB", "bdColorCubeFillTemplate"},
+    {"bdColorCubeFillLine", "bdColorCubeFillLineX", "bdColorCubeFillLineY", "bdColorCubeFillLineZ", "bdColorCubeFillLineXY",
+        "bdColorCubeFillLineXZ", "bdColorCubeFillLineYZ", "bdColorCubeFillLineXYZ", "bdColorCubeFillLineRGB",
+        "bdColorCubeFillLineTemplate"},
 };
-const MColor axisColors[] = {MColor(1.0f, 0.0f, 0.0f), MColor(0.0f, 1.0f, 0.0f), MColor(0.0f, 0.0f, 1.0f)};
+const auto axisColors = [] {
+    std::array<MColor, groupCount - detail::axisX> colors;
+    for (unsigned int group = detail::axisX; group < groupCount; ++group) {
+        const auto rgb = detail::axisColor(group);
+        colors[group - detail::axisX] = MColor(rgb[0], rgb[1], rgb[2]);
+    }
+    return colors;
+}();
 template<ShapeKind Kind>
 struct AttributeSet {
     inline static detail::ShapeAttributes fixedShape{Kind}, deformableShape{Kind};
@@ -462,7 +476,8 @@ private:
 };
 
 MColor groupColor(unsigned int group, const DisplayState& display, bool highlighted) {
-    return group == detail::normal || highlighted || !display.selectable ? display.color : axisColors[group - 1];
+    return group == detail::normal || highlighted || !display.selectable ? display.color :
+        axisColors[group - detail::axisX];
 }
 
 ItemSet bodyItems(bool fill) { return fill ? fillItems : lineItems; }
@@ -472,8 +487,17 @@ ItemSet extraItems(bool fill) { return Kind == ShapeKind::cornerCube && !fill ? 
 
 template<ShapeKind Kind>
 ItemSet stockItems(bool fill) {
-    if constexpr (Kind == ShapeKind::crossLine3Axis) return fill ? fillLineItems : lineItems;
+    if constexpr (Kind == ShapeKind::crossLine3Axis || Kind == ShapeKind::sphere)
+        return fill ? fillLineItems : lineItems;
     else return bodyItems(fill);
+}
+
+template<ShapeKind Kind>
+unsigned int stockItemCount(bool fill, bool compact) {
+    if constexpr (Kind == ShapeKind::sphere) {
+        if (!fill) return compact ? 1U : detail::primaryGroupCount - 1;
+    }
+    return compact ? 2U : detail::primaryGroupCount;
 }
 
 float lineWidth(ItemSet set, const DrawSettings& settings) {
@@ -517,6 +541,8 @@ const detail::StaticGeometry* renderGeometry(const detail::StaticGeometry* geome
     if constexpr (Kind == ShapeKind::cornerCube) return geometry ? geometry : &detail::cornerStockGeometry();
     else if constexpr (Kind == ShapeKind::crossLine3Axis)
         return geometry ? geometry : &detail::crossLine3AxisStockGeometry();
+    else if constexpr (Kind == ShapeKind::sphere)
+        return geometry ? geometry : &detail::sphereStockGeometry();
     else return geometry;
 }
 
@@ -546,9 +572,10 @@ MeshView extraMesh(bool fill, const detail::StaticGeometry* geometry) {
         extra.groups, extra.templateRange};
 }
 
+template<ShapeKind Kind>
 detail::IndexRange indexRange(const MeshView& mesh, unsigned int group) {
     if (group == templateItemGroup) return mesh.templateRange;
-    return group == rgbGroup ? detail::rgbIndices(mesh) : mesh.groups[group];
+    return group == rgbGroup ? detail::rgbIndices<renderGroupCount<Kind>>(mesh) : mesh.groups[group];
 }
 
 bool writePositions(MVertexBuffer& buffer, const MeshView& mesh) {
@@ -556,8 +583,9 @@ bool writePositions(MVertexBuffer& buffer, const MeshView& mesh) {
     return writeBuffer(buffer, mesh.positions, mesh.positionCount);
 }
 
+template<ShapeKind Kind>
 bool writeIndices(MIndexBuffer& buffer, const MeshView& mesh, unsigned int group) {
-    const auto range = indexRange(mesh, group);
+    const auto range = indexRange<Kind>(mesh, group);
     return range.count && writeBuffer(buffer, mesh.indices + range.start, range.count);
 }
 
@@ -661,20 +689,21 @@ public:
                 if (!vertices || !writePositions(*vertices, mesh)) return;
             } else if (detail::isColorDescriptor(descriptor)) {
                 auto* colors = geometry.createVertexBuffer(descriptor);
-                if (!colors || !detail::writeVertexColors(*colors, mesh, descriptor.dimension(), overlay)) return;
+                if (!colors || !detail::writeVertexColors<renderGroupCount<Kind>>(
+                    *colors, mesh, descriptor.dimension(), overlay)) return;
             }
         }
         const auto bind = [&](ItemSet set, const MeshView& source) {
-            const auto limit = source.templateRange.count ? itemCount : templateItemGroup;
-            for (unsigned int group = 0; group < limit; ++group) {
+            const auto bindGroup = [&](unsigned int group) {
                 const int index = items.indexOf(itemNames[set][group]);
-                if (index < 0) continue;
+                if (index < 0) return true;
                 const auto* item = items.itemAt(index);
                 auto* buffer = item ? geometry.createIndexBuffer(MGeometry::kUnsignedInt32) : nullptr;
-                if (!buffer || !writeIndices(*buffer, source, group) || !item->associateWithIndexBuffer(buffer))
-                    return false;
-            }
-            return true;
+                return buffer && writeIndices<Kind>(*buffer, source, group) && item->associateWithIndexBuffer(buffer);
+            };
+            for (unsigned int group = 0; group < renderGroupCount<Kind>; ++group)
+                if (!bindGroup(group)) return false;
+            return bindGroup(rgbGroup) && (!source.templateRange.count || bindGroup(templateItemGroup));
         };
         if (!bind(bodyItems(fill), mesh) || !bind(extraItems<Kind>(fill), overlay)) return;
         buffersDirty_.store(false, std::memory_order_relaxed);
@@ -697,7 +726,7 @@ private:
 
     bool updateItems(MRenderItemList& items, ItemSet set, const MeshView& mesh, const DisplayState& display,
         const DisplayState& dormant, bool highlighted, const DrawSettings& settings, bool changeOrder) {
-        auto* rgb = display.selectable && !highlighted && detail::rgbIndices(mesh).count &&
+        auto* rgb = display.selectable && !highlighted && detail::rgbIndices<renderGroupCount<Kind>>(mesh).count &&
             canUseVertexColors(set, settings) ?
             ensureRgbItem(items, set) : nullptr;
         if (rgb) {
@@ -709,7 +738,7 @@ private:
             return false;
         }
         bool ready = true;
-        for (unsigned int group = 0; group < groupCount; ++group) {
+        for (unsigned int group = 0; group < renderGroupCount<Kind>; ++group) {
             if (!mesh.groups[group].count || (rgb && group != detail::normal)) {
                 if (!removeItem(items, set, group)) return false;
                 continue;
@@ -760,9 +789,10 @@ private:
     }
 
     bool removeItems(MRenderItemList& items, ItemSet set) {
-        const auto limit = templateItems_[set] ? itemCount : templateItemGroup;
-        for (unsigned int group = 0; group < limit; ++group)
+        for (unsigned int group = 0; group < renderGroupCount<Kind>; ++group)
             if (!removeItem(items, set, group)) return false;
+        if (!removeItem(items, set, rgbGroup) ||
+            (templateItems_[set] && !removeItem(items, set, templateItemGroup))) return false;
         templateItems_[set] = false;
         return true;
     }
@@ -841,16 +871,17 @@ struct Buffers {
 };
 
 std::mutex buffersMutex;
-std::weak_ptr<Buffers> sharedBuffers[3][2];
+std::weak_ptr<Buffers> sharedBuffers[static_cast<unsigned int>(ShapeKind::sphere) + 1][2];
 
+template<ShapeKind Kind>
 std::shared_ptr<Buffers> createBuffers(MRenderer& renderer, const MeshView& mesh, const MeshView& extra) {
     auto buffers = std::make_shared<Buffers>(renderer);
     if (mesh.positionCount && !writePositions(buffers->positions, mesh)) return nullptr;
     const auto buildIndices = [](auto& indices, const MeshView& source) {
-        for (unsigned int group = 0; group < groupCount; ++group) {
+        for (unsigned int group = 0; group < renderGroupCount<Kind>; ++group) {
             if (!source.groups[group].count) continue;
             auto buffer = std::make_unique<MIndexBuffer>(MGeometry::kUnsignedInt32);
-            if (!writeIndices(*buffer, source, group)) return false;
+            if (!writeIndices<Kind>(*buffer, source, group)) return false;
             indices[group] = std::move(buffer);
         }
         return true;
@@ -859,7 +890,7 @@ std::shared_ptr<Buffers> createBuffers(MRenderer& renderer, const MeshView& mesh
     const auto buildTemplateIndices = [](auto& target, const MeshView& source) {
         if (!source.templateRange.count) return true;
         target = std::make_unique<MIndexBuffer>(MGeometry::kUnsignedInt32);
-        return writeIndices(*target, source, templateItemGroup);
+        return writeIndices<Kind>(*target, source, templateItemGroup);
     };
     if (!buildTemplateIndices(buffers->templateIndices, mesh) ||
         !buildTemplateIndices(buffers->extraTemplateIndices, extra)) return nullptr;
@@ -873,11 +904,12 @@ std::shared_ptr<Buffers> buffersFor(MRenderer* renderer, bool fill) {
     auto& shared = sharedBuffers[static_cast<unsigned int>(Kind)][fill];
     auto buffers = shared.lock();
     if (buffers && buffers->matches(renderer)) return buffers;
-    buffers = createBuffers(*renderer, bodyMesh<Kind>(fill, nullptr), extraMesh<Kind>(fill, nullptr));
+    buffers = createBuffers<Kind>(*renderer, bodyMesh<Kind>(fill, nullptr), extraMesh<Kind>(fill, nullptr));
     shared = buffers;
     return buffers;
 }
 
+template<ShapeKind Kind>
 std::shared_ptr<ColorBuffers> colorBuffersFor(std::shared_ptr<ColorBuffers>& cached, const MeshView& mesh,
     const MVertexBufferDescriptor& descriptor) {
     const std::lock_guard<std::mutex> lock(buffersMutex);
@@ -886,18 +918,29 @@ std::shared_ptr<ColorBuffers> colorBuffersFor(std::shared_ptr<ColorBuffers>& cac
         if (previous.dimension() == descriptor.dimension() && previous.name() == descriptor.name()) return cached;
     }
     auto colors = std::make_shared<ColorBuffers>(descriptor);
-    if (!detail::writeVertexColors(colors->colors, mesh, descriptor.dimension()) ||
-        !writeIndices(colors->indices, mesh, rgbGroup)) return nullptr;
+    if (!detail::writeVertexColors<renderGroupCount<Kind>>(colors->colors, mesh, descriptor.dimension()) ||
+        !writeIndices<Kind>(colors->indices, mesh, rgbGroup)) return nullptr;
     cached = colors;
     return colors;
 }
 
+template<ShapeKind Kind>
 unsigned int drawableItemCount(const MeshView& mesh, bool compact) {
     unsigned int count = mesh.templateRange.count ? 1U : 0U;
     if (compact) return count + (mesh.groups[detail::normal].count ? 1U : 0U) +
-        (detail::rgbIndices(mesh).count ? 1U : 0U);
-    for (const auto range : mesh.groups) if (range.count) ++count;
+        (detail::rgbIndices<renderGroupCount<Kind>>(mesh).count ? 1U : 0U);
+    for (unsigned int group = 0; group < renderGroupCount<Kind>; ++group)
+        if (mesh.groups[group].count) ++count;
     return count;
+}
+
+template<ShapeKind Kind>
+bool hasColorIndices(const std::array<std::unique_ptr<MIndexBuffer>, groupCount>& indices) {
+    if constexpr (Kind == ShapeKind::sphere) {
+        return std::any_of(indices.begin() + detail::axisX, indices.end(), [](const auto& index) { return bool(index); });
+    } else {
+        return indices[detail::axisX] || indices[detail::axisY] || indices[detail::axisZ];
+    }
 }
 
 struct Appearance {
@@ -981,7 +1024,7 @@ public:
             (scale_.stamp != stamp || !scale_.identity || scale_.time.has_value()) &&
             node_->applyScale(pending_.matrix, corner || pending_.fill, scale_, stamp);
         const bool compact = wantsCompact();
-        const auto expected = geometry_ ? itemCounts_[pending_.fill][compact] : (compact ? 2U : groupCount);
+        const auto expected = geometry_ ? itemCounts_[pending_.fill][compact] : stockItemCount<Kind>(pending_.fill, compact);
         if (geometry_ && (pending_.fill ? geometry_->fill.templateRange.count || geometry_->fillLines.templateRange.count :
             geometry_->line.templateRange.count)) {
             pendingTemplateColor_ = controllerTemplate::displayColor(pending_.appearance.display.color);
@@ -1003,7 +1046,7 @@ public:
         if (!buffers_ || !buffers_->matches(renderer) || fill != bufferFill_ || bufferRevision_ != geometryRevision_) {
             if (!buffers_ || !buffers_->matches(renderer)) compactAllowed_ = true;
             auto next = geometry_ ?
-                (renderer && renderer->getShaderManager() ? createBuffers(*renderer,
+                (renderer && renderer->getShaderManager() ? createBuffers<Kind>(*renderer,
                     bodyMesh<Kind>(fill, geometry_.get()), extraMesh<Kind>(fill, geometry_.get())) : nullptr) :
                 buffersFor<Kind>(renderer, fill);
             // 描画項目を破棄してから、関連付けていたバッファを解放する。
@@ -1028,11 +1071,8 @@ public:
             (scale_.identity ? pending_.matrix.det3x3() < 0.0 : pending_.mirroredWithScale);
         const bool appearanceChanged = rebuild || mirrored != mirrored_ || !(pending_.appearance == current_.appearance);
         if (compactActive_) {
-            const auto stock = stockItems<Kind>(fill);
             const bool drawn = (corner || geometry_) ? applyMeshItems(container, rebuild, matrixChanged, appearanceChanged,
-                mirrored) : applyItem(container, stock, detail::normal, rebuild, matrixChanged,
-                appearanceChanged, mirrored) && applyItem(container, stock, rgbGroup, rebuild,
-                matrixChanged, appearanceChanged, mirrored);
+                mirrored) : applyStockItems(container, true, rebuild, matrixChanged, appearanceChanged, mirrored);
             if (drawn) {
                 commitUpdate(mirrored);
                 return;
@@ -1044,20 +1084,10 @@ public:
             compactAllowed_ = false;
             ready_ = false;
         }
-        const auto applyFallback = [&] {
-            if constexpr (!corner) {
-                if (!geometry_) {
-                    const auto stock = stockItems<Kind>(fill);
-                    for (unsigned int group = 0; group < groupCount; ++group) {
-                        if (!applyItem(container, stock, group, rebuild || !ready_, matrixChanged,
-                            appearanceChanged, mirrored)) return false;
-                    }
-                    return true;
-                }
-            }
-            return applyMeshItems(container, rebuild || !ready_, matrixChanged, appearanceChanged, mirrored);
-        };
-        if (!applyFallback()) {
+        const bool drawn = (corner || geometry_) ? applyMeshItems(container, rebuild || !ready_, matrixChanged,
+            appearanceChanged, mirrored) : applyStockItems(container, false, rebuild || !ready_, matrixChanged,
+            appearanceChanged, mirrored);
+        if (!drawn) {
             disableItems(container, fill);
             ready_ = false;
             return;
@@ -1099,7 +1129,7 @@ private:
         if (count == 0) return true;
         if (!ready_ || !buffers_ || !buffers_->matches(MRenderer::theRenderer()) || fill != bufferFill_ ||
             node_->geometryRevision() != bufferRevision_ || geometryRevision_ != bufferRevision_) return false;
-        const auto expected = geometry_ ? itemCounts_[fill][compactActive_] : (compactActive_ ? 2U : groupCount);
+        const auto expected = geometry_ ? itemCounts_[fill][compactActive_] : stockItemCount<Kind>(fill, compactActive_);
         if (count != expected) return false;
 
         const auto disabled = [&](ItemSet set, unsigned int group) {
@@ -1109,11 +1139,10 @@ private:
         };
         const auto allDisabled = [&](ItemSet set, const auto& indices) {
             if (compactActive_) {
-                const bool hasColor = indices[detail::axisX] || indices[detail::axisY] || indices[detail::axisZ];
                 return (!indices[detail::normal] || disabled(set, detail::normal)) &&
-                    (!hasColor || disabled(set, rgbGroup));
+                    (!hasColorIndices<Kind>(indices) || disabled(set, rgbGroup));
             }
-            for (unsigned int group = 0; group < groupCount; ++group)
+            for (unsigned int group = 0; group < renderGroupCount<Kind>; ++group)
                 if (indices[group] && !disabled(set, group)) return false;
             return true;
         };
@@ -1143,8 +1172,8 @@ private:
         const auto overlay = extraMesh<Kind>(true, geometry_.get());
         const auto lineFaces = extraMesh<Kind>(false, geometry_.get());
         for (const bool compact : {false, true}) {
-            itemCounts_[false][compact] = drawableItemCount(line, compact) + drawableItemCount(lineFaces, compact);
-            itemCounts_[true][compact] = drawableItemCount(fill, compact) + drawableItemCount(overlay, compact);
+            itemCounts_[false][compact] = drawableItemCount<Kind>(line, compact) + drawableItemCount<Kind>(lineFaces, compact);
+            itemCounts_[true][compact] = drawableItemCount<Kind>(fill, compact) + drawableItemCount<Kind>(overlay, compact);
         }
     }
 
@@ -1169,16 +1198,38 @@ private:
 
     static void disableItems(MSubSceneContainer& container, bool fill) {
         const auto disable = [&](ItemSet set) {
-            for (unsigned int group = 0; group < itemCount; ++group) {
+            const auto disableGroup = [&](unsigned int group) {
                 if (auto* item = container.find(itemNames[set][group])) {
                     item->setSelectionMask(selectionMask(false));
                     item->enable(false);
                 }
-            }
+            };
+            for (unsigned int group = 0; group < renderGroupCount<Kind>; ++group) disableGroup(group);
+            disableGroup(rgbGroup);
+            disableGroup(templateItemGroup);
         };
         disable(bodyItems(fill));
         if constexpr (corner) disable(extraItems<Kind>(fill));
         else if (fill) disable(fillLineItems);
+    }
+
+    bool applyStockItems(MSubSceneContainer& container, bool compact, bool rebuild, bool matrixChanged,
+        bool appearanceChanged, bool mirrored) {
+        const bool fill = pending_.fill;
+        const auto set = stockItems<Kind>(fill);
+        const auto apply = [&](ItemSet items, unsigned int group) {
+            return applyItem(container, items, group, rebuild, matrixChanged, appearanceChanged, mirrored);
+        };
+        if constexpr (Kind == ShapeKind::sphere) {
+            // 既定の球は塗り面と大円を分け、輪郭の RGB は 1 項目へまとめる。
+            if (fill && !apply(fillItems, detail::normal)) return false;
+        } else {
+            if (!apply(set, detail::normal)) return false;
+        }
+        if (compact) return apply(set, rgbGroup);
+        for (unsigned int group = detail::axisX; group < detail::primaryGroupCount; ++group)
+            if (!apply(set, group)) return false;
+        return true;
     }
 
     bool applyMeshItems(MSubSceneContainer& container, bool rebuild, bool matrixChanged,
@@ -1189,9 +1240,9 @@ private:
             };
             if (compactActive_) {
                 return (!indices[detail::normal] || bind(detail::normal)) &&
-                    (!(indices[detail::axisX] || indices[detail::axisY] || indices[detail::axisZ]) || bind(rgbGroup));
+                    (!hasColorIndices<Kind>(indices) || bind(rgbGroup));
             }
-            for (unsigned int group = 0; group < groupCount; ++group)
+            for (unsigned int group = 0; group < renderGroupCount<Kind>; ++group)
                 if (indices[group] && !bind(group)) return false;
             return true;
         };
@@ -1254,7 +1305,7 @@ private:
                 auto& colorBuffers = extra ? extraRgbBuffers_ : rgbBuffers_;
                 const auto mesh = extra ? extraMesh<Kind>(pending_.fill, geometry_.get()) :
                     bodyMesh<Kind>(pending_.fill, geometry_.get());
-                colorBuffers = colorBuffersFor(extra ? buffers_->extraRgb : buffers_->rgb, mesh, *descriptor);
+                colorBuffers = colorBuffersFor<Kind>(extra ? buffers_->extraRgb : buffers_->rgb, mesh, *descriptor);
                 if (!colorBuffers) return false;
                 vertices.addBuffer("colors", &colorBuffers->colors);
                 if (!setGeometryForRenderItem(*item, vertices, colorBuffers->indices, &box)) return false;
@@ -1345,6 +1396,23 @@ MPxGeometryOverride* createFixedCrossLine3AxisGeometryOverride(const MObject& ob
 }
 MPxSubSceneOverride* createDeformableCrossLine3AxisSubSceneOverride(const MObject& object) {
     return new SubSceneOverride<ShapeKind::crossLine3Axis>(object);
+}
+
+void* createFixedSphereNode() {
+    using Attributes = AttributeSet<ShapeKind::sphere>;
+    return new ColorCubeNode(Attributes::fixedShape, Attributes::fixedDraw, true);
+}
+MStatus initializeFixedSphereNode() {
+    using Attributes = AttributeSet<ShapeKind::sphere>;
+    return ColorCubeNode::initialize(Attributes::fixedShape, Attributes::fixedDraw);
+}
+void* createDeformableSphereNode() { return new DeformableColorCubeNode<ShapeKind::sphere>; }
+MStatus initializeDeformableSphereNode() { return DeformableColorCubeNode<ShapeKind::sphere>::initialize(); }
+MPxGeometryOverride* createFixedSphereGeometryOverride(const MObject& object) {
+    return new GeometryOverride<ShapeKind::sphere>(object);
+}
+MPxSubSceneOverride* createDeformableSphereSubSceneOverride(const MObject& object) {
+    return new SubSceneOverride<ShapeKind::sphere>(object);
 }
 
 void cleanupDrawResources() {

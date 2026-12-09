@@ -323,6 +323,25 @@ def color_cross_line_3axis_public_node_contract() -> None:
     )
 
 
+def color_sphere_public_node_contract() -> None:
+    bd_nodes = bdu.Nodes()
+    transform, shape = bd_nodes.create.with_transform.bdCtrlShp_ColorSphere()
+    assert_type(transform, bdu.node_types.Transform)
+    assert_type(shape, bdu.node_types.BdCtrlShpColorSphere)
+    assert_type(shape.guideLine, BoolPlugOperator)
+    assert_type(shape.wideWidth, DoubleLinearPlugOperator)
+    assert_type(shape.geoScale.get(), bdu.Double3)
+    deformable = bd_nodes.create.bdCtrlShp_DeformableColorSphere(
+        parent=transform
+    )
+    assert_type(deformable, bdu.node_types.BdCtrlShpDeformableColorSphere)
+    assert_type(deformable.deformScale.get(), bdu.Double3)
+    assert_type(
+        bd_nodes.existing.bdCtrlShp_DeformableColorSphere("colorSphereShape"),
+        bdu.node_types.BdCtrlShpDeformableColorSphere,
+    )
+
+
 def line_public_node_contract() -> None:
     bd_nodes = bdu.Nodes()
     transform, line = bd_nodes.create.with_transform.bdCtrlShp_Line()

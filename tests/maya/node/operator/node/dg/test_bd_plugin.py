@@ -29,6 +29,8 @@ _ADDITIONAL_COLOR_SHAPE_TYPES = {
     "bdCtrlShp_DeformableColorCornerCube": ("subscene", 0x00142732),
     "bdCtrlShp_ColorCrossLine3Axis": ("geometry", 0x00142733),
     "bdCtrlShp_DeformableColorCrossLine3Axis": ("subscene", 0x00142734),
+    "bdCtrlShp_ColorSphere": ("geometry", 0x00142735),
+    "bdCtrlShp_DeformableColorSphere": ("subscene", 0x00142736),
 }
 _ARC_TYPE_IDS = {
     "bdCtrlShp_ArcRadial": 0x00142729,
@@ -281,7 +283,7 @@ def test_node_type_ids_are_unique_and_in_registered_block(maya_cmds, maya_om):
     plugin_name = _load_bd_util_nodes(maya_cmds)
     node_types = maya_cmds.pluginInfo(plugin_name, query=True, dependNode=True)
 
-    assert len(node_types) == 179
+    assert len(node_types) == 181
     assert {
         *_ARC_TYPE_IDS,
         *_ADDITIONAL_COLOR_SHAPE_TYPES,

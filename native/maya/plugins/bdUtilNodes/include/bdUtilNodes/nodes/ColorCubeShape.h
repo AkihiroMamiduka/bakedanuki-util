@@ -21,6 +21,7 @@ struct ShapeType {
 extern const ShapeType fixed, deformable;
 extern const ShapeType fixedCorner, deformableCorner;
 extern const ShapeType fixedCrossLine3Axis, deformableCrossLine3Axis;
+extern const ShapeType fixedSphere, deformableSphere;
 extern const MString registrant;
 
 void* createFixedNode();
@@ -41,6 +42,12 @@ void* createDeformableCrossLine3AxisNode();
 MStatus initializeDeformableCrossLine3AxisNode();
 MHWRender::MPxGeometryOverride* createFixedCrossLine3AxisGeometryOverride(const MObject& object);
 MHWRender::MPxSubSceneOverride* createDeformableCrossLine3AxisSubSceneOverride(const MObject& object);
+void* createFixedSphereNode();
+MStatus initializeFixedSphereNode();
+void* createDeformableSphereNode();
+MStatus initializeDeformableSphereNode();
+MHWRender::MPxGeometryOverride* createFixedSphereGeometryOverride(const MObject& object);
+MHWRender::MPxSubSceneOverride* createDeformableSphereSubSceneOverride(const MObject& object);
 void cleanupDrawResources();
 
 }

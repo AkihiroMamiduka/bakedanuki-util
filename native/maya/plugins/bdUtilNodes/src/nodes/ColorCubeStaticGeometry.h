@@ -31,5 +31,6 @@ struct StaticGeometry {
 [[nodiscard]] std::shared_ptr<const StaticGeometry> makeStaticGeometry(const ShapeSettings& settings);
 [[nodiscard]] const StaticGeometry& cornerStockGeometry();
 [[nodiscard]] const StaticGeometry& crossLine3AxisStockGeometry();
+[[nodiscard]] const StaticGeometry& sphereStockGeometry();
 
 }  // namespace bdUtilNodes::colorCube::detail

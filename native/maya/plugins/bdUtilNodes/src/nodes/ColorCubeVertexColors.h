@@ -17,9 +17,10 @@ struct MeshView {
     IndexRange templateRange;
 };
 
+template<unsigned int GroupCount>
 constexpr IndexRange rgbIndices(const MeshView& mesh) {
     const auto first = mesh.groups[axisX].start;
-    const auto last = mesh.groups[axisZ];
+    const auto last = mesh.groups[GroupCount - 1];
     return {first, last.start + last.count - first};
 }
 
@@ -38,24 +39,26 @@ inline std::optional<MHWRender::MVertexBufferDescriptor> cpvDescriptor(const MHW
     return {};
 }
 
-inline void writeAxisColors(float* values, const MeshView& mesh, unsigned int dimension) {
-    for (unsigned int group = axisX; group < groupCount; ++group) {
+template<unsigned int GroupCount>
+void writeAxisColors(float* values, const MeshView& mesh, unsigned int dimension) {
+    for (unsigned int group = axisX; group < GroupCount; ++group) {
         const auto range = mesh.groups[group];
+        const auto rgb = axisColor(group);
         for (unsigned int index = range.start; index < range.start + range.count; ++index) {
             auto* color = values + mesh.indices[index] * dimension;
-            for (unsigned int axis = 0; axis < 3; ++axis)
-                color[axis] = group == axisX + axis ? 1.0f : 0.0f;
+            std::copy(rgb.begin(), rgb.end(), color);
         }
     }
 }
 
-inline bool writeVertexColors(MHWRender::MVertexBuffer& buffer, const MeshView& mesh, unsigned int dimension,
+template<unsigned int GroupCount>
+bool writeVertexColors(MHWRender::MVertexBuffer& buffer, const MeshView& mesh, unsigned int dimension,
     const MeshView& additional = {}) {
     auto* values = static_cast<float*>(buffer.acquire(mesh.positionCount, true));
     if (!values) return false;
     std::fill_n(values, mesh.positionCount * dimension, 1.0f);
-    writeAxisColors(values, mesh, dimension);
-    writeAxisColors(values, additional, dimension);
+    writeAxisColors<GroupCount>(values, mesh, dimension);
+    writeAxisColors<GroupCount>(values, additional, dimension);
     buffer.commit(values);
     return true;
 }

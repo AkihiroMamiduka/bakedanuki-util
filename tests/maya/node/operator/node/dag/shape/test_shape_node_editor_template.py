@@ -52,6 +52,8 @@ _SHAPE_PORTS = {
     "bdCtrlShp_DeformableColorCornerCube": (*_DRAW_PORTS, _DEFORM_SCALE),
     "bdCtrlShp_ColorCrossLine3Axis": _DRAW_PORTS,
     "bdCtrlShp_DeformableColorCrossLine3Axis": (*_DRAW_PORTS, _DEFORM_SCALE),
+    "bdCtrlShp_ColorSphere": _DRAW_PORTS,
+    "bdCtrlShp_DeformableColorSphere": (*_DRAW_PORTS, _DEFORM_SCALE),
     "bdCtrlShp_DeformableColorCube": (*_DRAW_PORTS, _DEFORM_SCALE),
     _FOCUS_BOX_TYPE: (),
 }

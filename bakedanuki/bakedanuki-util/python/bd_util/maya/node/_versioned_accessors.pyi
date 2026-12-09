@@ -654,6 +654,9 @@ from .operator.node.dag.shape.bd_ctrl_shp_color_cross_line3_axis import (
 from .operator.node.dag.shape.bd_ctrl_shp_color_cube import (
     BdCtrlShpColorCube as _BdCtrlShpColorCube,
 )
+from .operator.node.dag.shape.bd_ctrl_shp_color_sphere import (
+    BdCtrlShpColorSphere as _BdCtrlShpColorSphere,
+)
 from .operator.node.dag.shape.bd_ctrl_shp_cross_line import (
     BdCtrlShpCrossLine as _BdCtrlShpCrossLine,
 )
@@ -677,6 +680,9 @@ from .operator.node.dag.shape.bd_ctrl_shp_deformable_color_cross_line3_axis impo
 )
 from .operator.node.dag.shape.bd_ctrl_shp_deformable_color_cube import (
     BdCtrlShpDeformableColorCube as _BdCtrlShpDeformableColorCube,
+)
+from .operator.node.dag.shape.bd_ctrl_shp_deformable_color_sphere import (
+    BdCtrlShpDeformableColorSphere as _BdCtrlShpDeformableColorSphere,
 )
 from .operator.node.dag.shape.bd_ctrl_shp_deformable_cross_line import (
     BdCtrlShpDeformableCrossLine as _BdCtrlShpDeformableCrossLine,
@@ -3360,6 +3366,15 @@ class _ShapeWithTransformCreatorCommon:
         parent: DAG | None = None,
         namespace: str | None = None,
     ) -> tuple[Transform, _BdCtrlShpColorCube]: ...
+    def bdCtrlShp_ColorSphere(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        shape_name: str | None = None,
+        parent: DAG | None = None,
+        namespace: str | None = None,
+    ) -> tuple[Transform, _BdCtrlShpColorSphere]: ...
     def bdCtrlShp_CrossLine(
         self,
         name: str | None = None,
@@ -3432,6 +3447,15 @@ class _ShapeWithTransformCreatorCommon:
         parent: DAG | None = None,
         namespace: str | None = None,
     ) -> tuple[Transform, _BdCtrlShpDeformableColorCube]: ...
+    def bdCtrlShp_DeformableColorSphere(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        shape_name: str | None = None,
+        parent: DAG | None = None,
+        namespace: str | None = None,
+    ) -> tuple[Transform, _BdCtrlShpDeformableColorSphere]: ...
     def bdCtrlShp_DeformableCrossLine(
         self,
         name: str | None = None,
@@ -7341,6 +7365,14 @@ class _NodeCreatorCommon:
         parent: Transform,
         namespace: str | None = None,
     ) -> _BdCtrlShpColorCube: ...
+    def bdCtrlShp_ColorSphere(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        parent: Transform,
+        namespace: str | None = None,
+    ) -> _BdCtrlShpColorSphere: ...
     def bdCtrlShp_CrossLine(
         self,
         name: str | None = None,
@@ -7405,6 +7437,14 @@ class _NodeCreatorCommon:
         parent: Transform,
         namespace: str | None = None,
     ) -> _BdCtrlShpDeformableColorCube: ...
+    def bdCtrlShp_DeformableColorSphere(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        parent: Transform,
+        namespace: str | None = None,
+    ) -> _BdCtrlShpDeformableColorSphere: ...
     def bdCtrlShp_DeformableCrossLine(
         self,
         name: str | None = None,
@@ -21751,6 +21791,11 @@ class _ExistingNodeAccessorCommon:
         node: str | om.MObject,
         auto_add_attr: bool = False,
     ) -> _BdCtrlShpColorCube: ...
+    def bdCtrlShp_ColorSphere(
+        self,
+        node: str | om.MObject,
+        auto_add_attr: bool = False,
+    ) -> _BdCtrlShpColorSphere: ...
     def bdCtrlShp_CrossLine(
         self,
         node: str | om.MObject,
@@ -21791,6 +21836,11 @@ class _ExistingNodeAccessorCommon:
         node: str | om.MObject,
         auto_add_attr: bool = False,
     ) -> _BdCtrlShpDeformableColorCube: ...
+    def bdCtrlShp_DeformableColorSphere(
+        self,
+        node: str | om.MObject,
+        auto_add_attr: bool = False,
+    ) -> _BdCtrlShpDeformableColorSphere: ...
     def bdCtrlShp_DeformableCrossLine(
         self,
         node: str | om.MObject,

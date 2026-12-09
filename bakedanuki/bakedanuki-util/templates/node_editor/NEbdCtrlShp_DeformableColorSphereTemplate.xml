@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates>
+    <using package="maya"/>
+    <template name="NEbdCtrlShp_DeformableColorSphere">
+        <attribute name="drawOnTop" type="maya.bool">
+            <label>Draw On Top</label>
+        </attribute>
+        <attribute name="transparency" type="maya.float">
+            <label>Transparency</label>
+        </attribute>
+        <attribute name="drawWidth" type="maya.float">
+            <label>Draw Width</label>
+        </attribute>
+        <attribute name="deformScale" type="maya.double3">
+            <label>Deform Scale</label>
+        </attribute>
+    </template>
+    <view name="NEDefault" template="NEbdCtrlShp_DeformableColorSphere">
+        <property name="drawOnTop"/>
+        <property name="transparency"/>
+        <property name="drawWidth"/>
+        <property name="deformScale"/>
+    </view>
+</templates>

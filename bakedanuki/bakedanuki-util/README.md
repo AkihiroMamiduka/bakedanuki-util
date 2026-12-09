@@ -705,7 +705,7 @@ Maya 2026.3.3／OpenGL で同じ条件を使い、各型1,000個を別々の起�
 
 ### コントローラーの Template 表示
 
-Cube、Square、Line、CrossLine、CrossLine3Axis、ColorCube、ColorCornerCube、ColorCrossLine3Axis、ArcRadial、ArcAxial の通常版と変形版で使えます。
+Cube、Square、Line、CrossLine、CrossLine3Axis、ColorCube、ColorCornerCube、ColorCrossLine3Axis、ColorSphere、ArcRadial、ArcAxial の通常版と変形版で使えます。
 本体と付属形状を Maya の Template 色で表示し、その部分をビューポートのクリック選択から外せます。
 通常表示の部分からは、同じ親 transform を選択できます。
 
@@ -723,6 +723,7 @@ Square、Cube、ColorCube、ColorCornerCube の Line は各辺の両端を Templ
 ColorCornerCube の角の色面は、本体の Template 表示を切り替えても軸色とクリック選択を保ちます。
 Line と Arc は、Part を付けていないときは本体の中央を Template 区間にし、片側の端に Part を付けた場合は反対側から区間を取ります。
 CrossLine、CrossLine3Axis、ColorCrossLine3Axis は各腕の交差点側を Template 区間にします。
+ColorSphere は各大円を四分円に分け、その両端を Template 区間にします。
 Arc の `AtApex` は円弧の両端を Template 区間にします。Arc の付属形状には `partTmp` と `offsetTmp` を使います。
 
 #### Template が既定で OFF のときの再生速度
@@ -1247,6 +1248,52 @@ Maya 2026／OpenGL で各型1,000個を表示し、親 transform を再生しま
 変形版 Line は起動順で差の符号が変わりました。変形版 Fill の充填済みは両比較で増加し、差は各5試行の変動幅に収まりました。
 計測記録は `build/template_square/cross_line` の `color_cross_line_3axis_playback_01_*` と `color_cross_line_3axis_playback_02_*` にあります。
 
+### コントローラー用 ColorSphere
+
+ColorSphere は、既定で半径 `0.5 cm` の直交する3本の大円です。Gallery と同じく、親 transform のローカル YZ は赤、
+XZ は緑、XY は青で表示します。
+
+| ノード | 描画方式 |
+| --- | --- |
+| `bdCtrlShp_ColorSphere` | Geometry |
+| `bdCtrlShp_DeformableColorSphere` | SubScene |
+
+`drawStyle` が Line のときは大円、Fill のときは通常色の球面と識別用の軸色付き大円を描きます。
+`wide` を有効にすると大円に沿った球面上の帯に切り替わり、Fill では帯の重なりを混色で表示します。
+`wideWidth = 0` のときは、Line と Fill の両方で大円を描きます。
+`guideLine` はローカル XYZ の正側を軸色、負側を通常色で表示する補助線です。
+`axis1`、`axis2`、`axisSwap` は Part と Fin の基準方向を調整します。大円の軸色はローカル座標に対応します。
+変形版の `deformScale` は、本体と追加形状に入力された符号付き倍率を適用します。
+
+```python
+ctrl, shape = bd_nodes.create.with_transform.bdCtrlShp_ColorSphere(
+    name="color_sphere_ctrl",
+)
+shape.drawStyle.set(shape.drawStyle.FILL)
+mod.do_it_dag()
+```
+
+#### ColorSphere の既定形状の再生速度
+
+Maya 2026／OpenGL で通常版・変形版を各1,000個表示し、親 transform を再生しました。
+比較用の最小構成は追加属性を `drawStyle` だけに絞り、両構成で同じ球面と大円を使用しました。
+`deformScale` は未接続で、同じビューポート条件で各試行の71実描画を数えました。
+再生直後の2フレーム目はスクラブ時と1画素の差が出たため、正式比較の代表画像は両構成とも8・36・72フレーム目を使用しました。
+起動順を入れ替えて各条件を5試行ずつ測り、採用した計測の代表画像は全条件で一致しました。
+最小構成の通常版 Line では、参照画像の初回撮影で1個が描画されず、再試行で1,000個すべてを確認しました。
+
+以下は各比較で得られた実装版と最小構成の中央値の差です。単位は ms／実描画で、負値は実装版が短いことを示します。
+
+| 条件 | Cache OFF | Cached Playback 充填済み |
+| --- | ---: | ---: |
+| 通常版 Line | −0.064 ～ +0.073 | −0.016 ～ +0.276 |
+| 通常版 Fill | −0.450 ～ +0.007 | −0.207 ～ +0.055 |
+| 変形版 Line | +0.005 ～ +0.268 | +0.065 ～ +0.288 |
+| 変形版 Fill | −0.027 ～ +0.217 | −0.021 ～ +0.170 |
+
+変形版 Line の中央値は両比較で増加しました。最大差の `+0.288 ms／実描画` は各条件内の試行間の変動幅に収まりました。
+比較の記録は `build/template_square/cross_line` の `color_sphere_playback_03_*` と `color_sphere_playback_04_*` にあります。
+
 ### 完全透明時の描画更新
 
 リグ用の Cube・Square・Line・ColorCube は、`transparency` が `1` の間、ビューポートの描画とクリック選択を無効にします。
@@ -1428,6 +1475,8 @@ bakedanuki/
         NEbdCtrlShp_DeformableColorCornerCubeTemplate.xml
         NEbdCtrlShp_ColorCrossLine3AxisTemplate.xml
         NEbdCtrlShp_DeformableColorCrossLine3AxisTemplate.xml
+        NEbdCtrlShp_ColorSphereTemplate.xml
+        NEbdCtrlShp_DeformableColorSphereTemplate.xml
         NEbdCtrlShp_GalleryTemplate.xml
         NEbdCtrlShp_FocusBoundingBoxTemplate.xml
 ```
@@ -1444,9 +1493,9 @@ plug-ins: plug-ins/maya2025
 ```
 
 Node Editor の Custom Mode（`4` キー）では、`bdCtrlShp_Gallery` に `transformMatrix` を表示します。
-Cube・Square・CrossLine・CrossLine3Axis・ColorCornerCube・ColorCrossLine3Axis の両型と、変形版の Line・ColorCube には、`drawOnTop`、`transparency`、
+Cube・Square・CrossLine・CrossLine3Axis・ColorCornerCube・ColorCrossLine3Axis・ColorSphere の両型と、変形版の Line・ColorCube には、`drawOnTop`、`transparency`、
 `drawWidth` の順に描画ポートを表示します。変形版の Cube・Square・Line・CrossLine・CrossLine3Axis では、その後に `deformMatrix`、
-`deformScale`、`deformQuat`、`deformRotate`、`deformRotateOrder` を表示します。変形版の ColorCube・ColorCornerCube・ColorCrossLine3Axis では
+`deformScale`、`deformQuat`、`deformRotate`、`deformRotateOrder` を表示します。変形版の ColorCube・ColorCornerCube・ColorCrossLine3Axis・ColorSphere では
 描画ポートの後に `deformScale` を表示します。
 `bdCtrlShp_FocusBoundingBox` はノード名だけを表示します。
 ユーザーの `prefs` に同名のテンプレートがある場合はそちらを優先し、

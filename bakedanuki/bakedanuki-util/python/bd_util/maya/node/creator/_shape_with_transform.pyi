@@ -33,6 +33,9 @@ from ..operator.node.dag.shape.bd_ctrl_shp_color_cross_line3_axis import (
     BdCtrlShpColorCrossLine3Axis,
 )
 from ..operator.node.dag.shape.bd_ctrl_shp_color_cube import BdCtrlShpColorCube
+from ..operator.node.dag.shape.bd_ctrl_shp_color_sphere import (
+    BdCtrlShpColorSphere,
+)
 from ..operator.node.dag.shape.bd_ctrl_shp_cross_line import BdCtrlShpCrossLine
 from ..operator.node.dag.shape.bd_ctrl_shp_cross_line3_axis import (
     BdCtrlShpCrossLine3Axis,
@@ -52,6 +55,9 @@ from ..operator.node.dag.shape.bd_ctrl_shp_deformable_color_cross_line3_axis imp
 )
 from ..operator.node.dag.shape.bd_ctrl_shp_deformable_color_cube import (
     BdCtrlShpDeformableColorCube,
+)
+from ..operator.node.dag.shape.bd_ctrl_shp_deformable_color_sphere import (
+    BdCtrlShpDeformableColorSphere,
 )
 from ..operator.node.dag.shape.bd_ctrl_shp_deformable_cross_line import (
     BdCtrlShpDeformableCrossLine,
@@ -351,6 +357,15 @@ class ShapeWithTransformCreator:
         parent: DAG | None = None,
         namespace: str | None = None,
     ) -> tuple[Transform, BdCtrlShpColorCube]: ...
+    def bdCtrlShp_ColorSphere(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        shape_name: str | None = None,
+        parent: DAG | None = None,
+        namespace: str | None = None,
+    ) -> tuple[Transform, BdCtrlShpColorSphere]: ...
     def bdCtrlShp_CrossLine(
         self,
         name: str | None = None,
@@ -423,6 +438,15 @@ class ShapeWithTransformCreator:
         parent: DAG | None = None,
         namespace: str | None = None,
     ) -> tuple[Transform, BdCtrlShpDeformableColorCube]: ...
+    def bdCtrlShp_DeformableColorSphere(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        shape_name: str | None = None,
+        parent: DAG | None = None,
+        namespace: str | None = None,
+    ) -> tuple[Transform, BdCtrlShpDeformableColorSphere]: ...
     def bdCtrlShp_DeformableCrossLine(
         self,
         name: str | None = None,

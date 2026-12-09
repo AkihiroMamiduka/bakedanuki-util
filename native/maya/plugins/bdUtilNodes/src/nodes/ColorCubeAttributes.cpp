@@ -64,8 +64,7 @@ MStatus ShapeAttributes::initialize() {
     separatorCount_ = 0;
     auto status = baseSpace_.create();
     if (!status) return status;
-    const bool hasFaceScale = kind_ != ShapeKind::crossLine3Axis;
-    status = adjustments_.create(false, hasFaceScale);
+    status = adjustments_.create(false, hasFaceScale());
     if (!status) return status;
     for (const auto& attribute : {baseSpace_.firstAxis, baseSpace_.secondAxis}) {
         status = addStaticAttribute(attribute);
@@ -91,7 +90,7 @@ MStatus ShapeAttributes::initialize() {
             if (!status) return status;
         }
     }
-    if (hasFaceScale) {
+    if (hasFaceScale()) {
         status = addSeparator();
         if (!status) return status;
         for (const auto& attribute : adjustments_.faceParents) {
@@ -183,7 +182,7 @@ bool ShapeAttributes::read(const MObject& object, ShapeSettings& settings) const
         settings.cornerWidth = std::isfinite(width) ? std::max(width, 0.0) : 0.0;
     }
     auto& adjustment = settings.adjustment;
-    if (kind_ != ShapeKind::crossLine3Axis) {
+    if (hasFaceScale()) {
         for (std::size_t i = 0; i < adjustment.faceScale.size(); ++i) {
             adjustment.faceScale[i] = std::abs(MPlug(object, adjustments_.faceChildren[i]).asDouble(&status));
             if (!status) return false;
