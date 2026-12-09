@@ -23,6 +23,8 @@ MStatus addStaticAttribute(const MObject& attribute) {
 
 }
 
+ArcAttributes::ArcAttributes(bool axial) : ArcAttributes(axial ? ArcKind::axial : ArcKind::radial) {}
+
 MStatus ArcAttributes::initialize() {
     using Kind = fixedCube::AdjustmentAttributes::Kind;
     MStatus status;
@@ -191,8 +193,11 @@ bool ArcAttributes::read(const MObject& node, std::shared_ptr<const squareShape:
         settings.angle == defaultArcAngle && !settings.part && (!settings.wide || settings.wideWidth == 0.0) &&
         !settings.offsetLine && !settings.templating.active();
     if (defaultGeometry) output.reset();
-    else output = buildGeometry(settings, axial_, filled);
+    else output = buildGeometry(settings, kind_, filled);
     return true;
 }
 
 }
+
+bdUtilNodes::crossArcRadialShape::CrossArcRadialAttributes::CrossArcRadialAttributes()
+    : ArcAttributes(arcShape::ArcKind::crossRadial) {}

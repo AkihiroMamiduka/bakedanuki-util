@@ -705,7 +705,7 @@ Maya 2026.3.3／OpenGL で同じ条件を使い、各型1,000個を別々の起�
 
 ### コントローラーの Template 表示
 
-Cube、Octahedron、Sphere、Cylinder、Capsule、Square、Triangle、Diamond、Circle、Line、CrossLine、CrossLine3Axis、ColorCube、ColorCornerCube、ColorCrossLine3Axis、ColorSphere、ArcRadial、ArcAxial の通常版と変形版で使えます。
+Cube、Octahedron、Sphere、Cylinder、Capsule、Square、Triangle、Diamond、Circle、Line、CrossLine、CrossLine3Axis、ColorCube、ColorCornerCube、ColorCrossLine3Axis、ColorSphere、ArcRadial、ArcAxial、CrossArcRadial の通常版と変形版で使えます。
 本体と付属形状を Maya の Template 色で表示し、その部分をビューポートのクリック選択から外せます。
 通常表示の部分からは、同じ親 transform を選択できます。
 
@@ -728,6 +728,7 @@ Circle、Sphere、ColorSphere は各円を四分円に分け、その両端を T
 Cylinder は両端の円周に同じ四分円の規則を適用し、側面の4本の線は中央を Template 区間にします。
 Capsule は接合円に同じ四分円の規則を適用し、長手の輪郭は各弧と直線の中央を Template 区間にします。
 Arc の `AtApex` は円弧の両端を Template 区間にします。Arc の付属形状には `partTmp` と `offsetTmp` を使います。
+CrossArcRadial は2本の円弧に同じ区間の規則を適用します。
 
 #### Template が既定で OFF のときの再生速度
 
@@ -899,6 +900,46 @@ Maya 2026 で同型の1,000ノードを共通の親で動かし、追加属性�
 | DeformableArcAxial | 6.823／7.337 | 6.495／7.146 |
 
 通常版 ArcAxial は、Cache OFF と充填済みを計測する順序を入れ替えて追試し、合わせた各10試行の中央値を表に記載しました。
+
+### コントローラー用 CrossArcRadial
+
+CrossArcRadial は、既定でローカル XZ・XY 平面に置く半径 `0.5 cm` の半円2本です。
+2本は第1軸の正側を頂点として共有し、`arcAngle` を `0〜360°` の範囲で変更できます。既定は `180°` です。
+
+| ノード | 描画方式 |
+| --- | --- |
+| `bdCtrlShp_CrossArcRadial` | Geometry |
+| `bdCtrlShp_DeformableCrossArcRadial` | SubScene |
+
+`wide` を有効にすると、それぞれの円弧の平面内に帯を描きます。Line は帯の外周線、Fill は面と外周線を描きます。
+幅がないときは両スタイルで円弧を線として表示します。`arcAngle` が `0°` のときは円弧本体を表示しません。
+
+属性は ArcRadial と共通です。`partType` の `AtEnd` は代表弧の片端、`AtEnds` は2本の円弧の端、`AtApex` は共有する頂点に Part を配置します。
+変形版では Matrix、Scale、Quat、Rotate を `deformType` で切り替えます。
+
+```python
+ctrl, shape = bd_nodes.create.with_transform.bdCtrlShp_CrossArcRadial(name="cross_arc_ctrl")
+shape.wide.set(True)
+shape.drawStyle.set(shape.drawStyle.FILL)
+mod.do_it_dag()
+```
+
+#### CrossArcRadial の既定形状の再生速度
+
+Maya 2026／OpenGL で通常版・変形版を各1,000個表示し、親 transform を再生しました。変形入力は未接続です。
+比較用の最小構成の追加属性は `drawStyle` のみで、両構成は同じ2本の円弧を描きます。
+起動順を入れ替え、各条件を71実描画、5試行ずつ計測しました。20・36・72フレーム目の代表画像は採用した両比較の全条件で一致しました。
+
+| 条件 | Cache OFF | Cached Playback 充填済み |
+| --- | ---: | ---: |
+| 通常版 Line | −0.254 ～ −0.074 | −0.480 ～ −0.090 |
+| 通常版 Fill | −0.323 ～ +0.046 | −0.045 ～ +0.058 |
+| 変形版 Line | −0.474 ～ +0.354 | −0.188 ～ +0.431 |
+| 変形版 Fill | −0.498 ～ +0.508 | −0.313 ～ +0.383 |
+
+数値は実装版と最小構成の中央値の差で、単位は ms／実描画です。変形版の差の方向は計測間で入れ替わりました。
+最小構成の通常版 Line は初回の参照画像に1個欠け、再試行で1,000個すべての表示を確認しました。
+計測記録は `build/template_square/cross_line` の `cross_radial_playback_01_*` と `cross_radial_playback_02_*` にあります。
 
 ### コントローラー用 Line
 
@@ -1787,6 +1828,8 @@ bakedanuki/
         NEbdCtrlShp_CapsuleTemplate.xml
         NEbdCtrlShp_DeformableCapsuleTemplate.xml
         NEbdCtrlShp_DeformableLineTemplate.xml
+        NEbdCtrlShp_CrossArcRadialTemplate.xml
+        NEbdCtrlShp_DeformableCrossArcRadialTemplate.xml
         NEbdCtrlShp_CrossLineTemplate.xml
         NEbdCtrlShp_CrossLine3AxisTemplate.xml
         NEbdCtrlShp_DeformableCrossLineTemplate.xml
@@ -1814,8 +1857,8 @@ plug-ins: plug-ins/maya2025
 ```
 
 Node Editor の Custom Mode（`4` キー）では、`bdCtrlShp_Gallery` に `transformMatrix` を表示します。
-Cube・Octahedron・Sphere・Cylinder・Capsule・Square・Triangle・Diamond・Circle・CrossLine・CrossLine3Axis・ColorCornerCube・ColorCrossLine3Axis・ColorSphere の両型と、変形版の Line・ColorCube には、`drawOnTop`、`transparency`、
-`drawWidth` の順に描画ポートを表示します。変形版の Cube・Octahedron・Sphere・Cylinder・Capsule・Square・Triangle・Diamond・Circle・Line・CrossLine・CrossLine3Axis では、その後に `deformMatrix`、
+Cube・Octahedron・Sphere・Cylinder・Capsule・Square・Triangle・Diamond・Circle・CrossArcRadial・CrossLine・CrossLine3Axis・ColorCornerCube・ColorCrossLine3Axis・ColorSphere の両型と、変形版の Line・ColorCube には、`drawOnTop`、`transparency`、
+`drawWidth` の順に描画ポートを表示します。変形版の Cube・Octahedron・Sphere・Cylinder・Capsule・Square・Triangle・Diamond・Circle・Line・CrossArcRadial・CrossLine・CrossLine3Axis では、その後に `deformMatrix`、
 `deformScale`、`deformQuat`、`deformRotate`、`deformRotateOrder` を表示します。変形版の ColorCube・ColorCornerCube・ColorCrossLine3Axis・ColorSphere では
 描画ポートの後に `deformScale` を表示します。
 `bdCtrlShp_FocusBoundingBox` はノード名だけを表示します。

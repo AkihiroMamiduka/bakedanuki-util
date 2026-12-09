@@ -3632,9 +3632,9 @@ const bdUtilNodes::squareShape::StaticGeometry& bdUtilNodes::triangleShape::stoc
 }
 
 std::shared_ptr<const bdUtilNodes::squareShape::StaticGeometry> bdUtilNodes::arcShape::buildGeometry(
-    const GeometrySettings& source, bool axial, bool filled) {
+    const GeometrySettings& source, ArcKind kind, bool filled) {
     ShapeSettings settings;
-    settings.shape = partPreset(axial ? 120 : 27);
+    settings.shape = partPreset(static_cast<short>(kind));
     settings.fill = filled;
     settings.circleAngle = std::clamp(source.angle, 0.0, 2.0 * kPi);
     settings.partOffsetAngle = (settings.circleAngle - kPi) * 0.5;
@@ -3678,7 +3678,12 @@ std::shared_ptr<const bdUtilNodes::squareShape::StaticGeometry> bdUtilNodes::arc
 }
 
 const std::shared_ptr<const bdUtilNodes::squareShape::StaticGeometry>& bdUtilNodes::arcShape::stockGeometry() {
-    static const auto geometry = buildGeometry({}, false, false);
+    static const auto geometry = buildGeometry({}, ArcKind::radial, false);
+    return geometry;
+}
+
+const std::shared_ptr<const bdUtilNodes::squareShape::StaticGeometry>& bdUtilNodes::crossArcRadialShape::stockGeometry() {
+    static const auto geometry = arcShape::buildGeometry({}, arcShape::ArcKind::crossRadial, false);
     return geometry;
 }
 

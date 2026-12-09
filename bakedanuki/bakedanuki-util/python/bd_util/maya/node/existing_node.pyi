@@ -421,6 +421,9 @@ from .operator.node.dag.shape.bd_ctrl_shp_color_cube import BdCtrlShpColorCube
 from .operator.node.dag.shape.bd_ctrl_shp_color_sphere import (
     BdCtrlShpColorSphere,
 )
+from .operator.node.dag.shape.bd_ctrl_shp_cross_arc_radial import (
+    BdCtrlShpCrossArcRadial,
+)
 from .operator.node.dag.shape.bd_ctrl_shp_cross_line import BdCtrlShpCrossLine
 from .operator.node.dag.shape.bd_ctrl_shp_cross_line3_axis import (
     BdCtrlShpCrossLine3Axis,
@@ -450,6 +453,9 @@ from .operator.node.dag.shape.bd_ctrl_shp_deformable_color_cube import (
 )
 from .operator.node.dag.shape.bd_ctrl_shp_deformable_color_sphere import (
     BdCtrlShpDeformableColorSphere,
+)
+from .operator.node.dag.shape.bd_ctrl_shp_deformable_cross_arc_radial import (
+    BdCtrlShpDeformableCrossArcRadial,
 )
 from .operator.node.dag.shape.bd_ctrl_shp_deformable_cross_line import (
     BdCtrlShpDeformableCrossLine,
@@ -3718,6 +3724,12 @@ class ExistingNode:
         auto_add_attr: bool = False,
     ) -> BdCtrlShpColorSphere: ...
     @staticmethod
+    def bdCtrlShp_CrossArcRadial(
+        node: str | om.MObject,
+        modifier_manager: ModifierManager | None = None,
+        auto_add_attr: bool = False,
+    ) -> BdCtrlShpCrossArcRadial: ...
+    @staticmethod
     def bdCtrlShp_CrossLine(
         node: str | om.MObject,
         modifier_manager: ModifierManager | None = None,
@@ -3789,6 +3801,12 @@ class ExistingNode:
         modifier_manager: ModifierManager | None = None,
         auto_add_attr: bool = False,
     ) -> BdCtrlShpDeformableColorSphere: ...
+    @staticmethod
+    def bdCtrlShp_DeformableCrossArcRadial(
+        node: str | om.MObject,
+        modifier_manager: ModifierManager | None = None,
+        auto_add_attr: bool = False,
+    ) -> BdCtrlShpDeformableCrossArcRadial: ...
     @staticmethod
     def bdCtrlShp_DeformableCrossLine(
         node: str | om.MObject,

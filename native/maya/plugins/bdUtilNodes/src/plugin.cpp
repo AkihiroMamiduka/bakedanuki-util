@@ -15,6 +15,7 @@
 #include "bdUtilNodes/nodes/ArcShape.h"
 #include "bdUtilNodes/nodes/CapsuleShape.h"
 #include "bdUtilNodes/nodes/CircleShape.h"
+#include "bdUtilNodes/nodes/CrossArcRadialShape.h"
 #include "bdUtilNodes/nodes/CylinderShape.h"
 #include "bdUtilNodes/nodes/DiamondShape.h"
 #include "bdUtilNodes/nodes/OctahedronShape.h"
@@ -232,6 +233,7 @@ namespace square = bdUtilNodes::squareShape;
 namespace arc = bdUtilNodes::arcShape;
 namespace capsule = bdUtilNodes::capsuleShape;
 namespace circle = bdUtilNodes::circleShape;
+namespace crossArcRadial = bdUtilNodes::crossArcRadialShape;
 namespace cylinder = bdUtilNodes::cylinderShape;
 namespace diamond = bdUtilNodes::diamondShape;
 namespace octahedron = bdUtilNodes::octahedronShape;
@@ -240,8 +242,8 @@ namespace triangle = bdUtilNodes::triangleShape;
 namespace line = bdUtilNodes::lineShape;
 namespace colorCube = bdUtilNodes::colorCube;
 
-const std::array<DrawOverrideRegistration, 38>& drawOverrides() {
-    static const std::array<DrawOverrideRegistration, 38> overrides = {{
+const std::array<DrawOverrideRegistration, 40>& drawOverrides() {
+    static const std::array<DrawOverrideRegistration, 40> overrides = {{
         {
             BdControllerShapeNode::drawClassification,
             BdControllerShapeNode::drawRegistrantId,
@@ -275,6 +277,9 @@ const std::array<DrawOverrideRegistration, 38>& drawOverrides() {
         {capsule::fixed.classification, capsule::registrant, capsule::createFixedGeometryOverride},
         {capsule::deformable.classification, capsule::registrant, nullptr,
             capsule::createDeformableSubSceneOverride},
+        {crossArcRadial::fixed.classification, crossArcRadial::registrant, crossArcRadial::createFixedGeometryOverride},
+        {crossArcRadial::deformable.classification, crossArcRadial::registrant, nullptr,
+            crossArcRadial::createDeformableSubSceneOverride},
         {line::fixed.classification, line::registrant, line::createFixedGeometryOverride},
         {line::deformable.classification, line::registrant, nullptr, line::createDeformableSubSceneOverride},
         {colorCube::fixed.classification, colorCube::registrant, colorCube::createFixedGeometryOverride},
@@ -302,8 +307,8 @@ const std::array<DrawOverrideRegistration, 38>& drawOverrides() {
     return overrides;
 }
 
-const std::array<NodeRegistration, 195>& nodeRegistrations() {
-    static const std::array<NodeRegistration, 195> registrations = {{
+const std::array<NodeRegistration, 197>& nodeRegistrations() {
+    static const std::array<NodeRegistration, 197> registrations = {{
         {
             unified::fixedName, unified::fixedId, unified::createFixed, unified::initializeFixed,
             MPxNode::kLocatorNode, &unified::fixedClassification,
@@ -375,6 +380,14 @@ const std::array<NodeRegistration, 195>& nodeRegistrations() {
         {
             capsule::deformable.name, capsule::deformable.id, capsule::createDeformableNode,
             capsule::initializeDeformableNode, MPxNode::kLocatorNode, &capsule::deformable.classification,
+        },
+        {
+            crossArcRadial::fixed.name, crossArcRadial::fixed.id, crossArcRadial::createFixedNode,
+            crossArcRadial::initializeFixedNode, MPxNode::kLocatorNode, &crossArcRadial::fixed.classification,
+        },
+        {
+            crossArcRadial::deformable.name, crossArcRadial::deformable.id, crossArcRadial::createDeformableNode,
+            crossArcRadial::initializeDeformableNode, MPxNode::kLocatorNode, &crossArcRadial::deformable.classification,
         },
         {
             line::fixed.name, line::fixed.id, line::createFixedNode, line::initializeFixedNode,
@@ -1573,6 +1586,7 @@ MStatus uninitializePlugin(MObject pluginObject) {
     octahedron::cleanupDrawResources();
     cylinder::cleanupDrawResources();
     capsule::cleanupDrawResources();
+    crossArcRadial::cleanupDrawResources();
     line::cleanupDrawResources();
     colorCube::cleanupDrawResources();
     filled::cleanupSubSceneResources();

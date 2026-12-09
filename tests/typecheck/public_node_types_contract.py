@@ -444,6 +444,32 @@ def capsule_public_node_contract() -> None:
     )
 
 
+def cross_arc_radial_public_node_contract() -> None:
+    bd_nodes = bdu.Nodes()
+    transform, shape = (
+        bd_nodes.create.with_transform.bdCtrlShp_CrossArcRadial()
+    )
+    assert_type(transform, bdu.node_types.Transform)
+    assert_type(shape, bdu.node_types.BdCtrlShpCrossArcRadial)
+    assert_type(shape.arcAngle, DoubleAnglePlugOperator)
+    assert_type(shape.offset2, DoubleLinearPlugOperator)
+    shape.partType.set(shape.partType.ATAPEX)
+    deformable = bd_nodes.create.bdCtrlShp_DeformableCrossArcRadial(
+        parent=transform
+    )
+    assert_type(deformable, bdu.node_types.BdCtrlShpDeformableCrossArcRadial)
+    assert_type(deformable.deformMatrix, DataMatrixPlugOperator)
+    assert_type(deformable.deformScale.get(), bdu.Double3)
+    assert_type(deformable.deformQuat.get(), bdu.Quat)
+    assert_type(deformable.deformRotate.get(), bdu.DoubleAngle3)
+    assert_type(
+        bd_nodes.existing.bdCtrlShp_DeformableCrossArcRadial(
+            "crossArcRadialShape"
+        ),
+        bdu.node_types.BdCtrlShpDeformableCrossArcRadial,
+    )
+
+
 def diamond_public_node_contract() -> None:
     bd_nodes = bdu.Nodes()
     transform, shape = bd_nodes.create.with_transform.bdCtrlShp_Diamond()

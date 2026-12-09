@@ -14,9 +14,11 @@ struct StaticGeometry;
 
 namespace bdUtilNodes::arcShape {
 
+enum class ArcKind : short;
+
 class ArcAttributes {
 public:
-    explicit ArcAttributes(bool axial) : axial_(axial) {}
+    explicit ArcAttributes(bool axial);
 
     MStatus initialize();
     MStatus lockSeparators(const MObject& node) const;
@@ -24,10 +26,13 @@ public:
     bool read(const MObject& node, std::shared_ptr<const squareShape::StaticGeometry>& output,
         bool filled = false) const;
 
+protected:
+    explicit ArcAttributes(ArcKind kind) : kind_(kind) {}
+
 private:
     using Triple = fixedCube::AdjustmentAttributes::Triple;
 
-    const bool axial_;
+    const ArcKind kind_;
     std::array<MObject, 2> axes_;
     std::array<MObject, 5> offsets_;
     std::array<MObject, 4> scales_;
@@ -36,6 +41,15 @@ private:
     fixedCube::ArcPartAttributes partAttributes_;
     controllerTemplate::Attributes templateAttributes_;
     Triple geoOffset_, geoRotate_, geoScale_, axisOffset_, axisRotate_, axisScale_;
+};
+
+}
+
+namespace bdUtilNodes::crossArcRadialShape {
+
+class CrossArcRadialAttributes : public arcShape::ArcAttributes {
+public:
+    CrossArcRadialAttributes();
 };
 
 }

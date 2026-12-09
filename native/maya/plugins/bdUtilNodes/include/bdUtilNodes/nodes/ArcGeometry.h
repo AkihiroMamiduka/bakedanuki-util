@@ -15,6 +15,8 @@ namespace bdUtilNodes::arcShape {
 
 inline constexpr double defaultArcAngle = 3.14159265358979323846;
 
+enum class ArcKind : short { radial = 27, axial = 120, crossRadial = 113 };
+
 struct GeometrySettings {
     short firstAxis = 0;
     short secondAxis = 2;
@@ -29,7 +31,13 @@ struct GeometrySettings {
 };
 
 std::shared_ptr<const squareShape::StaticGeometry> buildGeometry(const GeometrySettings& settings,
-    bool axial, bool filled);
+    ArcKind kind, bool filled);
+const std::shared_ptr<const squareShape::StaticGeometry>& stockGeometry();
+
+}
+
+namespace bdUtilNodes::crossArcRadialShape {
+
 const std::shared_ptr<const squareShape::StaticGeometry>& stockGeometry();
 
 }
