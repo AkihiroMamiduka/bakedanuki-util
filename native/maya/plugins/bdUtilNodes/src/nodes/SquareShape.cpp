@@ -13,6 +13,8 @@
 #include "bdUtilNodes/nodes/SphereAdjustment.h"
 #include "bdUtilNodes/nodes/SphereShape.h"
 #include "bdUtilNodes/nodes/SquareAdjustment.h"
+#include "bdUtilNodes/nodes/TriangleAdjustment.h"
+#include "bdUtilNodes/nodes/TriangleShape.h"
 #include "ControllerDrawAttributes.h"
 #include "PlanarDeformationNode.h"
 #include "DeformableCubeDisplayStateCache.h"
@@ -57,6 +59,7 @@ using arcShape::ArcAttributes;
 using circleShape::CircleAttributes;
 using diamondShape::DiamondAttributes;
 using sphereShape::SphereAttributes;
+using triangleShape::TriangleAttributes;
 namespace displayCache = bdUtilNodes::deformableCubeDisplay;
 
 constexpr float points[][3] = {
@@ -78,6 +81,9 @@ const MString diamondFillLineItemName("bdDiamondFillLines");
 const MString sphereLineItemName("bdSphereLines");
 const MString sphereFaceItemName("bdSphereFillFaces");
 const MString sphereFillLineItemName("bdSphereFillLines");
+const MString triangleLineItemName("bdTriangleLines");
+const MString triangleFaceItemName("bdTriangleFillFaces");
+const MString triangleFillLineItemName("bdTriangleFillLines");
 const MString templateStrokeItemName("bdSquareTemplateStroke");
 const MString templateFaceItemName("bdSquareTemplateFace");
 constexpr unsigned int faces[] = {0, 1, 2, 0, 2, 3, 0, 2, 1, 0, 3, 2};
@@ -93,6 +99,8 @@ DiamondAttributes fixedDiamondAttributes;
 DiamondAttributes deformableDiamondAttributes;
 SphereAttributes fixedSphereAttributes;
 SphereAttributes deformableSphereAttributes;
+TriangleAttributes fixedTriangleAttributes;
+TriangleAttributes deformableTriangleAttributes;
 
 template<class Attributes>
 MBoundingBox stockBounds() {
@@ -100,6 +108,8 @@ MBoundingBox stockBounds() {
         return arcShape::stockGeometry()->bounds;
     } else if constexpr (std::is_same_v<Attributes, SphereAttributes>) {
         return sphereShape::stockGeometry(false).bounds;
+    } else if constexpr (std::is_same_v<Attributes, TriangleAttributes>) {
+        return triangleShape::stockGeometry(false).bounds;
     } else {
         return MBoundingBox(MPoint(-0.5, 0.0, -0.5), MPoint(0.5, 0.0, 0.5));
     }
@@ -115,6 +125,8 @@ const StaticGeometry* stockShape(bool fill = false) {
         return &diamondShape::stockGeometry(fill);
     } else if constexpr (std::is_same_v<Attributes, SphereAttributes>) {
         return &sphereShape::stockGeometry(fill);
+    } else if constexpr (std::is_same_v<Attributes, TriangleAttributes>) {
+        return &triangleShape::stockGeometry(fill);
     } else {
         return nullptr;
     }
@@ -122,7 +134,7 @@ const StaticGeometry* stockShape(bool fill = false) {
 
 template<class Attributes, bool SeparateStyles =
     std::is_same_v<Attributes, CircleAttributes> || std::is_same_v<Attributes, DiamondAttributes> ||
-    std::is_same_v<Attributes, SphereAttributes>>
+    std::is_same_v<Attributes, SphereAttributes> || std::is_same_v<Attributes, TriangleAttributes>>
 struct StockShapes {
     const StaticGeometry* get(bool) const { return shape; }
     const StaticGeometry* const shape = stockShape<Attributes>();
@@ -182,6 +194,8 @@ DrawAttributes fixedDiamondDrawAttributes;
 DrawAttributes deformableDiamondDrawAttributes;
 DrawAttributes fixedSphereDrawAttributes;
 DrawAttributes deformableSphereDrawAttributes;
+DrawAttributes fixedTriangleDrawAttributes;
+DrawAttributes deformableTriangleDrawAttributes;
 
 struct DrawSample {
     DrawSettings values;
@@ -393,6 +407,8 @@ using AdjustableDiamondNode = AdjustablePlanarNode<DiamondAttributes>;
 using DeformableDiamondNode = DeformablePlanarNode<DiamondAttributes>;
 using AdjustableSphereNode = AdjustablePlanarNode<SphereAttributes>;
 using DeformableSphereNode = DeformablePlanarNode<SphereAttributes>;
+using AdjustableTriangleNode = AdjustablePlanarNode<TriangleAttributes>;
+using DeformableTriangleNode = DeformablePlanarNode<TriangleAttributes>;
 
 enum class ItemKind { line, fillFace, fillLine, templateStroke, templateFace };
 
@@ -424,6 +440,9 @@ const MString& shapeItemName(ItemKind kind) {
     } else if constexpr (std::is_same_v<Attributes, SphereAttributes>) {
         if (kind == ItemKind::fillFace) return sphereFaceItemName;
         return kind == ItemKind::fillLine ? sphereFillLineItemName : sphereLineItemName;
+    } else if constexpr (std::is_same_v<Attributes, TriangleAttributes>) {
+        if (kind == ItemKind::fillFace) return triangleFaceItemName;
+        return kind == ItemKind::fillLine ? triangleFillLineItemName : triangleLineItemName;
     } else {
         if (kind == ItemKind::fillFace) return faceItemName;
         return kind == ItemKind::fillLine ? fillLineItemName : lineItemName;
@@ -1259,6 +1278,44 @@ MHWRender::MPxSubSceneOverride* createDeformableSubSceneOverride(const MObject& 
 void cleanupDrawResources() {
     const std::lock_guard<std::mutex> lock(squareShape::buffersMutex);
     for (auto& buffers : squareShape::sharedBuffers<DiamondAttributes>) buffers.reset();
+}
+
+}
+
+namespace bdUtilNodes::triangleShape {
+
+using squareShape::ShapeType;
+
+const ShapeType fixed{"bdCtrlShp_Triangle", MTypeId(0x0014273D), "drawdb/geometry/bdCtrlShp_Triangle"};
+const ShapeType deformable{"bdCtrlShp_DeformableTriangle", MTypeId(0x0014273E),
+    "drawdb/subscene/bdCtrlShp_DeformableTriangle"};
+const MString registrant("bdTriangleShape");
+
+void* createFixedNode() {
+    return new squareShape::AdjustableTriangleNode(squareShape::fixedTriangleAttributes,
+        squareShape::fixedTriangleDrawAttributes, true);
+}
+MStatus initializeFixedNode() {
+    const auto status = squareShape::fixedTriangleAttributes.initialize();
+    return status ? squareShape::fixedTriangleDrawAttributes.initialize() : status;
+}
+void* createDeformableNode() {
+    return new squareShape::DeformableTriangleNode(squareShape::deformableTriangleAttributes,
+        squareShape::deformableTriangleDrawAttributes);
+}
+MStatus initializeDeformableNode() {
+    return squareShape::DeformableTriangleNode::initialize(squareShape::deformableTriangleAttributes,
+        squareShape::deformableTriangleDrawAttributes, "__________", "_________");
+}
+MHWRender::MPxGeometryOverride* createFixedGeometryOverride(const MObject& object) {
+    return new squareShape::GeometryOverride<TriangleAttributes>(object);
+}
+MHWRender::MPxSubSceneOverride* createDeformableSubSceneOverride(const MObject& object) {
+    return new squareShape::SubSceneOverride<squareShape::DeformableTriangleNode>(object);
+}
+void cleanupDrawResources() {
+    const std::lock_guard<std::mutex> lock(squareShape::buffersMutex);
+    for (auto& buffers : squareShape::sharedBuffers<TriangleAttributes>) buffers.reset();
 }
 
 }

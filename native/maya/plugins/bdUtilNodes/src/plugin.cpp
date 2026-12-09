@@ -16,6 +16,7 @@
 #include "bdUtilNodes/nodes/CircleShape.h"
 #include "bdUtilNodes/nodes/DiamondShape.h"
 #include "bdUtilNodes/nodes/SphereShape.h"
+#include "bdUtilNodes/nodes/TriangleShape.h"
 #include "bdUtilNodes/nodes/LineShape.h"
 #include "bdUtilNodes/nodes/BdCtrlShpFocusBoundingBoxNode.h"
 #include "bdUtilNodes/nodes/BdDeleteWithOwnerNode.h"
@@ -229,11 +230,12 @@ namespace arc = bdUtilNodes::arcShape;
 namespace circle = bdUtilNodes::circleShape;
 namespace diamond = bdUtilNodes::diamondShape;
 namespace sphere = bdUtilNodes::sphereShape;
+namespace triangle = bdUtilNodes::triangleShape;
 namespace line = bdUtilNodes::lineShape;
 namespace colorCube = bdUtilNodes::colorCube;
 
-const std::array<DrawOverrideRegistration, 30>& drawOverrides() {
-    static const std::array<DrawOverrideRegistration, 30> overrides = {{
+const std::array<DrawOverrideRegistration, 32>& drawOverrides() {
+    static const std::array<DrawOverrideRegistration, 32> overrides = {{
         {
             BdControllerShapeNode::drawClassification,
             BdControllerShapeNode::drawRegistrantId,
@@ -256,6 +258,8 @@ const std::array<DrawOverrideRegistration, 30>& drawOverrides() {
         {sphere::deformable.classification, sphere::registrant, nullptr, sphere::createDeformableSubSceneOverride},
         {diamond::fixed.classification, diamond::registrant, diamond::createFixedGeometryOverride},
         {diamond::deformable.classification, diamond::registrant, nullptr, diamond::createDeformableSubSceneOverride},
+        {triangle::fixed.classification, triangle::registrant, triangle::createFixedGeometryOverride},
+        {triangle::deformable.classification, triangle::registrant, nullptr, triangle::createDeformableSubSceneOverride},
         {line::fixed.classification, line::registrant, line::createFixedGeometryOverride},
         {line::deformable.classification, line::registrant, nullptr, line::createDeformableSubSceneOverride},
         {colorCube::fixed.classification, colorCube::registrant, colorCube::createFixedGeometryOverride},
@@ -283,8 +287,8 @@ const std::array<DrawOverrideRegistration, 30>& drawOverrides() {
     return overrides;
 }
 
-const std::array<NodeRegistration, 187>& nodeRegistrations() {
-    static const std::array<NodeRegistration, 187> registrations = {{
+const std::array<NodeRegistration, 189>& nodeRegistrations() {
+    static const std::array<NodeRegistration, 189> registrations = {{
         {
             unified::fixedName, unified::fixedId, unified::createFixed, unified::initializeFixed,
             MPxNode::kLocatorNode, &unified::fixedClassification,
@@ -324,6 +328,14 @@ const std::array<NodeRegistration, 187>& nodeRegistrations() {
         {
             diamond::deformable.name, diamond::deformable.id, diamond::createDeformableNode,
             diamond::initializeDeformableNode, MPxNode::kLocatorNode, &diamond::deformable.classification,
+        },
+        {
+            triangle::fixed.name, triangle::fixed.id, triangle::createFixedNode, triangle::initializeFixedNode,
+            MPxNode::kLocatorNode, &triangle::fixed.classification,
+        },
+        {
+            triangle::deformable.name, triangle::deformable.id, triangle::createDeformableNode,
+            triangle::initializeDeformableNode, MPxNode::kLocatorNode, &triangle::deformable.classification,
         },
         {
             line::fixed.name, line::fixed.id, line::createFixedNode, line::initializeFixedNode,
@@ -1518,6 +1530,7 @@ MStatus uninitializePlugin(MObject pluginObject) {
     circle::cleanupDrawResources();
     sphere::cleanupDrawResources();
     diamond::cleanupDrawResources();
+    triangle::cleanupDrawResources();
     line::cleanupDrawResources();
     colorCube::cleanupDrawResources();
     filled::cleanupSubSceneResources();

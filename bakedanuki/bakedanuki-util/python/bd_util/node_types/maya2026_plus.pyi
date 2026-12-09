@@ -1208,6 +1208,10 @@ from ..maya.node._versioned_accessors import _BdCtrlShpDeformableSquare
 
 BdCtrlShpDeformableSquare: TypeAlias = _BdCtrlShpDeformableSquare
 
+from ..maya.node._versioned_accessors import _BdCtrlShpDeformableTriangle
+
+BdCtrlShpDeformableTriangle: TypeAlias = _BdCtrlShpDeformableTriangle
+
 from ..maya.node._versioned_accessors import _BdCtrlShpDiamond
 
 BdCtrlShpDiamond: TypeAlias = _BdCtrlShpDiamond
@@ -1231,6 +1235,10 @@ BdCtrlShpSphere: TypeAlias = _BdCtrlShpSphere
 from ..maya.node._versioned_accessors import _BdCtrlShpSquare
 
 BdCtrlShpSquare: TypeAlias = _BdCtrlShpSquare
+
+from ..maya.node._versioned_accessors import _BdCtrlShpTriangle
+
+BdCtrlShpTriangle: TypeAlias = _BdCtrlShpTriangle
 
 from ..maya.node._versioned_accessors import _BdDbl3Abs
 

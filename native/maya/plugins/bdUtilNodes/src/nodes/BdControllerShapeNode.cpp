@@ -74,6 +74,7 @@
 #include "bdUtilNodes/nodes/DiamondAdjustment.h"
 #include "bdUtilNodes/nodes/SquareAdjustment.h"
 #include "bdUtilNodes/nodes/SphereAdjustment.h"
+#include "bdUtilNodes/nodes/TriangleAdjustment.h"
 #endif
 
 #include "BdControllerShapeDrawData.inc"
@@ -3501,7 +3502,7 @@ std::shared_ptr<const bdUtilNodes::squareShape::StaticGeometry> bdUtilNodes::squ
     }
 
     ShapeSettings settings;
-    settings.shape = partPreset(kind == PlanarKind::diamond ? 79 : 116);
+    settings.shape = partPreset(static_cast<short>(kind));
     settings.fill = filled;
     settings.firstAxis = source.firstAxis;
     settings.secondAxis = source.secondAxis;
@@ -3557,6 +3558,16 @@ const bdUtilNodes::squareShape::StaticGeometry& bdUtilNodes::diamondShape::stock
         return *surface;
     }
     static const auto outline = buildPresetGeometry(PlanarKind::diamond, {}, false, {});
+    return *outline;
+}
+
+const bdUtilNodes::squareShape::StaticGeometry& bdUtilNodes::triangleShape::stockGeometry(bool filled) {
+    using namespace squareShape::detail;
+    if (filled) {
+        static const auto surface = buildPresetGeometry(PlanarKind::triangle, {}, true, {});
+        return *surface;
+    }
+    static const auto outline = buildPresetGeometry(PlanarKind::triangle, {}, false, {});
     return *outline;
 }
 

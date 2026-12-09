@@ -711,6 +711,9 @@ from .operator.node.dag.shape.bd_ctrl_shp_deformable_sphere import (
 from .operator.node.dag.shape.bd_ctrl_shp_deformable_square import (
     BdCtrlShpDeformableSquare as _BdCtrlShpDeformableSquare,
 )
+from .operator.node.dag.shape.bd_ctrl_shp_deformable_triangle import (
+    BdCtrlShpDeformableTriangle as _BdCtrlShpDeformableTriangle,
+)
 from .operator.node.dag.shape.bd_ctrl_shp_diamond import (
     BdCtrlShpDiamond as _BdCtrlShpDiamond,
 )
@@ -728,6 +731,9 @@ from .operator.node.dag.shape.bd_ctrl_shp_sphere import (
 )
 from .operator.node.dag.shape.bd_ctrl_shp_square import (
     BdCtrlShpSquare as _BdCtrlShpSquare,
+)
+from .operator.node.dag.shape.bd_ctrl_shp_triangle import (
+    BdCtrlShpTriangle as _BdCtrlShpTriangle,
 )
 from .operator.node.dg.bd_dbl3_abs import BdDbl3Abs as _BdDbl3Abs
 from .operator.node.dg.bd_dbl3_add import BdDbl3Add as _BdDbl3Add
@@ -3555,6 +3561,15 @@ class _ShapeWithTransformCreatorCommon:
         parent: DAG | None = None,
         namespace: str | None = None,
     ) -> tuple[Transform, _BdCtrlShpDeformableSquare]: ...
+    def bdCtrlShp_DeformableTriangle(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        shape_name: str | None = None,
+        parent: DAG | None = None,
+        namespace: str | None = None,
+    ) -> tuple[Transform, _BdCtrlShpDeformableTriangle]: ...
     def bdCtrlShp_Diamond(
         self,
         name: str | None = None,
@@ -3609,6 +3624,15 @@ class _ShapeWithTransformCreatorCommon:
         parent: DAG | None = None,
         namespace: str | None = None,
     ) -> tuple[Transform, _BdCtrlShpSquare]: ...
+    def bdCtrlShp_Triangle(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        shape_name: str | None = None,
+        parent: DAG | None = None,
+        namespace: str | None = None,
+    ) -> tuple[Transform, _BdCtrlShpTriangle]: ...
     def bezierCurve(
         self,
         name: str | None = None,
@@ -7589,6 +7613,14 @@ class _NodeCreatorCommon:
         parent: Transform,
         namespace: str | None = None,
     ) -> _BdCtrlShpDeformableSquare: ...
+    def bdCtrlShp_DeformableTriangle(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        parent: Transform,
+        namespace: str | None = None,
+    ) -> _BdCtrlShpDeformableTriangle: ...
     def bdCtrlShp_Diamond(
         self,
         name: str | None = None,
@@ -7637,6 +7669,14 @@ class _NodeCreatorCommon:
         parent: Transform,
         namespace: str | None = None,
     ) -> _BdCtrlShpSquare: ...
+    def bdCtrlShp_Triangle(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        parent: Transform,
+        namespace: str | None = None,
+    ) -> _BdCtrlShpTriangle: ...
     def bdDbl3_Abs(
         self,
         name: str | None = None,
@@ -22006,6 +22046,11 @@ class _ExistingNodeAccessorCommon:
         node: str | om.MObject,
         auto_add_attr: bool = False,
     ) -> _BdCtrlShpDeformableSquare: ...
+    def bdCtrlShp_DeformableTriangle(
+        self,
+        node: str | om.MObject,
+        auto_add_attr: bool = False,
+    ) -> _BdCtrlShpDeformableTriangle: ...
     def bdCtrlShp_Diamond(
         self,
         node: str | om.MObject,
@@ -22036,6 +22081,11 @@ class _ExistingNodeAccessorCommon:
         node: str | om.MObject,
         auto_add_attr: bool = False,
     ) -> _BdCtrlShpSquare: ...
+    def bdCtrlShp_Triangle(
+        self,
+        node: str | om.MObject,
+        auto_add_attr: bool = False,
+    ) -> _BdCtrlShpTriangle: ...
     def bdDbl3_Abs(
         self,
         node: str | om.MObject,

@@ -50,6 +50,10 @@ _DIAMOND_TYPES = {
     "bdCtrlShp_Diamond": ("geometry", 0x0014273B),
     "bdCtrlShp_DeformableDiamond": ("subscene", 0x0014273C),
 }
+_TRIANGLE_TYPES = {
+    "bdCtrlShp_Triangle": ("geometry", 0x0014273D),
+    "bdCtrlShp_DeformableTriangle": ("subscene", 0x0014273E),
+}
 _CROSS_LINE_TYPES = {
     "bdCtrlShp_CrossLine": ("geometry", 0x0014272D),
     "bdCtrlShp_DeformableCrossLine": ("subscene", 0x0014272E),
@@ -295,7 +299,7 @@ def test_node_type_ids_are_unique_and_in_registered_block(maya_cmds, maya_om):
     plugin_name = _load_bd_util_nodes(maya_cmds)
     node_types = maya_cmds.pluginInfo(plugin_name, query=True, dependNode=True)
 
-    assert len(node_types) == 187
+    assert len(node_types) == 189
     assert {
         *_ARC_TYPE_IDS,
         *_CIRCLE_TYPES,
@@ -307,6 +311,7 @@ def test_node_type_ids_are_unique_and_in_registered_block(maya_cmds, maya_om):
         *_LINE_TYPES,
         *_SQUARE_TYPES,
         *_SPHERE_TYPES,
+        *_TRIANGLE_TYPES,
         _FOCUS_BOX_TYPE,
         "bdCtrlShp_Gallery",
     }.issubset(node_types)
@@ -346,6 +351,7 @@ def test_node_type_ids_are_unique_and_in_registered_block(maya_cmds, maya_om):
         _CIRCLE_TYPES
         | _SPHERE_TYPES
         | _DIAMOND_TYPES
+        | _TRIANGLE_TYPES
         | _CROSS_LINE_TYPES
         | _ADDITIONAL_COLOR_SHAPE_TYPES
     ).items():
@@ -374,6 +380,7 @@ def test_node_type_ids_are_unique_and_in_registered_block(maya_cmds, maya_om):
         *_CUBE_TYPES,
         *_SQUARE_TYPES,
         *_SPHERE_TYPES,
+        *_TRIANGLE_TYPES,
     ),
 )
 def test_controller_custom_attributes_use_long_names(maya_cmds, node_type):
