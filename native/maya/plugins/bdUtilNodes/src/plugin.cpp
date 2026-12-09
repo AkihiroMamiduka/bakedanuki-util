@@ -226,8 +226,8 @@ namespace arc = bdUtilNodes::arcShape;
 namespace line = bdUtilNodes::lineShape;
 namespace colorCube = bdUtilNodes::colorCube;
 
-const std::array<DrawOverrideRegistration, 16>& drawOverrides() {
-    static const std::array<DrawOverrideRegistration, 16> overrides = {{
+const std::array<DrawOverrideRegistration, 18>& drawOverrides() {
+    static const std::array<DrawOverrideRegistration, 18> overrides = {{
         {
             BdControllerShapeNode::drawClassification,
             BdControllerShapeNode::drawRegistrantId,
@@ -254,12 +254,15 @@ const std::array<DrawOverrideRegistration, 16>& drawOverrides() {
         {arc::deformableAxial.classification, arc::registrant, nullptr, arc::createAxialSubSceneOverride},
         {line::fixedCrossLine.classification, line::registrant, line::createCrossLineGeometryOverride},
         {line::deformableCrossLine.classification, line::registrant, nullptr, line::createDeformableCrossLineSubSceneOverride},
+        {line::fixedCrossLine3Axis.classification, line::registrant, line::createCrossLine3AxisGeometryOverride},
+        {line::deformableCrossLine3Axis.classification, line::registrant, nullptr,
+            line::createDeformableCrossLine3AxisSubSceneOverride},
     }};
     return overrides;
 }
 
-const std::array<NodeRegistration, 173>& nodeRegistrations() {
-    static const std::array<NodeRegistration, 173> registrations = {{
+const std::array<NodeRegistration, 175>& nodeRegistrations() {
+    static const std::array<NodeRegistration, 175> registrations = {{
         {
             unified::fixedName, unified::fixedId, unified::createFixed, unified::initializeFixed,
             MPxNode::kLocatorNode, &unified::fixedClassification,
@@ -315,6 +318,14 @@ const std::array<NodeRegistration, 173>& nodeRegistrations() {
         {
             line::deformableCrossLine.name, line::deformableCrossLine.id, line::createDeformableCrossLineNode,
             line::initializeDeformableCrossLineNode, MPxNode::kLocatorNode, &line::deformableCrossLine.classification,
+        },
+        {
+            line::fixedCrossLine3Axis.name, line::fixedCrossLine3Axis.id, line::createFixedCrossLine3AxisNode,
+            line::initializeFixedCrossLine3AxisNode, MPxNode::kLocatorNode, &line::fixedCrossLine3Axis.classification,
+        },
+        {
+            line::deformableCrossLine3Axis.name, line::deformableCrossLine3Axis.id, line::createDeformableCrossLine3AxisNode,
+            line::initializeDeformableCrossLine3AxisNode, MPxNode::kLocatorNode, &line::deformableCrossLine3Axis.classification,
         },
         {
             BdCtrlShpFocusBoundingBoxNode::typeName,

@@ -28,6 +28,9 @@ from ..operator.node.dag.shape.bd_ctrl_shp_arc_axial import BdCtrlShpArcAxial
 from ..operator.node.dag.shape.bd_ctrl_shp_arc_radial import BdCtrlShpArcRadial
 from ..operator.node.dag.shape.bd_ctrl_shp_color_cube import BdCtrlShpColorCube
 from ..operator.node.dag.shape.bd_ctrl_shp_cross_line import BdCtrlShpCrossLine
+from ..operator.node.dag.shape.bd_ctrl_shp_cross_line3_axis import (
+    BdCtrlShpCrossLine3Axis,
+)
 from ..operator.node.dag.shape.bd_ctrl_shp_cube import BdCtrlShpCube
 from ..operator.node.dag.shape.bd_ctrl_shp_deformable_arc_axial import (
     BdCtrlShpDeformableArcAxial,
@@ -40,6 +43,9 @@ from ..operator.node.dag.shape.bd_ctrl_shp_deformable_color_cube import (
 )
 from ..operator.node.dag.shape.bd_ctrl_shp_deformable_cross_line import (
     BdCtrlShpDeformableCrossLine,
+)
+from ..operator.node.dag.shape.bd_ctrl_shp_deformable_cross_line3_axis import (
+    BdCtrlShpDeformableCrossLine3Axis,
 )
 from ..operator.node.dag.shape.bd_ctrl_shp_deformable_cube import (
     BdCtrlShpDeformableCube,
@@ -324,6 +330,15 @@ class ShapeWithTransformCreator:
         parent: DAG | None = None,
         namespace: str | None = None,
     ) -> tuple[Transform, BdCtrlShpCrossLine]: ...
+    def bdCtrlShp_CrossLine3Axis(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        shape_name: str | None = None,
+        parent: DAG | None = None,
+        namespace: str | None = None,
+    ) -> tuple[Transform, BdCtrlShpCrossLine3Axis]: ...
     def bdCtrlShp_Cube(
         self,
         name: str | None = None,
@@ -369,6 +384,15 @@ class ShapeWithTransformCreator:
         parent: DAG | None = None,
         namespace: str | None = None,
     ) -> tuple[Transform, BdCtrlShpDeformableCrossLine]: ...
+    def bdCtrlShp_DeformableCrossLine3Axis(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        shape_name: str | None = None,
+        parent: DAG | None = None,
+        namespace: str | None = None,
+    ) -> tuple[Transform, BdCtrlShpDeformableCrossLine3Axis]: ...
     def bdCtrlShp_DeformableCube(
         self,
         name: str | None = None,

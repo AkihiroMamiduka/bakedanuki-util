@@ -343,6 +343,34 @@ def cross_line_public_node_contract() -> None:
     )
 
 
+def cross_line3_axis_public_node_contract() -> None:
+    bd_nodes = bdu.Nodes()
+    transform, shape = (
+        bd_nodes.create.with_transform.bdCtrlShp_CrossLine3Axis()
+    )
+    assert_type(transform, bdu.node_types.Transform)
+    assert_type(shape, bdu.node_types.BdCtrlShpCrossLine3Axis)
+    assert_type(shape.drawOnTop, BoolPlugOperator)
+    assert_type(shape.rateTmp, DoublePlugOperator)
+    assert_type(shape.offset2N, DoubleLinearPlugOperator)
+    assert_type(shape.offset3P, DoubleLinearPlugOperator)
+    assert_type(shape.geoScaleX, DoublePlugOperator)
+    assert_type(shape.axisScale3, DoublePlugOperator)
+    shape.drawStyle.set(shape.drawStyle.FILL)
+    deformable = bd_nodes.create.bdCtrlShp_DeformableCrossLine3Axis(
+        parent=transform
+    )
+    assert_type(deformable, bdu.node_types.BdCtrlShpDeformableCrossLine3Axis)
+    assert_type(deformable.deformMatrix, DataMatrixPlugOperator)
+    deformable.deformType.set(deformable.deformType.ROTATE)
+    assert_type(
+        bd_nodes.existing.bdCtrlShp_DeformableCrossLine3Axis(
+            "crossLine3AxisShape"
+        ),
+        bdu.node_types.BdCtrlShpDeformableCrossLine3Axis,
+    )
+
+
 def square_public_node_contract() -> None:
     bd_nodes = bdu.Nodes()
     transform, shape = bd_nodes.create.with_transform.bdCtrlShp_Square()

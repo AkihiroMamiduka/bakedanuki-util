@@ -651,6 +651,9 @@ from .operator.node.dag.shape.bd_ctrl_shp_color_cube import (
 from .operator.node.dag.shape.bd_ctrl_shp_cross_line import (
     BdCtrlShpCrossLine as _BdCtrlShpCrossLine,
 )
+from .operator.node.dag.shape.bd_ctrl_shp_cross_line3_axis import (
+    BdCtrlShpCrossLine3Axis as _BdCtrlShpCrossLine3Axis,
+)
 from .operator.node.dag.shape.bd_ctrl_shp_cube import (
     BdCtrlShpCube as _BdCtrlShpCube,
 )
@@ -665,6 +668,9 @@ from .operator.node.dag.shape.bd_ctrl_shp_deformable_color_cube import (
 )
 from .operator.node.dag.shape.bd_ctrl_shp_deformable_cross_line import (
     BdCtrlShpDeformableCrossLine as _BdCtrlShpDeformableCrossLine,
+)
+from .operator.node.dag.shape.bd_ctrl_shp_deformable_cross_line3_axis import (
+    BdCtrlShpDeformableCrossLine3Axis as _BdCtrlShpDeformableCrossLine3Axis,
 )
 from .operator.node.dag.shape.bd_ctrl_shp_deformable_cube import (
     BdCtrlShpDeformableCube as _BdCtrlShpDeformableCube,
@@ -3333,6 +3339,15 @@ class _ShapeWithTransformCreatorCommon:
         parent: DAG | None = None,
         namespace: str | None = None,
     ) -> tuple[Transform, _BdCtrlShpCrossLine]: ...
+    def bdCtrlShp_CrossLine3Axis(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        shape_name: str | None = None,
+        parent: DAG | None = None,
+        namespace: str | None = None,
+    ) -> tuple[Transform, _BdCtrlShpCrossLine3Axis]: ...
     def bdCtrlShp_Cube(
         self,
         name: str | None = None,
@@ -3378,6 +3393,15 @@ class _ShapeWithTransformCreatorCommon:
         parent: DAG | None = None,
         namespace: str | None = None,
     ) -> tuple[Transform, _BdCtrlShpDeformableCrossLine]: ...
+    def bdCtrlShp_DeformableCrossLine3Axis(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        shape_name: str | None = None,
+        parent: DAG | None = None,
+        namespace: str | None = None,
+    ) -> tuple[Transform, _BdCtrlShpDeformableCrossLine3Axis]: ...
     def bdCtrlShp_DeformableCube(
         self,
         name: str | None = None,
@@ -7261,6 +7285,14 @@ class _NodeCreatorCommon:
         parent: Transform,
         namespace: str | None = None,
     ) -> _BdCtrlShpCrossLine: ...
+    def bdCtrlShp_CrossLine3Axis(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        parent: Transform,
+        namespace: str | None = None,
+    ) -> _BdCtrlShpCrossLine3Axis: ...
     def bdCtrlShp_Cube(
         self,
         name: str | None = None,
@@ -7301,6 +7333,14 @@ class _NodeCreatorCommon:
         parent: Transform,
         namespace: str | None = None,
     ) -> _BdCtrlShpDeformableCrossLine: ...
+    def bdCtrlShp_DeformableCrossLine3Axis(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        parent: Transform,
+        namespace: str | None = None,
+    ) -> _BdCtrlShpDeformableCrossLine3Axis: ...
     def bdCtrlShp_DeformableCube(
         self,
         name: str | None = None,
@@ -21626,6 +21666,11 @@ class _ExistingNodeAccessorCommon:
         node: str | om.MObject,
         auto_add_attr: bool = False,
     ) -> _BdCtrlShpCrossLine: ...
+    def bdCtrlShp_CrossLine3Axis(
+        self,
+        node: str | om.MObject,
+        auto_add_attr: bool = False,
+    ) -> _BdCtrlShpCrossLine3Axis: ...
     def bdCtrlShp_Cube(
         self,
         node: str | om.MObject,
@@ -21651,6 +21696,11 @@ class _ExistingNodeAccessorCommon:
         node: str | om.MObject,
         auto_add_attr: bool = False,
     ) -> _BdCtrlShpDeformableCrossLine: ...
+    def bdCtrlShp_DeformableCrossLine3Axis(
+        self,
+        node: str | om.MObject,
+        auto_add_attr: bool = False,
+    ) -> _BdCtrlShpDeformableCrossLine3Axis: ...
     def bdCtrlShp_DeformableCube(
         self,
         node: str | om.MObject,

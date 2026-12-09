@@ -33,6 +33,8 @@ _ARC_TYPE_IDS = {
 _CROSS_LINE_TYPES = {
     "bdCtrlShp_CrossLine": ("geometry", 0x0014272D),
     "bdCtrlShp_DeformableCrossLine": ("subscene", 0x0014272E),
+    "bdCtrlShp_CrossLine3Axis": ("geometry", 0x0014272F),
+    "bdCtrlShp_DeformableCrossLine3Axis": ("subscene", 0x00142730),
 }
 _FIXED_LINE_TYPE = "bdCtrlShp_Line"
 _DEFORMABLE_LINE_TYPE = "bdCtrlShp_DeformableLine"
@@ -273,7 +275,7 @@ def test_node_type_ids_are_unique_and_in_registered_block(maya_cmds, maya_om):
     plugin_name = _load_bd_util_nodes(maya_cmds)
     node_types = maya_cmds.pluginInfo(plugin_name, query=True, dependNode=True)
 
-    assert len(node_types) == 173
+    assert len(node_types) == 175
     assert {
         *_ARC_TYPE_IDS,
         *_COLOR_CUBE_TYPES,
@@ -352,6 +354,29 @@ def test_controller_custom_attributes_use_long_names(maya_cmds, node_type):
             c.attributeQuery(attribute, node=node, shortName=True) == attribute
         )
     assert c.attributeQuery("visibility", node=node, shortName=True) == "v"
+
+
+@pytest.mark.parametrize(
+    "node_type",
+    ("bdCtrlShp_CrossLine3Axis", "bdCtrlShp_DeformableCrossLine3Axis"),
+)
+def test_cross_line3_axis_node_operator(maya_cmds, new_scene, node_type):
+    _load_bd_util_nodes(maya_cmds)
+    modifier = bdu.ModifierManager()
+    bd_nodes = bdu.Nodes(modifier_manager=modifier)
+    parent, shape = getattr(bd_nodes.create.with_transform, node_type)(
+        name="cross_line3_axis_ctrl"
+    )
+    modifier.do_it_dag()
+
+    assert type(shape) is bdu.node_types.resolve(node_type)
+    assert maya_cmds.nodeType(shape.full_path) == node_type
+    assert shape.parent is not None
+    assert shape.parent.m_obj == parent.m_obj
+    assert (
+        getattr(bd_nodes.existing, node_type)(shape.full_path).m_obj
+        == shape.m_obj
+    )
 
 
 @pytest.mark.parametrize("node_type", _COLOR_CUBE_TYPES)

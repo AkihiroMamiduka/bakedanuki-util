@@ -1093,6 +1093,10 @@ from ..maya.node._versioned_accessors import _BdCtrlShpCrossLine
 
 BdCtrlShpCrossLine: TypeAlias = _BdCtrlShpCrossLine
 
+from ..maya.node._versioned_accessors import _BdCtrlShpCrossLine3Axis
+
+BdCtrlShpCrossLine3Axis: TypeAlias = _BdCtrlShpCrossLine3Axis
+
 from ..maya.node._versioned_accessors import _BdCtrlShpCube
 
 BdCtrlShpCube: TypeAlias = _BdCtrlShpCube
@@ -1112,6 +1116,12 @@ BdCtrlShpDeformableColorCube: TypeAlias = _BdCtrlShpDeformableColorCube
 from ..maya.node._versioned_accessors import _BdCtrlShpDeformableCrossLine
 
 BdCtrlShpDeformableCrossLine: TypeAlias = _BdCtrlShpDeformableCrossLine
+
+from ..maya.node._versioned_accessors import _BdCtrlShpDeformableCrossLine3Axis
+
+BdCtrlShpDeformableCrossLine3Axis: TypeAlias = (
+    _BdCtrlShpDeformableCrossLine3Axis
+)
 
 from ..maya.node._versioned_accessors import _BdCtrlShpDeformableCube
 

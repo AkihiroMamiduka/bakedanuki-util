@@ -37,6 +37,10 @@ const ShapeType deformable{"bdCtrlShp_DeformableLine", MTypeId(0x00142726),
 const ShapeType fixedCrossLine{"bdCtrlShp_CrossLine", MTypeId(0x0014272D), "drawdb/geometry/bdCtrlShp_CrossLine"};
 const ShapeType deformableCrossLine{"bdCtrlShp_DeformableCrossLine", MTypeId(0x0014272E),
     "drawdb/subscene/bdCtrlShp_DeformableCrossLine"};
+const ShapeType fixedCrossLine3Axis{"bdCtrlShp_CrossLine3Axis", MTypeId(0x0014272F),
+    "drawdb/geometry/bdCtrlShp_CrossLine3Axis"};
+const ShapeType deformableCrossLine3Axis{"bdCtrlShp_DeformableCrossLine3Axis", MTypeId(0x00142730),
+    "drawdb/subscene/bdCtrlShp_DeformableCrossLine3Axis"};
 const MString registrant("bdLineShape");
 
 namespace {
@@ -67,6 +71,13 @@ constexpr Position crossLinePoints[] = {{0.0f, 0.0f, 0.0f}, {-0.5f, 0.0f, 0.0f},
 constexpr unsigned int crossLineIndices[] = {0, 1, 0, 2, 0, 3, 0, 4};
 const StockGeometry crossLineStock{crossLinePoints, 5, crossLineIndices, 8,
     MBoundingBox(MPoint(-0.5, 0.0, -0.5), MPoint(0.5, 0.0, 0.5)), {}};
+
+constexpr Position crossLine3AxisPoints[] = {{0.0f, 0.0f, 0.0f}, {-0.5f, 0.0f, 0.0f}, {0.5f, 0.0f, 0.0f},
+    {0.0f, -0.5f, 0.0f}, {0.0f, 0.5f, 0.0f}, {0.0f, 0.0f, -0.5f}, {0.0f, 0.0f, 0.5f}};
+constexpr unsigned int crossLine3AxisIndices[] = {0, 1, 0, 2, 0, 3, 0, 4, 0, 5, 0, 6};
+const StockGeometry crossLine3AxisStock{crossLine3AxisPoints, 7, crossLine3AxisIndices, 12,
+    MBoundingBox(MPoint(-0.5, -0.5, -0.5), MPoint(0.5, 0.5, 0.5)), {}};
+
 const MString lineItemName("bdLine");
 const MString fillStrokeItemName("bdLineFillStroke");
 const MString faceItemName("bdLineFace");
@@ -74,12 +85,16 @@ const MString templateStrokeItemName("bdLineTemplateStroke");
 const MString templateFaceItemName("bdLineTemplateFace");
 LineAttributes fixedAttributes;
 LineAttributes deformableAttributes;
-LineAttributes fixedCrossLineAttributes(true);
-LineAttributes deformableCrossLineAttributes(true);
+LineAttributes fixedCrossLineAttributes(LineKind::crossLine);
+LineAttributes deformableCrossLineAttributes(LineKind::crossLine);
+LineAttributes fixedCrossLine3AxisAttributes(LineKind::crossLine3Axis);
+LineAttributes deformableCrossLine3AxisAttributes(LineKind::crossLine3Axis);
 DrawAttributes fixedDrawAttributes;
 DrawAttributes deformableDrawAttributes;
 DrawAttributes fixedCrossLineDrawAttributes;
 DrawAttributes deformableCrossLineDrawAttributes;
+DrawAttributes fixedCrossLine3AxisDrawAttributes;
+DrawAttributes deformableCrossLine3AxisDrawAttributes;
 
 MSelectionMask selectionMask(bool selectable) {
     return selectable ? MSelectionMask(MSelectionMask::kSelectLocators) : MSelectionMask();
@@ -294,6 +309,8 @@ public:
 
 struct CrossLineDeformationAttributes;
 using DeformableCrossLineNode = DeformableLineNode<CrossLineDeformationAttributes>;
+struct CrossLine3AxisDeformationAttributes;
+using DeformableCrossLine3AxisNode = DeformableLineNode<CrossLine3AxisDeformationAttributes>;
 
 enum class ItemKind { line, fillStroke, face, templateStroke, templateFace };
 
@@ -968,10 +985,32 @@ MPxSubSceneOverride* createDeformableCrossLineSubSceneOverride(const MObject& ob
     return new SubSceneOverride<DeformableCrossLineNode>(object, crossLineStock);
 }
 
+void* createFixedCrossLine3AxisNode() {
+    return new AdjustableLineNode(crossLine3AxisStock, fixedCrossLine3AxisAttributes, fixedCrossLine3AxisDrawAttributes, true);
+}
+MStatus initializeFixedCrossLine3AxisNode() {
+    const auto status = fixedCrossLine3AxisAttributes.initialize();
+    return status ? fixedCrossLine3AxisDrawAttributes.initialize() : status;
+}
+void* createDeformableCrossLine3AxisNode() {
+    return new DeformableCrossLine3AxisNode(crossLine3AxisStock, deformableCrossLine3AxisAttributes,
+        deformableCrossLine3AxisDrawAttributes, false);
+}
+MStatus initializeDeformableCrossLine3AxisNode() {
+    return DeformableCrossLine3AxisNode::initialize(deformableCrossLine3AxisAttributes, deformableCrossLine3AxisDrawAttributes);
+}
+MPxGeometryOverride* createCrossLine3AxisGeometryOverride(const MObject& object) {
+    return new GeometryOverride(object, crossLine3AxisStock);
+}
+MPxSubSceneOverride* createDeformableCrossLine3AxisSubSceneOverride(const MObject& object) {
+    return new SubSceneOverride<DeformableCrossLine3AxisNode>(object, crossLine3AxisStock);
+}
+
 void cleanupDrawResources() {
     const std::lock_guard<std::mutex> lock(buffersMutex);
     lineStock.sharedBuffers.reset();
     crossLineStock.sharedBuffers.reset();
+    crossLine3AxisStock.sharedBuffers.reset();
 }
 
 }

@@ -411,6 +411,9 @@ from .operator.node.dag.shape.bd_ctrl_shp_arc_axial import BdCtrlShpArcAxial
 from .operator.node.dag.shape.bd_ctrl_shp_arc_radial import BdCtrlShpArcRadial
 from .operator.node.dag.shape.bd_ctrl_shp_color_cube import BdCtrlShpColorCube
 from .operator.node.dag.shape.bd_ctrl_shp_cross_line import BdCtrlShpCrossLine
+from .operator.node.dag.shape.bd_ctrl_shp_cross_line3_axis import (
+    BdCtrlShpCrossLine3Axis,
+)
 from .operator.node.dag.shape.bd_ctrl_shp_cube import BdCtrlShpCube
 from .operator.node.dag.shape.bd_ctrl_shp_deformable_arc_axial import (
     BdCtrlShpDeformableArcAxial,
@@ -423,6 +426,9 @@ from .operator.node.dag.shape.bd_ctrl_shp_deformable_color_cube import (
 )
 from .operator.node.dag.shape.bd_ctrl_shp_deformable_cross_line import (
     BdCtrlShpDeformableCrossLine,
+)
+from .operator.node.dag.shape.bd_ctrl_shp_deformable_cross_line3_axis import (
+    BdCtrlShpDeformableCrossLine3Axis,
 )
 from .operator.node.dag.shape.bd_ctrl_shp_deformable_cube import (
     BdCtrlShpDeformableCube,
@@ -3642,6 +3648,12 @@ class ExistingNode:
         auto_add_attr: bool = False,
     ) -> BdCtrlShpCrossLine: ...
     @staticmethod
+    def bdCtrlShp_CrossLine3Axis(
+        node: str | om.MObject,
+        modifier_manager: ModifierManager | None = None,
+        auto_add_attr: bool = False,
+    ) -> BdCtrlShpCrossLine3Axis: ...
+    @staticmethod
     def bdCtrlShp_Cube(
         node: str | om.MObject,
         modifier_manager: ModifierManager | None = None,
@@ -3671,6 +3683,12 @@ class ExistingNode:
         modifier_manager: ModifierManager | None = None,
         auto_add_attr: bool = False,
     ) -> BdCtrlShpDeformableCrossLine: ...
+    @staticmethod
+    def bdCtrlShp_DeformableCrossLine3Axis(
+        node: str | om.MObject,
+        modifier_manager: ModifierManager | None = None,
+        auto_add_attr: bool = False,
+    ) -> BdCtrlShpDeformableCrossLine3Axis: ...
     @staticmethod
     def bdCtrlShp_DeformableCube(
         node: str | om.MObject,

@@ -3411,20 +3411,22 @@ const std::shared_ptr<const bdUtilNodes::squareShape::StaticGeometry>& bdUtilNod
 
 void bdUtilNodes::lineShape::detail::buildCrossGeometry(StaticGeometry& geometry, const LineSettings& line,
     const CrossLineSettings& cross, const fixedCube::AdjustmentSettings& adjustment,
-    short firstAxis, short secondAxis, bool filled) {
-    for (const auto value : {line.negative, line.positive, cross.thirdNegative, cross.thirdPositive, cross.depth}) {
+    short firstAxis, short secondAxis, LineKind kind, bool filled) {
+    for (const auto value : {line.negative, line.positive, cross.secondNegative, cross.secondPositive,
+            cross.thirdNegative, cross.thirdPositive}) {
         if (!std::isfinite(value)) {
             geometry.positions.push_back(MPoint::origin);
             geometry.bounds.expand(MPoint::origin);
             return;
         }
     }
+    const bool spatial = kind == LineKind::crossLine3Axis;
     ShapeSettings settings;
-    settings.shape = partPreset(53);
+    settings.shape = partPreset(spatial ? 5 : 53);
     settings.firstAxis = firstAxis;
     settings.secondAxis = secondAxis;
-    settings.baseSpaceMinus = MVector(line.negative, cross.depth - 0.5, cross.thirdNegative);
-    settings.baseSpacePlus = MVector(line.positive, cross.depth + 0.5, cross.thirdPositive);
+    settings.baseSpaceMinus = MVector(line.negative, cross.secondNegative, cross.thirdNegative);
+    settings.baseSpacePlus = MVector(line.positive, cross.secondPositive, cross.thirdPositive);
     applyPlanarShapeAdjustment(settings, adjustment);
     settings.fill = filled;
     if (filled && adjustment.size != 0.0 && adjustment.rootSize != 0.0) {
@@ -3443,14 +3445,17 @@ void bdUtilNodes::lineShape::detail::buildCrossGeometry(StaticGeometry& geometry
         const auto y = transform.point(MPoint(0, 1, 0)) - MPoint::origin;
         const auto z = transform.point(MPoint(0, 0, 1)) - MPoint::origin;
         const bool firstSpan = line.negative != line.positive;
+        const bool secondSpan = !spatial || cross.secondNegative != cross.secondPositive;
         const bool thirdSpan = cross.thirdNegative != cross.thirdPositive;
-        settings.crossLineBodyFacesOnly = firstSpan && thirdSpan && (x ^ z).length() > 1e-12;
-        settings.crossLineFinFacesOnly = firstSpan && (x ^ y).length() > 1e-12;
+        const bool firstSecondArea = firstSpan && secondSpan && (x ^ y).length() > 1e-12;
+        settings.crossLineBodyFacesOnly = (firstSpan && thirdSpan && (x ^ z).length() > 1e-12) ||
+            (spatial && (firstSecondArea || (secondSpan && thirdSpan && (y ^ z).length() > 1e-12)));
+        settings.crossLineFinFacesOnly = firstSecondArea;
         // 端ごとに面の向きが異なる Part は、縮退時にすべての代替線を残す。
-        settings.crossLinePartFacesOnly = firstSpan && thirdSpan &&
+        settings.crossLinePartFacesOnly = firstSpan && secondSpan && thirdSpan &&
             projection.scale == MVector(1, 1, 1) && projection.axisScale == MVector(1, 1, 1);
     }
-    settings.wide = line.wideWidth > 1e-12;
+    settings.wide = line.wideWidth > (spatial ? 2e-12 : 1e-12);
     settings.wideWidth = line.wideWidth;
     settings.guideLine = settings.wide && line.guideLine;
     settings.showOffsetLine = line.offsetLine;
