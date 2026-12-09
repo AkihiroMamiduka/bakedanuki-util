@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates>
+    <using package="maya"/>
+    <template name="NEbdCtrlShp_Cylinder">
+        <attribute name="drawOnTop" type="maya.bool">
+            <label>Draw On Top</label>
+        </attribute>
+        <attribute name="transparency" type="maya.float">
+            <label>Transparency</label>
+        </attribute>
+        <attribute name="drawWidth" type="maya.float">
+            <label>Draw Width</label>
+        </attribute>
+    </template>
+    <view name="NEDefault" template="NEbdCtrlShp_Cylinder">
+        <property name="drawOnTop"/>
+        <property name="transparency"/>
+        <property name="drawWidth"/>
+    </view>
+</templates>

@@ -134,7 +134,7 @@ def test_shape_with_transform_stub_uses_only_creatable_shapes():
         python_root
     )
 
-    assert len(definitions) == 114
+    assert len(definitions) == 116
     assert {
         ("bdCtrlShp_ArcAxial", "BdCtrlShpArcAxial"),
         ("bdCtrlShp_ArcRadial", "BdCtrlShpArcRadial"),
@@ -148,6 +148,7 @@ def test_shape_with_transform_stub_uses_only_creatable_shapes():
         ("bdCtrlShp_CrossLine", "BdCtrlShpCrossLine"),
         ("bdCtrlShp_CrossLine3Axis", "BdCtrlShpCrossLine3Axis"),
         ("bdCtrlShp_Cube", "BdCtrlShpCube"),
+        ("bdCtrlShp_Cylinder", "BdCtrlShpCylinder"),
         ("bdCtrlShp_DeformableArcAxial", "BdCtrlShpDeformableArcAxial"),
         ("bdCtrlShp_DeformableArcRadial", "BdCtrlShpDeformableArcRadial"),
         (
@@ -169,6 +170,7 @@ def test_shape_with_transform_stub_uses_only_creatable_shapes():
             "BdCtrlShpDeformableCrossLine3Axis",
         ),
         ("bdCtrlShp_DeformableCube", "BdCtrlShpDeformableCube"),
+        ("bdCtrlShp_DeformableCylinder", "BdCtrlShpDeformableCylinder"),
         ("bdCtrlShp_DeformableLine", "BdCtrlShpDeformableLine"),
         ("bdCtrlShp_DeformableOctahedron", "BdCtrlShpDeformableOctahedron"),
         ("bdCtrlShp_DeformableSquare", "BdCtrlShpDeformableSquare"),

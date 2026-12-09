@@ -1117,6 +1117,10 @@ from ..maya.node._versioned_accessors import _BdCtrlShpCube
 
 BdCtrlShpCube: TypeAlias = _BdCtrlShpCube
 
+from ..maya.node._versioned_accessors import _BdCtrlShpCylinder
+
+BdCtrlShpCylinder: TypeAlias = _BdCtrlShpCylinder
+
 from ..maya.node._versioned_accessors import _BdCtrlShpDeformableArcAxial
 
 BdCtrlShpDeformableArcAxial: TypeAlias = _BdCtrlShpDeformableArcAxial
@@ -1166,6 +1170,10 @@ BdCtrlShpDeformableCrossLine3Axis: TypeAlias = (
 from ..maya.node._versioned_accessors import _BdCtrlShpDeformableCube
 
 BdCtrlShpDeformableCube: TypeAlias = _BdCtrlShpDeformableCube
+
+from ..maya.node._versioned_accessors import _BdCtrlShpDeformableCylinder
+
+BdCtrlShpDeformableCylinder: TypeAlias = _BdCtrlShpDeformableCylinder
 
 from ..maya.node._versioned_accessors import _BdCtrlShpDeformableDiamond
 

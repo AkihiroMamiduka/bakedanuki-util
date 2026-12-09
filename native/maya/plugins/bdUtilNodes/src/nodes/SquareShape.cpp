@@ -7,6 +7,8 @@
 #include "bdUtilNodes/draw/CubeDisplayColor.h"
 #include "bdUtilNodes/draw/CubeDrawSettings.h"
 #include "bdUtilNodes/draw/FilledCubeDraw.h"
+#include "bdUtilNodes/nodes/CylinderAdjustment.h"
+#include "bdUtilNodes/nodes/CylinderShape.h"
 #include "bdUtilNodes/nodes/DiamondAdjustment.h"
 #include "bdUtilNodes/nodes/DiamondShape.h"
 #include "bdUtilNodes/nodes/LocatorChannelBox.h"
@@ -59,6 +61,7 @@ using filledCube::DisplayState;
 using fixedCube::DrawSettings;
 using arcShape::ArcAttributes;
 using circleShape::CircleAttributes;
+using cylinderShape::CylinderAttributes;
 using diamondShape::DiamondAttributes;
 using octahedronShape::OctahedronAttributes;
 using sphereShape::SphereAttributes;
@@ -78,6 +81,9 @@ const MString arcFillLineItemName("bdArcFillLines");
 const MString circleLineItemName("bdCircleLines");
 const MString circleFaceItemName("bdCircleFillFaces");
 const MString circleFillLineItemName("bdCircleFillLines");
+const MString cylinderLineItemName("bdCylinderLines");
+const MString cylinderFaceItemName("bdCylinderFillFaces");
+const MString cylinderFillLineItemName("bdCylinderFillLines");
 const MString diamondLineItemName("bdDiamondLines");
 const MString diamondFaceItemName("bdDiamondFillFaces");
 const MString diamondFillLineItemName("bdDiamondFillLines");
@@ -101,6 +107,8 @@ ArcAttributes fixedAxialAttributes(true);
 ArcAttributes deformableAxialAttributes(true);
 CircleAttributes fixedCircleAttributes;
 CircleAttributes deformableCircleAttributes;
+CylinderAttributes fixedCylinderAttributes;
+CylinderAttributes deformableCylinderAttributes;
 DiamondAttributes fixedDiamondAttributes;
 DiamondAttributes deformableDiamondAttributes;
 OctahedronAttributes fixedOctahedronAttributes;
@@ -114,6 +122,8 @@ template<class Attributes>
 MBoundingBox stockBounds() {
     if constexpr (std::is_same_v<Attributes, ArcAttributes>) {
         return arcShape::stockGeometry()->bounds;
+    } else if constexpr (std::is_same_v<Attributes, CylinderAttributes>) {
+        return cylinderShape::stockGeometry(false).bounds;
     } else if constexpr (std::is_same_v<Attributes, OctahedronAttributes>) {
         return octahedronShape::stockGeometry(false).bounds;
     } else if constexpr (std::is_same_v<Attributes, SphereAttributes>) {
@@ -131,6 +141,8 @@ const StaticGeometry* stockShape(bool fill = false) {
         return arcShape::stockGeometry().get();
     } else if constexpr (std::is_same_v<Attributes, CircleAttributes>) {
         return &circleShape::stockGeometry(fill);
+    } else if constexpr (std::is_same_v<Attributes, CylinderAttributes>) {
+        return &cylinderShape::stockGeometry(fill);
     } else if constexpr (std::is_same_v<Attributes, DiamondAttributes>) {
         return &diamondShape::stockGeometry(fill);
     } else if constexpr (std::is_same_v<Attributes, OctahedronAttributes>) {
@@ -145,9 +157,9 @@ const StaticGeometry* stockShape(bool fill = false) {
 }
 
 template<class Attributes, bool SeparateStyles =
-    std::is_same_v<Attributes, CircleAttributes> || std::is_same_v<Attributes, DiamondAttributes> ||
-    std::is_same_v<Attributes, OctahedronAttributes> || std::is_same_v<Attributes, SphereAttributes> ||
-    std::is_same_v<Attributes, TriangleAttributes>>
+    std::is_same_v<Attributes, CircleAttributes> || std::is_same_v<Attributes, CylinderAttributes> ||
+    std::is_same_v<Attributes, DiamondAttributes> || std::is_same_v<Attributes, OctahedronAttributes> ||
+    std::is_same_v<Attributes, SphereAttributes> || std::is_same_v<Attributes, TriangleAttributes>>
 struct StockShapes {
     const StaticGeometry* get(bool) const { return shape; }
     const StaticGeometry* const shape = stockShape<Attributes>();
@@ -203,6 +215,8 @@ DrawAttributes fixedAxialDrawAttributes;
 DrawAttributes deformableAxialDrawAttributes;
 DrawAttributes fixedCircleDrawAttributes;
 DrawAttributes deformableCircleDrawAttributes;
+DrawAttributes fixedCylinderDrawAttributes;
+DrawAttributes deformableCylinderDrawAttributes;
 DrawAttributes fixedDiamondDrawAttributes;
 DrawAttributes deformableDiamondDrawAttributes;
 DrawAttributes fixedOctahedronDrawAttributes;
@@ -418,6 +432,8 @@ using DeformableRadialNode = DeformablePlanarNode<ArcAttributes>;
 using DeformableAxialNode = DeformablePlanarNode<ArcAttributes, AxialDeformationAttributes>;
 using AdjustableCircleNode = AdjustablePlanarNode<CircleAttributes>;
 using DeformableCircleNode = DeformablePlanarNode<CircleAttributes>;
+using AdjustableCylinderNode = AdjustablePlanarNode<CylinderAttributes>;
+using DeformableCylinderNode = DeformablePlanarNode<CylinderAttributes>;
 using AdjustableDiamondNode = AdjustablePlanarNode<DiamondAttributes>;
 using DeformableDiamondNode = DeformablePlanarNode<DiamondAttributes>;
 using AdjustableOctahedronNode = AdjustablePlanarNode<OctahedronAttributes>;
@@ -451,6 +467,9 @@ const MString& shapeItemName(ItemKind kind) {
     } else if constexpr (std::is_same_v<Attributes, CircleAttributes>) {
         if (kind == ItemKind::fillFace) return circleFaceItemName;
         return kind == ItemKind::fillLine ? circleFillLineItemName : circleLineItemName;
+    } else if constexpr (std::is_same_v<Attributes, CylinderAttributes>) {
+        if (kind == ItemKind::fillFace) return cylinderFaceItemName;
+        return kind == ItemKind::fillLine ? cylinderFillLineItemName : cylinderLineItemName;
     } else if constexpr (std::is_same_v<Attributes, DiamondAttributes>) {
         if (kind == ItemKind::fillFace) return diamondFaceItemName;
         return kind == ItemKind::fillLine ? diamondFillLineItemName : diamondLineItemName;
@@ -956,8 +975,8 @@ public:
         const bool rebuild = !ready_ || !current_.display.visible;
         const bool hasLines = templateItems_.hasNormalLines;
         // 既定形状では、外向き片面の Fill に反転専用のシェーダーを使う。
-        constexpr bool stockSingleSided = std::is_same_v<Attributes, OctahedronAttributes> ||
-            std::is_same_v<Attributes, SphereAttributes>;
+        constexpr bool stockSingleSided = std::is_same_v<Attributes, CylinderAttributes> ||
+            std::is_same_v<Attributes, OctahedronAttributes> || std::is_same_v<Attributes, SphereAttributes>;
         const bool mirrored = fill && (shape || stockSingleSided) && pending_.matrix.det3x3() < 0.0;
         bool applied = false;
         if (fill) {
@@ -1375,6 +1394,44 @@ MHWRender::MPxSubSceneOverride* createDeformableSubSceneOverride(const MObject& 
 void cleanupDrawResources() {
     const std::lock_guard<std::mutex> lock(squareShape::buffersMutex);
     for (auto& buffers : squareShape::sharedBuffers<OctahedronAttributes>) buffers.reset();
+}
+
+}
+
+namespace bdUtilNodes::cylinderShape {
+
+using squareShape::ShapeType;
+
+const ShapeType fixed{"bdCtrlShp_Cylinder", MTypeId(0x00142741), "drawdb/geometry/bdCtrlShp_Cylinder"};
+const ShapeType deformable{"bdCtrlShp_DeformableCylinder", MTypeId(0x00142742),
+    "drawdb/subscene/bdCtrlShp_DeformableCylinder"};
+const MString registrant("bdCylinderShape");
+
+void* createFixedNode() {
+    return new squareShape::AdjustableCylinderNode(squareShape::fixedCylinderAttributes,
+        squareShape::fixedCylinderDrawAttributes, true);
+}
+MStatus initializeFixedNode() {
+    const auto status = squareShape::fixedCylinderAttributes.initialize();
+    return status ? squareShape::fixedCylinderDrawAttributes.initialize() : status;
+}
+void* createDeformableNode() {
+    return new squareShape::DeformableCylinderNode(squareShape::deformableCylinderAttributes,
+        squareShape::deformableCylinderDrawAttributes);
+}
+MStatus initializeDeformableNode() {
+    return squareShape::DeformableCylinderNode::initialize(squareShape::deformableCylinderAttributes,
+        squareShape::deformableCylinderDrawAttributes, "__________", "_________");
+}
+MHWRender::MPxGeometryOverride* createFixedGeometryOverride(const MObject& object) {
+    return new squareShape::GeometryOverride<CylinderAttributes>(object);
+}
+MHWRender::MPxSubSceneOverride* createDeformableSubSceneOverride(const MObject& object) {
+    return new squareShape::SubSceneOverride<squareShape::DeformableCylinderNode>(object);
+}
+void cleanupDrawResources() {
+    const std::lock_guard<std::mutex> lock(squareShape::buffersMutex);
+    for (auto& buffers : squareShape::sharedBuffers<CylinderAttributes>) buffers.reset();
 }
 
 }

@@ -425,6 +425,7 @@ from .operator.node.dag.shape.bd_ctrl_shp_cross_line3_axis import (
     BdCtrlShpCrossLine3Axis,
 )
 from .operator.node.dag.shape.bd_ctrl_shp_cube import BdCtrlShpCube
+from .operator.node.dag.shape.bd_ctrl_shp_cylinder import BdCtrlShpCylinder
 from .operator.node.dag.shape.bd_ctrl_shp_deformable_arc_axial import (
     BdCtrlShpDeformableArcAxial,
 )
@@ -454,6 +455,9 @@ from .operator.node.dag.shape.bd_ctrl_shp_deformable_cross_line3_axis import (
 )
 from .operator.node.dag.shape.bd_ctrl_shp_deformable_cube import (
     BdCtrlShpDeformableCube,
+)
+from .operator.node.dag.shape.bd_ctrl_shp_deformable_cylinder import (
+    BdCtrlShpDeformableCylinder,
 )
 from .operator.node.dag.shape.bd_ctrl_shp_deformable_diamond import (
     BdCtrlShpDeformableDiamond,
@@ -3722,6 +3726,12 @@ class ExistingNode:
         auto_add_attr: bool = False,
     ) -> BdCtrlShpCube: ...
     @staticmethod
+    def bdCtrlShp_Cylinder(
+        node: str | om.MObject,
+        modifier_manager: ModifierManager | None = None,
+        auto_add_attr: bool = False,
+    ) -> BdCtrlShpCylinder: ...
+    @staticmethod
     def bdCtrlShp_DeformableArcAxial(
         node: str | om.MObject,
         modifier_manager: ModifierManager | None = None,
@@ -3781,6 +3791,12 @@ class ExistingNode:
         modifier_manager: ModifierManager | None = None,
         auto_add_attr: bool = False,
     ) -> BdCtrlShpDeformableCube: ...
+    @staticmethod
+    def bdCtrlShp_DeformableCylinder(
+        node: str | om.MObject,
+        modifier_manager: ModifierManager | None = None,
+        auto_add_attr: bool = False,
+    ) -> BdCtrlShpDeformableCylinder: ...
     @staticmethod
     def bdCtrlShp_DeformableDiamond(
         node: str | om.MObject,

@@ -71,6 +71,7 @@
 #include "bdUtilNodes/nodes/ArcGeometry.h"
 #include "bdUtilNodes/nodes/LineAdjustment.h"
 #include "bdUtilNodes/nodes/CircleAdjustment.h"
+#include "bdUtilNodes/nodes/CylinderAdjustment.h"
 #include "bdUtilNodes/nodes/DiamondAdjustment.h"
 #include "bdUtilNodes/nodes/OctahedronAdjustment.h"
 #include "bdUtilNodes/nodes/SquareAdjustment.h"
@@ -234,6 +235,7 @@ struct ShapeSettings {
     bool crossLinePartFacesOnly = false;
     bool crossLineFinFacesOnly = false;
     bool individualSphere = false;
+    bool individualCylinder = false;
     bool part = false;
     short partShape = 0;
     short partType = 0;
@@ -461,6 +463,7 @@ bool sameSettings(const ShapeSettings& left, const ShapeSettings& right) {
         left.crossLinePartFacesOnly == right.crossLinePartFacesOnly &&
         left.crossLineFinFacesOnly == right.crossLineFinFacesOnly &&
         left.individualSphere == right.individualSphere &&
+        left.individualCylinder == right.individualCylinder &&
         left.part == right.part && left.partShape == right.partShape &&
         left.partType == right.partType && left.wideWidth == right.wideWidth &&
         left.circleAngle == right.circleAngle &&
@@ -1003,7 +1006,8 @@ Strokes makeStrokes(
 ) {
     Strokes strokes;
     appendPresetGeometry(transform.settings.shape, transform, strokes, styles);
-    if (transform.settings.fill && outlinePresetIndex(transform.settings.shape) == 36) {
+    if (transform.settings.fill && outlinePresetIndex(transform.settings.shape) == 36 &&
+        !transform.settings.individualCylinder) {
         strokes.resize(2);
         styles.resize(2);
     }
@@ -1963,7 +1967,8 @@ std::shared_ptr<const BdControllerShapeNode::Geometry> makeBaseGeometry(
         (outline == 1 || outline == 4 || outline == 5 || outline == 45 ||
          outline == 52 || outline == 53 || outline == 108 || outline == 109 ||
          (isArcOutline(outline) && !isWideArcOutline(outline)));
-    if (settings.fill && (arrowLines || outline == 36 || (settings.part && outline == 116))) {
+    if (settings.fill && (arrowLines || (outline == 36 && !settings.individualCylinder) ||
+        (settings.part && outline == 116))) {
         ShapeSettings wireframe = settings;
         wireframe.fill = false;
         result->wireframeGeometry = makeBaseGeometry(wireframe);
@@ -3398,8 +3403,9 @@ std::shared_ptr<const bdUtilNodes::squareShape::StaticGeometry> buildSolidGeomet
     settings.shape = partPreset(static_cast<short>(kind));
     settings.fill = filled;
     settings.individualSphere = kind == bdUtilNodes::fixedCube::SolidShapeKind::sphere;
+    settings.individualCylinder = kind == bdUtilNodes::fixedCube::SolidShapeKind::cylinder;
     normalizeShapeSettings(settings);
-    if (filled) {
+    if (filled || (settings.individualCylinder && settings.wide)) {
         const ShapeTransform transform(settings);
         const auto origin = transformPoint(MPoint::origin, transform);
         const auto span = settings.baseSpacePlus - settings.baseSpaceMinus;
@@ -3407,9 +3413,15 @@ std::shared_ptr<const bdUtilNodes::squareShape::StaticGeometry> buildSolidGeomet
         const auto y = transformPoint(MPoint(0, 1, 0), transform) - origin;
         const auto z = transformPoint(MPoint(0, 0, 1), transform) - origin;
         const bool firstSecondArea = (x ^ y).length() > 1e-12;
-        settings.crossLineBodyFacesOnly = (span.x != 0 && span.y != 0 && firstSecondArea) ||
+        const bool bodyHasArea = (span.x != 0 && span.y != 0 && firstSecondArea) ||
             (span.x != 0 && span.z != 0 && (x ^ z).length() > 1e-12) ||
             (span.y != 0 && span.z != 0 && (y ^ z).length() > 1e-12);
+        // 円筒が線へ潰れたら、帯の開口境界に代えて円と母線を投影する。
+        if (settings.individualCylinder && settings.wide && !bodyHasArea) {
+            settings.wide = false;
+            settings.wideWidth = 0.0;
+        }
+        settings.crossLineBodyFacesOnly = bodyHasArea;
         settings.crossLineFinFacesOnly = span[settings.axisSwap ? 1 : 0] != 0 && firstSecondArea;
         settings.crossLinePartFacesOnly = span.x != 0 && span.y != 0 && span.z != 0 && std::abs((x ^ y) * z) > 1e-12;
     }
@@ -3498,6 +3510,15 @@ const bdUtilNodes::squareShape::StaticGeometry& bdUtilNodes::octahedronShape::st
     }
     static const auto edges = buildSolidGeometry(fixedCube::SolidShapeKind::octahedron, {}, false, false);
     return *edges;
+}
+
+const bdUtilNodes::squareShape::StaticGeometry& bdUtilNodes::cylinderShape::stockGeometry(bool filled) {
+    if (filled) {
+        static const auto surface = buildSolidGeometry(fixedCube::SolidShapeKind::cylinder, {}, true, false);
+        return *surface;
+    }
+    static const auto outline = buildSolidGeometry(fixedCube::SolidShapeKind::cylinder, {}, false, false);
+    return *outline;
 }
 
 std::shared_ptr<const bdUtilNodes::squareShape::StaticGeometry> bdUtilNodes::squareShape::detail::buildPresetGeometry(

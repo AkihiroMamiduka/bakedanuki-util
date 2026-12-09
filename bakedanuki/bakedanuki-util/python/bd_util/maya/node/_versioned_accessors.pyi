@@ -669,6 +669,9 @@ from .operator.node.dag.shape.bd_ctrl_shp_cross_line3_axis import (
 from .operator.node.dag.shape.bd_ctrl_shp_cube import (
     BdCtrlShpCube as _BdCtrlShpCube,
 )
+from .operator.node.dag.shape.bd_ctrl_shp_cylinder import (
+    BdCtrlShpCylinder as _BdCtrlShpCylinder,
+)
 from .operator.node.dag.shape.bd_ctrl_shp_deformable_arc_axial import (
     BdCtrlShpDeformableArcAxial as _BdCtrlShpDeformableArcAxial,
 )
@@ -698,6 +701,9 @@ from .operator.node.dag.shape.bd_ctrl_shp_deformable_cross_line3_axis import (
 )
 from .operator.node.dag.shape.bd_ctrl_shp_deformable_cube import (
     BdCtrlShpDeformableCube as _BdCtrlShpDeformableCube,
+)
+from .operator.node.dag.shape.bd_ctrl_shp_deformable_cylinder import (
+    BdCtrlShpDeformableCylinder as _BdCtrlShpDeformableCylinder,
 )
 from .operator.node.dag.shape.bd_ctrl_shp_deformable_diamond import (
     BdCtrlShpDeformableDiamond as _BdCtrlShpDeformableDiamond,
@@ -3441,6 +3447,15 @@ class _ShapeWithTransformCreatorCommon:
         parent: DAG | None = None,
         namespace: str | None = None,
     ) -> tuple[Transform, _BdCtrlShpCube]: ...
+    def bdCtrlShp_Cylinder(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        shape_name: str | None = None,
+        parent: DAG | None = None,
+        namespace: str | None = None,
+    ) -> tuple[Transform, _BdCtrlShpCylinder]: ...
     def bdCtrlShp_DeformableArcAxial(
         self,
         name: str | None = None,
@@ -3531,6 +3546,15 @@ class _ShapeWithTransformCreatorCommon:
         parent: DAG | None = None,
         namespace: str | None = None,
     ) -> tuple[Transform, _BdCtrlShpDeformableCube]: ...
+    def bdCtrlShp_DeformableCylinder(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        shape_name: str | None = None,
+        parent: DAG | None = None,
+        namespace: str | None = None,
+    ) -> tuple[Transform, _BdCtrlShpDeformableCylinder]: ...
     def bdCtrlShp_DeformableDiamond(
         self,
         name: str | None = None,
@@ -7525,6 +7549,14 @@ class _NodeCreatorCommon:
         parent: Transform,
         namespace: str | None = None,
     ) -> _BdCtrlShpCube: ...
+    def bdCtrlShp_Cylinder(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        parent: Transform,
+        namespace: str | None = None,
+    ) -> _BdCtrlShpCylinder: ...
     def bdCtrlShp_DeformableArcAxial(
         self,
         name: str | None = None,
@@ -7605,6 +7637,14 @@ class _NodeCreatorCommon:
         parent: Transform,
         namespace: str | None = None,
     ) -> _BdCtrlShpDeformableCube: ...
+    def bdCtrlShp_DeformableCylinder(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        parent: Transform,
+        namespace: str | None = None,
+    ) -> _BdCtrlShpDeformableCylinder: ...
     def bdCtrlShp_DeformableDiamond(
         self,
         name: str | None = None,
@@ -22016,6 +22056,11 @@ class _ExistingNodeAccessorCommon:
         node: str | om.MObject,
         auto_add_attr: bool = False,
     ) -> _BdCtrlShpCube: ...
+    def bdCtrlShp_Cylinder(
+        self,
+        node: str | om.MObject,
+        auto_add_attr: bool = False,
+    ) -> _BdCtrlShpCylinder: ...
     def bdCtrlShp_DeformableArcAxial(
         self,
         node: str | om.MObject,
@@ -22066,6 +22111,11 @@ class _ExistingNodeAccessorCommon:
         node: str | om.MObject,
         auto_add_attr: bool = False,
     ) -> _BdCtrlShpDeformableCube: ...
+    def bdCtrlShp_DeformableCylinder(
+        self,
+        node: str | om.MObject,
+        auto_add_attr: bool = False,
+    ) -> _BdCtrlShpDeformableCylinder: ...
     def bdCtrlShp_DeformableDiamond(
         self,
         node: str | om.MObject,

@@ -58,6 +58,10 @@ _OCTAHEDRON_TYPES = {
     "bdCtrlShp_Octahedron": ("geometry", 0x0014273F),
     "bdCtrlShp_DeformableOctahedron": ("subscene", 0x00142740),
 }
+_CYLINDER_TYPES = {
+    "bdCtrlShp_Cylinder": ("geometry", 0x00142741),
+    "bdCtrlShp_DeformableCylinder": ("subscene", 0x00142742),
+}
 _CROSS_LINE_TYPES = {
     "bdCtrlShp_CrossLine": ("geometry", 0x0014272D),
     "bdCtrlShp_DeformableCrossLine": ("subscene", 0x0014272E),
@@ -303,7 +307,7 @@ def test_node_type_ids_are_unique_and_in_registered_block(maya_cmds, maya_om):
     plugin_name = _load_bd_util_nodes(maya_cmds)
     node_types = maya_cmds.pluginInfo(plugin_name, query=True, dependNode=True)
 
-    assert len(node_types) == 191
+    assert len(node_types) == 193
     assert {
         *_ARC_TYPE_IDS,
         *_CIRCLE_TYPES,
@@ -311,6 +315,7 @@ def test_node_type_ids_are_unique_and_in_registered_block(maya_cmds, maya_om):
         *_COLOR_CUBE_TYPES,
         *_CROSS_LINE_TYPES,
         *_CUBE_TYPES,
+        *_CYLINDER_TYPES,
         *_DIAMOND_TYPES,
         *_LINE_TYPES,
         *_OCTAHEDRON_TYPES,
@@ -358,6 +363,7 @@ def test_node_type_ids_are_unique_and_in_registered_block(maya_cmds, maya_om):
         | _DIAMOND_TYPES
         | _TRIANGLE_TYPES
         | _OCTAHEDRON_TYPES
+        | _CYLINDER_TYPES
         | _CROSS_LINE_TYPES
         | _ADDITIONAL_COLOR_SHAPE_TYPES
     ).items():
@@ -384,6 +390,7 @@ def test_node_type_ids_are_unique_and_in_registered_block(maya_cmds, maya_om):
         *_COLOR_CUBE_TYPES,
         *_CROSS_LINE_TYPES,
         *_CUBE_TYPES,
+        *_CYLINDER_TYPES,
         *_OCTAHEDRON_TYPES,
         *_SQUARE_TYPES,
         *_SPHERE_TYPES,

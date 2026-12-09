@@ -541,6 +541,9 @@ from .operator.node.dag.shape.bd_ctrl_shp_cross_line3_axis import (
 from .operator.node.dag.shape.bd_ctrl_shp_cube import (
     BdCtrlShpCube as _BdCtrlShpCube,
 )
+from .operator.node.dag.shape.bd_ctrl_shp_cylinder import (
+    BdCtrlShpCylinder as _BdCtrlShpCylinder,
+)
 from .operator.node.dag.shape.bd_ctrl_shp_deformable_arc_axial import (
     BdCtrlShpDeformableArcAxial as _BdCtrlShpDeformableArcAxial,
 )
@@ -570,6 +573,9 @@ from .operator.node.dag.shape.bd_ctrl_shp_deformable_cross_line3_axis import (
 )
 from .operator.node.dag.shape.bd_ctrl_shp_deformable_cube import (
     BdCtrlShpDeformableCube as _BdCtrlShpDeformableCube,
+)
+from .operator.node.dag.shape.bd_ctrl_shp_deformable_cylinder import (
+    BdCtrlShpDeformableCylinder as _BdCtrlShpDeformableCylinder,
 )
 from .operator.node.dag.shape.bd_ctrl_shp_deformable_diamond import (
     BdCtrlShpDeformableDiamond as _BdCtrlShpDeformableDiamond,
@@ -3135,6 +3141,8 @@ class NodeTypes:
     @property
     def BdCtrlShpCube(self) -> type[_BdCtrlShpCube]: ...
     @property
+    def BdCtrlShpCylinder(self) -> type[_BdCtrlShpCylinder]: ...
+    @property
     def BdCtrlShpDeformableArcAxial(
         self,
     ) -> type[_BdCtrlShpDeformableArcAxial]: ...
@@ -3172,6 +3180,10 @@ class NodeTypes:
     ) -> type[_BdCtrlShpDeformableCrossLine3Axis]: ...
     @property
     def BdCtrlShpDeformableCube(self) -> type[_BdCtrlShpDeformableCube]: ...
+    @property
+    def BdCtrlShpDeformableCylinder(
+        self,
+    ) -> type[_BdCtrlShpDeformableCylinder]: ...
     @property
     def BdCtrlShpDeformableDiamond(
         self,

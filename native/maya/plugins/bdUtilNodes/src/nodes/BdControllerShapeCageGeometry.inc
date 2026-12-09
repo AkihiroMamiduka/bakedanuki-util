@@ -5,7 +5,7 @@ std::shared_ptr<BdControllerShapeNode::Geometry> assembleCageGeometry(const Shap
     auto result = std::make_shared<BdControllerShapeNode::Geometry>(actualBody);
     if (!makeAffineCageWideBody(source, *result)) {
         if (!source.fill) result->fillParts.clear();
-        if (outlinePresetIndex(source.shape) == 36 && source.fill && !source.wide) {
+        if (outlinePresetIndex(source.shape) == 36 && source.fill && !source.wide && !source.individualCylinder) {
             result->strokes.resize(std::min<std::size_t>(2, result->strokes.size()));
             result->strokeStyles.resize(result->strokes.size());
         }
@@ -45,7 +45,7 @@ std::shared_ptr<const BdControllerShapeNode::Geometry> makeCageGeometry(const Sh
     const auto baseBody = cageMappedBodyGeometry(canonical, source, false);
     const auto actualBody = cageMappedBodyGeometry(canonical, source);
     auto result = assembleCageGeometry(settings, canonical, baseBody, actualBody);
-    if (settings.fill) {
+    if (settings.fill && !settings.individualCylinder) {
         auto wireframe = settings;
         wireframe.fill = false;
         result->wireframeGeometry = assembleCageGeometry(wireframe, canonical, baseBody, actualBody);
