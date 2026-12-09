@@ -19,8 +19,8 @@ Group colorGroup(StrokeStyle style) {
 class StaticMeshBuilder {
 public:
     StaticMeshBuilder(StaticMesh& mesh, StaticMesh& lines, MBoundingBox& bounds,
-        const cube::AdjustmentTransform& transform)
-        : mesh_(mesh), lines_(lines), bounds_(bounds), transform_(transform) {}
+        const cube::AdjustmentTransform& transform, StaticMesh* faces = nullptr)
+        : mesh_(mesh), lines_(lines), faces_(faces ? *faces : mesh), bounds_(bounds), transform_(transform) {}
 
     bool appendFaces(const PartGeometry& geometry, bool useTemplate = false) {
         bool hasFaces = false;
@@ -56,7 +56,7 @@ public:
     }
 
     void finish() {
-        if (&mesh_ != &lines_) appendGroups(mesh_, filledGroups_);
+        if (&faces_ != &lines_) appendGroups(faces_, filledGroups_);
         appendGroups(lines_, lineGroups_);
     }
 
@@ -91,6 +91,7 @@ private:
 
     StaticMesh& mesh_;
     StaticMesh& lines_;
+    StaticMesh& faces_;
     MBoundingBox& bounds_;
     const cube::AdjustmentTransform& transform_;
     std::array<std::unordered_map<DrawPointBits, unsigned int, DrawPointBitsHash>, groupCount + 1> vertices_;
@@ -104,12 +105,12 @@ MPoint bodyPoint(const Point& point, const cube::FaceWarp& warp) {
     return warp.point(source);
 }
 
-PartGeometry bodySurface(const cube::FaceWarp& warp) {
+PartGeometry bodySurface(const cube::FaceWarp& warp, bool corner) {
     PartBuilder builder(true);
     builder.singleSided = true;
     for (unsigned int group = 0; group < groupCount; ++group) {
         const auto range = fillMesh.groups[group];
-        const auto style = group == normal ? StrokeStyle::Normal : kAxisStyles[group - 1];
+        const auto style = corner || group == normal ? StrokeStyle::Normal : kAxisStyles[group - 1];
         for (unsigned int i = range.start; i < range.start + range.count; i += 3) {
             builder.triangle(bodyPoint(fillMesh.positions[fillMesh.indices[i]], warp),
                 bodyPoint(fillMesh.positions[fillMesh.indices[i + 1]], warp),
@@ -118,6 +119,68 @@ PartGeometry bodySurface(const cube::FaceWarp& warp) {
     }
     for (auto& part : builder.geometry.fillParts) orientSolidFill(part, MPoint::origin + warp.center);
     return std::move(builder.geometry);
+}
+
+struct CornerMarkers {
+    PartGeometry faces;
+    std::vector<OptionClipVolume> volumes;
+};
+
+CornerMarkers makeCornerMarkers(const cube::FaceWarp& warp, double width) {
+    if (!std::isfinite(width) || width <= 0.0) return {};
+    const auto tip = bodyPoint(Point{0.5f, 0.5f, 0.5f}, warp);
+    std::array<double, 3> minimum;
+    for (unsigned int axis = 0; axis < 3; ++axis) {
+        Point opposite{0.5f, 0.5f, 0.5f};
+        opposite[axis] = -0.5f;
+        const auto length = (tip - bodyPoint(opposite, warp)).length();
+        if (!std::isfinite(length)) return {};
+        minimum[axis] = length <= width ? -0.5 : 0.5 - width / length;
+    }
+
+    CornerMarkers result;
+    PartBuilder builder(true);
+    builder.singleSided = true;
+    for (unsigned int axis = 0; axis < 3; ++axis) {
+        const unsigned int uAxis = (axis + 1) % 3, vAxis = (axis + 2) % 3;
+        const std::array<MPoint, 4> square{
+            cubeFacePoint(axis, 0.5, -0.5, -0.5), cubeFacePoint(axis, 0.5, 0.5, -0.5),
+            cubeFacePoint(axis, 0.5, 0.5, 0.5), cubeFacePoint(axis, 0.5, -0.5, 0.5),
+        };
+        std::array<MPoint, 4> points;
+        for (std::size_t i = 0; i < square.size(); ++i) {
+            points[i] = bodyPoint(Point{static_cast<float>(square[i].x), static_cast<float>(square[i].y),
+                static_cast<float>(square[i].z)}, warp);
+        }
+        const OptionClipVolume marker{{-nativeAxis(uAxis), -minimum[uAxis]}, {-nativeAxis(vAxis), -minimum[vAxis]}};
+        for (const bool upperTriangle : {false, true}) {
+            auto polygon = bodyTemplateInsidePolygon(upperTriangle
+                ? std::vector<MPoint>{square[0], square[2], square[3]}
+                : std::vector<MPoint>{square[0], square[1], square[2]}, marker);
+            // ねじれた面でも本体の対角線を共有し、各マーカー片を同じ元三角面に置く。
+            for (auto& point : polygon) {
+                const double u = point[uAxis] + 0.5, v = point[vAxis] + 0.5;
+                point = upperTriangle ? points[0] + (points[2] - points[0]) * u + (points[3] - points[0]) * (v - u)
+                    : points[0] + (points[1] - points[0]) * (u - v) + (points[2] - points[0]) * v;
+            }
+            auto volume = optionPlanarVolume(polygon);
+            if (volume.empty()) continue;
+            builder.polygon(std::move(polygon), kAxisStyles[axis]);
+            result.volumes.push_back(std::move(volume));
+        }
+    }
+    result.faces = std::move(builder.geometry);
+    for (auto& part : result.faces.fillParts) orientSolidFill(part, MPoint::origin + warp.center);
+    return result;
+}
+
+const PartGeometry& cornerCanonicalSurface() {
+    static const auto surface = [] {
+        const cube::AdjustmentSettings adjustment;
+        const double endpoints[3][2] = {{-0.5, 0.5}, {-0.5, 0.5}, {-0.5, 0.5}};
+        return bodySurface(cube::FaceWarp(adjustment, endpoints), true);
+    }();
+    return surface;
 }
 
 ::ShapeSettings attachmentSettings(const ShapeSettings& settings, bool fill) {
@@ -194,7 +257,15 @@ void appendStrokes(StaticMeshBuilder& builder, const PartGeometry& geometry,
 }
 
 void appendBodyLines(StaticMeshBuilder& builder, const cube::FaceWarp& warp,
+    const MPoint (&corners)[cube::bodyVertexCount],
     const std::vector<OptionClipVolume>& volumes, const ShapeSettings& settings, bool fill) {
+    if (settings.cornerCube) {
+        for (unsigned int i = 0; i < cube::indexCount; i += 2) {
+            appendBodyEdge(builder, {corners[cube::indices[i]], corners[cube::indices[i + 1]]}, normal,
+                volumes, settings.templateSettings, fill, settings.fillBodyTemplate);
+        }
+        return;
+    }
     for (unsigned int group = 0; group < groupCount; ++group) {
         const auto range = lineMesh.groups[group];
         for (unsigned int i = range.start; i < range.start + range.count; i += 2) {
@@ -236,23 +307,50 @@ void appendGuides(StaticMeshBuilder& builder, const MPoint (&corners)[cube::body
 
 void buildMode(StaticMeshBuilder& builder, const ShapeSettings& settings, const cube::FaceWarp& warp,
     const cube::AdjustmentTransform& transform, const PartGeometry& surface,
-    const MPoint (&corners)[cube::bodyVertexCount], const MPoint (&fin)[cube::finVertexCount], bool fill) {
+    const MPoint (&corners)[cube::bodyVertexCount], const MPoint (&fin)[cube::finVertexCount],
+    const CornerMarkers& markers, bool fill) {
     const auto attachment = attachmentSettings(settings, fill);
     const auto heads = settings.part ? makeFixedCubePartHeads(attachment, *settings.part,
         surface, corners, !fill || !settings.wide) : OptionHeads{};
     const bool wide = settings.wide && settings.wideWidth > 1e-12;
     const auto& templates = settings.templateSettings;
-    if (!fill || (settings.wide && !wide)) appendBodyLines(builder, warp, heads.volumes, settings, fill);
+    const bool drawBodyLines = !fill || (settings.wide && !wide);
+    const auto* lineClips = &heads.volumes;
+    std::vector<OptionClipVolume> allLineClips;
+    if (drawBodyLines && !markers.volumes.empty()) {
+        lineClips = &markers.volumes;
+        if (!heads.volumes.empty()) {
+            allLineClips = markers.volumes;
+            allLineClips.insert(allLineClips.end(), heads.volumes.begin(), heads.volumes.end());
+            lineClips = &allLineClips;
+        }
+    }
+    const auto* canonicalSurface = settings.cornerCube && wide ? &cornerCanonicalSurface() : nullptr;
+    if (drawBodyLines) appendBodyLines(builder, warp, corners, *lineClips, settings, fill);
     if (fill && (!settings.wide || wide)) {
-        auto body = wide ? makeFixedCubeWide(attachment, surface, settings.wideWidth) : surface;
+        auto body = wide ? makeFixedCubeWide(attachment, surface, settings.wideWidth, canonicalSurface) : surface;
+        if (!markers.volumes.empty()) {
+            body.strokes.clear();
+            body.strokeStyles.clear();
+            trimOptionGeometry(body, markers.volumes, true);
+        }
         if (settings.part && settings.part->shape >= 6) trimOptionGeometry(body, heads.volumes, true);
         builder.appendFaces(body, settings.fillBodyTemplate);
     }
     if (fill) builder.appendFaces(heads.geometry, templates.part);
     else {
-        if (wide) appendStrokes(builder, makeFixedCubeWide(attachment, surface, settings.wideWidth), heads.volumes,
-            false, templates.body ? &templates : nullptr);
+        if (wide) appendStrokes(builder, makeFixedCubeWide(attachment, surface, settings.wideWidth, canonicalSurface),
+            *lineClips, false, templates.body ? &templates : nullptr);
         appendStrokes(builder, heads.geometry, {}, templates.part);
+    }
+    if (settings.cornerCube) {
+        if (heads.volumes.empty()) {
+            builder.appendFaces(markers.faces);
+        } else {
+            auto visible = markers.faces;
+            trimOptionGeometry(visible, heads.volumes, true);
+            builder.appendFaces(visible);
+        }
     }
     if (settings.fin) appendFin(builder, fin, fill, heads.volumes, templates.fin);
     if (settings.guideLine) appendGuides(builder, corners, heads.volumes, templates.guideLine);
@@ -263,14 +361,12 @@ void buildMode(StaticMeshBuilder& builder, const ShapeSettings& settings, const 
     builder.finish();
 }
 
-}  // namespace
-
-std::shared_ptr<const StaticGeometry> makeStaticGeometry(const ShapeSettings& settings) {
-    if (settings.isDefault()) return {};
+std::shared_ptr<const StaticGeometry> buildStaticGeometry(const ShapeSettings& settings) {
     const cube::FaceWarp warp(settings.adjustment, settings.endpoints);
     const cube::AdjustmentTransform transform(settings.adjustment, MVector::xAxis, MVector::yAxis, MVector::zAxis);
     auto geometry = std::make_shared<StaticGeometry>();
-    StaticMeshBuilder line(geometry->line, geometry->line, geometry->bounds, transform);
+    StaticMeshBuilder line(geometry->line, geometry->line, geometry->bounds, transform,
+        settings.cornerCube ? &geometry->lineFaces : nullptr);
     StaticMeshBuilder fill(geometry->fill, geometry->fillLines, geometry->bounds, transform);
     MPoint corners[cube::bodyVertexCount];
     for (unsigned int i = 0; i < cube::bodyVertexCount; ++i) {
@@ -280,14 +376,30 @@ std::shared_ptr<const StaticGeometry> makeStaticGeometry(const ShapeSettings& se
     }
     MPoint fin[cube::finVertexCount];
     if (settings.fin) finPositions(settings, fin);
-    const auto surface = bodySurface(warp);
-    buildMode(line, settings, warp, transform, surface, corners, fin, false);
-    buildMode(fill, settings, warp, transform, surface, corners, fin, true);
+    const auto surface = bodySurface(warp, settings.cornerCube);
+    const auto markers = settings.cornerCube ? makeCornerMarkers(warp, settings.cornerWidth) : CornerMarkers{};
+    buildMode(line, settings, warp, transform, surface, corners, fin, markers, false);
+    buildMode(fill, settings, warp, transform, surface, corners, fin, markers, true);
     if (geometry->line.positions.empty() && geometry->fill.positions.empty()) {
         // 幅と高さが全て0のシェイプにはフォーカス位置を残す。
         line.includeInBounds(transform.point(MPoint::origin + warp.center));
     }
     return geometry;
+}
+
+}  // namespace
+
+std::shared_ptr<const StaticGeometry> makeStaticGeometry(const ShapeSettings& settings) {
+    return settings.isDefault() ? nullptr : buildStaticGeometry(settings);
+}
+
+const StaticGeometry& cornerStockGeometry() {
+    static const auto geometry = [] {
+        ShapeSettings settings;
+        settings.cornerCube = true;
+        return buildStaticGeometry(settings);
+    }();
+    return *geometry;
 }
 
 }  // namespace bdUtilNodes::colorCube::detail

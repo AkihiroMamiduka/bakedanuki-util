@@ -2921,7 +2921,8 @@ OptionHeads makeFixedCubePartHeads(ShapeSettings settings, const bdUtilNodes::fi
     return heads;
 }
 
-PartGeometry makeFixedCubeWide(ShapeSettings settings, const PartGeometry& surface, double width) {
+PartGeometry makeFixedCubeWide(ShapeSettings settings, const PartGeometry& surface, double width,
+    const PartGeometry* canonicalSurface = nullptr) {
     PartGeometry result;
     ShapeSettings affine;
     if (!hasCageMapping(settings) || cageAffineSettings(settings, affine)) {
@@ -2933,7 +2934,8 @@ PartGeometry makeFixedCubeWide(ShapeSettings settings, const PartGeometry& surfa
     } else {
         settings.wide = true;
         settings.wideWidth = width;
-        const auto canonical = cageCanonicalBodyGeometry(settings);
+        const auto generated = canonicalSurface ? PartGeometry{} : cageCanonicalBodyGeometry(settings);
+        const auto& canonical = canonicalSurface ? *canonicalSurface : generated;
         std::vector<CageWidePath> paths;
         paths.reserve(canonical.strokes.size());
         for (std::size_t index = 0; index < canonical.strokes.size(); ++index) {

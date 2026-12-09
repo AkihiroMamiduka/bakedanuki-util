@@ -24,6 +24,10 @@ _COLOR_CUBE_TYPES = {
     "bdCtrlShp_ColorCube": ("geometry", 0x00142727),
     _DEFORMABLE_COLOR_CUBE_TYPE: ("subscene", 0x00142728),
 }
+_COLOR_CORNER_CUBE_TYPES = {
+    "bdCtrlShp_ColorCornerCube": ("geometry", 0x00142731),
+    "bdCtrlShp_DeformableColorCornerCube": ("subscene", 0x00142732),
+}
 _ARC_TYPE_IDS = {
     "bdCtrlShp_ArcRadial": 0x00142729,
     "bdCtrlShp_DeformableArcRadial": 0x0014272A,
@@ -275,9 +279,10 @@ def test_node_type_ids_are_unique_and_in_registered_block(maya_cmds, maya_om):
     plugin_name = _load_bd_util_nodes(maya_cmds)
     node_types = maya_cmds.pluginInfo(plugin_name, query=True, dependNode=True)
 
-    assert len(node_types) == 175
+    assert len(node_types) == 177
     assert {
         *_ARC_TYPE_IDS,
+        *_COLOR_CORNER_CUBE_TYPES,
         *_COLOR_CUBE_TYPES,
         *_CROSS_LINE_TYPES,
         *_CUBE_TYPES,
@@ -318,7 +323,9 @@ def test_node_type_ids_are_unique_and_in_registered_block(maya_cmds, maya_om):
     assert maya_om.MNodeClass("bdCtrlShp_Gallery").typeId.id() == 0x0014271F
     for shape_type, shape_id in _ARC_TYPE_IDS.items():
         assert maya_om.MNodeClass(shape_type).typeId.id() == shape_id
-    for shape_type, (classification, type_id) in _CROSS_LINE_TYPES.items():
+    for shape_type, (classification, type_id) in (
+        _CROSS_LINE_TYPES | _COLOR_CORNER_CUBE_TYPES
+    ).items():
         assert maya_om.MNodeClass(shape_type).typeId.id() == type_id
         assert (
             f"drawdb/{classification}/{shape_type}"
@@ -336,6 +343,7 @@ def test_node_type_ids_are_unique_and_in_registered_block(maya_cmds, maya_om):
         "bdCtrlShp_Gallery",
         _FOCUS_BOX_TYPE,
         *_ARC_TYPE_IDS,
+        *_COLOR_CORNER_CUBE_TYPES,
         *_COLOR_CUBE_TYPES,
         *_CROSS_LINE_TYPES,
         *_CUBE_TYPES,

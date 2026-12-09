@@ -35,6 +35,7 @@ bool readToggle(const MObject& node, const MObject& attribute, bool& value) {
 
 bool ShapeSettings::isDefault() const {
     if (fillBodyTemplate || guideLine || offsetLine || wide || part || fin ||
+        (cornerCube && cornerWidth != kDefaultCornerWidth) ||
         adjustment.hasFaceScale() || adjustment.hasTransform())
         return false;
     return std::all_of(std::begin(endpoints), std::end(endpoints), [](const auto& interval) {
@@ -71,6 +72,16 @@ MStatus ShapeAttributes::initialize() {
     }
     status = addToggle("axisSwap", axisSwap_);
     if (!status) return status;
+    if (cornerCube_) {
+        MFnUnitAttribute unit;
+        cornerWidth_ = unit.create("cornerWidth", "cornerWidth", MDistance(kDefaultCornerWidth,
+            MDistance::kCentimeters), &status);
+        if (!status) return status;
+        status = unit.setMin(0.0);
+        if (!status) return status;
+        status = addStaticAttribute(cornerWidth_);
+        if (!status) return status;
+    }
     status = addSeparator();
     if (!status) return status;
     for (const auto& limits : baseSpace_.limits) {
@@ -149,18 +160,25 @@ MStatus ShapeAttributes::lockSeparators(const MObject& object) const {
 
 bool ShapeAttributes::contains(const MObject& attribute) const {
     return baseSpace_.contains(attribute) || adjustments_.contains(attribute) || attribute == axisSwap_ ||
+        (cornerCube_ && attribute == cornerWidth_) ||
         attribute == guideLine_ || attribute == offsetLine_ || attribute == wide_ || attribute == wideWidth_ ||
         attribute == finEnabled_ || fin_.contains(attribute) || part_.contains(attribute) || template_.contains(attribute);
 }
 
 bool ShapeAttributes::read(const MObject& object, ShapeSettings& settings) const {
     settings = {};
+    settings.cornerCube = cornerCube_;
     if (!baseSpace_.read(object, settings.firstAxis, settings.secondAxis, settings.endpoints)) return false;
     for (auto& interval : settings.endpoints) {
         if (interval[0] > interval[1]) std::swap(interval[0], interval[1]);
     }
 
     MStatus status;
+    if (cornerCube_) {
+        const auto width = MPlug(object, cornerWidth_).asMDistance(&status).asCentimeters();
+        if (!status) return false;
+        settings.cornerWidth = std::isfinite(width) ? std::max(width, 0.0) : 0.0;
+    }
     auto& adjustment = settings.adjustment;
     for (std::size_t i = 0; i < adjustment.faceScale.size(); ++i) {
         adjustment.faceScale[i] = std::abs(MPlug(object, adjustments_.faceChildren[i]).asDouble(&status));

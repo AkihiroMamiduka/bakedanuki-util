@@ -19,6 +19,7 @@ struct ShapeType {
 };
 
 extern const ShapeType fixed, deformable;
+extern const ShapeType fixedCorner, deformableCorner;
 extern const MString registrant;
 
 void* createFixedNode();
@@ -27,6 +28,12 @@ void* createDeformableNode();
 MStatus initializeDeformableNode();
 MHWRender::MPxGeometryOverride* createFixedGeometryOverride(const MObject& object);
 MHWRender::MPxSubSceneOverride* createDeformableSubSceneOverride(const MObject& object);
+void* createFixedCornerNode();
+MStatus initializeFixedCornerNode();
+void* createDeformableCornerNode();
+MStatus initializeDeformableCornerNode();
+MHWRender::MPxGeometryOverride* createFixedCornerGeometryOverride(const MObject& object);
+MHWRender::MPxSubSceneOverride* createDeformableCornerSubSceneOverride(const MObject& object);
 void cleanupDrawResources();
 
 }

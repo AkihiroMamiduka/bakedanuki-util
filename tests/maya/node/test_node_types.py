@@ -92,9 +92,9 @@ def test_node_types_has_completion_names_and_caches_classes(new_scene):
     class_names = node_types.available_class_names()
 
     expected_counts = {
-        2025: 1287,
-        2026: 1346,
-        2027: 1355,
+        2025: 1289,
+        2026: 1348,
+        2027: 1357,
     }
     assert len(class_names) == expected_counts[maya_major_version()]
     assert class_names == tuple(sorted(class_names))
@@ -111,12 +111,14 @@ def test_node_types_has_completion_names_and_caches_classes(new_scene):
         "BdDeleteWithOwner",
         "BdCtrlShpArcAxial",
         "BdCtrlShpArcRadial",
+        "BdCtrlShpColorCornerCube",
         "BdCtrlShpColorCube",
         "BdCtrlShpCrossLine",
         "BdCtrlShpCrossLine3Axis",
         "BdCtrlShpCube",
         "BdCtrlShpDeformableArcAxial",
         "BdCtrlShpDeformableArcRadial",
+        "BdCtrlShpDeformableColorCornerCube",
         "BdCtrlShpDeformableColorCube",
         "BdCtrlShpDeformableCrossLine",
         "BdCtrlShpDeformableCrossLine3Axis",

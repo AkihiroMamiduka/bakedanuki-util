@@ -645,6 +645,9 @@ from .operator.node.dag.shape.bd_ctrl_shp_arc_axial import (
 from .operator.node.dag.shape.bd_ctrl_shp_arc_radial import (
     BdCtrlShpArcRadial as _BdCtrlShpArcRadial,
 )
+from .operator.node.dag.shape.bd_ctrl_shp_color_corner_cube import (
+    BdCtrlShpColorCornerCube as _BdCtrlShpColorCornerCube,
+)
 from .operator.node.dag.shape.bd_ctrl_shp_color_cube import (
     BdCtrlShpColorCube as _BdCtrlShpColorCube,
 )
@@ -662,6 +665,9 @@ from .operator.node.dag.shape.bd_ctrl_shp_deformable_arc_axial import (
 )
 from .operator.node.dag.shape.bd_ctrl_shp_deformable_arc_radial import (
     BdCtrlShpDeformableArcRadial as _BdCtrlShpDeformableArcRadial,
+)
+from .operator.node.dag.shape.bd_ctrl_shp_deformable_color_corner_cube import (
+    BdCtrlShpDeformableColorCornerCube as _BdCtrlShpDeformableColorCornerCube,
 )
 from .operator.node.dag.shape.bd_ctrl_shp_deformable_color_cube import (
     BdCtrlShpDeformableColorCube as _BdCtrlShpDeformableColorCube,
@@ -3321,6 +3327,15 @@ class _ShapeWithTransformCreatorCommon:
         parent: DAG | None = None,
         namespace: str | None = None,
     ) -> tuple[Transform, _BdCtrlShpArcRadial]: ...
+    def bdCtrlShp_ColorCornerCube(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        shape_name: str | None = None,
+        parent: DAG | None = None,
+        namespace: str | None = None,
+    ) -> tuple[Transform, _BdCtrlShpColorCornerCube]: ...
     def bdCtrlShp_ColorCube(
         self,
         name: str | None = None,
@@ -3375,6 +3390,15 @@ class _ShapeWithTransformCreatorCommon:
         parent: DAG | None = None,
         namespace: str | None = None,
     ) -> tuple[Transform, _BdCtrlShpDeformableArcRadial]: ...
+    def bdCtrlShp_DeformableColorCornerCube(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        shape_name: str | None = None,
+        parent: DAG | None = None,
+        namespace: str | None = None,
+    ) -> tuple[Transform, _BdCtrlShpDeformableColorCornerCube]: ...
     def bdCtrlShp_DeformableColorCube(
         self,
         name: str | None = None,
@@ -7269,6 +7293,14 @@ class _NodeCreatorCommon:
         parent: Transform,
         namespace: str | None = None,
     ) -> _BdCtrlShpArcRadial: ...
+    def bdCtrlShp_ColorCornerCube(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        parent: Transform,
+        namespace: str | None = None,
+    ) -> _BdCtrlShpColorCornerCube: ...
     def bdCtrlShp_ColorCube(
         self,
         name: str | None = None,
@@ -7317,6 +7349,14 @@ class _NodeCreatorCommon:
         parent: Transform,
         namespace: str | None = None,
     ) -> _BdCtrlShpDeformableArcRadial: ...
+    def bdCtrlShp_DeformableColorCornerCube(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        parent: Transform,
+        namespace: str | None = None,
+    ) -> _BdCtrlShpDeformableColorCornerCube: ...
     def bdCtrlShp_DeformableColorCube(
         self,
         name: str | None = None,
@@ -21656,6 +21696,11 @@ class _ExistingNodeAccessorCommon:
         node: str | om.MObject,
         auto_add_attr: bool = False,
     ) -> _BdCtrlShpArcRadial: ...
+    def bdCtrlShp_ColorCornerCube(
+        self,
+        node: str | om.MObject,
+        auto_add_attr: bool = False,
+    ) -> _BdCtrlShpColorCornerCube: ...
     def bdCtrlShp_ColorCube(
         self,
         node: str | om.MObject,
@@ -21686,6 +21731,11 @@ class _ExistingNodeAccessorCommon:
         node: str | om.MObject,
         auto_add_attr: bool = False,
     ) -> _BdCtrlShpDeformableArcRadial: ...
+    def bdCtrlShp_DeformableColorCornerCube(
+        self,
+        node: str | om.MObject,
+        auto_add_attr: bool = False,
+    ) -> _BdCtrlShpDeformableColorCornerCube: ...
     def bdCtrlShp_DeformableColorCube(
         self,
         node: str | om.MObject,

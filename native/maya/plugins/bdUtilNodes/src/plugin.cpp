@@ -226,8 +226,8 @@ namespace arc = bdUtilNodes::arcShape;
 namespace line = bdUtilNodes::lineShape;
 namespace colorCube = bdUtilNodes::colorCube;
 
-const std::array<DrawOverrideRegistration, 18>& drawOverrides() {
-    static const std::array<DrawOverrideRegistration, 18> overrides = {{
+const std::array<DrawOverrideRegistration, 20>& drawOverrides() {
+    static const std::array<DrawOverrideRegistration, 20> overrides = {{
         {
             BdControllerShapeNode::drawClassification,
             BdControllerShapeNode::drawRegistrantId,
@@ -248,6 +248,9 @@ const std::array<DrawOverrideRegistration, 18>& drawOverrides() {
         {line::deformable.classification, line::registrant, nullptr, line::createDeformableSubSceneOverride},
         {colorCube::fixed.classification, colorCube::registrant, colorCube::createFixedGeometryOverride},
         {colorCube::deformable.classification, colorCube::registrant, nullptr, colorCube::createDeformableSubSceneOverride},
+        {colorCube::fixedCorner.classification, colorCube::registrant, colorCube::createFixedCornerGeometryOverride},
+        {colorCube::deformableCorner.classification, colorCube::registrant, nullptr,
+            colorCube::createDeformableCornerSubSceneOverride},
         {arc::fixedRadial.classification, arc::registrant, arc::createGeometryOverride},
         {arc::deformableRadial.classification, arc::registrant, nullptr, arc::createRadialSubSceneOverride},
         {arc::fixedAxial.classification, arc::registrant, arc::createGeometryOverride},
@@ -261,8 +264,8 @@ const std::array<DrawOverrideRegistration, 18>& drawOverrides() {
     return overrides;
 }
 
-const std::array<NodeRegistration, 175>& nodeRegistrations() {
-    static const std::array<NodeRegistration, 175> registrations = {{
+const std::array<NodeRegistration, 177>& nodeRegistrations() {
+    static const std::array<NodeRegistration, 177> registrations = {{
         {
             unified::fixedName, unified::fixedId, unified::createFixed, unified::initializeFixed,
             MPxNode::kLocatorNode, &unified::fixedClassification,
@@ -294,6 +297,14 @@ const std::array<NodeRegistration, 175>& nodeRegistrations() {
         {
             colorCube::deformable.name, colorCube::deformable.id, colorCube::createDeformableNode,
             colorCube::initializeDeformableNode, MPxNode::kLocatorNode, &colorCube::deformable.classification,
+        },
+        {
+            colorCube::fixedCorner.name, colorCube::fixedCorner.id, colorCube::createFixedCornerNode,
+            colorCube::initializeFixedCornerNode, MPxNode::kLocatorNode, &colorCube::fixedCorner.classification,
+        },
+        {
+            colorCube::deformableCorner.name, colorCube::deformableCorner.id, colorCube::createDeformableCornerNode,
+            colorCube::initializeDeformableCornerNode, MPxNode::kLocatorNode, &colorCube::deformableCorner.classification,
         },
         {
             arc::fixedRadial.name, arc::fixedRadial.id, arc::createFixedRadialNode, arc::initializeFixedRadialNode,

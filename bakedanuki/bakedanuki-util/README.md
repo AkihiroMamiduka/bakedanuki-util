@@ -705,7 +705,7 @@ Maya 2026.3.3／OpenGL で同じ条件を使い、各型1,000個を別々の起�
 
 ### コントローラーの Template 表示
 
-Cube、Square、Line、CrossLine、CrossLine3Axis、ColorCube、ArcRadial、ArcAxial の通常版と変形版で使えます。
+Cube、Square、Line、CrossLine、CrossLine3Axis、ColorCube、ColorCornerCube、ArcRadial、ArcAxial の通常版と変形版で使えます。
 本体と付属形状を Maya の Template 色で表示し、その部分をビューポートのクリック選択から外せます。
 通常表示の部分からは、同じ親 transform を選択できます。
 
@@ -719,7 +719,8 @@ Cube、Square、Line、CrossLine、CrossLine3Axis、ColorCube、ArcRadial、ArcA
 テンプレート系は形状系と描画系の間にあり、静的な属性として編集できます。長名と短縮名は同じで、Template 表示のスイッチは既定で OFF です。
 `rateTmp` と `invertTmp` は Fill の間も値を保持し、Line に切り替えたときに反映されます。バウンディングボックスとフォーカス範囲には Template 部分も含まれます。
 
-Square、Cube、ColorCube の Line は各辺の両端を Template 区間にします。ColorCube の通常区間には本来の軸色が残ります。
+Square、Cube、ColorCube、ColorCornerCube の Line は各辺の両端を Template 区間にします。ColorCube の通常区間には本来の軸色が残ります。
+ColorCornerCube の角の色面は、本体の Template 表示を切り替えても軸色とクリック選択を保ちます。
 Line と Arc は、Part を付けていないときは本体の中央を Template 区間にし、片側の端に Part を付けた場合は反対側から区間を取ります。
 CrossLine と CrossLine3Axis は各腕の交差点側を Template 区間にします。
 Arc の `AtApex` は円弧の両端を Template 区間にします。Arc の付属形状には `partTmp` と `offsetTmp` を使います。
@@ -1163,6 +1164,46 @@ Channel Box を閉じ、未接続の既定値で71実描画あたりの所要時
 描画属性の接続をステップ状に変化させた確認では、両型の Line／Fill で、キャッシュ OFF と充填済みの再生直後の画像が一致しました。
 計測と描画検証の記録は `build/color_cube` の `draw_reference_reverse_*`、`draw_final_reverse_*`、`draw_gate_b_*` にあります。
 
+### コントローラー用 ColorCornerCube
+
+ColorCornerCube は、親 transform のローカル座標で `±0.5 cm` の Cube です。正側の角に接する3枚の色面を、
+`+X` は赤、`+Y` は緑、`+Z` は青で表示します。
+
+| ノード | 描画方式 |
+| --- | --- |
+| `bdCtrlShp_ColorCornerCube` | Geometry |
+| `bdCtrlShp_DeformableColorCornerCube` | SubScene |
+
+`cornerWidth` は角から各稜線に沿って測る静的な距離で、既定は `0.2 cm` です。
+色面は本体の面内に収まり、`cornerWidth = 0` にすると省略されます。色面は `drawStyle` が Line と Fill の両方で表示されます。
+Line では輪郭を色面の境界で止め、Fill では色面の領域を除いた本体を通常色で塗ります。
+`transparency` と `drawOnTop` は本体と角の色面に共通で適用します。
+
+形状調整、Wide、Part、Fin、補助線と描画の属性は ColorCube と共通です。変形版の `deformScale` は、
+静的に組み立てた本体、色面、付属形状へ入力された符号付き倍率を適用します。
+
+```python
+ctrl, shape = bd_nodes.create.with_transform.bdCtrlShp_ColorCornerCube(
+    name="color_corner_cube_ctrl",
+)
+shape.cornerWidth.set(0.2)
+mod.do_it_dag()
+```
+
+#### ColorCornerCube の既定形状の再生速度
+
+Maya 2026.3.3／OpenGL で各型1,000個を表示し、親 transform を再生しました。最小構成には `drawStyle` だけを登録し、
+両版で同じ角の色面と本体を描画しました。変形入力は未接続で、各モードを71実描画、5回ずつ計測しました。
+
+通常版 Line のキャッシュ OFF では、初回 `+0.20 ms／実描画`、起動順を逆にした追試で `+0.68 ms／実描画` の差が出ました。
+同じ Maya 内の比較で、更新確認を省いた場合より `0.46〜0.61 ms／実描画` 長くかかりました。
+既定の描画値を初めて編集または接続するまで、Geometry の描画属性の更新番号比較を省くようにしました。
+修正後の通常版 Line では、同じ Maya 内で最小構成に対して、キャッシュ OFF が約 `−0.13 ms／実描画`、充填済みが
+`−0.12〜−0.21 ms／実描画` でした。代表フレームの画像はすべて一致しました。
+
+比較記録は `build/template_square/cross_line` の `color_corner_r1_*`、`color_corner_fixed_line_repeat_*`、
+`color_corner_watch_study`、`color_corner_watch_study_fast` にあります。
+
 ### 完全透明時の描画更新
 
 リグ用の Cube・Square・Line・ColorCube は、`transparency` が `1` の間、ビューポートの描画とクリック選択を無効にします。
@@ -1340,6 +1381,8 @@ bakedanuki/
         NEbdCtrlShp_DeformableCrossLineTemplate.xml
         NEbdCtrlShp_DeformableCrossLine3AxisTemplate.xml
         NEbdCtrlShp_DeformableColorCubeTemplate.xml
+        NEbdCtrlShp_ColorCornerCubeTemplate.xml
+        NEbdCtrlShp_DeformableColorCornerCubeTemplate.xml
         NEbdCtrlShp_GalleryTemplate.xml
         NEbdCtrlShp_FocusBoundingBoxTemplate.xml
 ```
@@ -1356,9 +1399,9 @@ plug-ins: plug-ins/maya2025
 ```
 
 Node Editor の Custom Mode（`4` キー）では、`bdCtrlShp_Gallery` に `transformMatrix` を表示します。
-Cube・Square・CrossLine・CrossLine3Axis の両型と、変形版の Line・ColorCube には、`drawOnTop`、`transparency`、
+Cube・Square・CrossLine・CrossLine3Axis・ColorCornerCube の両型と、変形版の Line・ColorCube には、`drawOnTop`、`transparency`、
 `drawWidth` の順に描画ポートを表示します。変形版の Cube・Square・Line・CrossLine・CrossLine3Axis では、その後に `deformMatrix`、
-`deformScale`、`deformQuat`、`deformRotate`、`deformRotateOrder` を表示します。変形版の ColorCube では
+`deformScale`、`deformQuat`、`deformRotate`、`deformRotateOrder` を表示します。変形版の ColorCube・ColorCornerCube では
 描画ポートの後に `deformScale` を表示します。
 `bdCtrlShp_FocusBoundingBox` はノード名だけを表示します。
 ユーザーの `prefs` に同名のテンプレートがある場合はそちらを優先し、

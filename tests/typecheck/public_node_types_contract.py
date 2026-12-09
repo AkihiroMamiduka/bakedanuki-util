@@ -278,6 +278,26 @@ def color_cube_public_node_contract() -> None:
     )
 
 
+def color_corner_cube_public_node_contract() -> None:
+    bd_nodes = bdu.Nodes()
+    transform, shape = (
+        bd_nodes.create.with_transform.bdCtrlShp_ColorCornerCube()
+    )
+    assert_type(transform, bdu.node_types.Transform)
+    assert_type(shape, bdu.node_types.BdCtrlShpColorCornerCube)
+    assert_type(shape.cornerWidth, DoubleLinearPlugOperator)
+    deformable = bd_nodes.create.bdCtrlShp_DeformableColorCornerCube(
+        parent=transform
+    )
+    assert_type(deformable, bdu.node_types.BdCtrlShpDeformableColorCornerCube)
+    assert_type(deformable.cornerWidth, DoubleLinearPlugOperator)
+    assert_type(deformable.deformScale.get(), bdu.Double3)
+    assert_type(
+        bd_nodes.existing.bdCtrlShp_DeformableColorCornerCube("cornerShape"),
+        bdu.node_types.BdCtrlShpDeformableColorCornerCube,
+    )
+
+
 def line_public_node_contract() -> None:
     bd_nodes = bdu.Nodes()
     transform, line = bd_nodes.create.with_transform.bdCtrlShp_Line()

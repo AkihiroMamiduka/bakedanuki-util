@@ -10,12 +10,16 @@
 
 namespace bdUtilNodes::colorCube::detail {
 
+inline constexpr double kDefaultCornerWidth = 0.2;
+
 struct ShapeSettings {
     double endpoints[3][2] = {{-0.5, 0.5}, {-0.5, 0.5}, {-0.5, 0.5}};
     fixedCube::AdjustmentSettings adjustment;
     short firstAxis = 0;
     short secondAxis = 2;
     bool axisSwap = false;
+    bool cornerCube = false;
+    double cornerWidth = kDefaultCornerWidth;
     bool guideLine = false;
     bool offsetLine = false;
     bool wide = false;
@@ -30,6 +34,8 @@ struct ShapeSettings {
 
 class ShapeAttributes {
 public:
+    explicit ShapeAttributes(bool cornerCube = false) : cornerCube_(cornerCube) {}
+
     MStatus initialize();
     MStatus lockSeparators(const MObject& object) const;
     bool contains(const MObject& attribute) const;
@@ -40,12 +46,13 @@ private:
     bool readAdditions(const MObject& object, ShapeSettings& settings) const;
     MStatus addSeparator();
 
+    const bool cornerCube_;
     fixedCube::BaseSpaceAttributes baseSpace_;
     fixedCube::AdjustmentAttributes adjustments_;
     fixedCube::PartAttributes part_;
     fixedCube::FinAttributes fin_;
     controllerTemplate::Attributes template_;
-    MObject axisSwap_, finEnabled_, wide_, wideWidth_, guideLine_, offsetLine_;
+    MObject axisSwap_, cornerWidth_, finEnabled_, wide_, wideWidth_, guideLine_, offsetLine_;
     std::array<MObject, 9> separators_;
     std::size_t separatorCount_ = 0;
 };
