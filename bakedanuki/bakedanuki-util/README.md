@@ -703,6 +703,22 @@ Maya 2026.3.3／OpenGL で同じ条件を使い、各型1,000個を別々の起�
 全3条件でフレーム2の1,000個すべての面を検出し、再生中の代表フレームが静止参照と一致しました。
 計測記録は `build/square_draw` の `fill_a_*` にあります。
 
+### コントローラー用 TemplateSquare
+
+`bdCtrlShp_TemplateSquare` は Geometry、`bdCtrlShp_DeformableTemplateSquare` は SubScene で描画します。
+形状調整、変形入力と描画属性は Square と同じです。本体と付属形状の一部を Maya の Template 色で表示し、
+その部分をビューポートのクリック選択から外せます。通常表示の部分からは、同じ親 transform を選択できます。
+
+| 属性 | 動作 |
+| --- | --- |
+| `bodyTmp` | 本体を Template 表示にします。Line では各辺を分割し、Fill では本体全体を切り替えます。DAG 全体の `template` は Maya の標準属性です。 |
+| `rateTmp` | Line の各辺のうち、両端の Template 区間が合わせて占める割合です。範囲は `0〜1`、既定値は `0.7` です。 |
+| `invertTmp` | Line の通常区間と Template 区間を入れ替えます。`rateTmp` が `0` で反転すると全辺が Template、`1` で反転すると全辺が通常表示になります。 |
+| `partTmp`、`finTmp`、`guideTmp`、`offsetTmp` | それぞれ Part、Fin、GuideLine、OffsetLine だけを Template 表示にします。 |
+
+追加した設定は静的な属性で、長名と短縮名は同じです。`rateTmp` と `invertTmp` は `drawStyle = Fill` の間も値を保持し、
+Line に切り替えたときに反映されます。Template 表示を切り替えても、バウンディングボックスとフォーカス範囲は保たれます。
+
 ### コントローラー用 Arc
 
 `bdCtrlShp_ArcRadial` と `bdCtrlShp_ArcAxial` は Geometry、`bdCtrlShp_DeformableArcRadial` と

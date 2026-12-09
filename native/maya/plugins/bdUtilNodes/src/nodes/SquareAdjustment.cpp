@@ -15,7 +15,9 @@ namespace bdUtilNodes::squareShape {
 namespace {
 using namespace fixedCube;
 using detail::Corners;
+using detail::LineGroups;
 using detail::LineSegment;
+using detail::TemplateSettings;
 
 constexpr const char* offsetNames[] = {"offset1P", "offset1N", "offset2", "offset3P", "offset3N"};
 constexpr std::array<double, 5> defaultOffsets{0.5, 0.5, 0, 0.5, 0.5};
@@ -33,6 +35,25 @@ MStatus addStaticAttributes(std::initializer_list<MObject> attributes) {
         if (!status) return status;
     }
     return MS::kSuccess;
+}
+
+MStatus createSeparator(MObject& attribute, const std::string& name) {
+    MFnEnumAttribute enumeration;
+    MStatus status;
+    attribute = enumeration.create(name.c_str(), name.c_str(), 0, &status);
+    if (!status) return status;
+    for (const auto flag : {
+        enumeration.addField("-----------------------------------", 0), enumeration.setStorable(false),
+        enumeration.setConnectable(false), enumeration.setKeyable(false), enumeration.setChannelBox(true),
+    }) if (!flag) return flag;
+    return MPxNode::addAttribute(attribute);
+}
+
+MStatus addToggle(MObject& attribute, const char* name) {
+    MFnNumericAttribute numeric;
+    MStatus status;
+    attribute = numeric.create(name, name, MFnNumericData::kBoolean, false, &status);
+    return status ? addStaticAttribute(attribute) : status;
 }
 
 struct Settings {
@@ -142,9 +163,73 @@ std::vector<MPoint> inset(const Corners& corners, double width) {
     return loop;
 }
 
+LineSegment parallelBodyEdge(const Corners& corners, const LineSegment& line) {
+    LineSegment closest = line;
+    double closestDistance = std::numeric_limits<double>::infinity();
+    for (std::size_t i = 0; i < corners.size(); ++i) {
+        const auto& a = corners[i];
+        const auto& b = corners[(i + 1) % corners.size()];
+        const auto direction = b - a;
+        const double squaredLength = direction * direction;
+        if (!(squaredLength > epsilon * epsilon) ||
+            (((line[1] - line[0]) ^ direction) / std::sqrt(squaredLength)).length() >= 1e-8) continue;
+        double distance = 0;
+        for (const auto& point : line) {
+            const double parameter = std::clamp(((point - a) * direction) / squaredLength, 0.0, 1.0);
+            const auto delta = point - (a + direction * parameter);
+            distance += delta * delta;
+        }
+        if (distance < closestDistance) {
+            closest = {a, b};
+            closestDistance = distance;
+        }
+    }
+    return closest;
+}
+
+void appendTemplateEdge(LineGroups& groups, const LineSegment& line, const LineSegment& edge,
+    const TemplateSettings& settings) {
+    if (settings.rate == 0 || settings.rate == 1) {
+        ((settings.rate == 1) != settings.invert ? groups.templateBody : groups.body).push_back(line);
+        return;
+    }
+    const auto direction = edge[1] - edge[0];
+    const auto delta = line[1] - line[0];
+    const double squaredLength = direction * direction;
+    if (!(squaredLength > epsilon * epsilon)) {
+        groups.body.push_back(line);
+        return;
+    }
+    const double first = ((line[0] - edge[0]) * direction) / squaredLength;
+    const double span = (delta * direction) / squaredLength;
+    const double endRate = settings.rate * 0.5;
+    std::array<double, 4> cuts{0, 1};
+    std::size_t count = 2;
+    if (std::abs(span) > epsilon) {
+        for (const double boundary : {endRate, 1 - endRate}) {
+            const double cut = (boundary - first) / span;
+            if (cut > epsilon && cut < 1 - epsilon) cuts[count++] = cut;
+        }
+    }
+    std::sort(cuts.begin(), cuts.begin() + count);
+    auto start = line[0];
+    for (std::size_t i = 1; i < count; ++i) {
+        const auto end = i + 1 == count ? line[1] : line[0] + delta * cuts[i];
+        const double middle = first + span * (cuts[i - 1] + cuts[i]) * 0.5;
+        const bool atEnd = middle < endRate || middle > 1 - endRate;
+        (atEnd != settings.invert ? groups.templateBody : groups.body).push_back({start, end});
+        start = end;
+    }
+}
+
 template<typename Loop>
-void appendLoop(std::vector<LineSegment>& lines, const Loop& loop) {
-    for (std::size_t i = 0; i < loop.size(); ++i) lines.push_back({loop[i], loop[(i + 1) % loop.size()]});
+void appendBodyLoop(LineGroups& groups, const Loop& loop, const TemplateSettings& settings,
+    const Corners* outer = nullptr) {
+    for (std::size_t i = 0; i < loop.size(); ++i) {
+        const LineSegment line{loop[i], loop[(i + 1) % loop.size()]};
+        if (settings.body) appendTemplateEdge(groups, line, outer ? parallelBodyEdge(*outer, line) : line, settings);
+        else groups.body.push_back(line);
+    }
 }
 
 Corners finCorners(const Corners& sides, const FinSettings& fin) {
@@ -166,12 +251,14 @@ class GeometryBuilder {
 public:
     explicit GeometryBuilder(StaticGeometry& geometry) : geometry_(geometry) {}
 
-    void appendLine(const MPoint& a, const MPoint& b) {
+    void appendLine(const MPoint& a, const MPoint& b, bool templated) {
         if (!validPoint(a) || !validPoint(b) || a == b) return;
         const auto first = appendPoint(a), second = appendPoint(b);
         const auto edge = std::minmax(first, second);
-        if (edges_.emplace(edge.first, edge.second).second)
-            geometry_.indices.insert(geometry_.indices.end(), {first, second});
+        if (edges_.emplace(edge.first, edge.second).second) {
+            auto& lineIndices = templated ? geometry_.templateIndices : geometry_.indices;
+            lineIndices.insert(lineIndices.end(), {first, second});
+        }
     }
 
     unsigned int appendPoint(const MPoint& point) {
@@ -190,7 +277,8 @@ private:
     std::set<std::pair<unsigned int, unsigned int>> edges_;
 };
 
-std::shared_ptr<StaticGeometry> buildGeometry(const Settings& settings, bool filled) {
+std::shared_ptr<StaticGeometry> buildGeometry(const Settings& settings, bool filled,
+    const TemplateSettings& templateSettings) {
     const auto& offset = settings.offsets;
     const double endpoints[3][2] = {{-offset[1], offset[0]}, {offset[2], offset[2]}, {-offset[4], offset[3]}};
     const FaceWarp warp(settings.adjustment, endpoints);
@@ -211,32 +299,41 @@ std::shared_ptr<StaticGeometry> buildGeometry(const Settings& settings, bool fil
     const AdjustmentTransform transform(settings.adjustment, x, y, x ^ y);
     auto geometry = std::make_shared<StaticGeometry>();
 
-    std::vector<LineSegment> lines;
+    LineGroups lines;
     if (!filled) {
-        appendLoop(lines, corners);
-        appendLoop(lines, opening);
+        // 内枠も外周の辺と同じ境界で分け、Part に覆われた範囲を取り除く。
+        appendBodyLoop(lines, corners, templateSettings);
+        appendBodyLoop(lines, opening, templateSettings, &corners);
     }
     if (settings.guideLine) {
-        lines.push_back({sides[3], sides[1]});
-        lines.push_back({sides[0], sides[2]});
+        lines.guides.push_back({sides[3], sides[1]});
+        lines.guides.push_back({sides[0], sides[2]});
     }
     const auto offsetEndpoint = settings.offsetLine
         ? std::optional(transform.point(MPoint::origin + warp.center)) : std::nullopt;
     if (filled) {
-        detail::buildFilledGeometry(*geometry, corners, lines, transform, {
+        detail::buildFilledGeometry(*geometry, corners, lines.guides, transform, {
             std::move(opening), fin, offsetEndpoint, settings.part ? &*settings.part : nullptr,
-            settings.wide && settings.wideWidth == 0,
+            settings.wide && settings.wideWidth == 0, templateSettings,
         });
         return geometry;
     }
 
-    std::vector<LineSegment> finLines;
-    if (fin) finLines = {{(*fin)[0], (*fin)[1]}, {(*fin)[1], (*fin)[2]}, {(*fin)[2], (*fin)[3]}};
-    if (settings.part) detail::appendPartLines(*settings.part, corners, lines, finLines);
+    if (fin) lines.fin = {{(*fin)[0], (*fin)[1]}, {(*fin)[1], (*fin)[2]}, {(*fin)[2], (*fin)[3]}};
+    if (settings.part) detail::appendPartLines(*settings.part, corners, lines);
     GeometryBuilder builder(*geometry);
-    for (const auto* segments : {&lines, &finLines}) for (const auto& line : *segments)
-        builder.appendLine(transform.point(line[0]), transform.point(line[1]));
-    if (offsetEndpoint) builder.appendLine(MPoint::origin, *offsetEndpoint);
+    const auto appendSegments = [&](const std::vector<LineSegment>& segments, bool templated) {
+        for (const auto& line : segments) builder.appendLine(transform.point(line[0]), transform.point(line[1]), templated);
+    };
+    appendSegments(lines.body, false);
+    for (const bool templated : {false, true}) {
+        if (templated) appendSegments(lines.templateBody, true);
+        if (templateSettings.guideLine == templated) appendSegments(lines.guides, templated);
+        if (templateSettings.part == templated) appendSegments(lines.part, templated);
+        if (templateSettings.fin == templated) appendSegments(lines.fin, templated);
+        if (offsetEndpoint && templateSettings.offsetLine == templated)
+            builder.appendLine(MPoint::origin, *offsetEndpoint, templated);
+    }
 
     if (geometry->positions.empty()) {
         // 輪郭が点に縮退しても有限なフレーム範囲を返す。
@@ -256,25 +353,11 @@ MStatus SquareAttributes::initialize() {
     MStatus status;
     MFnNumericAttribute numeric;
     MFnUnitAttribute unit;
-    MFnEnumAttribute enumeration;
 
     std::size_t separatorIndex = 0;
     const auto addSeparator = [&] {
         const auto name = std::string(separatorIndex + 1, '_');
-        auto& separator = separators_[separatorIndex++];
-        MStatus result;
-        separator = enumeration.create(name.c_str(), name.c_str(), 0, &result);
-        if (!result) return result;
-        for (const auto flag : {
-            enumeration.addField("-----------------------------------", 0), enumeration.setStorable(false),
-            enumeration.setConnectable(false), enumeration.setKeyable(false), enumeration.setChannelBox(true),
-        }) if (!flag) return flag;
-        return MPxNode::addAttribute(separator);
-    };
-    const auto addToggle = [&](MObject& attribute, const char* name) {
-        MStatus result;
-        attribute = numeric.create(name, name, MFnNumericData::kBoolean, false, &result);
-        return result ? addStaticAttribute(attribute) : result;
+        return createSeparator(separators_[separatorIndex++], name);
     };
 
     axes_[0] = createSignedAxisAttribute("axis1", "axis1", 0, status);
@@ -378,6 +461,11 @@ bool SquareAttributes::contains(const MObject& attribute) const {
 }
 
 bool SquareAttributes::read(const MObject& node, std::shared_ptr<const StaticGeometry>& output, bool filled) const {
+    return readGeometry(node, output, filled, {});
+}
+
+bool SquareAttributes::readGeometry(const MObject& node, std::shared_ptr<const StaticGeometry>& output, bool filled,
+    const TemplateSettings& templateSettings) const {
     MStatus status;
     Settings settings;
     settings.firstAxis = MPlug(node, axes_[0]).asShort(&status);
@@ -428,9 +516,71 @@ bool SquareAttributes::read(const MObject& node, std::shared_ptr<const StaticGeo
     settings.offsetLine = MPlug(node, offsetLine_).asBool(&status);
     if (!status) return false;
 
-    if (settings.usesStockGeometry(filled)) output.reset();
-    else output = buildGeometry(settings, filled);
+    if (settings.usesStockGeometry(filled) && !templateSettings.body) output.reset();
+    else output = buildGeometry(settings, filled, templateSettings);
     return true;
+}
+
+MStatus TemplateSquareAttributes::initialize() {
+    auto status = SquareAttributes::initialize();
+    if (!status) return status;
+    status = createSeparator(separator_, "___________");
+    if (!status) return status;
+    status = addToggle(bodyTemplate_, "bodyTmp");
+    if (!status) return status;
+
+    MFnNumericAttribute numeric;
+    rate_ = numeric.create("rateTmp", "rateTmp", MFnNumericData::kDouble, 0.7, &status);
+    if (!status) return status;
+    status = numeric.setMin(0.0);
+    if (!status) return status;
+    status = numeric.setMax(1.0);
+    if (!status) return status;
+    status = addStaticAttribute(rate_);
+    if (!status) return status;
+    status = addToggle(invert_, "invertTmp");
+    if (!status) return status;
+    status = addToggle(part_, "partTmp");
+    if (!status) return status;
+    status = addToggle(fin_, "finTmp");
+    if (!status) return status;
+    status = addToggle(guideLine_, "guideTmp");
+    if (!status) return status;
+    return addToggle(offsetLine_, "offsetTmp");
+}
+
+MStatus TemplateSquareAttributes::lockSeparators(const MObject& node) const {
+    const auto status = SquareAttributes::lockSeparators(node);
+    return status ? MPlug(node, separator_).setLocked(true) : status;
+}
+
+bool TemplateSquareAttributes::contains(const MObject& attribute) const {
+    return SquareAttributes::contains(attribute) || attribute == bodyTemplate_ || attribute == rate_ ||
+        attribute == invert_ || attribute == part_ || attribute == fin_ || attribute == guideLine_ ||
+        attribute == offsetLine_;
+}
+
+bool TemplateSquareAttributes::read(const MObject& node, std::shared_ptr<const StaticGeometry>& output, bool filled) const {
+    MStatus status;
+    TemplateSettings settings;
+    settings.body = MPlug(node, bodyTemplate_).asBool(&status);
+    if (!status) return false;
+    if (settings.body && !filled) {
+        const double rate = MPlug(node, rate_).asDouble(&status);
+        if (!status) return false;
+        if (std::isfinite(rate)) settings.rate = std::clamp(rate, 0.0, 1.0);
+        settings.invert = MPlug(node, invert_).asBool(&status);
+        if (!status) return false;
+        settings.body = settings.invert ? settings.rate < 1 : settings.rate > 0;
+    }
+    settings.part = MPlug(node, part_).asBool(&status);
+    if (!status) return false;
+    settings.fin = MPlug(node, fin_).asBool(&status);
+    if (!status) return false;
+    settings.guideLine = MPlug(node, guideLine_).asBool(&status);
+    if (!status) return false;
+    settings.offsetLine = MPlug(node, offsetLine_).asBool(&status);
+    return status && readGeometry(node, output, filled, settings);
 }
 
 }

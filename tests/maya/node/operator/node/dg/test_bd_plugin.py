@@ -30,6 +30,10 @@ _ARC_TYPE_IDS = {
     "bdCtrlShp_ArcAxial": 0x0014272B,
     "bdCtrlShp_DeformableArcAxial": 0x0014272C,
 }
+_TEMPLATE_SQUARE_TYPE_IDS = {
+    "bdCtrlShp_TemplateSquare": 0x0014272D,
+    "bdCtrlShp_DeformableTemplateSquare": 0x0014272E,
+}
 _FIXED_LINE_TYPE = "bdCtrlShp_Line"
 _DEFORMABLE_LINE_TYPE = "bdCtrlShp_DeformableLine"
 _LINE_TYPES = {
@@ -246,9 +250,10 @@ def test_node_type_ids_are_unique_and_in_registered_block(maya_cmds, maya_om):
     plugin_name = _load_bd_util_nodes(maya_cmds)
     node_types = maya_cmds.pluginInfo(plugin_name, query=True, dependNode=True)
 
-    assert len(node_types) == 171
+    assert len(node_types) == 173
     assert {
         *_ARC_TYPE_IDS,
+        *_TEMPLATE_SQUARE_TYPE_IDS,
         *_COLOR_CUBE_TYPES,
         *_CUBE_TYPES,
         *_LINE_TYPES,
@@ -284,8 +289,10 @@ def test_node_type_ids_are_unique_and_in_registered_block(maya_cmds, maya_om):
     assert len(type_ids) == len(set(type_ids))
     assert set(range(0x00142770, 0x00142776)).isdisjoint(type_ids)
     assert maya_om.MNodeClass("bdCtrlShp_Gallery").typeId.id() == 0x0014271F
-    for arc_type, arc_id in _ARC_TYPE_IDS.items():
-        assert maya_om.MNodeClass(arc_type).typeId.id() == arc_id
+    for shape_type, shape_id in (
+        _ARC_TYPE_IDS | _TEMPLATE_SQUARE_TYPE_IDS
+    ).items():
+        assert maya_om.MNodeClass(shape_type).typeId.id() == shape_id
     assert all(
         _REGISTERED_NODE_ID_START <= type_id <= _REGISTERED_NODE_ID_END
         for type_id in type_ids
@@ -298,6 +305,7 @@ def test_node_type_ids_are_unique_and_in_registered_block(maya_cmds, maya_om):
         "bdCtrlShp_Gallery",
         _FOCUS_BOX_TYPE,
         *_ARC_TYPE_IDS,
+        *_TEMPLATE_SQUARE_TYPE_IDS,
         *_COLOR_CUBE_TYPES,
         *_CUBE_TYPES,
         *_SQUARE_TYPES,

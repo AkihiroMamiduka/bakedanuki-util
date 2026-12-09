@@ -175,6 +175,8 @@
 | `bdCtrlShp_DeformableArcRadial` | `0x0014272A` | 変形型 ArcRadial |
 | `bdCtrlShp_ArcAxial` | `0x0014272B` | 固定 ArcAxial |
 | `bdCtrlShp_DeformableArcAxial` | `0x0014272C` | 変形型 ArcAxial |
+| `bdCtrlShp_TemplateSquare` | `0x0014272D` | 部分テンプレート表示対応の固定 Square |
+| `bdCtrlShp_DeformableTemplateSquare` | `0x0014272E` | 部分テンプレート表示対応の変形型 Square |
 | `bdShpL_Cube` | `0x00142770` | 研究用 DLL の固定 Line Cube |
 | `bdShpL_DeformableCube` | `0x00142771` | 研究用 DLL の変形 Line Cube |
 | `bdShpL_CubeWithFin` | `0x00142772` | Fin の比較研究用 |
@@ -191,10 +193,10 @@
 - block size: 256
 
 既存ノードは、開発用 ID の相対順序を保って `0x00142680` から `0x0014271F` までへ割り当てました。
-配布版の CtrlShp 14型は `0x0014271F` から `0x0014272C` までにまとまっています。
+配布版の CtrlShp 16型は `0x0014271F` から `0x0014272E` までにまとまっています。
 Fin 寸法固定版と静的属性版は、研究用 DLL の比較条件を揃えるため `0x00142772` と `0x00142773` を共有します。
 未使用 ID は `0x001426AA`、`0x001426AB`、および
-`0x0014272D` から `0x0014276F`、`0x00142776` から `0x0014277F` までです。
+`0x0014272F` から `0x0014276F`、`0x00142776` から `0x0014277F` までです。
 
 新しい node type は未使用 ID から割り当て、この表へ登録します。
 正式リリースまたは保存済みのシーンで使用した `MTypeId` は、そのノードの廃止後も予約します。

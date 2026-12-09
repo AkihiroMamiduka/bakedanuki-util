@@ -382,6 +382,34 @@ def square_public_node_contract() -> None:
     )
 
 
+def template_square_public_node_contract() -> None:
+    bd_nodes = bdu.Nodes()
+    transform, shape = (
+        bd_nodes.create.with_transform.bdCtrlShp_TemplateSquare()
+    )
+    assert_type(transform, bdu.node_types.Transform)
+    assert_type(shape, bdu.node_types.BdCtrlShpTemplateSquare)
+    assert_type(shape.bodyTmp, BoolPlugOperator)
+    assert_type(shape.rateTmp, DoublePlugOperator)
+    assert_type(shape.invertTmp, BoolPlugOperator)
+    assert_type(shape.partTmp, BoolPlugOperator)
+    assert_type(shape.finTmp, BoolPlugOperator)
+    assert_type(shape.guideTmp, BoolPlugOperator)
+    assert_type(shape.offsetTmp, BoolPlugOperator)
+    deformable = bd_nodes.create.bdCtrlShp_DeformableTemplateSquare(
+        parent=transform
+    )
+    assert_type(deformable, bdu.node_types.BdCtrlShpDeformableTemplateSquare)
+    assert_type(deformable.deformMatrix, DataMatrixPlugOperator)
+    assert_type(deformable.bodyTmp, BoolPlugOperator)
+    assert_type(
+        bd_nodes.existing.bdCtrlShp_DeformableTemplateSquare(
+            "templateSquareShape"
+        ),
+        bdu.node_types.BdCtrlShpDeformableTemplateSquare,
+    )
+
+
 def arc_public_node_contract() -> None:
     bd_nodes = bdu.Nodes()
     transform, radial = bd_nodes.create.with_transform.bdCtrlShp_ArcRadial()

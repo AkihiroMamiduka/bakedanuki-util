@@ -2997,7 +2997,11 @@ public:
     }
 
     bool appendFaces(const PartGeometry& geometry) {
-        const auto count = geometry_.triangles.size();
+        return appendFaces(geometry, geometry_.triangles);
+    }
+
+    bool appendFaces(const PartGeometry& geometry, std::vector<unsigned int>& triangles) {
+        const auto count = triangles.size();
         for (const auto& part : geometry.fillParts) {
             for (unsigned int i = 0; i < part.triangles.length(); i += 3) {
                 const auto a = transform_.point(part.triangles[i]);
@@ -3007,22 +3011,30 @@ public:
                 const auto normal = (b - a) ^ (c - a);
                 if (normal == MVector::zero) continue;
                 const auto first = vertex(a), second = vertex(b), third = vertex(c);
-                if (part.singleSided && reverse_) geometry_.triangles.insert(geometry_.triangles.end(), {first, third, second});
-                else geometry_.triangles.insert(geometry_.triangles.end(), {first, second, third});
-                if (!part.singleSided) geometry_.triangles.insert(geometry_.triangles.end(), {first, third, second});
+                if (part.singleSided && reverse_) triangles.insert(triangles.end(), {first, third, second});
+                else triangles.insert(triangles.end(), {first, second, third});
+                if (!part.singleSided) triangles.insert(triangles.end(), {first, third, second});
             }
         }
-        return geometry_.triangles.size() != count;
+        return triangles.size() != count;
     }
 
     void appendLine(const OptionSegment& line) {
-        appendTransformedLine({transform_.point(line[0]), transform_.point(line[1])});
+        appendLine(line, geometry_.lines);
+    }
+
+    void appendLine(const OptionSegment& line, std::vector<unsigned int>& indices) {
+        appendTransformedLine({transform_.point(line[0]), transform_.point(line[1])}, indices);
     }
 
     void appendTransformedLine(const OptionSegment& line) {
+        appendTransformedLine(line, geometry_.lines);
+    }
+
+    void appendTransformedLine(const OptionSegment& line, std::vector<unsigned int>& indices) {
         if (line[0] == line[1] || !validPoint(line[0]) || !validPoint(line[1])) return;
-        geometry_.lines.push_back(vertex(line[0]));
-        geometry_.lines.push_back(vertex(line[1]));
+        indices.push_back(vertex(line[0]));
+        indices.push_back(vertex(line[1]));
     }
 
     template<typename PointRange>
@@ -3152,7 +3164,7 @@ std::vector<OptionClipVolume> squareSurfaceVolumes(const PartGeometry& geometry)
 }  // namespace
 
 void bdUtilNodes::squareShape::detail::appendPartLines(const fixedCube::PartSettings& part, const Corners& corners,
-    std::vector<LineSegment>& bodyLines, std::vector<LineSegment>& finLines) {
+    LineGroups& groups) {
     const double firstTriangle = squareTriangleNormal(corners, 0, 1, 2);
     const double secondTriangle = squareTriangleNormal(corners, 0, 2, 3);
     auto heads = makeSquarePartHeads(part, corners, firstTriangle + secondTriangle, false);
@@ -3185,11 +3197,13 @@ void bdUtilNodes::squareShape::detail::appendPartLines(const fixedCube::PartSett
         }
         lines = std::move(visible);
     };
-    clip(bodyLines, false);
-    clip(finLines, true);
+    clip(groups.body, false);
+    clip(groups.templateBody, false);
+    clip(groups.guides, false);
+    clip(groups.fin, true);
     for (const auto& stroke : heads.geometry.strokes) {
         for (unsigned int i = 1; i < stroke.length(); ++i) {
-            bodyLines.push_back({stroke[i - 1], stroke[i]});
+            groups.part.push_back({stroke[i - 1], stroke[i]});
         }
     }
 }
@@ -3214,47 +3228,62 @@ void bdUtilNodes::squareShape::detail::buildFilledGeometry(StaticGeometry& geome
     }
 
     filledCube::ShapeGeometry filled;
+    std::vector<unsigned int> templateLines;
     FilledCubeGeometryBuilder builder(filled, transform);
-    const auto appendClipped = [&](const OptionSegment& line, bool keepCoincident = false) {
+    const auto& templated = settings.templateSettings;
+    const auto lineIndices = [&](bool useTemplate) -> std::vector<unsigned int>& {
+        return useTemplate ? templateLines : filled.lines;
+    };
+    const auto triangleIndices = [&](bool useTemplate) -> std::vector<unsigned int>& {
+        return useTemplate ? geometry.templateTriangles : filled.triangles;
+    };
+    const auto appendClipped = [&](const OptionSegment& line, bool useTemplate, bool keepCoincident = false) {
         visitOutsideOptionSegments(line, heads.volumes, keepCoincident, [&](const auto& visible) {
-            builder.appendLine(visible);
+            builder.appendLine(visible, lineIndices(useTemplate));
         });
     };
-    if (!builder.appendFaces(body) && (!hadBodyFaces || !body.fillParts.empty())) {
-        for (std::size_t i = 0; i < corners.size(); ++i) appendClipped({corners[i], corners[(i + 1) % corners.size()]});
+    if (!builder.appendFaces(body, triangleIndices(templated.body)) && (!hadBodyFaces || !body.fillParts.empty())) {
+        for (std::size_t i = 0; i < corners.size(); ++i)
+            appendClipped({corners[i], corners[(i + 1) % corners.size()]}, templated.body);
     }
-    builder.appendFaces(heads.geometry);
+    builder.appendFaces(heads.geometry, triangleIndices(templated.part));
 
     if (settings.fin) {
         const auto& finCorners = *settings.fin;
         auto fin = makeSquareSurface(finCorners);
         const bool hadFinFaces = !fin.fillParts.empty();
         trimOptionGeometry(fin, heads.volumes, true, true);
-        if (!builder.appendFaces(fin) && (!hadFinFaces || !fin.fillParts.empty())) {
-            for (std::size_t i = 1; i < finCorners.size(); ++i) appendClipped({finCorners[i - 1], finCorners[i]}, true);
+        if (!builder.appendFaces(fin, triangleIndices(templated.fin)) && (!hadFinFaces || !fin.fillParts.empty())) {
+            for (std::size_t i = 1; i < finCorners.size(); ++i)
+                appendClipped({finCorners[i - 1], finCorners[i]}, templated.fin, true);
         }
     }
-    for (const auto& guide : guides) appendClipped(guide);
-    if (settings.offsetEndpoint) builder.appendTransformedLine({MPoint::origin, *settings.offsetEndpoint});
+    for (const auto& guide : guides) appendClipped(guide, templated.guideLine);
+    if (settings.offsetEndpoint)
+        builder.appendTransformedLine({MPoint::origin, *settings.offsetEndpoint}, lineIndices(templated.offsetLine));
     if (!builder.finish(corners)) {
         filled.vertices.push_back(MPoint::origin);
         filled.box.expand(MPoint::origin);
     }
 
     geometry.positions = std::move(filled.vertices);
-    for (std::size_t i = 0; i < filled.lines.size(); i += 2) {
-        const auto first = filled.lines[i], second = filled.lines[i + 1];
-        if (first == second) continue;
-        bool duplicate = false;
-        for (std::size_t j = 0; j < geometry.indices.size(); j += 2) {
-            const auto a = geometry.indices[j], b = geometry.indices[j + 1];
-            if ((a == first && b == second) || (a == second && b == first)) {
-                duplicate = true;
-                break;
-            }
+    const auto containsEdge = [](const std::vector<unsigned int>& indices, unsigned int first, unsigned int second) {
+        for (std::size_t i = 0; i < indices.size(); i += 2) {
+            const auto a = indices[i], b = indices[i + 1];
+            if ((a == first && b == second) || (a == second && b == first)) return true;
         }
-        if (!duplicate) geometry.indices.insert(geometry.indices.end(), {first, second});
-    }
+        return false;
+    };
+    const auto appendUnique = [&](const std::vector<unsigned int>& lines, std::vector<unsigned int>& indices) {
+        for (std::size_t i = 0; i < lines.size(); i += 2) {
+            const auto first = lines[i], second = lines[i + 1];
+            if (first == second || containsEdge(geometry.indices, first, second) ||
+                (&indices != &geometry.indices && containsEdge(indices, first, second))) continue;
+            indices.insert(indices.end(), {first, second});
+        }
+    };
+    appendUnique(filled.lines, geometry.indices);
+    appendUnique(templateLines, geometry.templateIndices);
     geometry.triangles = std::move(filled.triangles);
     geometry.bounds = filled.box;
 }

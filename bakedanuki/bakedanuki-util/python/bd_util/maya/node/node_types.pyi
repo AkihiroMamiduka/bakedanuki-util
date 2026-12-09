@@ -541,6 +541,9 @@ from .operator.node.dag.shape.bd_ctrl_shp_deformable_line import (
 from .operator.node.dag.shape.bd_ctrl_shp_deformable_square import (
     BdCtrlShpDeformableSquare as _BdCtrlShpDeformableSquare,
 )
+from .operator.node.dag.shape.bd_ctrl_shp_deformable_template_square import (
+    BdCtrlShpDeformableTemplateSquare as _BdCtrlShpDeformableTemplateSquare,
+)
 from .operator.node.dag.shape.bd_ctrl_shp_focus_bounding_box import (
     BdCtrlShpFocusBoundingBox as _BdCtrlShpFocusBoundingBox,
 )
@@ -552,6 +555,9 @@ from .operator.node.dag.shape.bd_ctrl_shp_line import (
 )
 from .operator.node.dag.shape.bd_ctrl_shp_square import (
     BdCtrlShpSquare as _BdCtrlShpSquare,
+)
+from .operator.node.dag.shape.bd_ctrl_shp_template_square import (
+    BdCtrlShpTemplateSquare as _BdCtrlShpTemplateSquare,
 )
 from .operator.node.dg.bd_dbl3_abs import BdDbl3Abs as _BdDbl3Abs
 from .operator.node.dg.bd_dbl3_add import BdDbl3Add as _BdDbl3Add
@@ -3081,6 +3087,10 @@ class NodeTypes:
         self,
     ) -> type[_BdCtrlShpDeformableSquare]: ...
     @property
+    def BdCtrlShpDeformableTemplateSquare(
+        self,
+    ) -> type[_BdCtrlShpDeformableTemplateSquare]: ...
+    @property
     def BdCtrlShpFocusBoundingBox(
         self,
     ) -> type[_BdCtrlShpFocusBoundingBox]: ...
@@ -3090,6 +3100,8 @@ class NodeTypes:
     def BdCtrlShpLine(self) -> type[_BdCtrlShpLine]: ...
     @property
     def BdCtrlShpSquare(self) -> type[_BdCtrlShpSquare]: ...
+    @property
+    def BdCtrlShpTemplateSquare(self) -> type[_BdCtrlShpTemplateSquare]: ...
     @property
     def BdDbl3Abs(self) -> type[_BdDbl3Abs]: ...
     @property
