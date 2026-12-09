@@ -12,6 +12,7 @@ Group colorGroup(StrokeStyle style) {
     case StrokeStyle::AxisX: return axisX;
     case StrokeStyle::AxisY: return axisY;
     case StrokeStyle::AxisZ: return axisZ;
+    case StrokeStyle::Template: return templated;
     default: return normal;
     }
 }
@@ -259,7 +260,7 @@ void appendStrokes(StaticMeshBuilder& builder, const PartGeometry& geometry,
 void appendBodyLines(StaticMeshBuilder& builder, const cube::FaceWarp& warp,
     const MPoint (&corners)[cube::bodyVertexCount],
     const std::vector<OptionClipVolume>& volumes, const ShapeSettings& settings, bool fill) {
-    if (settings.cornerCube) {
+    if (settings.kind == ShapeKind::cornerCube) {
         for (unsigned int i = 0; i < cube::indexCount; i += 2) {
             appendBodyEdge(builder, {corners[cube::indices[i]], corners[cube::indices[i + 1]]}, normal,
                 volumes, settings.templateSettings, fill, settings.fillBodyTemplate);
@@ -325,7 +326,8 @@ void buildMode(StaticMeshBuilder& builder, const ShapeSettings& settings, const 
             lineClips = &allLineClips;
         }
     }
-    const auto* canonicalSurface = settings.cornerCube && wide ? &cornerCanonicalSurface() : nullptr;
+    const bool corner = settings.kind == ShapeKind::cornerCube;
+    const auto* canonicalSurface = corner && wide ? &cornerCanonicalSurface() : nullptr;
     if (drawBodyLines) appendBodyLines(builder, warp, corners, *lineClips, settings, fill);
     if (fill && (!settings.wide || wide)) {
         auto body = wide ? makeFixedCubeWide(attachment, surface, settings.wideWidth, canonicalSurface) : surface;
@@ -343,7 +345,7 @@ void buildMode(StaticMeshBuilder& builder, const ShapeSettings& settings, const 
             *lineClips, false, templates.body ? &templates : nullptr);
         appendStrokes(builder, heads.geometry, {}, templates.part);
     }
-    if (settings.cornerCube) {
+    if (corner) {
         if (heads.volumes.empty()) {
             builder.appendFaces(markers.faces);
         } else {
@@ -361,12 +363,85 @@ void buildMode(StaticMeshBuilder& builder, const ShapeSettings& settings, const 
     builder.finish();
 }
 
+void buildColorCrossLine3Axis(StaticMeshBuilder& builder, const ShapeSettings& settings, bool fill) {
+    auto source = fixedCubeSettings(settings.endpoints, settings.adjustment.faceScale, settings.axisSwap);
+    source.shape = partPreset(45);
+    source.firstAxis = settings.firstAxis;
+    source.secondAxis = settings.secondAxis;
+    source.fill = fill;
+    source.wide = settings.wide && std::isfinite(settings.wideWidth) && settings.wideWidth > 2e-12;
+    source.wideWidth = source.wide ? settings.wideWidth : 0.0;
+    source.guideLine = source.wide && settings.guideLine;
+    source.showOffsetLine = settings.offsetLine;
+    const auto& templates = settings.templateSettings;
+    source.templateLine = fill ? settings.fillBodyTemplate : templates.body;
+    source.templateLineRate = fill ? 1.0 : templates.rate;
+    source.templateLineInvert = !fill && templates.invert;
+    source.templateFill = fill && settings.fillBodyTemplate;
+    source.partTemplate = templates.part;
+    source.finTemplate = templates.fin;
+    source.guideLineTemplate = templates.guideLine;
+    applyPlanarShapeAdjustment(source, settings.adjustment);
+    applyCrossLineAttachments(source, settings.part, settings.fin);
+    normalizeShapeSettings(source);
+
+    if (fill && source.size != 0.0 && source.rootSize != 0.0) {
+        std::array<bool, 3> retained{};
+        for (unsigned int axis = 0; axis < retained.size(); ++axis) {
+            retained[axis] = source.scale[axis] != 0.0 && source.axisScale[axis] != 0.0 &&
+                source.baseSpaceMinus[axis] != source.baseSpacePlus[axis];
+        }
+        const auto rank = std::count(retained.begin(), retained.end(), true);
+        source.crossLineBodyFacesOnly = rank >= 2;
+        source.crossLinePartFacesOnly = rank == 3;
+        // Fin の幅と高さは、本体の XYZ とは別に選択された取付け軸に従う。
+        const auto retainsAttachmentAxis = [&](const MVector& axis) {
+            const auto direction = colorAttachmentVector(axis, source);
+            return direction.x != 0.0 ? retained[0] : direction.y != 0.0 ? retained[1] : retained[2];
+        };
+        source.crossLineFinFacesOnly = retainsAttachmentAxis(MVector::xAxis) &&
+            retainsAttachmentAxis(MVector::yAxis);
+    }
+
+    const auto shape = makeBaseGeometry(source);
+    if (fill) builder.appendFaces(*shape);
+    appendStrokes(builder, *shape);
+    if (shape->offsetLine.length() == 2) {
+        builder.appendTransformedLine(shape->offsetLine[0], shape->offsetLine[1], templates.offsetLine ? templated : normal);
+    }
+    builder.finish();
+}
+
 std::shared_ptr<const StaticGeometry> buildStaticGeometry(const ShapeSettings& settings) {
+    auto geometry = std::make_shared<StaticGeometry>();
+    if (settings.kind == ShapeKind::crossLine3Axis) {
+        const auto finiteInterval = [](const auto& interval) {
+            return std::isfinite(interval[0]) && std::isfinite(interval[1]) &&
+                std::isfinite(interval[1] - interval[0]);
+        };
+        if (!std::all_of(std::begin(settings.endpoints), std::end(settings.endpoints), finiteInterval)) {
+            geometry->bounds.expand(MPoint::origin);
+            return geometry;
+        }
+        const cube::AdjustmentSettings identity;
+        const cube::AdjustmentTransform transform(identity, MVector::xAxis, MVector::yAxis, MVector::zAxis);
+        StaticMeshBuilder line(geometry->line, geometry->line, geometry->bounds, transform);
+        StaticMeshBuilder fill(geometry->fill, geometry->fillLines, geometry->bounds, transform);
+        buildColorCrossLine3Axis(line, settings, false);
+        buildColorCrossLine3Axis(fill, settings, true);
+        if (geometry->line.positions.empty() && geometry->fill.positions.empty()) {
+            const cube::FaceWarp warp(settings.adjustment, settings.endpoints);
+            const cube::AdjustmentTransform adjustment(settings.adjustment, MVector::xAxis, MVector::yAxis, MVector::zAxis);
+            line.includeInBounds(adjustment.point(MPoint::origin + warp.center));
+        }
+        return geometry;
+    }
+
+    const bool corner = settings.kind == ShapeKind::cornerCube;
     const cube::FaceWarp warp(settings.adjustment, settings.endpoints);
     const cube::AdjustmentTransform transform(settings.adjustment, MVector::xAxis, MVector::yAxis, MVector::zAxis);
-    auto geometry = std::make_shared<StaticGeometry>();
     StaticMeshBuilder line(geometry->line, geometry->line, geometry->bounds, transform,
-        settings.cornerCube ? &geometry->lineFaces : nullptr);
+        corner ? &geometry->lineFaces : nullptr);
     StaticMeshBuilder fill(geometry->fill, geometry->fillLines, geometry->bounds, transform);
     MPoint corners[cube::bodyVertexCount];
     for (unsigned int i = 0; i < cube::bodyVertexCount; ++i) {
@@ -376,8 +451,8 @@ std::shared_ptr<const StaticGeometry> buildStaticGeometry(const ShapeSettings& s
     }
     MPoint fin[cube::finVertexCount];
     if (settings.fin) finPositions(settings, fin);
-    const auto surface = bodySurface(warp, settings.cornerCube);
-    const auto markers = settings.cornerCube ? makeCornerMarkers(warp, settings.cornerWidth) : CornerMarkers{};
+    const auto surface = bodySurface(warp, corner);
+    const auto markers = corner ? makeCornerMarkers(warp, settings.cornerWidth) : CornerMarkers{};
     buildMode(line, settings, warp, transform, surface, corners, fin, markers, false);
     buildMode(fill, settings, warp, transform, surface, corners, fin, markers, true);
     if (geometry->line.positions.empty() && geometry->fill.positions.empty()) {
@@ -396,7 +471,16 @@ std::shared_ptr<const StaticGeometry> makeStaticGeometry(const ShapeSettings& se
 const StaticGeometry& cornerStockGeometry() {
     static const auto geometry = [] {
         ShapeSettings settings;
-        settings.cornerCube = true;
+        settings.kind = ShapeKind::cornerCube;
+        return buildStaticGeometry(settings);
+    }();
+    return *geometry;
+}
+
+const StaticGeometry& crossLine3AxisStockGeometry() {
+    static const auto geometry = [] {
+        ShapeSettings settings;
+        settings.kind = ShapeKind::crossLine3Axis;
         return buildStaticGeometry(settings);
     }();
     return *geometry;

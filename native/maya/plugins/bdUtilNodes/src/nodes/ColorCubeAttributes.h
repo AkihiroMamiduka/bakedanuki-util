@@ -12,13 +12,15 @@ namespace bdUtilNodes::colorCube::detail {
 
 inline constexpr double kDefaultCornerWidth = 0.2;
 
+enum class ShapeKind { cube, cornerCube, crossLine3Axis };
+
 struct ShapeSettings {
     double endpoints[3][2] = {{-0.5, 0.5}, {-0.5, 0.5}, {-0.5, 0.5}};
     fixedCube::AdjustmentSettings adjustment;
     short firstAxis = 0;
     short secondAxis = 2;
     bool axisSwap = false;
-    bool cornerCube = false;
+    ShapeKind kind = ShapeKind::cube;
     double cornerWidth = kDefaultCornerWidth;
     bool guideLine = false;
     bool offsetLine = false;
@@ -34,7 +36,7 @@ struct ShapeSettings {
 
 class ShapeAttributes {
 public:
-    explicit ShapeAttributes(bool cornerCube = false) : cornerCube_(cornerCube) {}
+    explicit ShapeAttributes(ShapeKind kind = ShapeKind::cube) : kind_(kind) {}
 
     MStatus initialize();
     MStatus lockSeparators(const MObject& object) const;
@@ -46,7 +48,7 @@ private:
     bool readAdditions(const MObject& object, ShapeSettings& settings) const;
     MStatus addSeparator();
 
-    const bool cornerCube_;
+    const ShapeKind kind_;
     fixedCube::BaseSpaceAttributes baseSpace_;
     fixedCube::AdjustmentAttributes adjustments_;
     fixedCube::PartAttributes part_;

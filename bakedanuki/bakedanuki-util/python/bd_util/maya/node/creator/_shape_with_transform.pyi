@@ -29,6 +29,9 @@ from ..operator.node.dag.shape.bd_ctrl_shp_arc_radial import BdCtrlShpArcRadial
 from ..operator.node.dag.shape.bd_ctrl_shp_color_corner_cube import (
     BdCtrlShpColorCornerCube,
 )
+from ..operator.node.dag.shape.bd_ctrl_shp_color_cross_line3_axis import (
+    BdCtrlShpColorCrossLine3Axis,
+)
 from ..operator.node.dag.shape.bd_ctrl_shp_color_cube import BdCtrlShpColorCube
 from ..operator.node.dag.shape.bd_ctrl_shp_cross_line import BdCtrlShpCrossLine
 from ..operator.node.dag.shape.bd_ctrl_shp_cross_line3_axis import (
@@ -43,6 +46,9 @@ from ..operator.node.dag.shape.bd_ctrl_shp_deformable_arc_radial import (
 )
 from ..operator.node.dag.shape.bd_ctrl_shp_deformable_color_corner_cube import (
     BdCtrlShpDeformableColorCornerCube,
+)
+from ..operator.node.dag.shape.bd_ctrl_shp_deformable_color_cross_line3_axis import (
+    BdCtrlShpDeformableColorCrossLine3Axis,
 )
 from ..operator.node.dag.shape.bd_ctrl_shp_deformable_color_cube import (
     BdCtrlShpDeformableColorCube,
@@ -327,6 +333,15 @@ class ShapeWithTransformCreator:
         parent: DAG | None = None,
         namespace: str | None = None,
     ) -> tuple[Transform, BdCtrlShpColorCornerCube]: ...
+    def bdCtrlShp_ColorCrossLine3Axis(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        shape_name: str | None = None,
+        parent: DAG | None = None,
+        namespace: str | None = None,
+    ) -> tuple[Transform, BdCtrlShpColorCrossLine3Axis]: ...
     def bdCtrlShp_ColorCube(
         self,
         name: str | None = None,
@@ -390,6 +405,15 @@ class ShapeWithTransformCreator:
         parent: DAG | None = None,
         namespace: str | None = None,
     ) -> tuple[Transform, BdCtrlShpDeformableColorCornerCube]: ...
+    def bdCtrlShp_DeformableColorCrossLine3Axis(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        shape_name: str | None = None,
+        parent: DAG | None = None,
+        namespace: str | None = None,
+    ) -> tuple[Transform, BdCtrlShpDeformableColorCrossLine3Axis]: ...
     def bdCtrlShp_DeformableColorCube(
         self,
         name: str | None = None,

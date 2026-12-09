@@ -23,12 +23,13 @@ struct StaticGeometry {
     // マーカーの面は Line と同じ頂点配列を参照する。
     StaticMesh lineFaces;
     StaticMesh fill;
-    // 補助線のインデックスは、塗り面と同じ頂点配列を参照する。
+    // 補助線と幅のない本体線は、Fill と同じ頂点配列を参照する。
     StaticMesh fillLines;
     MBoundingBox bounds;
 };
 
 [[nodiscard]] std::shared_ptr<const StaticGeometry> makeStaticGeometry(const ShapeSettings& settings);
 [[nodiscard]] const StaticGeometry& cornerStockGeometry();
+[[nodiscard]] const StaticGeometry& crossLine3AxisStockGeometry();
 
 }  // namespace bdUtilNodes::colorCube::detail

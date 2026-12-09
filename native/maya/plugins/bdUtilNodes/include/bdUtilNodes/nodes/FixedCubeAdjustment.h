@@ -209,11 +209,11 @@ struct AdjustmentAttributes {
     MObject rootSize, size;
     Triple translate, rotate, scale, axisTranslate, axisRotate, axisScale;
 
-    MStatus create(bool includeRotations = true) {
+    MStatus create(bool includeRotations = true, bool includeFaceScale = true) {
         MStatus status;
         MFnNumericAttribute numeric;
         const char axisNumbers[] = "123";
-        for (unsigned int normal = 0; normal < 3; ++normal) for (unsigned int side = 0; side < 2; ++side) {
+        for (unsigned int normal = 0; includeFaceScale && normal < 3; ++normal) for (unsigned int side = 0; side < 2; ++side) {
             const auto index = normal * 2 + side;
             const auto name = std::string("scale") + axisNumbers[normal] + (side == 0 ? 'P' : 'N');
             const auto shortName = std::string("s") + axisNumbers[normal] + (side == 0 ? 'p' : 'n');

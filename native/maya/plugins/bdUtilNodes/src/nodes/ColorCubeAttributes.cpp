@@ -35,7 +35,7 @@ bool readToggle(const MObject& node, const MObject& attribute, bool& value) {
 
 bool ShapeSettings::isDefault() const {
     if (fillBodyTemplate || guideLine || offsetLine || wide || part || fin ||
-        (cornerCube && cornerWidth != kDefaultCornerWidth) ||
+        (kind == ShapeKind::cornerCube && cornerWidth != kDefaultCornerWidth) ||
         adjustment.hasFaceScale() || adjustment.hasTransform())
         return false;
     return std::all_of(std::begin(endpoints), std::end(endpoints), [](const auto& interval) {
@@ -64,7 +64,8 @@ MStatus ShapeAttributes::initialize() {
     separatorCount_ = 0;
     auto status = baseSpace_.create();
     if (!status) return status;
-    status = adjustments_.create(false);
+    const bool hasFaceScale = kind_ != ShapeKind::crossLine3Axis;
+    status = adjustments_.create(false, hasFaceScale);
     if (!status) return status;
     for (const auto& attribute : {baseSpace_.firstAxis, baseSpace_.secondAxis}) {
         status = addStaticAttribute(attribute);
@@ -72,7 +73,7 @@ MStatus ShapeAttributes::initialize() {
     }
     status = addToggle("axisSwap", axisSwap_);
     if (!status) return status;
-    if (cornerCube_) {
+    if (kind_ == ShapeKind::cornerCube) {
         MFnUnitAttribute unit;
         cornerWidth_ = unit.create("cornerWidth", "cornerWidth", MDistance(kDefaultCornerWidth,
             MDistance::kCentimeters), &status);
@@ -90,11 +91,13 @@ MStatus ShapeAttributes::initialize() {
             if (!status) return status;
         }
     }
-    status = addSeparator();
-    if (!status) return status;
-    for (const auto& attribute : adjustments_.faceParents) {
-        status = addStaticAttribute(attribute);
+    if (hasFaceScale) {
+        status = addSeparator();
         if (!status) return status;
+        for (const auto& attribute : adjustments_.faceParents) {
+            status = addStaticAttribute(attribute);
+            if (!status) return status;
+        }
     }
     status = initializeAdditions();
     if (!status) return status;
@@ -160,29 +163,31 @@ MStatus ShapeAttributes::lockSeparators(const MObject& object) const {
 
 bool ShapeAttributes::contains(const MObject& attribute) const {
     return baseSpace_.contains(attribute) || adjustments_.contains(attribute) || attribute == axisSwap_ ||
-        (cornerCube_ && attribute == cornerWidth_) ||
+        (kind_ == ShapeKind::cornerCube && attribute == cornerWidth_) ||
         attribute == guideLine_ || attribute == offsetLine_ || attribute == wide_ || attribute == wideWidth_ ||
         attribute == finEnabled_ || fin_.contains(attribute) || part_.contains(attribute) || template_.contains(attribute);
 }
 
 bool ShapeAttributes::read(const MObject& object, ShapeSettings& settings) const {
     settings = {};
-    settings.cornerCube = cornerCube_;
+    settings.kind = kind_;
     if (!baseSpace_.read(object, settings.firstAxis, settings.secondAxis, settings.endpoints)) return false;
     for (auto& interval : settings.endpoints) {
         if (interval[0] > interval[1]) std::swap(interval[0], interval[1]);
     }
 
     MStatus status;
-    if (cornerCube_) {
+    if (kind_ == ShapeKind::cornerCube) {
         const auto width = MPlug(object, cornerWidth_).asMDistance(&status).asCentimeters();
         if (!status) return false;
         settings.cornerWidth = std::isfinite(width) ? std::max(width, 0.0) : 0.0;
     }
     auto& adjustment = settings.adjustment;
-    for (std::size_t i = 0; i < adjustment.faceScale.size(); ++i) {
-        adjustment.faceScale[i] = std::abs(MPlug(object, adjustments_.faceChildren[i]).asDouble(&status));
-        if (!status) return false;
+    if (kind_ != ShapeKind::crossLine3Axis) {
+        for (std::size_t i = 0; i < adjustment.faceScale.size(); ++i) {
+            adjustment.faceScale[i] = std::abs(MPlug(object, adjustments_.faceChildren[i]).asDouble(&status));
+            if (!status) return false;
+        }
     }
     adjustment.rootSize = std::abs(MPlug(object, adjustments_.rootSize).asDouble(&status));
     if (!status) return false;
@@ -195,7 +200,7 @@ bool ShapeAttributes::read(const MObject& object, ShapeSettings& settings) const
             !adjustments_.axisTranslate.read(object, axisOffset) || !adjustments_.axisScale.read(object, axisScale))
         return false;
 
-    // 本体の面番号を保ったまま、軸空間の移動量と倍率を XYZ へ割り当てる。
+    // 本体の軸色を保ったまま、軸空間の移動量と倍率を XYZ へ割り当てる。
     const auto axes = resolveSignedShapeAxes(settings.firstAxis, settings.secondAxis);
     const auto first = axes.first.vector();
     const auto second = axes.second.vector();

@@ -1113,6 +1113,10 @@ from ..maya.node._versioned_accessors import _BdCtrlShpColorCornerCube
 
 BdCtrlShpColorCornerCube: TypeAlias = _BdCtrlShpColorCornerCube
 
+from ..maya.node._versioned_accessors import _BdCtrlShpColorCrossLine3Axis
+
+BdCtrlShpColorCrossLine3Axis: TypeAlias = _BdCtrlShpColorCrossLine3Axis
+
 from ..maya.node._versioned_accessors import _BdCtrlShpColorCube
 
 BdCtrlShpColorCube: TypeAlias = _BdCtrlShpColorCube
@@ -1143,6 +1147,14 @@ from ..maya.node._versioned_accessors import (
 
 BdCtrlShpDeformableColorCornerCube: TypeAlias = (
     _BdCtrlShpDeformableColorCornerCube
+)
+
+from ..maya.node._versioned_accessors import (
+    _BdCtrlShpDeformableColorCrossLine3Axis,
+)
+
+BdCtrlShpDeformableColorCrossLine3Axis: TypeAlias = (
+    _BdCtrlShpDeformableColorCrossLine3Axis
 )
 
 from ..maya.node._versioned_accessors import _BdCtrlShpDeformableColorCube

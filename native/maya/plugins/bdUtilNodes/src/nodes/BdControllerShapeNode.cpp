@@ -3312,6 +3312,31 @@ void applyPlanarShapeAdjustment(ShapeSettings& settings, const bdUtilNodes::fixe
     settings.axisScale = adjustment.axisScale;
 }
 
+void applyCrossLineAttachments(ShapeSettings& settings,
+    const std::optional<bdUtilNodes::fixedCube::PartSettings>& part,
+    const std::optional<bdUtilNodes::fixedCube::FinSettings>& fin) {
+    if (part) {
+        settings.part = std::isfinite(part->offset) && std::isfinite(part->size) &&
+            std::isfinite(part->primarySizeScale) && std::isfinite(part->otherSizeScale) &&
+            std::isfinite(part->lengthScale) && std::isfinite(part->widthScale) && std::isfinite(part->heightScale);
+        settings.partShape = std::clamp<short>(part->shape, 0, 10);
+        settings.partType = part->type == 1 ? 1 : 0;
+        settings.partOffset = part->offset;
+        settings.partSize = part->size;
+        settings.partPrimarySizeScale = part->primarySizeScale;
+        settings.partOtherSizeScale = part->otherSizeScale;
+        settings.partLengthScale = part->lengthScale;
+        settings.partWidthScale = part->widthScale;
+        settings.partHeightScale = part->heightScale;
+    }
+    if (fin) {
+        settings.fin = std::isfinite(fin->height) && std::isfinite(fin->widthScale);
+        settings.finType = fin->tapered ? 1 : 0;
+        settings.partFinHeight = fin->height;
+        settings.finWidthScale = fin->widthScale;
+    }
+}
+
 template<class Geometry>
 void writePlanarShapeGeometry(Geometry& result, const PartGeometry& shape, bool filled, bool offsetTemplate) {
     const bdUtilNodes::fixedCube::AdjustmentSettings identity;
@@ -3469,26 +3494,7 @@ void bdUtilNodes::lineShape::detail::buildCrossGeometry(StaticGeometry& geometry
     settings.partTemplate = templates.part;
     settings.finTemplate = templates.fin;
     settings.guideLineTemplate = templates.guideLine;
-    if (const auto& part = line.part) {
-        settings.part = std::isfinite(part->offset) && std::isfinite(part->size) &&
-            std::isfinite(part->primarySizeScale) && std::isfinite(part->otherSizeScale) &&
-            std::isfinite(part->lengthScale) && std::isfinite(part->widthScale) && std::isfinite(part->heightScale);
-        settings.partShape = std::clamp<short>(part->shape, 0, 10);
-        settings.partType = part->type == 1 ? 1 : 0;
-        settings.partOffset = part->offset;
-        settings.partSize = part->size;
-        settings.partPrimarySizeScale = part->primarySizeScale;
-        settings.partOtherSizeScale = part->otherSizeScale;
-        settings.partLengthScale = part->lengthScale;
-        settings.partWidthScale = part->widthScale;
-        settings.partHeightScale = part->heightScale;
-    }
-    if (const auto& fin = line.fin) {
-        settings.fin = std::isfinite(fin->height) && std::isfinite(fin->widthScale);
-        settings.finType = fin->tapered ? 1 : 0;
-        settings.partFinHeight = fin->height;
-        settings.finWidthScale = fin->widthScale;
-    }
+    applyCrossLineAttachments(settings, line.part, line.fin);
     normalizeShapeSettings(settings);
     writePlanarShapeGeometry(geometry, *makeBaseGeometry(settings), filled, templates.offsetLine);
 }

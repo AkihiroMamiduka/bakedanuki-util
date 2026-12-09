@@ -705,7 +705,7 @@ Maya 2026.3.3／OpenGL で同じ条件を使い、各型1,000個を別々の起�
 
 ### コントローラーの Template 表示
 
-Cube、Square、Line、CrossLine、CrossLine3Axis、ColorCube、ColorCornerCube、ArcRadial、ArcAxial の通常版と変形版で使えます。
+Cube、Square、Line、CrossLine、CrossLine3Axis、ColorCube、ColorCornerCube、ColorCrossLine3Axis、ArcRadial、ArcAxial の通常版と変形版で使えます。
 本体と付属形状を Maya の Template 色で表示し、その部分をビューポートのクリック選択から外せます。
 通常表示の部分からは、同じ親 transform を選択できます。
 
@@ -722,7 +722,7 @@ Cube、Square、Line、CrossLine、CrossLine3Axis、ColorCube、ColorCornerCube�
 Square、Cube、ColorCube、ColorCornerCube の Line は各辺の両端を Template 区間にします。ColorCube の通常区間には本来の軸色が残ります。
 ColorCornerCube の角の色面は、本体の Template 表示を切り替えても軸色とクリック選択を保ちます。
 Line と Arc は、Part を付けていないときは本体の中央を Template 区間にし、片側の端に Part を付けた場合は反対側から区間を取ります。
-CrossLine と CrossLine3Axis は各腕の交差点側を Template 区間にします。
+CrossLine、CrossLine3Axis、ColorCrossLine3Axis は各腕の交差点側を Template 区間にします。
 Arc の `AtApex` は円弧の両端を Template 区間にします。Arc の付属形状には `partTmp` と `offsetTmp` を使います。
 
 #### Template が既定で OFF のときの再生速度
@@ -1204,6 +1204,49 @@ Maya 2026.3.3／OpenGL で各型1,000個を表示し、親 transform を再生�
 比較記録は `build/template_square/cross_line` の `color_corner_r1_*`、`color_corner_fixed_line_repeat_*`、
 `color_corner_watch_study`、`color_corner_watch_study_fast` にあります。
 
+### コントローラー用 ColorCrossLine3Axis
+
+ColorCrossLine3Axis は、既定で親 transform のローカル XYZ に沿って `±0.5 cm` まで伸びる十字です。
+`+X` は赤、`+Y` は緑、`+Z` は青、負側はノードの通常色で表示します。
+
+| ノード | 描画方式 |
+| --- | --- |
+| `bdCtrlShp_ColorCrossLine3Axis` | Geometry |
+| `bdCtrlShp_DeformableColorCrossLine3Axis` | SubScene |
+
+`wide` を有効にすると各腕に `wideWidth` の断面幅が付き、`drawStyle` で外殻のエッジと塗り面を切り替えられます。
+幅を持たない本体は、Line と Fill の両方で軸色付きの直線を描きます。`guideLine` は幅を持つ腕の中心線を表示します。
+`axis1`、`axis2`、`axisSwap` で Part と Fin の基準方向を調整できます。本体の軸色はローカル XYZ に対応します。
+本体の端点には `offset1P` ～ `offset3N`、全体の位置と倍率には `geoOffset`・`geoScale` と `axisOffset`・`axisScale` を使います。
+変形版の `deformScale` は、本体と追加形状に入力された符号付き倍率を適用します。負の倍率の軸では、軸色も腕と一緒に反対側へ移ります。
+
+```python
+ctrl, shape = bd_nodes.create.with_transform.bdCtrlShp_ColorCrossLine3Axis(
+    name="color_cross_ctrl",
+)
+shape.wide.set(True)
+shape.drawStyle.set(shape.drawStyle.FILL)
+mod.do_it_dag()
+```
+
+#### ColorCrossLine3Axis の既定形状の再生速度
+
+Maya 2026／OpenGL で各型1,000個を表示し、親 transform を再生しました。最小構成には `drawStyle` だけを登録し、
+両版で同じ軸色と直線を描画しました。`deformScale` は未接続で、各条件を71実描画、5回ずつ測定しました。
+起動順を入れ替えた2回の比較で、代表フレームの画像は全条件で一致しました。
+
+表は実装版と最小構成の中央値の差です。単位は ms／実描画で、負値は実装版が短かったことを示します。
+
+| 条件 | Cache OFF | Cached Playback 充填済み |
+| --- | ---: | ---: |
+| 通常版 Line | −0.304 ～ +0.056 | −0.212 ～ −0.033 |
+| 通常版 Fill | +0.017 ～ +0.018 | −0.360 ～ +0.000 |
+| 変形版 Line | −1.257 ～ +0.597 | −1.536 ～ +0.543 |
+| 変形版 Fill | −0.643 ～ −0.060 | +0.083 ～ +0.536 |
+
+変形版 Line は起動順で差の符号が変わりました。変形版 Fill の充填済みは両比較で増加し、差は各5試行の変動幅に収まりました。
+計測記録は `build/template_square/cross_line` の `color_cross_line_3axis_playback_01_*` と `color_cross_line_3axis_playback_02_*` にあります。
+
 ### 完全透明時の描画更新
 
 リグ用の Cube・Square・Line・ColorCube は、`transparency` が `1` の間、ビューポートの描画とクリック選択を無効にします。
@@ -1383,6 +1426,8 @@ bakedanuki/
         NEbdCtrlShp_DeformableColorCubeTemplate.xml
         NEbdCtrlShp_ColorCornerCubeTemplate.xml
         NEbdCtrlShp_DeformableColorCornerCubeTemplate.xml
+        NEbdCtrlShp_ColorCrossLine3AxisTemplate.xml
+        NEbdCtrlShp_DeformableColorCrossLine3AxisTemplate.xml
         NEbdCtrlShp_GalleryTemplate.xml
         NEbdCtrlShp_FocusBoundingBoxTemplate.xml
 ```
@@ -1399,9 +1444,9 @@ plug-ins: plug-ins/maya2025
 ```
 
 Node Editor の Custom Mode（`4` キー）では、`bdCtrlShp_Gallery` に `transformMatrix` を表示します。
-Cube・Square・CrossLine・CrossLine3Axis・ColorCornerCube の両型と、変形版の Line・ColorCube には、`drawOnTop`、`transparency`、
+Cube・Square・CrossLine・CrossLine3Axis・ColorCornerCube・ColorCrossLine3Axis の両型と、変形版の Line・ColorCube には、`drawOnTop`、`transparency`、
 `drawWidth` の順に描画ポートを表示します。変形版の Cube・Square・Line・CrossLine・CrossLine3Axis では、その後に `deformMatrix`、
-`deformScale`、`deformQuat`、`deformRotate`、`deformRotateOrder` を表示します。変形版の ColorCube・ColorCornerCube では
+`deformScale`、`deformQuat`、`deformRotate`、`deformRotateOrder` を表示します。変形版の ColorCube・ColorCornerCube・ColorCrossLine3Axis では
 描画ポートの後に `deformScale` を表示します。
 `bdCtrlShp_FocusBoundingBox` はノード名だけを表示します。
 ユーザーの `prefs` に同名のテンプレートがある場合はそちらを優先し、

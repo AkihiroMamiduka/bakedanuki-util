@@ -298,6 +298,31 @@ def color_corner_cube_public_node_contract() -> None:
     )
 
 
+def color_cross_line_3axis_public_node_contract() -> None:
+    bd_nodes = bdu.Nodes()
+    transform, shape = (
+        bd_nodes.create.with_transform.bdCtrlShp_ColorCrossLine3Axis()
+    )
+    assert_type(transform, bdu.node_types.Transform)
+    assert_type(shape, bdu.node_types.BdCtrlShpColorCrossLine3Axis)
+    assert_type(shape.offset2P, DoubleLinearPlugOperator)
+    assert_type(shape.wideWidth, DoubleLinearPlugOperator)
+    assert_type(shape.geoScale.get(), bdu.Double3)
+    deformable = bd_nodes.create.bdCtrlShp_DeformableColorCrossLine3Axis(
+        parent=transform
+    )
+    assert_type(
+        deformable, bdu.node_types.BdCtrlShpDeformableColorCrossLine3Axis
+    )
+    assert_type(deformable.deformScale.get(), bdu.Double3)
+    assert_type(
+        bd_nodes.existing.bdCtrlShp_DeformableColorCrossLine3Axis(
+            "colorCrossShape"
+        ),
+        bdu.node_types.BdCtrlShpDeformableColorCrossLine3Axis,
+    )
+
+
 def line_public_node_contract() -> None:
     bd_nodes = bdu.Nodes()
     transform, line = bd_nodes.create.with_transform.bdCtrlShp_Line()

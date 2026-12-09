@@ -226,8 +226,8 @@ namespace arc = bdUtilNodes::arcShape;
 namespace line = bdUtilNodes::lineShape;
 namespace colorCube = bdUtilNodes::colorCube;
 
-const std::array<DrawOverrideRegistration, 20>& drawOverrides() {
-    static const std::array<DrawOverrideRegistration, 20> overrides = {{
+const std::array<DrawOverrideRegistration, 22>& drawOverrides() {
+    static const std::array<DrawOverrideRegistration, 22> overrides = {{
         {
             BdControllerShapeNode::drawClassification,
             BdControllerShapeNode::drawRegistrantId,
@@ -251,6 +251,10 @@ const std::array<DrawOverrideRegistration, 20>& drawOverrides() {
         {colorCube::fixedCorner.classification, colorCube::registrant, colorCube::createFixedCornerGeometryOverride},
         {colorCube::deformableCorner.classification, colorCube::registrant, nullptr,
             colorCube::createDeformableCornerSubSceneOverride},
+        {colorCube::fixedCrossLine3Axis.classification, colorCube::registrant,
+            colorCube::createFixedCrossLine3AxisGeometryOverride},
+        {colorCube::deformableCrossLine3Axis.classification, colorCube::registrant, nullptr,
+            colorCube::createDeformableCrossLine3AxisSubSceneOverride},
         {arc::fixedRadial.classification, arc::registrant, arc::createGeometryOverride},
         {arc::deformableRadial.classification, arc::registrant, nullptr, arc::createRadialSubSceneOverride},
         {arc::fixedAxial.classification, arc::registrant, arc::createGeometryOverride},
@@ -264,8 +268,8 @@ const std::array<DrawOverrideRegistration, 20>& drawOverrides() {
     return overrides;
 }
 
-const std::array<NodeRegistration, 177>& nodeRegistrations() {
-    static const std::array<NodeRegistration, 177> registrations = {{
+const std::array<NodeRegistration, 179>& nodeRegistrations() {
+    static const std::array<NodeRegistration, 179> registrations = {{
         {
             unified::fixedName, unified::fixedId, unified::createFixed, unified::initializeFixed,
             MPxNode::kLocatorNode, &unified::fixedClassification,
@@ -305,6 +309,16 @@ const std::array<NodeRegistration, 177>& nodeRegistrations() {
         {
             colorCube::deformableCorner.name, colorCube::deformableCorner.id, colorCube::createDeformableCornerNode,
             colorCube::initializeDeformableCornerNode, MPxNode::kLocatorNode, &colorCube::deformableCorner.classification,
+        },
+        {
+            colorCube::fixedCrossLine3Axis.name, colorCube::fixedCrossLine3Axis.id,
+            colorCube::createFixedCrossLine3AxisNode, colorCube::initializeFixedCrossLine3AxisNode,
+            MPxNode::kLocatorNode, &colorCube::fixedCrossLine3Axis.classification,
+        },
+        {
+            colorCube::deformableCrossLine3Axis.name, colorCube::deformableCrossLine3Axis.id,
+            colorCube::createDeformableCrossLine3AxisNode, colorCube::initializeDeformableCrossLine3AxisNode,
+            MPxNode::kLocatorNode, &colorCube::deformableCrossLine3Axis.classification,
         },
         {
             arc::fixedRadial.name, arc::fixedRadial.id, arc::createFixedRadialNode, arc::initializeFixedRadialNode,
