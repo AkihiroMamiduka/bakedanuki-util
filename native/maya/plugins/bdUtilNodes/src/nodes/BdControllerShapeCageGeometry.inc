@@ -45,7 +45,7 @@ std::shared_ptr<const BdControllerShapeNode::Geometry> makeCageGeometry(const Sh
     const auto baseBody = cageMappedBodyGeometry(canonical, source, false);
     const auto actualBody = cageMappedBodyGeometry(canonical, source);
     auto result = assembleCageGeometry(settings, canonical, baseBody, actualBody);
-    if (settings.fill && !settings.individualCylinder) {
+    if (settings.fill && !settings.individualCylinder && !settings.individualCapsule) {
         auto wireframe = settings;
         wireframe.fill = false;
         result->wireframeGeometry = assembleCageGeometry(wireframe, canonical, baseBody, actualBody);

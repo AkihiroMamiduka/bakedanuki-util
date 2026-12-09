@@ -517,6 +517,9 @@ from .operator.node.dag.shape.bd_ctrl_shp_arc_axial import (
 from .operator.node.dag.shape.bd_ctrl_shp_arc_radial import (
     BdCtrlShpArcRadial as _BdCtrlShpArcRadial,
 )
+from .operator.node.dag.shape.bd_ctrl_shp_capsule import (
+    BdCtrlShpCapsule as _BdCtrlShpCapsule,
+)
 from .operator.node.dag.shape.bd_ctrl_shp_circle import (
     BdCtrlShpCircle as _BdCtrlShpCircle,
 )
@@ -549,6 +552,9 @@ from .operator.node.dag.shape.bd_ctrl_shp_deformable_arc_axial import (
 )
 from .operator.node.dag.shape.bd_ctrl_shp_deformable_arc_radial import (
     BdCtrlShpDeformableArcRadial as _BdCtrlShpDeformableArcRadial,
+)
+from .operator.node.dag.shape.bd_ctrl_shp_deformable_capsule import (
+    BdCtrlShpDeformableCapsule as _BdCtrlShpDeformableCapsule,
 )
 from .operator.node.dag.shape.bd_ctrl_shp_deformable_circle import (
     BdCtrlShpDeformableCircle as _BdCtrlShpDeformableCircle,
@@ -3123,6 +3129,8 @@ class NodeTypes:
     @property
     def BdCtrlShpArcRadial(self) -> type[_BdCtrlShpArcRadial]: ...
     @property
+    def BdCtrlShpCapsule(self) -> type[_BdCtrlShpCapsule]: ...
+    @property
     def BdCtrlShpCircle(self) -> type[_BdCtrlShpCircle]: ...
     @property
     def BdCtrlShpColorCornerCube(self) -> type[_BdCtrlShpColorCornerCube]: ...
@@ -3150,6 +3158,10 @@ class NodeTypes:
     def BdCtrlShpDeformableArcRadial(
         self,
     ) -> type[_BdCtrlShpDeformableArcRadial]: ...
+    @property
+    def BdCtrlShpDeformableCapsule(
+        self,
+    ) -> type[_BdCtrlShpDeformableCapsule]: ...
     @property
     def BdCtrlShpDeformableCircle(
         self,

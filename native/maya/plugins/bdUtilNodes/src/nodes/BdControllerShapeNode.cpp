@@ -70,6 +70,7 @@
 #if !defined(BD_CUBE_RESEARCH_LEGACY_NAMES) && !defined(BD_FILLED_CUBE_RESEARCH)
 #include "bdUtilNodes/nodes/ArcGeometry.h"
 #include "bdUtilNodes/nodes/LineAdjustment.h"
+#include "bdUtilNodes/nodes/CapsuleAdjustment.h"
 #include "bdUtilNodes/nodes/CircleAdjustment.h"
 #include "bdUtilNodes/nodes/CylinderAdjustment.h"
 #include "bdUtilNodes/nodes/DiamondAdjustment.h"
@@ -236,6 +237,7 @@ struct ShapeSettings {
     bool crossLineFinFacesOnly = false;
     bool individualSphere = false;
     bool individualCylinder = false;
+    bool individualCapsule = false;
     bool part = false;
     short partShape = 0;
     short partType = 0;
@@ -464,6 +466,7 @@ bool sameSettings(const ShapeSettings& left, const ShapeSettings& right) {
         left.crossLineFinFacesOnly == right.crossLineFinFacesOnly &&
         left.individualSphere == right.individualSphere &&
         left.individualCylinder == right.individualCylinder &&
+        left.individualCapsule == right.individualCapsule &&
         left.part == right.part && left.partShape == right.partShape &&
         left.partType == right.partType && left.wideWidth == right.wideWidth &&
         left.circleAngle == right.circleAngle &&
@@ -3404,11 +3407,19 @@ std::shared_ptr<const bdUtilNodes::squareShape::StaticGeometry> buildSolidGeomet
     settings.fill = filled;
     settings.individualSphere = kind == bdUtilNodes::fixedCube::SolidShapeKind::sphere;
     settings.individualCylinder = kind == bdUtilNodes::fixedCube::SolidShapeKind::cylinder;
+    settings.individualCapsule = kind == bdUtilNodes::fixedCube::SolidShapeKind::capsule;
     normalizeShapeSettings(settings);
-    if (filled || (settings.individualCylinder && settings.wide)) {
+    const bool roundBodyWithAxis = settings.individualCylinder || settings.individualCapsule;
+    const bool preserveWideBounds = settings.individualCapsule && settings.wide;
+    if (filled || (roundBodyWithAxis && settings.wide)) {
         const ShapeTransform transform(settings);
         const auto origin = transformPoint(MPoint::origin, transform);
-        const auto span = settings.baseSpacePlus - settings.baseSpaceMinus;
+        auto span = settings.baseSpacePlus - settings.baseSpaceMinus;
+        const unsigned int mainAxis = settings.axisSwap ? 1 : 0;
+        if (settings.individualCapsule) {
+            // 接合円が重なっても半球の主軸方向の厚みは残る。
+            span[mainAxis] = std::abs(span[mainAxis]) + bodyAxisRadius(settings, false) + bodyAxisRadius(settings, true);
+        }
         const auto x = transformPoint(MPoint(1, 0, 0), transform) - origin;
         const auto y = transformPoint(MPoint(0, 1, 0), transform) - origin;
         const auto z = transformPoint(MPoint(0, 0, 1), transform) - origin;
@@ -3416,17 +3427,26 @@ std::shared_ptr<const bdUtilNodes::squareShape::StaticGeometry> buildSolidGeomet
         const bool bodyHasArea = (span.x != 0 && span.y != 0 && firstSecondArea) ||
             (span.x != 0 && span.z != 0 && (x ^ z).length() > 1e-12) ||
             (span.y != 0 && span.z != 0 && (y ^ z).length() > 1e-12);
-        // 円筒が線へ潰れたら、帯の開口境界に代えて円と母線を投影する。
-        if (settings.individualCylinder && settings.wide && !bodyHasArea) {
+        // 本体が線へ潰れたら、帯の開口境界に代えて元の輪郭を投影する。
+        if (roundBodyWithAxis && settings.wide && !bodyHasArea) {
             settings.wide = false;
             settings.wideWidth = 0.0;
         }
         settings.crossLineBodyFacesOnly = bodyHasArea;
-        settings.crossLineFinFacesOnly = span[settings.axisSwap ? 1 : 0] != 0 && firstSecondArea;
+        settings.crossLineFinFacesOnly = span[mainAxis] != 0 && firstSecondArea;
         settings.crossLinePartFacesOnly = span.x != 0 && span.y != 0 && span.z != 0 && std::abs((x ^ y) * z) > 1e-12;
     }
     auto result = std::make_shared<bdUtilNodes::squareShape::StaticGeometry>();
-    writePlanarShapeGeometry(*result, *makeBaseGeometry(settings), filled, offsetTemplate);
+    const auto geometry = makeBaseGeometry(settings);
+    writePlanarShapeGeometry(*result, *geometry, filled, offsetTemplate);
+    if (preserveWideBounds) {
+        constexpr auto limit = std::numeric_limits<float>::max();
+        for (const auto& point : {geometry->bounds.min(), geometry->bounds.max()}) {
+            if (std::abs(point.x) <= limit && std::abs(point.y) <= limit && std::abs(point.z) <= limit) {
+                result->bounds.expand(point);
+            }
+        }
+    }
     return result;
 }
 
@@ -3518,6 +3538,15 @@ const bdUtilNodes::squareShape::StaticGeometry& bdUtilNodes::cylinderShape::stoc
         return *surface;
     }
     static const auto outline = buildSolidGeometry(fixedCube::SolidShapeKind::cylinder, {}, false, false);
+    return *outline;
+}
+
+const bdUtilNodes::squareShape::StaticGeometry& bdUtilNodes::capsuleShape::stockGeometry(bool filled) {
+    if (filled) {
+        static const auto surface = buildSolidGeometry(fixedCube::SolidShapeKind::capsule, {}, true, false);
+        return *surface;
+    }
+    static const auto outline = buildSolidGeometry(fixedCube::SolidShapeKind::capsule, {}, false, false);
     return *outline;
 }
 
