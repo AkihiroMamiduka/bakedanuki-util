@@ -388,7 +388,7 @@ void buildColorAxisGeometry(StaticMeshBuilder& builder, const ShapeSettings& set
     source.finTemplate = templates.fin;
     source.guideLineTemplate = templates.guideLine;
     applyPlanarShapeAdjustment(source, settings.adjustment);
-    applyCrossLineAttachments(source, settings.part, settings.fin);
+    applyPartAndFinSettings(source, settings.part, settings.fin);
     normalizeShapeSettings(source);
 
     if (fill && source.size != 0.0 && source.rootSize != 0.0) {

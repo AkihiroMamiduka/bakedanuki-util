@@ -1,4 +1,4 @@
-#include "bdUtilNodes/nodes/SquareAdjustment.h"
+#include "bdUtilNodes/nodes/CircleAdjustment.h"
 
 #include <algorithm>
 #include <cmath>
@@ -17,10 +17,10 @@ using namespace fixedCube;
 using detail::Corners;
 using detail::LineGroups;
 using detail::LineSegment;
+using detail::PlanarSettings;
 using detail::TemplateSettings;
 
 constexpr const char* offsetNames[] = {"offset1P", "offset1N", "offset2", "offset3P", "offset3N"};
-constexpr std::array<double, 5> defaultOffsets{0.5, 0.5, 0, 0.5, 0.5};
 constexpr const char* scaleNames[] = {"scale1P3", "scale1N3", "scale3P1", "scale3N1"};
 constexpr double epsilon = 1e-10;
 
@@ -55,25 +55,6 @@ MStatus addToggle(MObject& attribute, const char* name) {
     attribute = numeric.create(name, name, MFnNumericData::kBoolean, false, &status);
     return status ? addStaticAttribute(attribute) : status;
 }
-
-struct Settings {
-    short firstAxis = 0;
-    short secondAxis = 2;
-    std::array<double, 5> offsets = defaultOffsets;
-    AdjustmentSettings adjustment;
-    std::optional<FinSettings> fin;
-    std::optional<PartSettings> part;
-    bool wide = false;
-    double wideWidth = 0;
-    bool guideLine = false;
-    bool offsetLine = false;
-
-    bool usesStockGeometry(bool filled) const {
-        return firstAxis == 0 && secondAxis == 2 && offsets == defaultOffsets &&
-            !adjustment.hasFaceScale() && !adjustment.hasTransform() &&
-            !fin && !part && wideWidth == 0 && (!filled || !wide) && !guideLine && !offsetLine;
-    }
-};
 
 MPoint midpoint(const MPoint& a, const MPoint& b) {
     return a + (b - a) * 0.5;
@@ -277,7 +258,7 @@ private:
     std::set<std::pair<unsigned int, unsigned int>> edges_;
 };
 
-std::shared_ptr<StaticGeometry> buildGeometry(const Settings& settings, bool filled,
+std::shared_ptr<StaticGeometry> buildGeometry(const PlanarSettings& settings, bool filled,
     const TemplateSettings& templateSettings) {
     const auto& offset = settings.offsets;
     const double endpoints[3][2] = {{-offset[1], offset[0]}, {offset[2], offset[2]}, {-offset[4], offset[3]}};
@@ -371,7 +352,7 @@ MStatus SquareAttributes::initialize() {
 
     for (std::size_t i = 0; i < offsets_.size(); ++i) {
         offsets_[i] = unit.create(offsetNames[i], offsetNames[i],
-            MDistance(defaultOffsets[i], MDistance::kCentimeters), &status);
+            MDistance(PlanarSettings::defaultOffsets[i], MDistance::kCentimeters), &status);
         if (!status) return status;
         status = addStaticAttribute(offsets_[i]);
         if (!status) return status;
@@ -466,7 +447,7 @@ bool SquareAttributes::read(const MObject& node, std::shared_ptr<const StaticGeo
     TemplateSettings templateSettings;
     if (!template_.read(node, filled, templateSettings)) return false;
     MStatus status;
-    Settings settings;
+    PlanarSettings settings;
     settings.firstAxis = MPlug(node, axes_[0]).asShort(&status);
     if (!status) return false;
     settings.secondAxis = MPlug(node, axes_[1]).asShort(&status);
@@ -516,6 +497,7 @@ bool SquareAttributes::read(const MObject& node, std::shared_ptr<const StaticGeo
     if (!status) return false;
 
     if (settings.usesStockGeometry(filled) && !templateSettings.body) output.reset();
+    else if (circle_) output = circleShape::detail::buildGeometry(settings, filled, templateSettings);
     else output = buildGeometry(settings, filled, templateSettings);
     return true;
 }

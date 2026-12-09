@@ -26,6 +26,7 @@ from ..operator.node.dag.shape.area_light import AreaLight
 from ..operator.node.dag.shape.base_lattice import BaseLattice
 from ..operator.node.dag.shape.bd_ctrl_shp_arc_axial import BdCtrlShpArcAxial
 from ..operator.node.dag.shape.bd_ctrl_shp_arc_radial import BdCtrlShpArcRadial
+from ..operator.node.dag.shape.bd_ctrl_shp_circle import BdCtrlShpCircle
 from ..operator.node.dag.shape.bd_ctrl_shp_color_corner_cube import (
     BdCtrlShpColorCornerCube,
 )
@@ -46,6 +47,9 @@ from ..operator.node.dag.shape.bd_ctrl_shp_deformable_arc_axial import (
 )
 from ..operator.node.dag.shape.bd_ctrl_shp_deformable_arc_radial import (
     BdCtrlShpDeformableArcRadial,
+)
+from ..operator.node.dag.shape.bd_ctrl_shp_deformable_circle import (
+    BdCtrlShpDeformableCircle,
 )
 from ..operator.node.dag.shape.bd_ctrl_shp_deformable_color_corner_cube import (
     BdCtrlShpDeformableColorCornerCube,
@@ -330,6 +334,15 @@ class ShapeWithTransformCreator:
         parent: DAG | None = None,
         namespace: str | None = None,
     ) -> tuple[Transform, BdCtrlShpArcRadial]: ...
+    def bdCtrlShp_Circle(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        shape_name: str | None = None,
+        parent: DAG | None = None,
+        namespace: str | None = None,
+    ) -> tuple[Transform, BdCtrlShpCircle]: ...
     def bdCtrlShp_ColorCornerCube(
         self,
         name: str | None = None,
@@ -411,6 +424,15 @@ class ShapeWithTransformCreator:
         parent: DAG | None = None,
         namespace: str | None = None,
     ) -> tuple[Transform, BdCtrlShpDeformableArcRadial]: ...
+    def bdCtrlShp_DeformableCircle(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        shape_name: str | None = None,
+        parent: DAG | None = None,
+        namespace: str | None = None,
+    ) -> tuple[Transform, BdCtrlShpDeformableCircle]: ...
     def bdCtrlShp_DeformableColorCornerCube(
         self,
         name: str | None = None,

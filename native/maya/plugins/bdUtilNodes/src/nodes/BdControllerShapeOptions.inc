@@ -770,8 +770,16 @@ struct GuideBodyGeometry {
 
 void omitCrossLineFilledOutline(bool omit, PartGeometry& geometry) {
     if (!omit || geometry.fillParts.empty()) return;
-    geometry.strokes.clear();
-    geometry.strokeStyles.clear();
+    for (const auto& part : geometry.fillParts) {
+        for (unsigned int i = 0; i + 2 < part.triangles.length(); i += 3) {
+            const auto first = part.triangles[i];
+            const auto normal = (part.triangles[i + 1] - first) ^ (part.triangles[i + 2] - first);
+            if (normal == MVector::zero) continue;
+            geometry.strokes.clear();
+            geometry.strokeStyles.clear();
+            return;
+        }
+    }
 }
 
 bool makeOptionShapeGeometry(const ShapeSettings& settings, PartGeometry& geometry,

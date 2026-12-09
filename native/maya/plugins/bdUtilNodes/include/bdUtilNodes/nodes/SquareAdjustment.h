@@ -28,18 +28,43 @@ struct StaticGeometry {
 
 namespace detail {
 using TemplateSettings = controllerTemplate::Settings;
+
+struct PlanarSettings {
+    static constexpr std::array<double, 5> defaultOffsets{0.5, 0.5, 0, 0.5, 0.5};
+    short firstAxis = 0;
+    short secondAxis = 2;
+    std::array<double, 5> offsets = defaultOffsets;
+    fixedCube::AdjustmentSettings adjustment;
+    std::optional<fixedCube::FinSettings> fin;
+    std::optional<fixedCube::PartSettings> part;
+    bool wide = false;
+    double wideWidth = 0;
+    bool guideLine = false;
+    bool offsetLine = false;
+
+    bool usesStockGeometry(bool filled) const {
+        return firstAxis == 0 && secondAxis == 2 && offsets == defaultOffsets &&
+            !adjustment.hasFaceScale() && !adjustment.hasTransform() &&
+            !fin && !part && wideWidth == 0 && (!filled || !wide) && !guideLine && !offsetLine;
+    }
+};
 }
 
 class SquareAttributes {
 public:
+    SquareAttributes() = default;
     MStatus initialize();
     MStatus lockSeparators(const MObject& node) const;
     bool contains(const MObject& attribute) const;
     bool read(const MObject& node, std::shared_ptr<const StaticGeometry>& output, bool filled = false) const;
 
+protected:
+    explicit SquareAttributes(bool circle) : circle_(circle) {}
+
 private:
     using Triple = fixedCube::AdjustmentAttributes::Triple;
 
+    bool circle_ = false;
     std::array<MObject, 2> axes_;
     std::array<MObject, 5> offsets_;
     std::array<MObject, 4> scales_;

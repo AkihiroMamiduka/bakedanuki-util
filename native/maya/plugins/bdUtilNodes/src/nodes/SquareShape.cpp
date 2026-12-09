@@ -2,6 +2,8 @@
 #include "bdUtilNodes/nodes/ArcAdjustment.h"
 #include "bdUtilNodes/nodes/ArcGeometry.h"
 #include "bdUtilNodes/nodes/ArcShape.h"
+#include "bdUtilNodes/nodes/CircleAdjustment.h"
+#include "bdUtilNodes/nodes/CircleShape.h"
 #include "bdUtilNodes/draw/CubeDisplayColor.h"
 #include "bdUtilNodes/draw/CubeDrawSettings.h"
 #include "bdUtilNodes/draw/FilledCubeDraw.h"
@@ -46,6 +48,7 @@ using namespace MHWRender;
 using filledCube::DisplayState;
 using fixedCube::DrawSettings;
 using arcShape::ArcAttributes;
+using circleShape::CircleAttributes;
 namespace displayCache = bdUtilNodes::deformableCubeDisplay;
 
 constexpr float points[][3] = {
@@ -58,6 +61,9 @@ const MString fillLineItemName("bdSquareFillLines");
 const MString arcLineItemName("bdArcLines");
 const MString arcFaceItemName("bdArcFillFaces");
 const MString arcFillLineItemName("bdArcFillLines");
+const MString circleLineItemName("bdCircleLines");
+const MString circleFaceItemName("bdCircleFillFaces");
+const MString circleFillLineItemName("bdCircleFillLines");
 const MString templateStrokeItemName("bdSquareTemplateStroke");
 const MString templateFaceItemName("bdSquareTemplateFace");
 constexpr unsigned int faces[] = {0, 1, 2, 0, 2, 3, 0, 2, 1, 0, 3, 2};
@@ -67,6 +73,8 @@ ArcAttributes fixedRadialAttributes(false);
 ArcAttributes deformableRadialAttributes(false);
 ArcAttributes fixedAxialAttributes(true);
 ArcAttributes deformableAxialAttributes(true);
+CircleAttributes fixedCircleAttributes;
+CircleAttributes deformableCircleAttributes;
 
 template<class Attributes>
 MBoundingBox stockBounds() {
@@ -81,10 +89,24 @@ template<class Attributes>
 const StaticGeometry* stockShape() {
     if constexpr (std::is_same_v<Attributes, ArcAttributes>) {
         return arcShape::stockGeometry().get();
+    } else if constexpr (std::is_same_v<Attributes, CircleAttributes>) {
+        return &circleShape::stockGeometry(false);
     } else {
         return nullptr;
     }
 }
+
+template<class Attributes>
+struct StockShapes {
+    const StaticGeometry* get(bool) const { return shape; }
+    const StaticGeometry* const shape = stockShape<Attributes>();
+};
+
+template<>
+struct StockShapes<CircleAttributes> {
+    const StaticGeometry* get(bool fill) const { return shapes[fill]; }
+    const StaticGeometry* const shapes[2] = {stockShape<CircleAttributes>(), &circleShape::stockGeometry(true)};
+};
 
 MSelectionMask selectionMask(bool selectable) {
     return selectable ? MSelectionMask(MSelectionMask::kSelectLocators) : MSelectionMask();
@@ -128,6 +150,8 @@ DrawAttributes fixedRadialDrawAttributes;
 DrawAttributes deformableRadialDrawAttributes;
 DrawAttributes fixedAxialDrawAttributes;
 DrawAttributes deformableAxialDrawAttributes;
+DrawAttributes fixedCircleDrawAttributes;
+DrawAttributes deformableCircleDrawAttributes;
 
 struct DrawSample {
     DrawSettings values;
@@ -320,6 +344,8 @@ using DeformableSquareNode = DeformablePlanarNode<SquareAttributes>;
 using AdjustableArcNode = AdjustablePlanarNode<ArcAttributes>;
 using DeformableRadialNode = DeformablePlanarNode<ArcAttributes>;
 using DeformableAxialNode = DeformablePlanarNode<ArcAttributes, AxialDeformationAttributes>;
+using AdjustableCircleNode = AdjustablePlanarNode<CircleAttributes>;
+using DeformableCircleNode = DeformablePlanarNode<CircleAttributes>;
 
 enum class ItemKind { line, fillFace, fillLine, templateStroke, templateFace };
 
@@ -342,6 +368,9 @@ const MString& shapeItemName(ItemKind kind) {
     if constexpr (std::is_same_v<Attributes, ArcAttributes>) {
         if (kind == ItemKind::fillFace) return arcFaceItemName;
         return kind == ItemKind::fillLine ? arcFillLineItemName : arcLineItemName;
+    } else if constexpr (std::is_same_v<Attributes, CircleAttributes>) {
+        if (kind == ItemKind::fillFace) return circleFaceItemName;
+        return kind == ItemKind::fillLine ? circleFillLineItemName : circleLineItemName;
     } else {
         if (kind == ItemKind::fillFace) return faceItemName;
         return kind == ItemKind::fillLine ? fillLineItemName : lineItemName;
@@ -384,7 +413,7 @@ struct IndexData {
 
 template<class Attributes>
 const StaticGeometry* renderShape(const StaticGeometry* shape, const StaticGeometry* stock) {
-    if constexpr (std::is_same_v<Attributes, ArcAttributes>) {
+    if constexpr (!std::is_same_v<Attributes, SquareAttributes>) {
         return shape ? shape : stock;
     } else {
         return shape;
@@ -486,9 +515,10 @@ public:
 
     void updateRenderItems(const MDagPath& path, MRenderItemList& items) override {
         const auto style = adjustment_.style.load(std::memory_order_acquire);
+        const bool fill = isFill(style);
         const bool styleChanged = style != adjustment_.renderedStyle.load(std::memory_order_relaxed);
         if (styleChanged) {
-            if (isFill(style)) {
+            if (fill) {
                 if (!removeItem(items, itemName(ItemKind::line))) return;
             } else if (!removeItem(items, itemName(ItemKind::fillFace)) || !removeItem(items, itemName(ItemKind::fillLine))) {
                 return;
@@ -499,8 +529,7 @@ public:
         const auto visible = filledCube::displayState(path, true, status);
         const auto dormant = cubeDisplay::selected(status) ? filledCube::displayState(path, false, status).color
                                                           : visible.color;
-        const auto* shape = renderShape<Attributes>(adjustment_.geometry.get(), stock_);
-        const bool fill = isFill(style);
+        const auto* shape = renderShape<Attributes>(adjustment_.geometry.get(), stock_.get(fill));
         const auto update = [&](ItemKind kind) {
             if (!indicesFor(shape, kind).count) return removeItem(items, itemName(kind));
             return updateItem(items, kind, visible, dormant, settings, fill);
@@ -524,8 +553,8 @@ public:
 
     void populateGeometry(const MGeometryRequirements& requirements, const MRenderItemList& items,
         MGeometry& geometry) override {
-        const auto* shape = renderShape<Attributes>(adjustment_.geometry.get(), stock_);
         const bool fill = isFill(adjustment_.style.load(std::memory_order_acquire));
+        const auto* shape = renderShape<Attributes>(adjustment_.geometry.get(), stock_.get(fill));
         if (shape && shape->indices.empty() && shape->templateIndices.empty() &&
             (!fill || (shape->triangles.empty() && shape->templateTriangles.empty()))) {
             buffersDirty_.store(false, std::memory_order_relaxed);
@@ -606,7 +635,7 @@ private:
     }
 
     GeometryAdjustment<Attributes> adjustment_;
-    const StaticGeometry* const stock_ = stockShape<Attributes>();
+    const StockShapes<Attributes> stock_;
     std::atomic<bool> buffersDirty_{true};
     std::atomic<bool> deferGeometryUploads_{false};
     GeometryTemplateItems templateItems_;
@@ -785,12 +814,13 @@ public:
         if (node) {
             const auto style = node->styleRevision();
             if (style != deformation_.style || deformation_.shape.revision != node->geometryRevision()) {
-                auto next = node->geometry(isFill(style));
+                const bool fill = isFill(style);
+                auto next = node->geometry(fill);
                 if (next.revision) {
                     deformation_.shape = std::move(next);
                     deformation_.style = style;
-                    templateItems_.setGeometry(renderShape<Attributes>(deformation_.shape.geometry.get(), stock_),
-                        isFill(style));
+                    templateItems_.setGeometry(
+                        renderShape<Attributes>(deformation_.shape.geometry.get(), stock_.get(fill)), fill);
                 }
             }
             if (!readDrawEarly) node->readDrawSettings(deformation_.draw);
@@ -823,7 +853,7 @@ public:
         const auto& shape = deformation_.shape.geometry;
         auto* renderer = MRenderer::theRenderer();
         if (!buffers_ || !buffers_->matches(renderer) || buffers_->fill != fill || buffers_->geometry != shape) {
-            auto next = buffersFor<Attributes>(renderer, shape, stock_, fill);
+            auto next = buffersFor<Attributes>(renderer, shape, stock_.get(fill), fill);
             // 項目を破棄してから、関連付けられていたバッファを解放する。
             container.clear();
             buffers_ = std::move(next);
@@ -993,7 +1023,7 @@ private:
     mutable Deformation<Node> deformation_;
     SceneState current_;
     std::shared_ptr<Buffers> buffers_;
-    const StaticGeometry* const stock_ = stockShape<Attributes>();
+    const StockShapes<Attributes> stock_;
     mutable SubSceneTemplateItems templateItems_;
     MUint64 itemId_ = 0;
     bool ready_ = false;
@@ -1061,6 +1091,44 @@ MHWRender::MPxSubSceneOverride* createAxialSubSceneOverride(const MObject& objec
 void cleanupDrawResources() {
     const std::lock_guard<std::mutex> lock(buffersMutex);
     for (auto& buffers : sharedBuffers<ArcAttributes>) buffers.reset();
+}
+
+}
+
+namespace bdUtilNodes::circleShape {
+
+using squareShape::ShapeType;
+
+const ShapeType fixed{"bdCtrlShp_Circle", MTypeId(0x00142737), "drawdb/geometry/bdCtrlShp_Circle"};
+const ShapeType deformable{"bdCtrlShp_DeformableCircle", MTypeId(0x00142738),
+    "drawdb/subscene/bdCtrlShp_DeformableCircle"};
+const MString registrant("bdCircleShape");
+
+void* createFixedNode() {
+    return new squareShape::AdjustableCircleNode(squareShape::fixedCircleAttributes,
+        squareShape::fixedCircleDrawAttributes, true);
+}
+MStatus initializeFixedNode() {
+    const auto status = squareShape::fixedCircleAttributes.initialize();
+    return status ? squareShape::fixedCircleDrawAttributes.initialize() : status;
+}
+void* createDeformableNode() {
+    return new squareShape::DeformableCircleNode(squareShape::deformableCircleAttributes,
+        squareShape::deformableCircleDrawAttributes);
+}
+MStatus initializeDeformableNode() {
+    return squareShape::DeformableCircleNode::initialize(squareShape::deformableCircleAttributes,
+        squareShape::deformableCircleDrawAttributes, "__________", "_________");
+}
+MHWRender::MPxGeometryOverride* createFixedGeometryOverride(const MObject& object) {
+    return new squareShape::GeometryOverride<CircleAttributes>(object);
+}
+MHWRender::MPxSubSceneOverride* createDeformableSubSceneOverride(const MObject& object) {
+    return new squareShape::SubSceneOverride<squareShape::DeformableCircleNode>(object);
+}
+void cleanupDrawResources() {
+    const std::lock_guard<std::mutex> lock(squareShape::buffersMutex);
+    for (auto& buffers : squareShape::sharedBuffers<CircleAttributes>) buffers.reset();
 }
 
 }

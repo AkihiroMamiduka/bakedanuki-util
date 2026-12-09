@@ -674,6 +674,8 @@ void appendCageAttachments(const ShapeSettings& settings, PartGeometry& geometry
         else trimOptionStrokes(heads.geometry, bodyVolumes);
         trimOptionGeometry(geometry, heads.volumes, settings.fill);
         singularBaseSpaceTemplate(heads.geometry, settings.partTemplate);
+        omitCrossLineFilledOutline(settings.fill && settings.crossLineBodyFacesOnly, geometry);
+        omitCrossLineFilledOutline(settings.fill && settings.crossLinePartFacesOnly, heads.geometry);
         mergeOptionGeometry(geometry, std::move(heads.geometry));
         if (straight && !settings.wide && !settings.fill && settings.partShape <= 1) {
             auto physical = settings;
@@ -686,7 +688,7 @@ void appendCageAttachments(const ShapeSettings& settings, PartGeometry& geometry
                 appendGuideSegment(geometry, optionPartTip(site, physical), StrokeStyle::Normal, start);
             }
         }
-    }
+    } else omitCrossLineFilledOutline(settings.fill && settings.crossLineBodyFacesOnly, geometry);
     if (settings.templateLine || settings.templateFill || settings.partTemplate) {
         applyCageBodyTemplate(settings, geometry, baseBodyPhysical, protection);
     }
@@ -698,6 +700,7 @@ void appendCageAttachments(const ShapeSettings& settings, PartGeometry& geometry
             cageBodyPoint(bodyNativeCenter(settings), settings)));
     }
     trimOptionGeometry(fin, protection, settings.fill, true);
+    omitCrossLineFilledOutline(settings.fill && settings.crossLineFinFacesOnly, fin);
     if (settings.fill && !fin.fillParts.empty()) {
         const auto before = geometry.fillParts;
         mergeOptionGeometry(geometry, std::move(fin));

@@ -70,6 +70,7 @@
 #if !defined(BD_CUBE_RESEARCH_LEGACY_NAMES) && !defined(BD_FILLED_CUBE_RESEARCH)
 #include "bdUtilNodes/nodes/ArcGeometry.h"
 #include "bdUtilNodes/nodes/LineAdjustment.h"
+#include "bdUtilNodes/nodes/CircleAdjustment.h"
 #include "bdUtilNodes/nodes/SquareAdjustment.h"
 #endif
 
@@ -3312,7 +3313,7 @@ void applyPlanarShapeAdjustment(ShapeSettings& settings, const bdUtilNodes::fixe
     settings.axisScale = adjustment.axisScale;
 }
 
-void applyCrossLineAttachments(ShapeSettings& settings,
+void applyPartAndFinSettings(ShapeSettings& settings,
     const std::optional<bdUtilNodes::fixedCube::PartSettings>& part,
     const std::optional<bdUtilNodes::fixedCube::FinSettings>& fin) {
     if (part) {
@@ -3383,6 +3384,67 @@ void writePlanarShapeGeometry(Geometry& result, const PartGeometry& shape, bool 
     appendUnique(templateLines, result.templateIndices);
 }
 
+}
+
+std::shared_ptr<const bdUtilNodes::squareShape::StaticGeometry> bdUtilNodes::circleShape::detail::buildGeometry(
+    const squareShape::detail::PlanarSettings& source, bool filled,
+    const squareShape::detail::TemplateSettings& templating) {
+    auto result = std::make_shared<squareShape::StaticGeometry>();
+    const auto& offset = source.offsets;
+    if (!std::all_of(offset.begin(), offset.end(), [](double value) { return std::isfinite(value); }) ||
+        !std::isfinite(offset[0] + offset[1]) || !std::isfinite(offset[3] + offset[4])) {
+        result->positions.push_back(MPoint::origin);
+        result->bounds.expand(MPoint::origin);
+        return result;
+    }
+
+    ShapeSettings settings;
+    settings.shape = partPreset(116);
+    settings.fill = filled;
+    settings.firstAxis = source.firstAxis;
+    settings.secondAxis = source.secondAxis;
+    settings.wide = source.wide;
+    settings.wideWidth = source.wideWidth;
+    settings.guideLine = source.guideLine;
+    settings.showOffsetLine = source.offsetLine;
+    settings.templateLine = templating.body;
+    settings.templateLineRate = filled ? 1.0 : templating.rate;
+    settings.templateLineInvert = !filled && templating.invert;
+    settings.templateFill = filled && templating.body;
+    settings.partTemplate = templating.part;
+    settings.finTemplate = templating.fin;
+    settings.guideLineTemplate = templating.guideLine;
+    // 第2軸は平面の位置を変え、Fin と Part の高さの基準は保つ。
+    settings.baseSpaceMinus = MVector(-offset[1], offset[2] - 0.5, -offset[4]);
+    settings.baseSpacePlus = MVector(offset[0], offset[2] + 0.5, offset[3]);
+    applyPlanarShapeAdjustment(settings, source.adjustment);
+    applyPartAndFinSettings(settings, source.part, source.fin);
+    normalizeShapeSettings(settings);
+
+    if (filled) {
+        const ShapeTransform transform(settings);
+        const auto origin = transformPoint(MPoint::origin, transform);
+        const auto x = transformPoint(MPoint(1, 0, 0), transform) - origin;
+        const auto y = transformPoint(MPoint(0, 1, 0), transform) - origin;
+        const auto z = transformPoint(MPoint(0, 0, 1), transform) - origin;
+        const bool spansFirst = offset[0] != -offset[1];
+        const bool spansThird = offset[3] != -offset[4];
+        settings.crossLineBodyFacesOnly = spansFirst && spansThird && (x ^ z).length() > 1e-12;
+        settings.crossLineFinFacesOnly = spansFirst && (x ^ y).length() > 1e-12;
+        settings.crossLinePartFacesOnly = spansFirst && spansThird && std::abs((x ^ y) * z) > 1e-12;
+    }
+
+    writePlanarShapeGeometry(*result, *makeBaseGeometry(settings), filled, templating.offsetLine);
+    return result;
+}
+
+const bdUtilNodes::squareShape::StaticGeometry& bdUtilNodes::circleShape::stockGeometry(bool filled) {
+    if (filled) {
+        static const auto disk = detail::buildGeometry({}, true, {});
+        return *disk;
+    }
+    static const auto outline = detail::buildGeometry({}, false, {});
+    return *outline;
 }
 
 std::shared_ptr<const bdUtilNodes::squareShape::StaticGeometry> bdUtilNodes::arcShape::buildGeometry(
@@ -3494,7 +3556,7 @@ void bdUtilNodes::lineShape::detail::buildCrossGeometry(StaticGeometry& geometry
     settings.partTemplate = templates.part;
     settings.finTemplate = templates.fin;
     settings.guideLineTemplate = templates.guideLine;
-    applyCrossLineAttachments(settings, line.part, line.fin);
+    applyPartAndFinSettings(settings, line.part, line.fin);
     normalizeShapeSettings(settings);
     writePlanarShapeGeometry(geometry, *makeBaseGeometry(settings), filled, templates.offsetLine);
 }
