@@ -34,7 +34,8 @@ bool readToggle(const MObject& node, const MObject& attribute, bool& value) {
 }
 
 bool ShapeSettings::isDefault() const {
-    if (guideLine || offsetLine || wide || part || fin || adjustment.hasFaceScale() || adjustment.hasTransform())
+    if (fillBodyTemplate || guideLine || offsetLine || wide || part || fin ||
+        adjustment.hasFaceScale() || adjustment.hasTransform())
         return false;
     return std::all_of(std::begin(endpoints), std::end(endpoints), [](const auto& interval) {
         return interval[0] == -0.5 && interval[1] == 0.5;
@@ -93,7 +94,8 @@ MStatus ShapeAttributes::initialize() {
         status = addStaticAttribute(attribute);
         if (!status) return status;
     }
-    return addSeparator();
+    status = template_.initialize("___________");
+    return status ? addSeparator() : status;
 }
 
 MStatus ShapeAttributes::initializeAdditions() {
@@ -142,13 +144,13 @@ MStatus ShapeAttributes::lockSeparators(const MObject& object) const {
         const auto status = MPlug(object, separators_[i]).setLocked(true);
         if (!status) return status;
     }
-    return MS::kSuccess;
+    return template_.lockSeparator(object);
 }
 
 bool ShapeAttributes::contains(const MObject& attribute) const {
     return baseSpace_.contains(attribute) || adjustments_.contains(attribute) || attribute == axisSwap_ ||
         attribute == guideLine_ || attribute == offsetLine_ || attribute == wide_ || attribute == wideWidth_ ||
-        attribute == finEnabled_ || fin_.contains(attribute) || part_.contains(attribute);
+        attribute == finEnabled_ || fin_.contains(attribute) || part_.contains(attribute) || template_.contains(attribute);
 }
 
 bool ShapeAttributes::read(const MObject& object, ShapeSettings& settings) const {
@@ -187,7 +189,8 @@ bool ShapeAttributes::read(const MObject& object, ShapeSettings& settings) const
         adjustment.scale[axis] = std::abs(adjustment.scale[axis]);
         adjustment.axisScale[components[axis]] = std::abs(axisScale[axis]);
     }
-    return readAdditions(object, settings);
+    return readAdditions(object, settings) &&
+        template_.read(object, false, settings.templateSettings, &settings.fillBodyTemplate);
 }
 
 bool ShapeAttributes::readAdditions(const MObject& object, ShapeSettings& settings) const {

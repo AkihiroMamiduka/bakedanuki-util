@@ -41,6 +41,15 @@ _LINE_TYPES = {
     _DEFORMABLE_LINE_TYPE: ("subscene", 0x00142726),
 }
 _LINE_BOUNDS = (-0.5, 0.0, 0.0, 0.5, 0.0, 0.0)
+_LINE_TEMPLATE_ATTRIBUTES = (
+    "bodyTmp",
+    "rateTmp",
+    "invertTmp",
+    "partTmp",
+    "finTmp",
+    "guideTmp",
+    "offsetTmp",
+)
 _LINE_STATIC_ATTRIBUTES = {
     "axis1",
     "axis2",
@@ -66,6 +75,7 @@ _LINE_STATIC_ATTRIBUTES = {
     "offsetLine",
     "rootSize",
     "size",
+    *_LINE_TEMPLATE_ATTRIBUTES,
 }
 for _transform in ("Offset", "Rotate"):
     _LINE_STATIC_ATTRIBUTES.update(
@@ -74,7 +84,10 @@ for _transform in ("Offset", "Rotate"):
     _LINE_STATIC_ATTRIBUTES.update(
         f"axis{_transform}{suffix}" for suffix in ("", "1", "2", "3")
     )
-_LINE_SEPARATORS = {"_" * count for count in range(1, 9)}
+_LINE_TEMPLATE_SEPARATOR = "__________"
+_LINE_SEPARATORS = {"_" * count for count in range(1, 9)} | {
+    _LINE_TEMPLATE_SEPARATOR
+}
 _FIXED_SQUARE_TYPE = "bdCtrlShp_Square"
 _DEFORMABLE_SQUARE_TYPE = "bdCtrlShp_DeformableSquare"
 _ADJUSTABLE_SQUARE_TYPES = (_FIXED_SQUARE_TYPE, _DEFORMABLE_SQUARE_TYPE)
@@ -83,7 +96,17 @@ _SQUARE_TYPES = {
     _DEFORMABLE_SQUARE_TYPE: ("subscene", 0x00142724),
 }
 _SQUARE_BOUNDS = (-0.5, 0.0, -0.5, 0.5, 0.0, 0.5)
+_SQUARE_TEMPLATE_ATTRIBUTES = (
+    "bodyTmp",
+    "rateTmp",
+    "invertTmp",
+    "partTmp",
+    "finTmp",
+    "guideTmp",
+    "offsetTmp",
+)
 _SQUARE_STATIC_ATTRIBUTES = {
+    *_SQUARE_TEMPLATE_ATTRIBUTES,
     "axis1",
     "axis2",
     "offset1P",
@@ -123,7 +146,7 @@ for _transform in ("Offset", "Rotate", "Scale"):
     _SQUARE_STATIC_ATTRIBUTES.update(
         f"axis{_transform}{suffix}" for suffix in ("", "1", "2", "3")
     )
-_SQUARE_SEPARATORS = {"_" * count for count in range(1, 10)}
+_SQUARE_SEPARATORS = {"_" * count for count in range(1, 10)} | {"___________"}
 _CONTROLLER_DRAW_ATTRIBUTES = (
     "drawOnTop",
     "transparency",
@@ -686,7 +709,29 @@ def test_line_default_schema_and_bounds(
         assert (
             c.attributeQuery(attribute, node=node, shortName=True) == attribute
         )
+    displayed = c.listAttr(node, channelBox=True)
+    template_start = displayed.index(_LINE_TEMPLATE_SEPARATOR)
+    draw_start = displayed.index("________")
+    assert displayed[template_start - 1] == "size"
+    assert displayed[template_start + 1 : draw_start] == list(
+        _LINE_TEMPLATE_ATTRIBUTES
+    )
+    assert c.getAttr(f"{node}.{_LINE_TEMPLATE_SEPARATOR}", lock=True)
+    for attribute in _LINE_TEMPLATE_ATTRIBUTES:
+        plug = f"{node}.{attribute}"
+        assert (
+            c.attributeQuery(attribute, node=node, longName=True) == attribute
+        )
+        assert not c.attributeQuery(attribute, node=node, connectable=True)
+        assert not c.getAttr(plug, keyable=True)
+        assert c.getAttr(plug) == (0.7 if attribute == "rateTmp" else False)
+    assert c.attributeQuery("rateTmp", node=node, range=True) == [0.0, 1.0]
     assert _local_bounds(maya_om, node) == _LINE_BOUNDS
+
+    c.setAttr(f"{node}.bodyTmp", True)
+    for style in (0, 1):
+        c.setAttr(f"{node}.drawStyle", style)
+        assert _local_bounds(maya_om, node) == _LINE_BOUNDS
 
     c.setAttr(f"{parent.full_path}.translate", 3, 4, 5)
     c.setAttr(f"{parent.full_path}.scale", 2, 3, 4)
@@ -955,8 +1000,10 @@ def test_square_static_shape_attributes_and_axis_transform(
         c.getAttr(f"{node}.{attribute}", lock=True)
         for attribute in _SQUARE_SEPARATORS
     )
-    assert c.listAttr(node, channelBox=True)[-6:] == [
+    assert c.listAttr(node, channelBox=True)[-14:] == [
         "size",
+        "___________",
+        *_SQUARE_TEMPLATE_ATTRIBUTES,
         "_________",
         *_CONTROLLER_DRAW_ATTRIBUTES,
     ]

@@ -512,6 +512,16 @@ class GeneratedBdCtrlShpDeformableArcRadial(Shape):
 
     size = DoubleField(default_value=1.0)
 
+    bodyTmp = BoolField(default_value=False)
+
+    rateTmp = DoubleField(default_value=0.7, min_value=0.0, max_value=1.0)
+
+    invertTmp = BoolField(default_value=False)
+
+    partTmp = BoolField(default_value=False)
+
+    offsetTmp = BoolField(default_value=False)
+
     drawOnTop = BoolField(default_value=False)
 
     transparency = FloatField(default_value=0.0, min_value=0.0, max_value=1.0)

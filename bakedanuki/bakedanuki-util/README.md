@@ -703,21 +703,35 @@ Maya 2026.3.3／OpenGL で同じ条件を使い、各型1,000個を別々の起�
 全3条件でフレーム2の1,000個すべての面を検出し、再生中の代表フレームが静止参照と一致しました。
 計測記録は `build/square_draw` の `fill_a_*` にあります。
 
-### コントローラー用 TemplateSquare
+### コントローラーの Template 表示
 
-`bdCtrlShp_TemplateSquare` は Geometry、`bdCtrlShp_DeformableTemplateSquare` は SubScene で描画します。
-形状調整、変形入力と描画属性は Square と同じです。本体と付属形状の一部を Maya の Template 色で表示し、
-その部分をビューポートのクリック選択から外せます。通常表示の部分からは、同じ親 transform を選択できます。
+Cube、Square、Line、ColorCube、ArcRadial、ArcAxial の通常版と変形版で使えます。
+本体と付属形状を Maya の Template 色で表示し、その部分をビューポートのクリック選択から外せます。
+通常表示の部分からは、同じ親 transform を選択できます。`bdCtrlShp_TemplateSquare` と
+`bdCtrlShp_DeformableTemplateSquare` も、対応する Square と同じ設定を持ちます。
 
 | 属性 | 動作 |
 | --- | --- |
-| `bodyTmp` | 本体を Template 表示にします。Line では各辺を分割し、Fill では本体全体を切り替えます。DAG 全体の `template` は Maya の標準属性です。 |
-| `rateTmp` | Line の各辺のうち、両端の Template 区間が合わせて占める割合です。範囲は `0〜1`、既定値は `0.7` です。 |
-| `invertTmp` | Line の通常区間と Template 区間を入れ替えます。`rateTmp` が `0` で反転すると全辺が Template、`1` で反転すると全辺が通常表示になります。 |
+| `bodyTmp` | 本体を Template 表示にします。Line は形状ごとの基準で区間を分け、Fill は本体全体を切り替えます。幅ゼロで線になる Fill にも全体切り替えを適用します。 |
+| `rateTmp` | Line で Template 区間が占める割合です。範囲は `0〜1`、既定値は `0.7` です。 |
+| `invertTmp` | Line の通常区間と Template 区間を入れ替えます。`rateTmp` が `0` で反転すると本体全体が Template、`1` で反転すると本体全体が通常表示になります。 |
 | `partTmp`、`finTmp`、`guideTmp`、`offsetTmp` | それぞれ Part、Fin、GuideLine、OffsetLine だけを Template 表示にします。 |
 
-追加した設定は静的な属性で、長名と短縮名は同じです。`rateTmp` と `invertTmp` は `drawStyle = Fill` の間も値を保持し、
-Line に切り替えたときに反映されます。Template 表示を切り替えても、バウンディングボックスとフォーカス範囲は保たれます。
+テンプレート系は形状系と描画系の間にあり、静的な属性として編集できます。長名と短縮名は同じで、Template 表示のスイッチは既定で OFF です。
+`rateTmp` と `invertTmp` は Fill の間も値を保持し、Line に切り替えたときに反映されます。バウンディングボックスとフォーカス範囲には Template 部分も含まれます。
+
+Square、Cube、ColorCube の Line は各辺の両端を Template 区間にします。ColorCube の通常区間には本来の軸色が残ります。
+Line と Arc は、Part を付けていないときは本体の中央を Template 区間にし、片側の端に Part を付けた場合は反対側から区間を取ります。
+Arc の `AtApex` は円弧の両端を Template 区間にします。Arc の付属形状には `partTmp` と `offsetTmp` を使います。
+
+#### Template が既定で OFF のときの再生速度
+
+Maya 2026／OpenGL で各型1,000個を表示しました。6形状について、通常版の Line／Fill、変形版の入力未接続と
+入力接続の Line／Fill を比較し、全36条件で代表フレームの画像が一致しました。各条件は Cached Playback の OFF と
+充填済みで71実描画を5回ずつ計測しました。
+
+接続時の一部の条件では、初回の中央値に `+0.57〜+0.69 ms／実描画` の差がありました。新しい DLL を先に起動して
+追試すると、同じ条件の差は `−0.71〜−0.17 ms／実描画` となり、速度低下は再現しませんでした。
 
 ### コントローラー用 Arc
 

@@ -14,6 +14,7 @@ struct MeshView {
     unsigned int positionCount = 0;
     const unsigned int* indices = nullptr;
     std::array<IndexRange, groupCount> groups{};
+    IndexRange templateRange;
 };
 
 constexpr IndexRange rgbIndices(const MeshView& mesh) {

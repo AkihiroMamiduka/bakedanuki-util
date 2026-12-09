@@ -62,8 +62,8 @@ const MString arcFillLineItemName("bdArcFillLines");
 const MString templateStrokeItemName("bdSquareTemplateStroke");
 const MString templateFaceItemName("bdSquareTemplateFace");
 constexpr unsigned int faces[] = {0, 1, 2, 0, 2, 3, 0, 2, 1, 0, 3, 2};
-SquareAttributes fixedAttributes;
-SquareAttributes deformableAttributes;
+TemplateSquareAttributes fixedAttributes;
+TemplateSquareAttributes deformableAttributes;
 TemplateSquareAttributes fixedTemplateAttributes;
 TemplateSquareAttributes deformableTemplateAttributes;
 ArcAttributes fixedRadialAttributes(false);
@@ -320,10 +320,10 @@ public:
 };
 
 struct AxialDeformationAttributes;
-using AdjustableSquareNode = AdjustablePlanarNode<SquareAttributes>;
-using DeformableSquareNode = DeformablePlanarNode<SquareAttributes>;
-using AdjustableTemplateSquareNode = AdjustablePlanarNode<TemplateSquareAttributes>;
-using DeformableTemplateSquareNode = DeformablePlanarNode<TemplateSquareAttributes>;
+struct TemplateSquareDeformationAttributes;
+using AdjustableSquareNode = AdjustablePlanarNode<TemplateSquareAttributes>;
+using DeformableSquareNode = DeformablePlanarNode<TemplateSquareAttributes>;
+using DeformableTemplateSquareNode = DeformablePlanarNode<TemplateSquareAttributes, TemplateSquareDeformationAttributes>;
 using AdjustableArcNode = AdjustablePlanarNode<ArcAttributes>;
 using DeformableRadialNode = DeformablePlanarNode<ArcAttributes>;
 using DeformableAxialNode = DeformablePlanarNode<ArcAttributes, AxialDeformationAttributes>;
@@ -331,7 +331,8 @@ using DeformableAxialNode = DeformablePlanarNode<ArcAttributes, AxialDeformation
 enum class ItemKind { line, fillFace, fillLine, templateStroke, templateFace };
 
 template<class Attributes>
-constexpr bool supportsTemplate = std::is_same_v<Attributes, TemplateSquareAttributes>;
+constexpr bool supportsTemplate = std::is_same_v<Attributes, TemplateSquareAttributes> ||
+    std::is_same_v<Attributes, ArcAttributes>;
 
 template<class Attributes>
 bool isTemplateItem(ItemKind kind) {
@@ -425,9 +426,7 @@ IndexData indicesFor(const StaticGeometry* shape, ItemKind kind) {
 }
 
 MColor readTemplateColor(const MColor& fallback) {
-    MStatus status;
-    const auto color = M3dView::templateColor(&status);
-    return status ? color : fallback;
+    return controllerTemplate::displayColor(fallback);
 }
 
 struct GeometryTemplateItems {
@@ -714,7 +713,8 @@ std::shared_ptr<Buffers> buffersFor(MRenderer* renderer, const std::shared_ptr<c
     if (!renderer || !renderer->getShaderManager()) return nullptr;
     if (shape) return createBuffers<Attributes>(*renderer, shape, stock, fill);
     const std::lock_guard<std::mutex> lock(buffersMutex);
-    using StockAttributes = std::conditional_t<supportsTemplate<Attributes>, SquareAttributes, Attributes>;
+    using StockAttributes = std::conditional_t<std::is_same_v<Attributes, TemplateSquareAttributes>,
+        SquareAttributes, Attributes>;
     auto& shared = sharedBuffers<StockAttributes>[fill];
     auto buffers = shared.lock();
     if (buffers && buffers->matches(renderer)) return buffers;
@@ -823,7 +823,8 @@ public:
                     deformation_.shape = std::move(next);
                     deformation_.style = style;
                     if constexpr (supportsTemplate<Attributes>)
-                        templateItems_.setGeometry(deformation_.shape.geometry.get(), isFill(style));
+                        templateItems_.setGeometry(renderShape<Attributes>(deformation_.shape.geometry.get(), stock_),
+                            isFill(style));
                 }
             }
             if (!readDrawEarly) node->readDrawSettings(deformation_.draw);
@@ -1072,7 +1073,7 @@ void* createDeformableNode() { return new DeformableSquareNode(deformableAttribu
 MStatus initializeDeformableNode() {
     return DeformableSquareNode::initialize(deformableAttributes, deformableDrawAttributes, "__________", "_________");
 }
-MPxGeometryOverride* createFixedGeometryOverride(const MObject& object) { return new GeometryOverride<SquareAttributes>(object); }
+MPxGeometryOverride* createFixedGeometryOverride(const MObject& object) { return new GeometryOverride<TemplateSquareAttributes>(object); }
 MPxSubSceneOverride* createDeformableSubSceneOverride(const MObject& object) {
     return new SubSceneOverride<DeformableSquareNode>(object);
 }
@@ -1136,7 +1137,7 @@ const ShapeType deformable{"bdCtrlShp_DeformableTemplateSquare", MTypeId(0x00142
     "drawdb/subscene/bdCtrlShp_DeformableTemplateSquare"};
 const MString registrant("bdTemplateSquareShape");
 
-void* createFixedNode() { return new AdjustableTemplateSquareNode(fixedTemplateAttributes, fixedTemplateDrawAttributes, true); }
+void* createFixedNode() { return new AdjustableSquareNode(fixedTemplateAttributes, fixedTemplateDrawAttributes, true); }
 MStatus initializeFixedNode() {
     const auto status = fixedTemplateAttributes.initialize();
     return status ? fixedTemplateDrawAttributes.initialize() : status;

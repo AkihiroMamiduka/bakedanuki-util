@@ -11,6 +11,7 @@ from test_bd_controller_shape import _bounds, _load_bd_util_nodes
 pytestmark = pytest.mark.maya
 
 _PRESETS = ("ArcRadial", "ArcAxial")
+_TEMPLATE_TOGGLES = ("bodyTmp", "invertTmp", "partTmp", "offsetTmp")
 
 
 @pytest.fixture
@@ -48,6 +49,21 @@ def test_arc_attributes_and_angle_match_the_gallery(
         assert not maya_cmds.getAttr(f"{arc}.{attr}", keyable=True)
     for attr in ("fin", "guideLine", "partMainSize", "partSubSize"):
         assert not maya_cmds.attributeQuery(attr, node=arc, exists=True)
+    for attr in (*_TEMPLATE_TOGGLES, "rateTmp"):
+        assert maya_cmds.attributeQuery(attr, node=arc, shortName=True) == attr
+        assert not maya_cmds.attributeQuery(attr, node=arc, connectable=True)
+        assert not maya_cmds.getAttr(f"{arc}.{attr}", keyable=True)
+        assert maya_cmds.getAttr(f"{arc}.{attr}", channelBox=True)
+    for attr in _TEMPLATE_TOGGLES:
+        assert not maya_cmds.getAttr(f"{arc}.{attr}")
+    assert maya_cmds.getAttr(f"{arc}.rateTmp") == pytest.approx(0.7)
+    assert maya_cmds.attributeQuery("rateTmp", node=arc, range=True) == [
+        0.0,
+        1.0,
+    ]
+    for attr in ("finTmp", "guideTmp", "templateFill"):
+        assert not maya_cmds.attributeQuery(attr, node=arc, exists=True)
+    assert maya_cmds.getAttr(f"{arc}.___________", lock=True)
     for attr in (
         "deformType",
         "deformMatrix",
@@ -149,6 +165,44 @@ def test_arc_offset_and_face_scale_match_the_gallery(
     assert _bounds(maya_om, arc) == pytest.approx(
         _bounds(maya_om, gallery), abs=1e-9
     )
+
+
+@pytest.mark.parametrize("preset", _PRESETS)
+@pytest.mark.parametrize("deformable", (False, True))
+@pytest.mark.parametrize("draw_style", (0, 1), ids=("line", "fill"))
+def test_arc_templates_preserve_bounds(
+    maya_cmds, maya_om, arc_pair, preset, deformable, draw_style
+):
+    arc, _ = arc_pair(preset, deformable=deformable)
+    settings = {
+        "drawStyle": draw_style,
+        "wide": True,
+        "part": True,
+        "partShape": 2,
+        "offsetLine": True,
+        "geoOffsetX": 0.25,
+    }
+    for attr, value in settings.items():
+        maya_cmds.setAttr(f"{arc}.{attr}", value)
+    for angle, width, placement in (
+        (0.0, 0.12, 2),
+        (100.0, 0.12, 1),
+        (180.0, 0.0, 0),
+        (360.0, 0.12, 2),
+    ):
+        maya_cmds.setAttr(f"{arc}.arcAngle", angle)
+        maya_cmds.setAttr(f"{arc}.wideWidth", width)
+        maya_cmds.setAttr(f"{arc}.partType", placement)
+        for attr in _TEMPLATE_TOGGLES:
+            maya_cmds.setAttr(f"{arc}.{attr}", False)
+        expected = pytest.approx(_bounds(maya_om, arc), abs=1e-9)
+        for attr in ("bodyTmp", "partTmp", "offsetTmp"):
+            maya_cmds.setAttr(f"{arc}.{attr}", True)
+            assert _bounds(maya_om, arc) == expected
+        for rate, invert in ((0.0, False), (0.7, True), (1.0, False)):
+            maya_cmds.setAttr(f"{arc}.rateTmp", rate)
+            maya_cmds.setAttr(f"{arc}.invertTmp", invert)
+            assert _bounds(maya_om, arc) == expected
 
 
 @pytest.mark.parametrize("preset", _PRESETS)

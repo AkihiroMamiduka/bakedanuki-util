@@ -32,6 +32,8 @@ struct ShapeGeometry {
     std::vector<MPoint> vertices;
     std::vector<unsigned int> triangles;
     std::vector<unsigned int> lines;
+    std::vector<unsigned int> templateTriangles;
+    std::vector<unsigned int> templateLines;
     MBoundingBox box;
 };
 

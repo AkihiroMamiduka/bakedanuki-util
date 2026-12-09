@@ -5,6 +5,7 @@
 
 #ifdef BD_CUBE_UNIFIED_DRAW
 #include "bdUtilNodes/nodes/BdShpUnifiedCubeNode.h"
+#include "bdUtilNodes/nodes/ControllerTemplate.h"
 #include <iterator>
 #endif
 #ifdef BD_FILLED_CUBE_L_REFERENCE
@@ -343,7 +344,12 @@ public:
         const auto geometry = node_->geometry();
         const bool topologyChanged = !bdUtilNodes::fixedCube::sameDrawTopology(geometry, geometry_);
         if (topologyChanged) {
+#ifdef BD_CUBE_UNIFIED_DRAW
+            const auto templateMask = bdUtilNodes::fixedCube::drawIndexCount(geometry, true) ? kTemplateLine : 0u;
+            pendingBuffers_.store(kAllBuffers | templateMask, std::memory_order_relaxed);
+#else
             pendingBuffers_.store(kAllBuffers, std::memory_order_relaxed);
+#endif
         } else if (!bdUtilNodes::fixedCube::sameDrawVertices(geometry, geometry_)) {
             pendingBuffers_.fetch_or(kPositions, std::memory_order_relaxed);
         }
@@ -359,8 +365,13 @@ public:
 #ifdef BD_CUBE_UNIFIED_DRAW
         if (style_ && bdUtilNodes::unifiedCube::StyleState::isFill(
                 geometryStyleRevision_.load(std::memory_order_acquire))) {
-            const auto mask = item.name() == fillFaceName() ? kFillFaces : kFillLines;
+            const auto name = item.name();
+            const auto mask = name == fillFaceName() ? kFillFaces : name == fillLineName() ? kFillLines :
+                name == templateFillFaceName() ? kTemplateFillFaces : kTemplateFillLines;
             return (pendingBuffers_.load(std::memory_order_relaxed) & mask) != 0;
+        }
+        if (pendingBuffers_.load(std::memory_order_relaxed) & kTemplateLine) {
+            if (item.name() == templateLineName()) return true;
         }
 #endif
         const bool dirty = (pendingBuffers_.load(std::memory_order_relaxed) & kIndices) != 0;
@@ -394,12 +405,17 @@ public:
                 stopWatchingLineSelection();
                 const bool removedLine = removeRenderItem(list, itemName());
                 const bool removedHighlight = removeRenderItem(list, highlightItemName());
-                if (removedLine && removedHighlight) updateFillRenderItems(path, list, styleRevision);
+                const bool removedTemplate = !templateLinePublished_ || removeRenderItem(list, templateLineName());
+                if (removedTemplate) templateLinePublished_ = false;
+                if (removedLine && removedHighlight && removedTemplate) updateFillRenderItems(path, list, styleRevision);
                 return;
             }
             const bool removedFaces = removeRenderItem(list, fillFaceName());
             const bool removedLines = removeRenderItem(list, fillLineName());
             if (!removedFaces || !removedLines) return;
+            if (templateFillFacesPublished_ && !removeRenderItem(list, templateFillFaceName())) return;
+            if (templateFillLinesPublished_ && !removeRenderItem(list, templateFillLineName())) return;
+            templateFillFacesPublished_ = templateFillLinesPublished_ = false;
         }
 #endif
         const auto status = MHWRender::MGeometryUtilities::displayStatus(path);
@@ -423,6 +439,27 @@ public:
         trace_.input(inputIndex >= 0 ? list.itemAt(inputIndex) : nullptr);
 #endif
         const auto bounds = bdUtilNodes::fixedCube::transformedBounds(geometry_, MMatrix::identity);
+#ifdef BD_CUBE_UNIFIED_DRAW
+        const bool drawTemplate = bdUtilNodes::fixedCube::drawIndexCount(geometry_, true) != 0;
+        if (drawTemplate || templateLinePublished_) {
+            templateLinePublished_ |= drawTemplate;
+            const auto display = bdUtilNodes::filledCube::DisplayState{
+                bdUtilNodes::cubeDisplay::wireColor(path, status, displayType, overrides, false),
+                visible, false, hideOnPlayback};
+            if (!updateTemplateItem(list, templateLineName(), drawTemplate, true, display,
+                    bounds, kTemplateLine, drawSettings_.lineWidth)) return;
+            templateLinePublished_ = drawTemplate;
+            if (!bdUtilNodes::fixedCube::drawIndexCount(geometry_)) {
+                if (!removeRenderItem(list, itemName()) || !removeRenderItem(list, highlightItemName())) return;
+                stopWatchingLineSelection();
+                pendingBuffers_.fetch_and(~kIndices, std::memory_order_relaxed);
+                renderItemsRevision_.store(geometry_.revision, std::memory_order_release);
+                renderStyleRevision_.store(styleRevision, std::memory_order_release);
+                appliedDrawSettingsRevision_.store(drawSettingsRevision_, std::memory_order_release);
+                return;
+            }
+        }
+#endif
         auto* item = ensureItem(list, false);
 #ifdef BD_CUBE_FRAME_TRACE
         if (!item) trace_.output(nullptr);
@@ -532,6 +569,49 @@ private:
         return false;
     }
 
+    bool updateTemplateItem(MHWRender::MRenderItemList& list, const MString& name, bool draw, bool lines,
+        const bdUtilNodes::filledCube::DisplayState& display, const MBoundingBox& bounds, unsigned int bit,
+        float width = 1.0f) {
+        using namespace MHWRender;
+        if (!draw) {
+            if (!removeRenderItem(list, name)) return false;
+            pendingBuffers_.fetch_and(~bit, std::memory_order_relaxed);
+            return true;
+        }
+        const int index = list.indexOf(name);
+        auto* item = index >= 0 ? list.itemAt(index) : nullptr;
+        if (!item) {
+            item = MRenderItem::Create(name, MRenderItem::NonMaterialSceneItem,
+                lines ? MGeometry::kLines : MGeometry::kTriangles);
+            if (!item) return false;
+            bdUtilNodes::filledCube::configureItem(*item, lines);
+            if (lines) item->setDrawMode(MGeometry::kAll);
+            if (!list.append(item)) {
+                MRenderItem::Destroy(item);
+                return false;
+            }
+            pendingBuffers_.fetch_or(kPositions | bit, std::memory_order_relaxed);
+        }
+        item->setBoundingBox(bounds);
+        if (item->isDrawLast() != drawSettings_.drawOnTop) item->setDrawLast(drawSettings_.drawOnTop);
+        item->setSelectionMask(MSelectionMask());
+        item->setHideOnPlayback(display.hideOnPlayback);
+        const bool show = display.visible && drawSettings_.transparency < 1.0f;
+        bool ready = true;
+        if (show) {
+            const auto color = bdUtilNodes::cubeDisplay::withTransparency(
+                bdUtilNodes::controllerTemplate::displayColor(display.color), drawSettings_.transparency);
+            if (bit == kTemplateLine) {
+                setItemColor(item, color, color, false);
+                ready = item->isEnabled();
+            } else {
+                ready = bdUtilNodes::filledCube::setItemShader(*item, color, lines, false, &color, width);
+            }
+        }
+        item->enable(show && ready);
+        return ready;
+    }
+
     MHWRender::MRenderItem* ensureFillItem(MHWRender::MRenderItemList& list, bool lines) {
         using namespace MHWRender;
         const auto& name = lines ? fillLineName() : fillFaceName();
@@ -562,6 +642,8 @@ private:
         const auto bounds = geometry ? geometry->box : bdUtilNodes::fixedCube::bounds();
         const bool drawFaces = !geometry || !geometry->triangles.empty();
         const bool drawLines = geometry && !geometry->lines.empty();
+        const bool drawTemplateFaces = geometry && !geometry->templateTriangles.empty();
+        const bool drawTemplateLines = geometry && !geometry->templateLines.empty();
         const auto update = [&](bool lines, bool draw) {
             if (!draw) return removeRenderItem(list, lines ? fillLineName() : fillFaceName());
             auto* item = ensureFillItem(list, lines);
@@ -577,11 +659,26 @@ private:
         };
         const bool facesReady = update(false, drawFaces);
         const bool linesReady = update(true, drawLines);
-        const auto mask = (drawFaces || drawLines ? kPositions : 0u) |
-            (drawFaces ? kFillFaces : 0u) | (drawLines ? kFillLines : 0u);
+        bool templateReady = true;
+        if (drawTemplateFaces || templateFillFacesPublished_) {
+            templateFillFacesPublished_ |= drawTemplateFaces;
+            templateReady = updateTemplateItem(list, templateFillFaceName(), drawTemplateFaces, false,
+                visible, bounds, kTemplateFillFaces);
+            if (templateReady) templateFillFacesPublished_ = drawTemplateFaces;
+        }
+        if (templateReady && (drawTemplateLines || templateFillLinesPublished_)) {
+            templateFillLinesPublished_ |= drawTemplateLines;
+            templateReady = updateTemplateItem(list, templateFillLineName(), drawTemplateLines, true,
+                visible, bounds, kTemplateFillLines);
+            if (templateReady) templateFillLinesPublished_ = drawTemplateLines;
+        }
+        const auto mask = (drawFaces || drawLines || drawTemplateFaces || drawTemplateLines ? kPositions : 0u) |
+            (drawFaces ? kFillFaces : 0u) | (drawLines ? kFillLines : 0u) |
+            (drawTemplateFaces ? kTemplateFillFaces : 0u) | (drawTemplateLines ? kTemplateFillLines : 0u);
         pendingBuffers_.fetch_and(mask, std::memory_order_relaxed);
-        renderItemsRevision_.store(facesReady && linesReady ? fillSample_.revision : 0, std::memory_order_release);
-        if (facesReady && linesReady && styleRevision != renderStyleRevision_.load(std::memory_order_relaxed))
+        renderItemsRevision_.store(facesReady && linesReady && templateReady ? fillSample_.revision : 0,
+            std::memory_order_release);
+        if (facesReady && linesReady && templateReady && styleRevision != renderStyleRevision_.load(std::memory_order_relaxed))
             renderStyleRevision_.store(styleRevision, std::memory_order_release);
         appliedDrawSettingsRevision_.store(drawSettingsRevision_, std::memory_order_release);
         fillDisplayStatus_.store(MHWRender::MGeometryUtilities::displayStatus(path), std::memory_order_relaxed);
@@ -618,12 +715,16 @@ private:
         }
         for (int i = 0; i < items.length(); ++i) {
             const auto* item = items.itemAt(i);
-            if (!item || (item->name() != fillFaceName() && item->name() != fillLineName())) continue;
-            const bool lines = item->name() == fillLineName();
+            if (!item) continue;
+            const auto name = item->name();
+            const auto mask = name == fillFaceName() ? kFillFaces : name == fillLineName() ? kFillLines :
+                name == templateFillFaceName() ? kTemplateFillFaces : name == templateFillLineName() ? kTemplateFillLines : 0u;
+            if (!mask) continue;
             const auto* source = filled::triangles;
             auto count = static_cast<unsigned int>(std::size(filled::triangles));
             if (geometry) {
-                const auto& indices = lines ? geometry->lines : geometry->triangles;
+                const auto& indices = mask == kFillFaces ? geometry->triangles : mask == kFillLines ? geometry->lines :
+                    mask == kTemplateFillFaces ? geometry->templateTriangles : geometry->templateLines;
                 source = indices.data();
                 count = static_cast<unsigned int>(indices.size());
             }
@@ -634,7 +735,7 @@ private:
             std::memcpy(values, source, count * sizeof(unsigned int));
             buffer->commit(values);
             if (!item->associateWithIndexBuffer(buffer)) return;
-            pendingBuffers_.fetch_and(~(lines ? kFillLines : kFillFaces), std::memory_order_relaxed);
+            pendingBuffers_.fetch_and(~mask, std::memory_order_relaxed);
         }
     }
 #endif
@@ -697,7 +798,11 @@ private:
             renderer_ = shader->renderer;
             manager_ = shader->manager;
             api_ = shader->api;
+#ifdef BD_CUBE_UNIFIED_DRAW
+            pendingBuffers_.fetch_or(kAllBuffers, std::memory_order_relaxed);
+#else
             pendingBuffers_.store(kAllBuffers, std::memory_order_relaxed);
+#endif
         }
         if (item->getCustomData().get() != shader->colors.get()) {
             if (!item->setShader(shader->shader)) {
@@ -771,6 +876,24 @@ public:
             uploaded |= kPositions;
         }
         MHWRender::MIndexBuffer* buffer = nullptr;
+#ifdef BD_CUBE_UNIFIED_DRAW
+        const auto templateCount = bdUtilNodes::fixedCube::drawIndexCount(geometry_, true);
+        if (templateCount) {
+            const int index = renderItems.indexOf(templateLineName());
+            if (const auto* item = index >= 0 ? renderItems.itemAt(index) : nullptr) {
+                auto* indices = data.createIndexBuffer(MHWRender::MGeometry::kUnsignedInt32);
+                auto* values = indices ? indices->acquire(templateCount, true) : nullptr;
+                if (values) {
+                    bdUtilNodes::fixedCube::writeDrawIndices(geometry_, values, true);
+                    indices->commit(values);
+                    if (item->associateWithIndexBuffer(indices)) uploaded |= kTemplateLine;
+                    else failed |= kTemplateLine;
+                } else {
+                    failed |= kTemplateLine;
+                }
+            }
+        }
+#endif
         for (int i = 0; i < renderItems.length(); ++i) {
             const auto* item = renderItems.itemAt(i);
             if (!item || (item->name() != itemName() && item->name() != highlightItemName())) continue;
@@ -830,8 +953,10 @@ private:
 
     BdShpLCubeNode* node_;
 #ifdef BD_CUBE_UNIFIED_DRAW
-    static constexpr unsigned int kFillFaces = 4, kFillLines = 8;
-    static constexpr unsigned int kAllFillBuffers = kPositions | kFillFaces | kFillLines;
+    static constexpr unsigned int kFillFaces = 4, kFillLines = 8, kTemplateLine = 16,
+        kTemplateFillFaces = 32, kTemplateFillLines = 64;
+    static constexpr unsigned int kAllFillBuffers = kPositions | kFillFaces | kFillLines |
+        kTemplateFillFaces | kTemplateFillLines;
     static const MString& fillFaceName() {
         static const MString name("bdFilledCubeFaces");
         return name;
@@ -840,8 +965,23 @@ private:
         static const MString name("bdFilledCubeEdges");
         return name;
     }
+    static const MString& templateLineName() {
+        static const MString name("bdCubeTemplateWire");
+        return name;
+    }
+    static const MString& templateFillLineName() {
+        static const MString name("bdFilledCubeTemplateEdges");
+        return name;
+    }
+    static const MString& templateFillFaceName() {
+        static const MString name("bdFilledCubeTemplateFaces");
+        return name;
+    }
 
     const bdUtilNodes::unifiedCube::StyleState* style_;
+    bool templateLinePublished_ = false;
+    bool templateFillLinesPublished_ = false;
+    bool templateFillFacesPublished_ = false;
     bdUtilNodes::filledCube::ShapeSample fillSample_;
     std::atomic<std::uint64_t> geometryStyleRevision_{0};
     std::atomic<std::uint64_t> renderStyleRevision_{0};

@@ -2,6 +2,7 @@
 
 #include <maya/MString.h>
 
+#include "bdUtilNodes/nodes/ControllerTemplate.h"
 #include "bdUtilNodes/nodes/FixedCubeShape.h"
 
 #include <array>
@@ -20,6 +21,8 @@ struct StaticGeometry {
     std::vector<MPoint> positions;
     std::vector<unsigned int> indices;
     std::vector<unsigned int> triangles;
+    std::vector<unsigned int> templateIndices;
+    std::vector<unsigned int> templateTriangles;
     MBoundingBox bounds;
 };
 
@@ -40,6 +43,7 @@ private:
     fixedCube::FinAttributes finAttributes_;
     fixedCube::PartAttributes partAttributes_;
     Triple geoOffset_, geoRotate_, axisOffset_, axisRotate_;
+    controllerTemplate::Attributes templateAttributes_;
 };
 
 namespace detail {
@@ -52,6 +56,7 @@ struct LineSettings {
     bool offsetLine = false;
     std::optional<fixedCube::FinSettings> fin;
     std::optional<fixedCube::PartSettings> part;
+    controllerTemplate::Settings templateSettings;
 };
 
 void buildGeometry(StaticGeometry& geometry, const LineSettings& settings,

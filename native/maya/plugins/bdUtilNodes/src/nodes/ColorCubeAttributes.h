@@ -2,6 +2,7 @@
 
 #include <maya/MString.h>
 
+#include "bdUtilNodes/nodes/ControllerTemplate.h"
 #include "bdUtilNodes/nodes/FixedCubeShape.h"
 
 #include <array>
@@ -21,6 +22,8 @@ struct ShapeSettings {
     double wideWidth = 0.05;
     std::optional<fixedCube::PartSettings> part;
     std::optional<fixedCube::FinSettings> fin;
+    controllerTemplate::Settings templateSettings;
+    bool fillBodyTemplate = false;
 
     bool isDefault() const;
 };
@@ -41,6 +44,7 @@ private:
     fixedCube::AdjustmentAttributes adjustments_;
     fixedCube::PartAttributes part_;
     fixedCube::FinAttributes fin_;
+    controllerTemplate::Attributes template_;
     MObject axisSwap_, finEnabled_, wide_, wideWidth_, guideLine_, offsetLine_;
     std::array<MObject, 9> separators_;
     std::size_t separatorCount_ = 0;

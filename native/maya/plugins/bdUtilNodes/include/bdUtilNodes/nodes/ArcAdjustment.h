@@ -2,6 +2,7 @@
 
 #include <maya/MString.h>
 
+#include "bdUtilNodes/nodes/ControllerTemplate.h"
 #include "bdUtilNodes/nodes/FixedCubeShape.h"
 
 #include <array>
@@ -33,6 +34,7 @@ private:
     std::array<MObject, 7> separators_;
     MObject angle_, wide_, wideWidth_, offsetLine_, rootSize_, size_;
     fixedCube::ArcPartAttributes partAttributes_;
+    controllerTemplate::Attributes templateAttributes_;
     Triple geoOffset_, geoRotate_, geoScale_, axisOffset_, axisRotate_, axisScale_;
 };
 

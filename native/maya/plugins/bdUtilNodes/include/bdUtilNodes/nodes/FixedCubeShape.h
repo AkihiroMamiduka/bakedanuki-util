@@ -5,6 +5,7 @@
 #include "bdUtilNodes/nodes/FixedCubeAttributeNames.h"
 #include "bdUtilNodes/nodes/FixedCubeBaseSpace.h"
 #include "bdUtilNodes/nodes/FixedCubeFin.h"
+#include "bdUtilNodes/nodes/ControllerTemplate.h"
 #ifndef BD_CUBE_RESEARCH_LEGACY_NAMES
 #include "bdUtilNodes/nodes/FixedCubePart.h"
 #endif
@@ -165,6 +166,8 @@ struct ShapeAttributes {
     PartAttributes partAttributes;
 #endif
     AdjustmentAttributes adjustments;
+    controllerTemplate::Attributes templateAttributes;
+    bool hasTemplateAttributes = false;
 #ifndef BD_CUBE_RESEARCH_FIN
     MObject fin;
 #endif
@@ -331,6 +334,11 @@ struct ShapeAttributes {
             if (!status) return status;
         }
 #ifndef BD_CUBE_RESEARCH_LEGACY_NAMES
+        if (!drawStyle.isNull()) {
+            status = templateAttributes.initialize("___________");
+            if (!status) return status;
+            hasTemplateAttributes = true;
+        }
         status = addSeparator();
         if (!status) return status;
         // 統合型では Line と Fill の共通設定から登録し、線幅を最後に並べる。
@@ -356,6 +364,7 @@ struct ShapeAttributes {
             attribute == offsetLine || adjustments.contains(attribute);
 #if !defined(BD_CUBE_RESEARCH_LEGACY_NAMES) && !defined(BD_CUBE_RESEARCH_FIN)
         return bodyAttribute || attribute == axisSwap || attribute == fin || finAttributes.contains(attribute) ||
+            (hasTemplateAttributes && templateAttributes.contains(attribute)) ||
             attribute == wide || attribute == wideWidth || partAttributes.contains(attribute);
 #elif !defined(BD_CUBE_RESEARCH_FIN)
         return bodyAttribute || attribute == fin || finAttributes.contains(attribute);
@@ -373,7 +382,7 @@ struct ShapeAttributes {
             const auto status = MPlug(object, attribute).setLocked(true);
             if (!status) return status;
         }
-        return MS::kSuccess;
+        return hasTemplateAttributes ? templateAttributes.lockSeparator(object) : MS::kSuccess;
     }
 
     bool readPositions(const MObject& object, MPoint (&positions)[vertexCount], bool& drawGuideLine,
@@ -428,14 +437,6 @@ struct ShapeAttributes {
             drawFin = settings.height != 0.0;
             if (drawFin) writeWarpedFinPositions(finPositions, settings, warp, endpoints, swapAxes);
         }
-#ifndef BD_CUBE_RESEARCH_LEGACY_NAMES
-        if (indexedLines && !readIndexedLines(
-            object, warp, endpoints, transform, drawGuideLine, drawFin ? finPositions : nullptr, swapAxes,
-            *indexedLines)) {
-            return false;
-        }
-#endif
-        if (drawFin) for (auto& point : finPositions) point = transform.point(point);
 #endif
 #ifndef BD_CUBE_RESEARCH_FIXED_BASE
         if (drawOffsetLine) {
@@ -448,6 +449,14 @@ struct ShapeAttributes {
                 if (hasOffsetLine(center)) *drawOffsetLine = OffsetLineGeometry{MPoint::origin, center};
             }
         }
+#endif
+#if !defined(BD_CUBE_RESEARCH_LEGACY_NAMES) && !defined(BD_CUBE_RESEARCH_FIN) && !defined(BD_CUBE_RESEARCH_FIXED_BASE)
+        if (indexedLines && !readIndexedLines(object, warp, endpoints, transform, drawGuideLine,
+            drawFin ? finPositions : nullptr, swapAxes, drawOffsetLine && drawOffsetLine->has_value(),
+            *indexedLines)) return false;
+#endif
+#if !defined(BD_CUBE_RESEARCH_FIN) && !defined(BD_CUBE_RESEARCH_FIXED_BASE)
+        if (drawFin) for (auto& point : finPositions) point = transform.point(point);
 #endif
         return true;
     }
@@ -477,7 +486,7 @@ private:
 
     bool readIndexedLines(const MObject& object, const FaceWarp& warp, const double (&endpoints)[3][2],
         const AdjustmentTransform& transform, bool drawGuideLine, const MPoint* finPositions,
-        bool swapAxes, IndexedLines& lines) const {
+        bool swapAxes, bool hasOffset, IndexedLines& lines) const {
         MStatus status;
         const bool drawWide = MPlug(object, wide).asBool(&status);
         if (!status) return false;
@@ -488,14 +497,20 @@ private:
         }
         std::optional<PartSettings> part;
         if (!readPartSettings(object, part)) return false;
-        if (!(width > 1e-12) && !part) return true;
+        controllerTemplate::Settings options;
+        if (hasTemplateAttributes && !templateAttributes.read(object, false, options)) return false;
+        options.part &= part.has_value();
+        options.fin &= finPositions != nullptr;
+        options.guideLine &= drawGuideLine;
+        options.offsetLine &= hasOffset;
+        if (!(width > 1e-12) && !part && !options.active()) return true;
 
         MPoint bodyPositions[bodyVertexCount];
         for (unsigned int i = 0; i < bodyVertexCount; ++i) {
             bodyPositions[i] = bodyPoint(i, endpoints, warp);
         }
         lines = makeCubeLines(part ? &*part : nullptr, width, endpoints, warp.settings.faceScale,
-            bodyPositions, finPositions, drawGuideLine, swapAxes);
+            bodyPositions, finPositions, drawGuideLine, swapAxes, options.active() ? &options : nullptr);
         for (auto& point : lines.vertices) point = transform.point(point);
         return true;
     }

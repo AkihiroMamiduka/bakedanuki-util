@@ -3,6 +3,7 @@
 #include "bdUtilNodes/draw/FixedCubeGeometry.h"
 #ifdef BD_CUBE_UNIFIED_DRAW
 #include "bdUtilNodes/nodes/BdShpUnifiedCubeNode.h"
+#include "bdUtilNodes/nodes/ControllerTemplate.h"
 #include "FilledCubeSubSceneBuffers.h"
 #include <type_traits>
 #endif
@@ -14,6 +15,7 @@
 #endif
 
 #include <map>
+#include <array>
 #include <memory>
 #include <optional>
 #include <utility>
@@ -67,11 +69,11 @@ std::unique_ptr<MVertexBuffer> vertexBuffer(const cube::Geometry& geometry) {
     return buffer;
 }
 
-std::unique_ptr<MIndexBuffer> indexBuffer(const cube::Geometry& geometry) {
+std::unique_ptr<MIndexBuffer> indexBuffer(const cube::Geometry& geometry, bool templated = false) {
     auto buffer = std::make_unique<MIndexBuffer>(MGeometry::kUnsignedInt32);
-    auto* indices = buffer->acquire(cube::drawIndexCount(geometry), true);
+    auto* indices = buffer->acquire(cube::drawIndexCount(geometry, templated), true);
     if (!indices) return nullptr;
-    cube::writeDrawIndices(geometry, indices);
+    cube::writeDrawIndices(geometry, indices, templated);
 #ifdef BD_CUBE_PROFILE
     Scope scope(Method::subSceneIndexCommit);
 #endif
@@ -199,8 +201,8 @@ std::shared_ptr<SharedResources> resourcesFor(MRenderer* renderer) {
     return value;
 }
 
-MRenderItem* createItem(MSubSceneContainer& container, bool drawOnTop) {
-    auto* item = MRenderItem::Create(itemName(), MRenderItem::NonMaterialSceneItem, MGeometry::kLines);
+MRenderItem* createItem(MSubSceneContainer& container, bool drawOnTop, const MString& name = itemName()) {
+    auto* item = MRenderItem::Create(name, MRenderItem::NonMaterialSceneItem, MGeometry::kLines);
     if (!item) return nullptr;
     item->setDrawMode(MGeometry::kAll);
     item->setDrawLast(drawOnTop);
@@ -244,10 +246,18 @@ struct DrawState : DisplayValues {
 namespace fill = bdUtilNodes::filledCube;
 namespace unified = bdUtilNodes::unifiedCube;
 
-const MString& fillItemName(bool lines) {
+const MString& fillItemName(bool lines, bool templated = false) {
+    static const MString templateFacesName("bdDeformableCubeTemplateFaces");
+    static const MString templateLinesName("bdDeformableCubeTemplateFillLines");
     static const MString facesName("bdDeformableCubeFaces");
     static const MString linesName("bdDeformableCubeFillLines");
+    if (templated) return lines ? templateLinesName : templateFacesName;
     return lines ? linesName : facesName;
+}
+
+const MString& templateLineName() {
+    static const MString name("bdDeformableCubeTemplateWire");
+    return name;
 }
 
 struct FillModeState {
@@ -256,17 +266,32 @@ struct FillModeState {
     bool active = false;
     fill::ShapeSample shape;
     std::shared_ptr<fill::subScene::Buffers> buffers;
-    MUint64 itemIds[2]{};
-    bool bound[2]{};
+    std::array<MUint64, 4> itemIds{};
+    std::array<bool, 4> bound{};
     bool mirrored = false;
 
-    bool hasFaces() const { return !shape.geometry || !shape.geometry->triangles.empty(); }
-    bool hasLines() const { return shape.geometry && !shape.geometry->lines.empty(); }
+    bool hasFaces() const { return itemMask & 1; }
+    bool hasLines() const { return itemMask & 2; }
+    bool hasTemplateFaces() const { return itemMask & 4; }
+    bool hasTemplateLines() const { return itemMask & 8; }
+    bool hasTemplate() const { return itemMask & 12; }
+    unsigned int itemMask = 1;
+    unsigned int itemCount = 1;
+
+    void setGeometry(const fill::ShapeSample& sample) {
+        shape = sample;
+        const auto* geometry = shape.geometry.get();
+        itemMask = !geometry ? 1 : static_cast<unsigned int>(!geometry->triangles.empty()) |
+            (static_cast<unsigned int>(!geometry->lines.empty()) << 1) |
+            (static_cast<unsigned int>(!geometry->templateTriangles.empty()) << 2) |
+            (static_cast<unsigned int>(!geometry->templateLines.empty()) << 3);
+        itemCount = static_cast<unsigned int>(hasFaces()) + hasLines() + hasTemplateFaces() + hasTemplateLines();
+    }
 
     void resetBuffers() {
         buffers.reset();
-        itemIds[0] = itemIds[1] = 0;
-        bound[0] = bound[1] = false;
+        itemIds = {};
+        bound = {};
     }
 };
 
@@ -313,6 +338,10 @@ public:
                 localValid_ = false;
                 canSkip_ = false;
                 return false;
+            }
+            if (hasTemplateItems_ && refreshTemplateColor()) {
+                readFullState(frame, nullptr, nullptr, graphRevision());
+                return true;
             }
         }
 #endif
@@ -462,11 +491,13 @@ public:
                     container.clear();
                     ownedVertices_.reset();
                     sharedIndices_.reset();
+                    templateLineIndices_.reset();
                     resources_.reset();
                     geometry_ = {};
-                    fill_.shape = {};
+                    fill_.setGeometry({});
                     fill_.resetBuffers();
                     fill_.active = active;
+                    hasTemplateItems_ = false;
                     geometryReady_ = ready_ = false;
                 }
                 fill_.revision = revision;
@@ -497,22 +528,60 @@ public:
             container.clear();
             ownedVertices_.reset();
             sharedIndices_.reset();
+#ifdef BD_CUBE_UNIFIED_DRAW
+            if constexpr (Unified) templateLineIndices_.reset();
+#endif
             resources_ = resourcesFor(renderer);
             ready_ = false;
         }
         if (!resources_) return;
 
-        auto* item = container.find(itemName());
-        const bool created = item == nullptr;
-        if (created) item = createItem(container, drawSettings_.values.drawOnTop);
-        if (!item) return;
+        auto* item = container.find(activeItemName());
 
 #ifdef BD_CUBE_CACHE_DISPLAY_STATE
         if (matrixUpdate != MatrixUpdate::none &&
-            tryMatrixUpdate(container, frame, item, created, matrixUpdate, transientRevision)) return;
-        const bool reinitialize = created || !ready_ || item->InternalObjectId() != lastItemId_;
+            tryMatrixUpdate(container, frame, item, item == nullptr, matrixUpdate, transientRevision)) return;
 #else
         (void)frame;
+#endif
+        bool geometryChanged = false;
+        if (!geometryReady_ || node_->geometryRevision() != geometry_.revision) {
+            const auto geometry = node_->baseDrawGeometry();
+            geometryChanged = !geometryReady_ ||
+                !cube::sameDrawTopology(geometry, geometry_) ||
+                !cube::sameDrawVertices(geometry, geometry_) ||
+                geometry.bounds.min() != geometry_.bounds.min() ||
+                geometry.bounds.max() != geometry_.bounds.max();
+            geometry_ = geometry;
+            geometryReady_ = true;
+        }
+
+#ifdef BD_CUBE_UNIFIED_DRAW
+        if constexpr (Unified) {
+            const bool templated = geometry_.indexedLines() && geometry_.indexedLines()->hasTemplate();
+            hasTemplateItems_ = templated;
+            if (templated || templateLineIndices_) {
+                if (geometryChanged || !ready_) {
+                    container.clear();
+                    ownedVertices_.reset();
+                    sharedIndices_.reset();
+                    templateLineIndices_.reset();
+                    item = nullptr;
+                    ready_ = false;
+                }
+                if (templated) {
+                    updateLineTemplateItems(container);
+                    return;
+                }
+            }
+        }
+#endif
+        const bool created = item == nullptr;
+        if (created) item = createItem(container, drawSettings_.values.drawOnTop);
+        if (!item) return;
+#ifdef BD_CUBE_CACHE_DISPLAY_STATE
+        const bool reinitialize = created || !ready_ || item->InternalObjectId() != lastItemId_;
+#else
         const bool reinitialize = created || !ready_;
 #endif
         const auto fail = [&]() {
@@ -529,18 +598,6 @@ public:
                 fail();
                 return;
             }
-        }
-
-        bool geometryChanged = false;
-        if (!geometryReady_ || node_->geometryRevision() != geometry_.revision) {
-            const auto geometry = node_->baseDrawGeometry();
-            geometryChanged = !geometryReady_ ||
-                !cube::sameDrawTopology(geometry, geometry_) ||
-                !cube::sameDrawVertices(geometry, geometry_) ||
-                geometry.bounds.min() != geometry_.bounds.min() ||
-                geometry.bounds.max() != geometry_.bounds.max();
-            geometry_ = geometry;
-            geometryReady_ = true;
         }
         const bool orderChanged = pending_.settings.drawOnTop != current_.settings.drawOnTop;
         if ((reinitialize || orderChanged) && item->isDrawLast() != pending_.settings.drawOnTop) {
@@ -580,10 +637,15 @@ public:
         ready_ = true;
     }
 
-    bool getSelectionPath(const MRenderItem&, MDagPath& path) const override {
+    bool getSelectionPath([[maybe_unused]] const MRenderItem& item, MDagPath& path) const override {
         path = ready_ && current_.linesSelectable ? current_.path : MDagPath();
 #ifdef BD_CUBE_UNIFIED_DRAW
         if constexpr (Unified) {
+            if (const auto name = item.name(); name == templateLineName() || name == fillItemName(false, true) ||
+                name == fillItemName(true, true)) {
+                path = MDagPath();
+                return true;
+            }
             if (modeChanged() || (fill_.active && path.isValid() && !path.pop())) path = MDagPath();
         }
 #endif
@@ -619,7 +681,8 @@ private:
     unsigned int activeItemCount() const {
 #ifdef BD_CUBE_UNIFIED_DRAW
         if constexpr (Unified) {
-            if (fill_.active) return static_cast<unsigned int>(fill_.hasFaces()) + fill_.hasLines();
+            if (fill_.active) return fill_.itemCount;
+            if (templateLineIndices_) return sharedIndices_ ? 2 : 1;
         }
 #endif
         return 1;
@@ -640,8 +703,13 @@ private:
         if constexpr (Unified) {
             if (fill_.active) {
                 return (!fill_.hasFaces() || (fill_.bound[0] && disabled(fillItemName(false), fill_.itemIds[0]))) &&
-                    (!fill_.hasLines() || (fill_.bound[1] && disabled(fillItemName(true), fill_.itemIds[1])));
+                    (!fill_.hasLines() || (fill_.bound[1] && disabled(fillItemName(true), fill_.itemIds[1]))) &&
+                    (!fill_.hasTemplateFaces() || (fill_.bound[2] && disabled(fillItemName(false, true), fill_.itemIds[2]))) &&
+                    (!fill_.hasTemplateLines() || (fill_.bound[3] && disabled(fillItemName(true, true), fill_.itemIds[3])));
             }
+            if (templateLineIndices_)
+                return (!sharedIndices_ || disabled(itemName(), lastItemId_)) &&
+                    disabled(templateLineName(), templateLineId_);
         }
         return disabled(itemName(), lastItemId_);
     }
@@ -650,7 +718,12 @@ private:
     const MString& activeItemName() const {
 #ifdef BD_CUBE_UNIFIED_DRAW
         if constexpr (Unified) {
-            if (fill_.active) return fillItemName(!fill_.hasFaces());
+            if (fill_.active) {
+                if (fill_.hasFaces() || fill_.hasLines()) return fillItemName(!fill_.hasFaces());
+                if (fill_.hasTemplate()) return fillItemName(!fill_.hasTemplateFaces(), true);
+                return fillItemName(true);
+            }
+            if (templateLineIndices_ && !sharedIndices_) return templateLineName();
         }
 #endif
         return itemName();
@@ -659,10 +732,13 @@ private:
 #ifdef BD_CUBE_UNIFIED_DRAW
     void updateFill(MSubSceneContainer& container, MRenderer* renderer) {
         if (!geometryReady_ || !activeGeometryIsCurrent()) {
-            if (!fill_.style->readFillGeometry(fill_.shape)) {
+            auto sample = fill_.shape;
+            if (!fill_.style->readFillGeometry(sample)) {
                 ready_ = false;
                 return;
             }
+            fill_.setGeometry(sample);
+            hasTemplateItems_ = fill_.hasTemplate();
             geometryReady_ = true;
         }
         if (!fill_.buffers || !fill_.buffers->matches(renderer) || fill_.buffers->geometry != fill_.shape.geometry) {
@@ -675,19 +751,25 @@ private:
         if (!fill_.buffers) return;
 
         const bool matrixChanged = pending_.matrix != current_.matrix;
-        const bool mirrored = fill_.hasFaces() && (matrixChanged || !ready_ ? pending_.matrix.det3x3() < 0.0 : fill_.mirrored);
+        const bool mirrored = (fill_.hasFaces() || fill_.hasTemplateFaces()) &&
+            (matrixChanged || !ready_ ? pending_.matrix.det3x3() < 0.0 : fill_.mirrored);
+        if (fill_.hasTemplate()) refreshTemplateColor();
         if ((fill_.hasFaces() && !updateFillItem(container, false, matrixChanged, mirrored)) ||
-            (fill_.hasLines() && !updateFillItem(container, true, matrixChanged, mirrored))) {
+            (fill_.hasLines() && !updateFillItem(container, true, matrixChanged, mirrored)) ||
+            (fill_.hasTemplateFaces() && !updateFillItem(container, false, matrixChanged, mirrored, true)) ||
+            (fill_.hasTemplateLines() && !updateFillItem(container, true, matrixChanged, mirrored, true))) {
             for (const bool lines : {false, true}) {
                 if (auto* item = container.find(fillItemName(lines))) item->enable(false);
+                if (auto* item = container.find(fillItemName(lines, true))) item->enable(false);
             }
             ready_ = false;
             return;
         }
 
         fill_.mirrored = mirrored;
+        if (fill_.hasTemplate()) appliedTemplateColor_ = pendingTemplateColor_;
 #ifdef BD_CUBE_CACHE_DISPLAY_STATE
-        lastItemId_ = fill_.itemIds[!fill_.hasFaces()];
+        lastItemId_ = fill_.itemIds[fill_.hasFaces() ? 0 : fill_.hasLines() ? 1 : fill_.hasTemplateFaces() ? 2 : 3];
         canSkip_ = cachedPathRevision_ != 0;
 #endif
         current_ = pending_;
@@ -695,10 +777,13 @@ private:
         ready_ = true;
     }
 
-    bool updateFillItem(MSubSceneContainer& container, bool lines, bool matrixChanged, bool mirrored) {
-        auto* item = container.find(fillItemName(lines));
+    bool updateFillItem(MSubSceneContainer& container, bool lines, bool matrixChanged, bool mirrored,
+        bool templated = false) {
+        const auto& name = fillItemName(lines, templated);
+        const auto slot = static_cast<unsigned int>(lines) + 2 * templated;
+        auto* item = container.find(name);
         if (!item) {
-            item = MRenderItem::Create(fillItemName(lines), MRenderItem::NonMaterialSceneItem,
+            item = MRenderItem::Create(name, MRenderItem::NonMaterialSceneItem,
                 lines ? MGeometry::kLines : MGeometry::kTriangles);
             if (!item) return false;
             fill::configureItem(*item, lines);
@@ -707,39 +792,115 @@ private:
                 MRenderItem::Destroy(item);
                 return false;
             }
-            fill_.bound[lines] = false;
+            fill_.bound[slot] = false;
         }
         const auto id = item->InternalObjectId();
-        const bool needsBinding = !fill_.bound[lines] || id != fill_.itemIds[lines];
+        const bool needsBinding = !fill_.bound[slot] || id != fill_.itemIds[slot];
         const bool reinitialize = needsBinding || !ready_;
         const bool orderChanged = pending_.settings.drawOnTop != current_.settings.drawOnTop;
         if ((reinitialize || orderChanged) && item->isDrawLast() != pending_.settings.drawOnTop)
             item->setDrawLast(pending_.settings.drawOnTop);
 
         if (pending_.settings.transparency < 1.0f &&
-            (reinitialize || pending_.color != current_.color ||
+            (reinitialize || (templated ? pendingTemplateColor_ != appliedTemplateColor_ : pending_.color != current_.color) ||
              pending_.settings.transparency != current_.settings.transparency || (!lines && mirrored != fill_.mirrored))) {
-            auto color = bdUtilNodes::cubeDisplay::withTransparency(pending_.color, pending_.settings.transparency);
+            const auto color = bdUtilNodes::cubeDisplay::withTransparency(
+                templated ? pendingTemplateColor_ : pending_.color, pending_.settings.transparency);
             if (!fill::setItemShader(*item, color, lines, mirrored)) return false;
         }
         if (needsBinding || orderChanged) {
             MVertexBufferArray streams;
             streams.addBuffer("positions", &fill_.buffers->vertices);
             const auto bounds = fill_.shape.geometry ? fill_.shape.geometry->box : cube::bounds();
-            auto& indices = lines ? fill_.buffers->edges : fill_.buffers->faces;
+            auto& indices = templated ? *(lines ? fill_.buffers->templateEdges : fill_.buffers->templateFaces) :
+                lines ? fill_.buffers->edges : fill_.buffers->faces;
             if (!setGeometryForRenderItem(*item, streams, indices, &bounds)) return false;
-            fill_.itemIds[lines] = id;
-            fill_.bound[lines] = true;
+            fill_.itemIds[slot] = id;
+            fill_.bound[slot] = true;
         }
         if ((reinitialize || matrixChanged) && !item->setMatrix(&pending_.matrix)) return false;
         if (reinitialize || pending_.linesSelectable != current_.linesSelectable) {
-            item->setSelectionMask(pending_.linesSelectable ? MSelectionMask(MSelectionMask::kSelectLocators)
+            item->setSelectionMask(pending_.linesSelectable && !templated ? MSelectionMask(MSelectionMask::kSelectLocators)
                                                             : MSelectionMask());
         }
         if (reinitialize || pending_.hideOnPlayback != current_.hideOnPlayback)
             item->setHideOnPlayback(pending_.hideOnPlayback);
         if (item->isEnabled() != pending_.linesVisible) item->enable(pending_.linesVisible);
         return true;
+    }
+
+    bool refreshTemplateColor() const {
+        std::uint64_t revision = 0;
+#ifdef BD_CUBE_CACHE_DISPLAY_STATE
+        if (displayMonitor && displayMonitor->ready()) revision = displayMonitor->displayRevision();
+#endif
+        if (!revision || revision != templateColorRevision_) {
+            pendingTemplateColor_ = bdUtilNodes::controllerTemplate::displayColor(pending_.color);
+            templateColorRevision_ = revision;
+        }
+        return pendingTemplateColor_ != appliedTemplateColor_;
+    }
+
+    void updateLineTemplateItems(MSubSceneContainer& container) {
+        if (!ownedVertices_) {
+            ownedVertices_ = vertexBuffer(geometry_);
+            if (cube::drawIndexCount(geometry_)) sharedIndices_ = resources_->sharedIndexBuffer(geometry_);
+            templateLineIndices_ = indexBuffer(geometry_, true);
+            if (!ownedVertices_ || !templateLineIndices_ || (cube::drawIndexCount(geometry_) && !sharedIndices_)) {
+                ownedVertices_.reset();
+                return;
+            }
+        }
+        if (pending_.linesVisible) refreshTemplateColor();
+        const bool matrixChanged = pending_.matrix != current_.matrix;
+        const bool orderChanged = pending_.settings.drawOnTop != current_.settings.drawOnTop;
+        const auto update = [&](const MString& name, MIndexBuffer& indices, bool templated, MUint64& lastId) {
+            auto* item = container.find(name);
+            if (!item) item = createItem(container, pending_.settings.drawOnTop, name);
+            if (!item) return false;
+            const auto id = item->InternalObjectId();
+            const bool rebuild = !ready_ || id != lastId;
+            if ((rebuild || orderChanged) && item->isDrawLast() != pending_.settings.drawOnTop)
+                item->setDrawLast(pending_.settings.drawOnTop);
+            const auto color = templated ? pendingTemplateColor_ : pending_.color;
+            if (pending_.settings.transparency < 1.0f &&
+                (rebuild || color != (templated ? appliedTemplateColor_ : current_.color) ||
+                    pending_.settings.lineWidth != current_.settings.lineWidth ||
+                    pending_.settings.transparency != current_.settings.transparency)) {
+                auto* shader = resources_->shader(color, pending_.settings.lineWidth, pending_.settings.transparency);
+                if (!shader || !item->setShader(shader)) return false;
+            }
+            if (rebuild || orderChanged) {
+                MVertexBufferArray streams;
+                streams.addBuffer("positions", ownedVertices_.get());
+                const auto bounds = cube::staticLineBounds(geometry_);
+                if (!setGeometryForRenderItem(*item, streams, indices, &bounds)) return false;
+            }
+            if ((rebuild || matrixChanged) && !item->setMatrix(&pending_.matrix)) return false;
+            if (rebuild || pending_.linesSelectable != current_.linesSelectable)
+                item->setSelectionMask(pending_.linesSelectable && !templated ?
+                    MSelectionMask(MSelectionMask::kSelectLocators) : MSelectionMask());
+            if (rebuild || pending_.hideOnPlayback != current_.hideOnPlayback)
+                item->setHideOnPlayback(pending_.hideOnPlayback);
+            if (item->isEnabled() != pending_.linesVisible) item->enable(pending_.linesVisible);
+            lastId = id;
+            return true;
+        };
+        if ((sharedIndices_ && !update(itemName(), *sharedIndices_, false, normalLineId_)) ||
+            !update(templateLineName(), *templateLineIndices_, true, templateLineId_)) {
+            if (auto* item = container.find(itemName())) item->enable(false);
+            if (auto* item = container.find(templateLineName())) item->enable(false);
+            ready_ = false;
+            return;
+        }
+#ifdef BD_CUBE_CACHE_DISPLAY_STATE
+        lastItemId_ = sharedIndices_ ? normalLineId_ : templateLineId_;
+        canSkip_ = cachedPathRevision_ != 0;
+#endif
+        appliedTemplateColor_ = pendingTemplateColor_;
+        current_ = pending_;
+        drawSettings_.markApplied();
+        ready_ = true;
     }
 #endif
 
@@ -805,7 +966,8 @@ private:
         bool sameWinding = true;
 #ifdef BD_CUBE_UNIFIED_DRAW
         if constexpr (Unified) {
-            if (fill_.active && fill_.hasFaces()) sameWinding = (pendingMatrix_.det3x3() < 0.0) == fill_.mirrored;
+            if (fill_.active && (fill_.hasFaces() || fill_.hasTemplateFaces()))
+                sameWinding = (pendingMatrix_.det3x3() < 0.0) == fill_.mirrored;
         }
 #endif
         if (currentItem && sameWinding && (deferred ? resolved == DeferredResult::ready
@@ -994,6 +1156,15 @@ private:
     std::shared_ptr<SharedResources> resources_;
     std::unique_ptr<MVertexBuffer> ownedVertices_;
     std::shared_ptr<MIndexBuffer> sharedIndices_;
+#ifdef BD_CUBE_UNIFIED_DRAW
+    std::unique_ptr<MIndexBuffer> templateLineIndices_;
+    MUint64 normalLineId_ = 0;
+    MUint64 templateLineId_ = 0;
+    bool hasTemplateItems_ = false;
+    mutable std::uint64_t templateColorRevision_ = 0;
+    mutable MColor pendingTemplateColor_;
+    MColor appliedTemplateColor_;
+#endif
     BdShpLDeformableCubeNode::Geometry geometry_{};
     DrawState current_;
     mutable DrawState pending_;

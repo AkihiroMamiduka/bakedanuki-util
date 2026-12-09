@@ -5,7 +5,7 @@
 namespace bdUtilNodes::colorCube::detail {
 
 using Point = std::array<float, 3>;
-enum Group : unsigned int { normal, axisX, axisY, axisZ, groupCount };
+enum Group : unsigned int { normal, axisX, axisY, axisZ, groupCount, templated = groupCount };
 
 struct IndexRange {
     unsigned int start = 0;

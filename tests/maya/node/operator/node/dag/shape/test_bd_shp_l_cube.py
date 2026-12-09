@@ -188,6 +188,14 @@ def test_identity_and_attributes():
         attributes.update(name for name, *_ in PART_SPECS)
         attributes.update(
             (
+                "___________",
+                "bodyTmp",
+                "rateTmp",
+                "invertTmp",
+                "partTmp",
+                "finTmp",
+                "guideTmp",
+                "offsetTmp",
                 "drawOnTop",
                 "drawWidth",
                 "transparency",

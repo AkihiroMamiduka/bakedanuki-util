@@ -3002,21 +3002,23 @@ public:
 
     bool appendFaces(const PartGeometry& geometry, std::vector<unsigned int>& triangles) {
         const auto count = triangles.size();
-        for (const auto& part : geometry.fillParts) {
-            for (unsigned int i = 0; i < part.triangles.length(); i += 3) {
-                const auto a = transform_.point(part.triangles[i]);
-                const auto b = transform_.point(part.triangles[i + 1]);
-                const auto c = transform_.point(part.triangles[i + 2]);
-                if (!validPoint(a) || !validPoint(b) || !validPoint(c)) continue;
-                const auto normal = (b - a) ^ (c - a);
-                if (normal == MVector::zero) continue;
-                const auto first = vertex(a), second = vertex(b), third = vertex(c);
-                if (part.singleSided && reverse_) triangles.insert(triangles.end(), {first, third, second});
-                else triangles.insert(triangles.end(), {first, second, third});
-                if (!part.singleSided) triangles.insert(triangles.end(), {first, third, second});
-            }
-        }
+        for (const auto& part : geometry.fillParts) appendFacePart(part, triangles);
         return triangles.size() != count;
+    }
+
+    void appendFacePart(const PartGeometry::FillPart& part, std::vector<unsigned int>& triangles) {
+        for (unsigned int i = 0; i < part.triangles.length(); i += 3) {
+            const auto a = transform_.point(part.triangles[i]);
+            const auto b = transform_.point(part.triangles[i + 1]);
+            const auto c = transform_.point(part.triangles[i + 2]);
+            if (!validPoint(a) || !validPoint(b) || !validPoint(c)) continue;
+            const auto normal = (b - a) ^ (c - a);
+            if (normal == MVector::zero) continue;
+            const auto first = vertex(a), second = vertex(b), third = vertex(c);
+            if (part.singleSided && reverse_) triangles.insert(triangles.end(), {first, third, second});
+            else triangles.insert(triangles.end(), {first, second, third});
+            if (!part.singleSided) triangles.insert(triangles.end(), {first, third, second});
+        }
     }
 
     void appendLine(const OptionSegment& line) {
@@ -3300,6 +3302,13 @@ std::shared_ptr<const bdUtilNodes::squareShape::StaticGeometry> bdUtilNodes::arc
     settings.wide = source.wide;
     settings.wideWidth = source.wideWidth;
     settings.showOffsetLine = source.offsetLine;
+    const auto& templating = source.templating;
+    // Fill で帯の幅がなくても本体は線として残るため、その線も本体全体の設定に従う。
+    settings.templateLine = templating.body;
+    settings.templateLineRate = filled ? 1.0 : templating.rate;
+    settings.templateLineInvert = !filled && templating.invert;
+    settings.templateFill = filled && templating.body;
+    settings.partTemplate = templating.part;
 
     // offset2 は円の平面位置を動かし、軸方向の帯幅と Part の高さを保つ。
     const auto& offset = source.offsets;
@@ -3331,37 +3340,50 @@ std::shared_ptr<const bdUtilNodes::squareShape::StaticGeometry> bdUtilNodes::arc
     normalizeShapeSettings(settings);
     const auto arc = makeBaseGeometry(settings);
 
-    // Gallery と同じ頂点を Square の描画バッファ形式へ変換する。
+    // Gallery と同じ頂点と表示区分を Square の描画バッファ形式へ変換する。
     const fixedCube::AdjustmentSettings identity;
     const fixedCube::AdjustmentTransform transform(identity, MVector::xAxis, MVector::yAxis, MVector::zAxis);
     filledCube::ShapeGeometry buffers;
+    auto result = std::make_shared<squareShape::StaticGeometry>();
+    std::vector<unsigned int> templateLines;
     FilledCubeGeometryBuilder builder(buffers, transform);
-    if (filled) builder.appendFaces(*arc);
-    for (const auto& stroke : arc->strokes) {
+    if (filled) for (const auto& facePart : arc->fillParts) {
+        auto& triangles = facePart.style == StrokeStyle::Template ? result->templateTriangles : buffers.triangles;
+        builder.appendFacePart(facePart, triangles);
+    }
+    for (std::size_t index = 0; index < arc->strokes.size(); ++index) {
+        const auto& stroke = arc->strokes[index];
+        auto& lines = arc->strokeStyles[index] == StrokeStyle::Template ? templateLines : buffers.lines;
         for (unsigned int i = 1; i < stroke.length(); ++i) {
-            builder.appendTransformedLine({stroke[i - 1], stroke[i]});
+            builder.appendTransformedLine({stroke[i - 1], stroke[i]}, lines);
         }
     }
-    if (arc->offsetLine.length() == 2) builder.appendTransformedLine({arc->offsetLine[0], arc->offsetLine[1]});
+    if (arc->offsetLine.length() == 2) {
+        auto& lines = templating.offsetLine ? templateLines : buffers.lines;
+        builder.appendTransformedLine({arc->offsetLine[0], arc->offsetLine[1]}, lines);
+    }
     if (!builder.finish(std::array{arc->bounds.min(), arc->bounds.max()})) {
         buffers.vertices.push_back(MPoint::origin);
         buffers.box.expand(MPoint::origin);
     }
 
-    auto result = std::make_shared<squareShape::StaticGeometry>();
     result->positions = std::move(buffers.vertices);
     result->triangles = std::move(buffers.triangles);
     result->bounds = buffers.box;
     std::unordered_set<std::uint64_t> segments;
-    segments.reserve(buffers.lines.size() / 2);
-    result->indices.reserve(buffers.lines.size());
-    for (std::size_t i = 0; i < buffers.lines.size(); i += 2) {
-        const auto a = buffers.lines[i], b = buffers.lines[i + 1];
-        if (a == b) continue;
-        const auto [first, second] = std::minmax(a, b);
-        const auto key = (static_cast<std::uint64_t>(first) << 32) | second;
-        if (segments.insert(key).second) result->indices.insert(result->indices.end(), {a, b});
-    }
+    segments.reserve((buffers.lines.size() + templateLines.size()) / 2);
+    const auto appendUnique = [&](const std::vector<unsigned int>& lines, std::vector<unsigned int>& indices) {
+        indices.reserve(lines.size());
+        for (std::size_t i = 0; i < lines.size(); i += 2) {
+            const auto a = lines[i], b = lines[i + 1];
+            if (a == b) continue;
+            const auto [first, second] = std::minmax(a, b);
+            const auto key = (static_cast<std::uint64_t>(first) << 32) | second;
+            if (segments.insert(key).second) indices.insert(indices.end(), {a, b});
+        }
+    };
+    appendUnique(buffers.lines, result->indices);
+    appendUnique(templateLines, result->templateIndices);
     return result;
 }
 
@@ -3436,20 +3458,71 @@ void bdUtilNodes::lineShape::detail::buildGeometry(StaticGeometry& geometry, con
     trimOptionGeometry(body.geometry, heads.volumes, filled);
 
     filledCube::ShapeGeometry result;
+    std::vector<unsigned int> templateLines;
     FilledCubeGeometryBuilder builder(result, transform);
-    const auto append = [&](const PartGeometry& source) {
-        if (builder.appendFaces(source)) return;
+    const auto& templated = line.templateSettings;
+    const auto lineIndices = [&](bool useTemplate) -> std::vector<unsigned int>& {
+        return useTemplate ? templateLines : result.lines;
+    };
+    const auto triangleIndices = [&](bool useTemplate) -> std::vector<unsigned int>& {
+        return useTemplate ? geometry.templateTriangles : result.triangles;
+    };
+    const auto append = [&](const PartGeometry& source, bool useTemplate) {
+        if (builder.appendFaces(source, triangleIndices(useTemplate))) return;
         for (const auto& stroke : source.strokes) {
-            for (unsigned int i = 1; i < stroke.length(); ++i) builder.appendLine({stroke[i - 1], stroke[i]});
+            for (unsigned int i = 1; i < stroke.length(); ++i)
+                builder.appendLine({stroke[i - 1], stroke[i]}, lineIndices(useTemplate));
         }
     };
-    const auto appendClipped = [&](const OptionSegment& segment, bool keepCoincident = false) {
-        visitOutsideOptionSegments(segment, heads.volumes, keepCoincident, [&](const auto& visible) {
-            builder.appendLine(visible);
+    const auto appendClipped = [&](const OptionSegment& segment, bool useTemplate) {
+        visitOutsideOptionSegments(segment, heads.volumes, false, [&](const auto& visible) {
+            builder.appendLine(visible, lineIndices(useTemplate));
         });
     };
-    append(body.geometry);
-    append(heads.geometry);
+    if (!templated.body || filled || templated.rate == 0 || templated.rate == 1) {
+        append(body.geometry, templated.body);
+    } else {
+        // 接合で切り欠く前の両端を基準に、中央または Part の反対側から区間を取る。
+        const bool atEnd = line.part && line.part->type != 1 && !sites.empty();
+        const auto extent = positive.x - negative.x;
+        const auto parameter = [&](double x) {
+            return extent != 0 && std::isfinite(extent) ? (x - negative.x) / extent : 0.5;
+        };
+        const auto low = (1 - templated.rate) * 0.5;
+        const auto high = (1 + templated.rate) * 0.5;
+        for (const auto& stroke : body.geometry.strokes) {
+            for (unsigned int i = 1; i < stroke.length(); ++i) {
+                const auto& a = stroke[i - 1];
+                const auto& b = stroke[i];
+                const auto delta = b - a;
+                const auto begin = parameter(a.x);
+                const auto span = parameter(b.x) - begin;
+                std::array<double, 4> cuts{0.0, 1.0};
+                std::size_t count = 2;
+                if (span != 0) {
+                    const auto addCut = [&](double boundary) {
+                        const auto cut = (boundary - begin) / span;
+                        if (cut > 0 && cut < 1) cuts[count++] = cut;
+                    };
+                    if (atEnd) addCut(templated.rate);
+                    else {
+                        addCut(low);
+                        addCut(high);
+                    }
+                }
+                std::sort(cuts.begin(), cuts.begin() + count);
+                auto start = a;
+                for (std::size_t j = 1; j < count; ++j) {
+                    const auto end = j + 1 == count ? b : a + delta * cuts[j];
+                    const auto middle = begin + span * (cuts[j - 1] + cuts[j]) * 0.5;
+                    const bool isTemplate = atEnd ? middle < templated.rate : middle > low && middle < high;
+                    builder.appendLine({start, end}, lineIndices(isTemplate != templated.invert));
+                    start = end;
+                }
+            }
+        }
+    }
+    append(heads.geometry, templated.part);
 
     if (line.fin && std::isfinite(line.fin->height) && std::isfinite(line.fin->widthScale)) {
         const auto& fin = *line.fin;
@@ -3462,21 +3535,22 @@ void bdUtilNodes::lineShape::detail::buildGeometry(StaticGeometry& geometry, con
         finGeometry.stroke({start, a, b, end});
         finGeometry.quad(start, a, b, end);
         trimOptionGeometry(finGeometry.geometry, heads.volumes, filled, true);
-        append(finGeometry.geometry);
+        append(finGeometry.geometry, templated.fin);
     }
     if (wide && line.guideLine) {
-        appendClipped({first, last});
+        appendClipped({first, last}, templated.guideLine);
         const auto [low, high] = std::minmax(first.x, last.x);
         const MPoint crossCenter(std::clamp(center, low, high), 0, 0);
-        appendClipped({crossCenter - across, crossCenter + across});
+        appendClipped({crossCenter - across, crossCenter + across}, templated.guideLine);
     }
     if (settings.partShape <= 1 && ((!wide && !filled) || (wide && line.guideLine))) {
         for (const auto& site : sites) {
             const auto& endpoint = site.along.x > 0 ? last : first;
-            builder.appendLine({endpoint, optionPartTip(site, settings)});
+            builder.appendLine({endpoint, optionPartTip(site, settings)}, lineIndices(templated.part));
         }
     }
-    if (line.offsetLine) builder.appendTransformedLine({MPoint::origin, transform.point(MPoint(center, 0, 0))});
+    if (line.offsetLine) builder.appendTransformedLine({MPoint::origin, transform.point(MPoint(center, 0, 0))},
+        lineIndices(templated.offsetLine));
     if (!builder.finish(corners)) {
         result.vertices.push_back(MPoint::origin);
         result.box.expand(MPoint::origin);
@@ -3485,30 +3559,40 @@ void bdUtilNodes::lineShape::detail::buildGeometry(StaticGeometry& geometry, con
     geometry.positions = std::move(result.vertices);
     geometry.triangles = std::move(result.triangles);
     geometry.bounds = result.box;
-    geometry.indices.clear();
-    for (std::size_t i = 0; i < result.lines.size(); i += 2) {
-        const auto a = result.lines[i], b = result.lines[i + 1];
-        bool duplicate = a == b;
-        for (std::size_t j = 0; !duplicate && j < geometry.indices.size(); j += 2) {
-            const auto c = geometry.indices[j], d = geometry.indices[j + 1];
-            duplicate = (a == c && b == d) || (a == d && b == c);
+    const auto containsEdge = [](const std::vector<unsigned int>& edges, unsigned int a, unsigned int b) {
+        for (std::size_t i = 0; i < edges.size(); i += 2) {
+            const auto c = edges[i], d = edges[i + 1];
+            if ((a == c && b == d) || (a == d && b == c)) return true;
         }
-        if (!duplicate) geometry.indices.insert(geometry.indices.end(), {a, b});
-    }
+        return false;
+    };
+    const auto appendUnique = [&](const std::vector<unsigned int>& source, std::vector<unsigned int>& target) {
+        target.clear();
+        for (std::size_t i = 0; i < source.size(); i += 2) {
+            const auto a = source[i], b = source[i + 1];
+            if (a == b || containsEdge(target, a, b) ||
+                (&target != &geometry.indices && containsEdge(geometry.indices, a, b))) continue;
+            target.insert(target.end(), {a, b});
+        }
+    };
+    appendUnique(result.lines, geometry.indices);
+    appendUnique(templateLines, geometry.templateIndices);
 }
 #endif
 
 bdUtilNodes::fixedCube::IndexedLines bdUtilNodes::fixedCube::makeCubeLines(const PartSettings* part,
     double wideWidth, const double (&endpoints)[3][2], const std::array<double, 12>& faceScale,
-    const MPoint (&bodyPositions)[8], const MPoint* finPositions, bool guideLine, bool swapAxes) {
+    const MPoint (&bodyPositions)[8], const MPoint* finPositions, bool guideLine, bool swapAxes,
+    const controllerTemplate::Settings* templateOptions) {
     const auto settings = fixedCubeSettings(endpoints, faceScale, swapAxes);
     const auto surface = makeFixedCubeSurface(bodyPositions, swapAxes);
     const auto wide = wideWidth > 1e-12 ? makeFixedCubeWide(settings, surface, wideWidth) : PartGeometry{};
     const auto heads = part ? makeFixedCubePartHeads(settings, *part, surface, bodyPositions) : OptionHeads{};
-    if (wide.strokes.empty() && heads.geometry.strokes.empty() && heads.volumes.empty()) return {};
+    if (!templateOptions && wide.strokes.empty() && heads.geometry.strokes.empty() && heads.volumes.empty()) return {};
 
     IndexedLines result;
     result.hasPart = !heads.geometry.strokes.empty() || !heads.volumes.empty();
+    result.templateOffset = templateOptions && templateOptions->offsetLine;
     result.vertices.assign(bodyPositions, bodyPositions + bodyVertexCount);
     if (guideLine) {
         const auto centers = fixedCubeFaceCenters(bodyPositions);
@@ -3525,44 +3609,94 @@ bdUtilNodes::fixedCube::IndexedLines bdUtilNodes::fixedCube::makeCubeLines(const
         if (entry.second) result.vertices.push_back(point);
         return entry.first->second;
     };
-    bool changed = false;
-    const auto appendEdge = [&](unsigned int a, unsigned int b, bool keepCoincident) {
+    const auto appendSegment = [&](const OptionSegment& segment, bool templated) {
+        if ((segment[1] - segment[0]).length() <= 1e-10) return;
+        auto& target = templated ? result.templateIndices : result.indices;
+        target.push_back(vertexIndex(segment[0]));
+        target.push_back(vertexIndex(segment[1]));
+    };
+    const auto splitBody = [&](const OptionSegment& source, const OptionSegment& visible) {
+        const auto direction = source[1] - source[0];
+        const auto delta = visible[1] - visible[0];
+        const double lengthSquared = direction * direction;
+        if (!(lengthSquared > 1e-20)) return;
+        const double rate = templateOptions->rate;
+        const auto first = ((visible[0] - source[0]) * direction) / lengthSquared;
+        const auto span = (delta * direction) / lengthSquared;
+        std::array<double, 4> cuts{0, 1};
+        std::size_t count = 2;
+        if (std::abs(span) > 1e-10 && rate > 0 && rate < 1) {
+            for (const auto boundary : {rate * 0.5, 1 - rate * 0.5}) {
+                const auto cut = (boundary - first) / span;
+                if (cut > 1e-10 && cut < 1 - 1e-10) cuts[count++] = cut;
+            }
+            std::sort(cuts.begin(), cuts.begin() + count);
+        }
+        for (std::size_t i = 1; i < count; ++i) {
+            const auto middle = first + span * (cuts[i - 1] + cuts[i]) * 0.5;
+            const bool atEnd = rate == 1 || middle < rate * 0.5 || middle > 1 - rate * 0.5;
+            appendSegment({i == 1 ? visible[0] : visible[0] + delta * cuts[i - 1],
+                i == count - 1 ? visible[1] : visible[0] + delta * cuts[i]}, atEnd != templateOptions->invert);
+        }
+    };
+    bool changed = result.templateOffset;
+    const auto appendEdge = [&](unsigned int a, unsigned int b, bool keepCoincident, bool templated, bool split) {
         if (heads.volumes.empty()) {
-            result.indices.insert(result.indices.end(), {a, b});
+            if (split) {
+                const OptionSegment source{result.vertices[a], result.vertices[b]};
+                splitBody(source, source);
+                changed = true;
+            } else {
+                auto& target = templated ? result.templateIndices : result.indices;
+                target.insert(target.end(), {a, b});
+                changed |= templated;
+            }
             return;
         }
         // 頂点が追加されても参照が失効しないよう、切断判定の両端を保持する。
         const OptionSegment source{result.vertices[a], result.vertices[b]};
-        const auto start = result.indices.size();
+        auto& target = templated ? result.templateIndices : result.indices;
+        const auto start = target.size();
         visitOutsideOptionSegments(source, heads.volumes, keepCoincident, [&](const auto& segment) {
+            if (split) {
+                splitBody(source, segment);
+                return;
+            }
             if ((segment[1] - segment[0]).length() <= 1e-10) return;
-            result.indices.push_back(segment[0] == source[0] ? a : vertexIndex(segment[0]));
-            result.indices.push_back(segment[1] == source[1] ? b : vertexIndex(segment[1]));
+            target.push_back(segment[0] == source[0] ? a : vertexIndex(segment[0]));
+            target.push_back(segment[1] == source[1] ? b : vertexIndex(segment[1]));
         });
-        changed |= result.indices.size() != start + 2 || result.indices[start] != a || result.indices[start + 1] != b;
+        changed |= split || templated || target.size() != start + 2 || target[start] != a || target[start + 1] != b;
     };
-    for (unsigned int i = 0; i < indexCount; i += 2) appendEdge(indices[i], indices[i + 1], false);
+    const bool split = templateOptions && templateOptions->body;
+    for (unsigned int i = 0; i < indexCount; i += 2) appendEdge(indices[i], indices[i + 1], false, false, split);
     if (finPositions) {
         for (unsigned int i = 0; i < finIndexCount; i += 2) {
-            appendEdge(finStart + finIndices[i], finStart + finIndices[i + 1], true);
+            appendEdge(finStart + finIndices[i], finStart + finIndices[i + 1], true,
+                templateOptions && templateOptions->fin, false);
         }
     }
     if (guideLine) {
-        for (unsigned int i = bodyVertexCount; i < finStart; i += 2) appendEdge(i, i + 1, false);
+        for (unsigned int i = bodyVertexCount; i < finStart; i += 2)
+            appendEdge(i, i + 1, false, templateOptions && templateOptions->guideLine, false);
     }
-    const auto appendSegment = [&](const OptionSegment& segment) {
-        if ((segment[1] - segment[0]).length() <= 1e-10) return;
-        result.indices.push_back(vertexIndex(segment[0]));
-        result.indices.push_back(vertexIndex(segment[1]));
-        changed = true;
-    };
     for (const auto& stroke : wide.strokes) {
         for (unsigned int i = 1; i < stroke.length(); ++i) {
-            visitOutsideOptionSegments({stroke[i - 1], stroke[i]}, heads.volumes, false, appendSegment);
+            const OptionSegment source{stroke[i - 1], stroke[i]};
+            visitOutsideOptionSegments(source, heads.volumes, false, [&](const auto& visible) {
+                const auto count = result.indices.size();
+                if (split) splitBody(source, visible);
+                else appendSegment(visible, false);
+                changed |= split || result.indices.size() != count;
+            });
         }
     }
     for (const auto& stroke : heads.geometry.strokes) {
-        for (unsigned int i = 1; i < stroke.length(); ++i) appendSegment({stroke[i - 1], stroke[i]});
+        for (unsigned int i = 1; i < stroke.length(); ++i) {
+            const auto count = result.indices.size() + result.templateIndices.size();
+            appendSegment({stroke[i - 1], stroke[i]}, templateOptions && templateOptions->part);
+            changed |= count != result.indices.size() + result.templateIndices.size();
+        }
     }
     if (!changed) return {};
     return result;
@@ -3604,8 +3738,11 @@ bool bdUtilNodes::fixedCube::ShapeAttributes::readFilledGeometry(const MObject& 
     const AdjustmentTransform transform(adjustment, firstVector, secondVector, firstVector ^ secondVector);
     const auto center = transform.point(MPoint::origin + warp.center);
     const bool hasOffset = drawOffsetLine && hasOffsetLine(center);
+    controllerTemplate::Settings templateOptions;
+    if (hasTemplateAttributes && !templateAttributes.read(object, true, templateOptions)) return false;
     if (first == 0 && second == 2 && !swapAxes && !drawWide && !drawGuideLine && !hasOffset && !part && !drawFin &&
-        !warp.enabled && !transform.enabled && warp.center == MVector::zero && warp.span == MVector(1, 1, 1)) {
+        !templateOptions.body && !warp.enabled && !transform.enabled && warp.center == MVector::zero &&
+        warp.span == MVector(1, 1, 1)) {
         return true;
     }
 
@@ -3619,21 +3756,24 @@ bool bdUtilNodes::fixedCube::ShapeAttributes::readFilledGeometry(const MObject& 
     const auto heads = part ? makeFixedCubePartHeads(settings, *part, body, bodyPositions, !drawWide) : OptionHeads{};
 
     FilledCubeGeometryBuilder builder(geometry, transform);
-    const auto appendClipped = [&](const OptionSegment& segment, bool keepCoincident = false) {
+    const auto appendFaces = [&](const PartGeometry& source, bool templated) {
+        return builder.appendFaces(source, templated ? geometry.templateTriangles : geometry.triangles);
+    };
+    const auto appendClipped = [&](const OptionSegment& segment, bool templated, bool keepCoincident = false) {
         visitOutsideOptionSegments(segment, heads.volumes, keepCoincident, [&](const auto& visible) {
-            builder.appendLine(visible);
+            builder.appendLine(visible, templated ? geometry.templateLines : geometry.lines);
         });
     };
     if (drawWide && width <= 1e-12) {
         for (unsigned int i = 0; i < indexCount; i += 2) {
-            appendClipped({bodyPositions[indices[i]], bodyPositions[indices[i + 1]]});
+            appendClipped({bodyPositions[indices[i]], bodyPositions[indices[i + 1]]}, templateOptions.body);
         }
     } else {
         if (drawWide) body = makeFixedCubeWide(settings, body, width);
         if (part && part->shape >= 6) trimOptionGeometry(body, heads.volumes, true);
-        builder.appendFaces(body);
+        appendFaces(body, templateOptions.body);
     }
-    builder.appendFaces(heads.geometry);
+    appendFaces(heads.geometry, templateOptions.part);
 
     if (drawFin) {
         MPoint points[finVertexCount];
@@ -3643,22 +3783,23 @@ bool bdUtilNodes::fixedCube::ShapeAttributes::readFilledGeometry(const MObject& 
         const bool hadFaces = !finSurface.geometry.fillParts.empty();
         trimOptionGeometry(finSurface.geometry, heads.volumes, true, true);
         const bool hasFaces = !finSurface.geometry.fillParts.empty();
-        if (!builder.appendFaces(finSurface.geometry) && (!hadFaces || hasFaces)) {
+        if (!appendFaces(finSurface.geometry, templateOptions.fin) && (!hadFaces || hasFaces)) {
             for (unsigned int i = 0; i < finIndexCount; i += 2) {
                 const auto& a = points[finIndices[i]];
                 const auto& b = points[finIndices[i + 1]];
                 if (i == 4 && a == points[1] && b == points[0]) continue;
-                appendClipped({a, b}, true);
+                appendClipped({a, b}, templateOptions.fin, true);
             }
         }
     }
     if (drawGuideLine) {
         const auto faceCenters = fixedCubeFaceCenters(bodyPositions);
         for (std::size_t i = 0; i < faceCenters.size(); i += 2) {
-            appendClipped({faceCenters[i], faceCenters[i + 1]});
+            appendClipped({faceCenters[i], faceCenters[i + 1]}, templateOptions.guideLine);
         }
     }
-    if (hasOffset) builder.appendTransformedLine({MPoint::origin, center});
+    if (hasOffset) builder.appendTransformedLine({MPoint::origin, center},
+        templateOptions.offsetLine ? geometry.templateLines : geometry.lines);
     return builder.finish(bodyPositions);
 }
 #endif

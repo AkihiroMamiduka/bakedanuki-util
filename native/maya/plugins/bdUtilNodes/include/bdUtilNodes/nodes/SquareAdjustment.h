@@ -2,6 +2,7 @@
 
 #include <maya/MString.h>
 
+#include "bdUtilNodes/nodes/ControllerTemplate.h"
 #include "bdUtilNodes/nodes/FixedCubeShape.h"
 
 #include <array>
@@ -26,15 +27,7 @@ struct StaticGeometry {
 };
 
 namespace detail {
-struct TemplateSettings {
-    bool body = false;
-    bool part = false;
-    bool fin = false;
-    bool guideLine = false;
-    bool offsetLine = false;
-    double rate = 0.7;
-    bool invert = false;
-};
+using TemplateSettings = controllerTemplate::Settings;
 }
 
 class SquareAttributes {
@@ -69,7 +62,7 @@ public:
     bool read(const MObject& node, std::shared_ptr<const StaticGeometry>& output, bool filled = false) const;
 
 private:
-    MObject separator_, bodyTemplate_, rate_, invert_, part_, fin_, guideLine_, offsetLine_;
+    controllerTemplate::Attributes template_;
 };
 
 namespace detail {

@@ -101,7 +101,12 @@ struct OffsetLineGeometry {
 struct IndexedLines {
     std::vector<MPoint> vertices;
     std::vector<unsigned int> indices;
+    std::vector<unsigned int> templateIndices;
     bool hasPart = false;
+    bool templateOffset = false;
+
+    bool hasTemplate() const { return !templateIndices.empty() || templateOffset; }
+    bool empty() const { return indices.empty() && !hasTemplate(); }
 };
 
 struct GeometryDetails {
@@ -132,7 +137,7 @@ struct Geometry {
     }
 
     const IndexedLines* indexedLines() const {
-        return details && !details->indexedLines.indices.empty() ? &details->indexedLines : nullptr;
+        return details && !details->indexedLines.empty() ? &details->indexedLines : nullptr;
     }
 };
 
@@ -163,15 +168,16 @@ inline Geometry geometryFromPositions(
     }
     result.revision = revision;
     result.guideLine = guideLine;
-    if (!finPositions && !preciseBodyBounds && !offsetLine && indexedLines.indices.empty()) return result;
+    if (!finPositions && !preciseBodyBounds && !offsetLine && indexedLines.empty()) return result;
 
     auto details = std::make_shared<GeometryDetails>();
     details->bodyBounds = result.bounds;
     if (offsetLine) details->offsetLine = *offsetLine;
-    if (indexedLines.hasPart && !indexedLines.indices.empty()) {
+    if (indexedLines.hasPart && (!indexedLines.indices.empty() || !indexedLines.templateIndices.empty())) {
         // Part の追加・切り詰め後は、表示する線の実端点から境界を求める。
         result.bounds.clear();
         for (const auto index : indexedLines.indices) result.bounds.expand(indexedLines.vertices[index]);
+        for (const auto index : indexedLines.templateIndices) result.bounds.expand(indexedLines.vertices[index]);
     } else {
         // Wide の内枠は本体の面内にあるため、既存の本体と Fin から境界を求める。
         if (preciseBodyBounds) {
@@ -222,10 +228,13 @@ inline unsigned int drawVertexCount(const Geometry& geometry) {
         (hasDrawOffsetLine(geometry) ? offsetVertexCount : 0);
 }
 
-inline unsigned int drawIndexCount(const Geometry& geometry) {
+inline unsigned int drawIndexCount(const Geometry& geometry, bool templated = false) {
     if (const auto* lines = geometry.indexedLines()) {
-        return static_cast<unsigned int>(lines->indices.size()) + (geometry.offsetLine() ? offsetIndexCount : 0);
+        const auto& drawIndices = templated ? lines->templateIndices : lines->indices;
+        return static_cast<unsigned int>(drawIndices.size()) +
+            (geometry.offsetLine() && lines->templateOffset == templated ? offsetIndexCount : 0);
     }
+    if (templated) return 0;
     return drawIndexCount(geometry.guideLine) + (geometry.fin() ? finIndexCount : 0) +
         (hasDrawOffsetLine(geometry) ? offsetIndexCount : 0);
 }
@@ -252,17 +261,19 @@ inline void writeDrawVertices(const Geometry& geometry, void* destination) {
     }
 }
 
-inline void writeDrawIndices(const Geometry& geometry, void* destination) {
+inline void writeDrawIndices(const Geometry& geometry, void* destination, bool templated = false) {
     if (const auto* lines = geometry.indexedLines()) {
         auto* values = static_cast<unsigned int*>(destination);
-        std::memcpy(values, lines->indices.data(), lines->indices.size() * sizeof(*values));
-        if (geometry.offsetLine()) {
+        const auto& drawIndices = templated ? lines->templateIndices : lines->indices;
+        if (!drawIndices.empty()) std::memcpy(values, drawIndices.data(), drawIndices.size() * sizeof(*values));
+        if (geometry.offsetLine() && lines->templateOffset == templated) {
             const auto start = static_cast<unsigned int>(lines->vertices.size());
-            values[lines->indices.size()] = start;
-            values[lines->indices.size() + 1] = start + 1;
+            values[drawIndices.size()] = start;
+            values[drawIndices.size() + 1] = start + 1;
         }
         return;
     }
+    if (templated) return;
     writeDrawIndices(geometry.guideLine, destination);
     auto* values = static_cast<unsigned int*>(destination) + drawIndexCount(geometry.guideLine);
     auto start = drawVertexCount(geometry.guideLine);
@@ -281,6 +292,8 @@ inline bool sameDrawTopology(const Geometry& left, const Geometry& right) {
     const auto* rightLines = right.indexedLines();
     if (leftLines || rightLines) {
         return leftLines && rightLines && leftLines->indices == rightLines->indices &&
+            leftLines->templateIndices == rightLines->templateIndices &&
+            leftLines->templateOffset == rightLines->templateOffset &&
             leftLines->vertices.size() == rightLines->vertices.size() && hasDrawOffsetLine(left) == hasDrawOffsetLine(right);
     }
     return left.guideLine == right.guideLine && static_cast<bool>(left.fin()) == static_cast<bool>(right.fin()) &&
@@ -347,6 +360,7 @@ inline MBoundingBox transformedBounds(const Geometry& geometry, const MMatrix& m
     if (const auto* lines = geometry.indexedLines(); lines && lines->hasPart) {
         MBoundingBox result;
         for (const auto index : lines->indices) result.expand(lines->vertices[index] * matrix);
+        for (const auto index : lines->templateIndices) result.expand(lines->vertices[index] * matrix);
         return expandOffset(result);
     }
 #ifdef BD_CUBE_RESEARCH_FIN

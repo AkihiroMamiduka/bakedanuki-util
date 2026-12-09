@@ -15,6 +15,7 @@ struct StaticMesh {
     std::vector<Point> positions;
     std::vector<unsigned int> indices;
     std::array<IndexRange, groupCount> groups{};
+    IndexRange templateRange;
 };
 
 struct StaticGeometry {

@@ -115,7 +115,7 @@ MStatus ArcAttributes::initialize() {
         status = addStaticAttribute(attribute);
         if (!status) return status;
     }
-    return MS::kSuccess;
+    return templateAttributes_.initialize("___________", controllerTemplate::part | controllerTemplate::offsetLine);
 }
 
 MStatus ArcAttributes::lockSeparators(const MObject& node) const {
@@ -123,7 +123,7 @@ MStatus ArcAttributes::lockSeparators(const MObject& node) const {
         const auto status = MPlug(node, attribute).setLocked(true);
         if (!status) return status;
     }
-    return MS::kSuccess;
+    return templateAttributes_.lockSeparator(node);
 }
 
 bool ArcAttributes::contains(const MObject& attribute) const {
@@ -133,7 +133,8 @@ bool ArcAttributes::contains(const MObject& attribute) const {
     return attribute == angle_ || partAttributes_.contains(attribute) || attribute == wide_ ||
         attribute == wideWidth_ || attribute == offsetLine_ || attribute == rootSize_ || attribute == size_ ||
         geoOffset_.contains(attribute) || geoRotate_.contains(attribute) || geoScale_.contains(attribute) ||
-        axisOffset_.contains(attribute) || axisRotate_.contains(attribute) || axisScale_.contains(attribute);
+        axisOffset_.contains(attribute) || axisRotate_.contains(attribute) || axisScale_.contains(attribute) ||
+        templateAttributes_.contains(attribute);
 }
 
 bool ArcAttributes::read(const MObject& node, std::shared_ptr<const squareShape::StaticGeometry>& output,
@@ -180,12 +181,15 @@ bool ArcAttributes::read(const MObject& node, std::shared_ptr<const squareShape:
         if (!std::isfinite(settings.wideWidth) || settings.wideWidth < 0.0) settings.wideWidth = 0.0;
     }
     settings.offsetLine = MPlug(node, offsetLine_).asBool(&status);
-    if (!status) return false;
+    if (!status || !templateAttributes_.read(node, filled, settings.templating)) return false;
+    settings.templating.body &= settings.angle > 0.0;
+    settings.templating.part &= settings.part.has_value() && settings.angle > 0.0;
+    settings.templating.offsetLine &= settings.offsetLine;
 
     const bool defaultGeometry = settings.firstAxis == 0 && settings.secondAxis == 2 &&
         settings.offsets == defaultOffsets && !adjustment.hasFaceScale() && !adjustment.hasTransform() &&
         settings.angle == defaultArcAngle && !settings.part && (!settings.wide || settings.wideWidth == 0.0) &&
-        !settings.offsetLine;
+        !settings.offsetLine && !settings.templating.active();
     if (defaultGeometry) output.reset();
     else output = buildGeometry(settings, axial_, filled);
     return true;

@@ -14,6 +14,8 @@ struct Buffers {
     MHWRender::MVertexBuffer vertices;
     MHWRender::MIndexBuffer faces{MHWRender::MGeometry::kUnsignedInt32};
     MHWRender::MIndexBuffer edges{MHWRender::MGeometry::kUnsignedInt32};
+    std::unique_ptr<MHWRender::MIndexBuffer> templateFaces;
+    std::unique_ptr<MHWRender::MIndexBuffer> templateEdges;
     std::shared_ptr<const ShapeGeometry> geometry;
 
     explicit Buffers(MHWRender::MRenderer* value, std::shared_ptr<const ShapeGeometry> shape = {});

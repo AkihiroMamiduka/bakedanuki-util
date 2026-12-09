@@ -24,7 +24,8 @@ bool Buffers::initialize() {
 
 bool Buffers::initializeShape() {
     const auto& shape = *geometry;
-    if (shape.triangles.empty() && shape.lines.empty()) return true;
+    if (shape.triangles.empty() && shape.lines.empty() &&
+        shape.templateTriangles.empty() && shape.templateLines.empty()) return true;
     auto* storage = vertices.acquire(static_cast<unsigned int>(shape.vertices.size()), true);
     if (!storage) return false;
     auto* values = static_cast<float*>(storage);
@@ -34,9 +35,15 @@ bool Buffers::initializeShape() {
         *values++ = static_cast<float>(vertex.z);
     }
     vertices.commit(storage);
+    const auto addTemplate = [](const std::vector<unsigned int>& indices, std::unique_ptr<MIndexBuffer>& buffer) {
+        if (indices.empty()) return true;
+        buffer = std::make_unique<MIndexBuffer>(MGeometry::kUnsignedInt32);
+        return upload(*buffer, indices.data(), static_cast<unsigned int>(indices.size()));
+    };
     return (shape.triangles.empty() || upload(faces, shape.triangles.data(),
                 static_cast<unsigned int>(shape.triangles.size()))) &&
-        (shape.lines.empty() || upload(edges, shape.lines.data(), static_cast<unsigned int>(shape.lines.size())));
+        (shape.lines.empty() || upload(edges, shape.lines.data(), static_cast<unsigned int>(shape.lines.size()))) &&
+        addTemplate(shape.templateTriangles, templateFaces) && addTemplate(shape.templateLines, templateEdges);
 }
 
 bool Buffers::upload(MIndexBuffer& buffer, const unsigned int* source, unsigned int count) {

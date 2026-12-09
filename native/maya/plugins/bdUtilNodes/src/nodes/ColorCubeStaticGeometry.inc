@@ -5,7 +5,7 @@ namespace bdUtilNodes::colorCube::detail {
 namespace {
 
 namespace cube = bdUtilNodes::fixedCube;
-using GroupIndices = std::array<std::vector<unsigned int>, groupCount>;
+using GroupIndices = std::array<std::vector<unsigned int>, groupCount + 1>;
 
 Group colorGroup(StrokeStyle style) {
     switch (style) {
@@ -22,10 +22,10 @@ public:
         const cube::AdjustmentTransform& transform)
         : mesh_(mesh), lines_(lines), bounds_(bounds), transform_(transform) {}
 
-    bool appendFaces(const PartGeometry& geometry) {
+    bool appendFaces(const PartGeometry& geometry, bool useTemplate = false) {
         bool hasFaces = false;
         for (const auto& part : geometry.fillParts) {
-            const auto group = colorGroup(part.style);
+            const auto group = useTemplate ? templated : colorGroup(part.style);
             auto& indices = filledGroups_[group];
             for (unsigned int i = 0; i + 2 < part.triangles.length(); i += 3) {
                 const auto a = transform_.point(part.triangles[i]);
@@ -73,6 +73,10 @@ private:
                 static_cast<unsigned int>(mesh.indices.size()), static_cast<unsigned int>(values.size())};
             mesh.indices.insert(mesh.indices.end(), values.begin(), values.end());
         }
+        const auto& values = groups[templated];
+        mesh.templateRange = {
+            static_cast<unsigned int>(mesh.indices.size()), static_cast<unsigned int>(values.size())};
+        mesh.indices.insert(mesh.indices.end(), values.begin(), values.end());
     }
 
     unsigned int vertex(const MPoint& point, Group group) {
@@ -89,7 +93,7 @@ private:
     StaticMesh& lines_;
     MBoundingBox& bounds_;
     const cube::AdjustmentTransform& transform_;
-    std::array<std::unordered_map<DrawPointBits, unsigned int, DrawPointBitsHash>, groupCount> vertices_;
+    std::array<std::unordered_map<DrawPointBits, unsigned int, DrawPointBitsHash>, groupCount + 1> vertices_;
     GroupIndices filledGroups_;
     GroupIndices lineGroups_;
 };
@@ -157,54 +161,76 @@ void appendVisibleLine(StaticMeshBuilder& builder, const OptionSegment& segment,
         [&](const auto& visible) { builder.appendLine(visible, group); });
 }
 
+void appendBodyEdge(StaticMeshBuilder& builder, const OptionSegment& segment, Group group,
+    const std::vector<OptionClipVolume>& volumes, const controllerTemplate::Settings& settings,
+    bool fill, bool fillBodyTemplate) {
+    if (fill || !settings.body) {
+        appendVisibleLine(builder, segment, fill && fillBodyTemplate ? templated : group, volumes);
+        return;
+    }
+    const auto delta = segment[1] - segment[0];
+    const auto boundary = settings.rate * 0.5;
+    const std::array<MPoint, 4> points{segment[0], segment[0] + delta * boundary,
+        segment[1] - delta * boundary, segment[1]};
+    for (std::size_t index = 0; index + 1 < points.size(); ++index) {
+        const bool useTemplate = (index != 1) != settings.invert;
+        if (points[index] != points[index + 1])
+            appendVisibleLine(builder, {points[index], points[index + 1]}, useTemplate ? templated : group, volumes);
+    }
+}
+
 void appendStrokes(StaticMeshBuilder& builder, const PartGeometry& geometry,
-    const std::vector<OptionClipVolume>& volumes = {}) {
+    const std::vector<OptionClipVolume>& volumes = {}, bool useTemplate = false,
+    const controllerTemplate::Settings* bodyTemplate = nullptr) {
     for (std::size_t i = 0; i < geometry.strokes.size(); ++i) {
-        const auto group = colorGroup(geometry.strokeStyles[i]);
+        const auto group = useTemplate ? templated : colorGroup(geometry.strokeStyles[i]);
         const auto& stroke = geometry.strokes[i];
         for (unsigned int j = 1; j < stroke.length(); ++j) {
-            appendVisibleLine(builder, {stroke[j - 1], stroke[j]}, group, volumes);
+            const OptionSegment segment{stroke[j - 1], stroke[j]};
+            if (bodyTemplate) appendBodyEdge(builder, segment, group, volumes, *bodyTemplate, false, false);
+            else appendVisibleLine(builder, segment, group, volumes);
         }
     }
 }
 
 void appendBodyLines(StaticMeshBuilder& builder, const cube::FaceWarp& warp,
-    const std::vector<OptionClipVolume>& volumes) {
+    const std::vector<OptionClipVolume>& volumes, const ShapeSettings& settings, bool fill) {
     for (unsigned int group = 0; group < groupCount; ++group) {
         const auto range = lineMesh.groups[group];
         for (unsigned int i = range.start; i < range.start + range.count; i += 2) {
-            appendVisibleLine(builder, {bodyPoint(lineMesh.positions[lineMesh.indices[i]], warp),
-                bodyPoint(lineMesh.positions[lineMesh.indices[i + 1]], warp)}, static_cast<Group>(group), volumes);
+            appendBodyEdge(builder, {bodyPoint(lineMesh.positions[lineMesh.indices[i]], warp),
+                bodyPoint(lineMesh.positions[lineMesh.indices[i + 1]], warp)}, static_cast<Group>(group), volumes,
+                settings.templateSettings, fill, settings.fillBodyTemplate);
         }
     }
 }
 
 void appendFin(StaticMeshBuilder& builder, const MPoint (&points)[cube::finVertexCount], bool fill,
-    const std::vector<OptionClipVolume>& volumes) {
+    const std::vector<OptionClipVolume>& volumes, bool useTemplate) {
     if (fill) {
         PartBuilder surface(true);
         surface.quad(points[0], points[1], points[2], points[3]);
         const bool hadFaces = !surface.geometry.fillParts.empty();
         trimOptionGeometry(surface.geometry, volumes, true, true);
         const bool clipped = hadFaces && surface.geometry.fillParts.empty();
-        if (builder.appendFaces(surface.geometry) || clipped) return;
+        if (builder.appendFaces(surface.geometry, useTemplate) || clipped) return;
     }
     for (unsigned int i = 0; i < cube::finIndexCount; i += 2) {
         const auto& a = points[cube::finIndices[i]], b = points[cube::finIndices[i + 1]];
         if (i == 4 && a == points[1] && b == points[0]) continue;
-        appendVisibleLine(builder, {a, b}, normal, volumes, true);
+        appendVisibleLine(builder, {a, b}, useTemplate ? templated : normal, volumes, true);
     }
 }
 
 void appendGuides(StaticMeshBuilder& builder, const MPoint (&corners)[cube::bodyVertexCount],
-    const std::vector<OptionClipVolume>& volumes) {
+    const std::vector<OptionClipVolume>& volumes, bool useTemplate) {
     const auto centers = fixedCubeFaceCenters(corners);
     for (unsigned int axis = 0; axis < 3; ++axis) {
         const auto& minus = centers[axis * 2];
         const auto& plus = centers[axis * 2 + 1];
         const auto center = minus + (plus - minus) * 0.5;
-        appendVisibleLine(builder, {minus, center}, normal, volumes);
-        appendVisibleLine(builder, {center, plus}, static_cast<Group>(axisX + axis), volumes);
+        appendVisibleLine(builder, {minus, center}, useTemplate ? templated : normal, volumes);
+        appendVisibleLine(builder, {center, plus}, useTemplate ? templated : static_cast<Group>(axisX + axis), volumes);
     }
 }
 
@@ -215,21 +241,24 @@ void buildMode(StaticMeshBuilder& builder, const ShapeSettings& settings, const 
     const auto heads = settings.part ? makeFixedCubePartHeads(attachment, *settings.part,
         surface, corners, !fill || !settings.wide) : OptionHeads{};
     const bool wide = settings.wide && settings.wideWidth > 1e-12;
-    if (!fill || (settings.wide && !wide)) appendBodyLines(builder, warp, heads.volumes);
+    const auto& templates = settings.templateSettings;
+    if (!fill || (settings.wide && !wide)) appendBodyLines(builder, warp, heads.volumes, settings, fill);
     if (fill && (!settings.wide || wide)) {
         auto body = wide ? makeFixedCubeWide(attachment, surface, settings.wideWidth) : surface;
         if (settings.part && settings.part->shape >= 6) trimOptionGeometry(body, heads.volumes, true);
-        builder.appendFaces(body);
+        builder.appendFaces(body, settings.fillBodyTemplate);
     }
-    if (fill) builder.appendFaces(heads.geometry);
+    if (fill) builder.appendFaces(heads.geometry, templates.part);
     else {
-        if (wide) appendStrokes(builder, makeFixedCubeWide(attachment, surface, settings.wideWidth), heads.volumes);
-        appendStrokes(builder, heads.geometry);
+        if (wide) appendStrokes(builder, makeFixedCubeWide(attachment, surface, settings.wideWidth), heads.volumes,
+            false, templates.body ? &templates : nullptr);
+        appendStrokes(builder, heads.geometry, {}, templates.part);
     }
-    if (settings.fin) appendFin(builder, fin, fill, heads.volumes);
-    if (settings.guideLine) appendGuides(builder, corners, heads.volumes);
+    if (settings.fin) appendFin(builder, fin, fill, heads.volumes, templates.fin);
+    if (settings.guideLine) appendGuides(builder, corners, heads.volumes, templates.guideLine);
     if (settings.offsetLine) {
-        builder.appendTransformedLine(MPoint::origin, transform.point(MPoint::origin + warp.center), normal);
+        builder.appendTransformedLine(MPoint::origin, transform.point(MPoint::origin + warp.center),
+            templates.offsetLine ? templated : normal);
     }
     builder.finish();
 }

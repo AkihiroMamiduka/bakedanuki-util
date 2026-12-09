@@ -105,7 +105,7 @@ MStatus LineAttributes::initialize() {
         status = addStaticAttribute(attribute);
         if (!status) return status;
     }
-    return MS::kSuccess;
+    return templateAttributes_.initialize("__________");
 }
 
 MStatus LineAttributes::lockSeparators(const MObject& node) const {
@@ -113,7 +113,7 @@ MStatus LineAttributes::lockSeparators(const MObject& node) const {
         const auto status = MPlug(node, attribute).setLocked(true);
         if (!status) return status;
     }
-    return MS::kSuccess;
+    return templateAttributes_.lockSeparator(node);
 }
 
 bool LineAttributes::contains(const MObject& attribute) const {
@@ -122,7 +122,7 @@ bool LineAttributes::contains(const MObject& attribute) const {
     return attribute == fin_ || finAttributes_.contains(attribute) || partAttributes_.contains(attribute) ||
         attribute == wide_ || attribute == wideWidth_ || attribute == guideLine_ || attribute == offsetLine_ ||
         attribute == rootSize_ || attribute == size_ || geoOffset_.contains(attribute) || geoRotate_.contains(attribute) ||
-        axisOffset_.contains(attribute) || axisRotate_.contains(attribute);
+        axisOffset_.contains(attribute) || axisRotate_.contains(attribute) || templateAttributes_.contains(attribute);
 }
 
 bool LineAttributes::read(const MObject& node, std::shared_ptr<const StaticGeometry>& output, bool filled) const {
@@ -170,11 +170,12 @@ bool LineAttributes::read(const MObject& node, std::shared_ptr<const StaticGeome
     if (!status) return false;
     settings.offsetLine = MPlug(node, offsetLine_).asBool(&status);
     if (!status) return false;
+    if (!templateAttributes_.read(node, filled, settings.templateSettings)) return false;
 
     const auto axes = resolveSignedShapeAxes(firstAxis, secondAxis);
     if (axes.first.component == 0 && settings.negative == -0.5 && settings.positive == 0.5 &&
         !adjustment.hasTransform() && !settings.fin && !settings.part && settings.wideWidth == 0 &&
-        !settings.guideLine && !settings.offsetLine) {
+        !settings.guideLine && !settings.offsetLine && !settings.templateSettings.body) {
         output.reset();
         return true;
     }

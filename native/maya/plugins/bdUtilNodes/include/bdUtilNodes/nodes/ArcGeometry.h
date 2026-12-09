@@ -2,6 +2,7 @@
 
 #include <maya/MString.h>
 
+#include "bdUtilNodes/nodes/ControllerTemplate.h"
 #include "bdUtilNodes/nodes/FixedCubeAdjustment.h"
 #include "bdUtilNodes/nodes/FixedCubePart.h"
 #include "bdUtilNodes/nodes/SquareAdjustment.h"
@@ -24,6 +25,7 @@ struct GeometrySettings {
     bool wide = false;
     double wideWidth = 0.05;
     bool offsetLine = false;
+    controllerTemplate::Settings templating;
 };
 
 std::shared_ptr<const squareShape::StaticGeometry> buildGeometry(const GeometrySettings& settings,

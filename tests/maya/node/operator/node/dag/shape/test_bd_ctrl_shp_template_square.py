@@ -68,17 +68,19 @@ def test_template_square_schema(
         assert not maya_cmds.attributeQuery(attr, node=shape, connectable=True)
         assert not maya_cmds.getAttr(plug, keyable=True)
         assert maya_cmds.getAttr(plug, channelBox=True)
-        assert not maya_cmds.attributeQuery(attr, node=square, exists=True)
+        assert (
+            maya_cmds.attributeQuery(attr, node=square, longName=True) == attr
+        )
         assert not maya_cmds.attributeQuery(previous, node=shape, exists=True)
 
-    square_channels = maya_cmds.listAttr(square, channelBox=True)
-    drawing = square_channels.index("_________")
+    channels = maya_cmds.listAttr(shape, channelBox=True)
+    drawing = channels.index("_________")
     template_separator = "___________"
-    assert maya_cmds.listAttr(shape, channelBox=True) == [
-        *square_channels[:drawing],
+    assert channels == maya_cmds.listAttr(square, channelBox=True)
+    assert channels[drawing - len(_TEMPLATE_RENAMES) - 2 : drawing] == [
+        "size",
         template_separator,
         *_TEMPLATE_RENAMES.values(),
-        *square_channels[drawing:],
     ]
     assert maya_cmds.getAttr(f"{shape}.{template_separator}", lock=True)
 

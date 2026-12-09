@@ -522,65 +522,22 @@ bool SquareAttributes::readGeometry(const MObject& node, std::shared_ptr<const S
 }
 
 MStatus TemplateSquareAttributes::initialize() {
-    auto status = SquareAttributes::initialize();
-    if (!status) return status;
-    status = createSeparator(separator_, "___________");
-    if (!status) return status;
-    status = addToggle(bodyTemplate_, "bodyTmp");
-    if (!status) return status;
-
-    MFnNumericAttribute numeric;
-    rate_ = numeric.create("rateTmp", "rateTmp", MFnNumericData::kDouble, 0.7, &status);
-    if (!status) return status;
-    status = numeric.setMin(0.0);
-    if (!status) return status;
-    status = numeric.setMax(1.0);
-    if (!status) return status;
-    status = addStaticAttribute(rate_);
-    if (!status) return status;
-    status = addToggle(invert_, "invertTmp");
-    if (!status) return status;
-    status = addToggle(part_, "partTmp");
-    if (!status) return status;
-    status = addToggle(fin_, "finTmp");
-    if (!status) return status;
-    status = addToggle(guideLine_, "guideTmp");
-    if (!status) return status;
-    return addToggle(offsetLine_, "offsetTmp");
+    const auto status = SquareAttributes::initialize();
+    return status ? template_.initialize("___________") : status;
 }
 
 MStatus TemplateSquareAttributes::lockSeparators(const MObject& node) const {
     const auto status = SquareAttributes::lockSeparators(node);
-    return status ? MPlug(node, separator_).setLocked(true) : status;
+    return status ? template_.lockSeparator(node) : status;
 }
 
 bool TemplateSquareAttributes::contains(const MObject& attribute) const {
-    return SquareAttributes::contains(attribute) || attribute == bodyTemplate_ || attribute == rate_ ||
-        attribute == invert_ || attribute == part_ || attribute == fin_ || attribute == guideLine_ ||
-        attribute == offsetLine_;
+    return SquareAttributes::contains(attribute) || template_.contains(attribute);
 }
 
 bool TemplateSquareAttributes::read(const MObject& node, std::shared_ptr<const StaticGeometry>& output, bool filled) const {
-    MStatus status;
     TemplateSettings settings;
-    settings.body = MPlug(node, bodyTemplate_).asBool(&status);
-    if (!status) return false;
-    if (settings.body && !filled) {
-        const double rate = MPlug(node, rate_).asDouble(&status);
-        if (!status) return false;
-        if (std::isfinite(rate)) settings.rate = std::clamp(rate, 0.0, 1.0);
-        settings.invert = MPlug(node, invert_).asBool(&status);
-        if (!status) return false;
-        settings.body = settings.invert ? settings.rate < 1 : settings.rate > 0;
-    }
-    settings.part = MPlug(node, part_).asBool(&status);
-    if (!status) return false;
-    settings.fin = MPlug(node, fin_).asBool(&status);
-    if (!status) return false;
-    settings.guideLine = MPlug(node, guideLine_).asBool(&status);
-    if (!status) return false;
-    settings.offsetLine = MPlug(node, offsetLine_).asBool(&status);
-    return status && readGeometry(node, output, filled, settings);
+    return template_.read(node, filled, settings) && readGeometry(node, output, filled, settings);
 }
 
 }

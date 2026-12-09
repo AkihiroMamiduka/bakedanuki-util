@@ -47,6 +47,8 @@ constexpr unsigned int indices[] = {0, 1};
 const MString lineItemName("bdLine");
 const MString fillStrokeItemName("bdLineFillStroke");
 const MString faceItemName("bdLineFace");
+const MString templateStrokeItemName("bdLineTemplateStroke");
+const MString templateFaceItemName("bdLineTemplateFace");
 LineAttributes fixedAttributes;
 LineAttributes deformableAttributes;
 DrawAttributes fixedDrawAttributes;
@@ -257,15 +259,23 @@ public:
     }
 };
 
-enum class ItemKind { line, fillStroke, face };
+enum class ItemKind { line, fillStroke, face, templateStroke, templateFace };
+
+bool isFace(ItemKind kind) { return kind == ItemKind::face || kind == ItemKind::templateFace; }
+bool isTemplate(ItemKind kind) { return kind == ItemKind::templateStroke || kind == ItemKind::templateFace; }
+bool usesLineWidth(ItemKind kind, bool fill) {
+    return kind == ItemKind::line || (kind == ItemKind::templateStroke && !fill);
+}
 
 const MString& itemName(ItemKind kind) {
     if (kind == ItemKind::face) return faceItemName;
+    if (kind == ItemKind::templateFace) return templateFaceItemName;
+    if (kind == ItemKind::templateStroke) return templateStrokeItemName;
     return kind == ItemKind::fillStroke ? fillStrokeItemName : lineItemName;
 }
 
 MRenderItem* createItem(ItemKind kind) {
-    const bool stroke = kind != ItemKind::face;
+    const bool stroke = !isFace(kind);
     auto* item = MRenderItem::Create(itemName(kind), MRenderItem::NonMaterialSceneItem,
         stroke ? MGeometry::kLines : MGeometry::kTriangles);
     if (item) {
@@ -305,10 +315,12 @@ struct IndexData {
 
 IndexData indicesFor(const StaticGeometry* shape, ItemKind kind) {
     if (shape) {
-        const auto& source = kind == ItemKind::face ? shape->triangles : shape->indices;
+        const auto& source = isTemplate(kind)
+            ? (isFace(kind) ? shape->templateTriangles : shape->templateIndices)
+            : (isFace(kind) ? shape->triangles : shape->indices);
         return {source.data(), static_cast<unsigned int>(source.size())};
     }
-    if (kind == ItemKind::face) return {};
+    if (isFace(kind) || isTemplate(kind)) return {};
     return {indices, sizeof(indices) / sizeof(indices[0])};
 }
 
@@ -394,9 +406,19 @@ public:
         const auto* shape = adjustment_.geometry.get();
         const auto update = [&](ItemKind kind) {
             if (!indicesFor(shape, kind).count) return removeItem(items, kind);
-            return updateItem(items, kind, display, dormant, adjustment_.draw.values);
+            return updateItem(items, kind, display, dormant, adjustment_.draw.values, fill);
         };
-        const bool ready = fill ? update(ItemKind::face) && update(ItemKind::fillStroke) : update(ItemKind::line);
+        bool ready = fill ? update(ItemKind::face) && update(ItemKind::fillStroke) : update(ItemKind::line);
+        const bool templateStroke = shape && !shape->templateIndices.empty();
+        const bool templateFace = fill && shape && !shape->templateTriangles.empty();
+        if (ready && (templateStroke || hasTemplateStroke_)) {
+            ready = update(ItemKind::templateStroke);
+            if (ready) hasTemplateStroke_ = templateStroke;
+        }
+        if (ready && (templateFace || hasTemplateFace_)) {
+            ready = templateFace ? update(ItemKind::templateFace) : removeItem(items, ItemKind::templateFace);
+            if (ready) hasTemplateFace_ = templateFace;
+        }
         if (ready) {
             adjustment_.renderedStyle.store(style, std::memory_order_release);
             adjustment_.renderedDraw.store(adjustment_.draw.revision, std::memory_order_release);
@@ -407,7 +429,8 @@ public:
         MGeometry& geometry) override {
         const auto* shape = adjustment_.geometry.get();
         const bool fill = isFill(adjustment_.style.load(std::memory_order_acquire));
-        if (shape && shape->indices.empty() && (!fill || shape->triangles.empty())) {
+        if (shape && shape->indices.empty() && shape->templateIndices.empty() &&
+            (!fill || (shape->triangles.empty() && shape->templateTriangles.empty()))) {
             buffersDirty_.store(false, std::memory_order_relaxed);
             return;
         }
@@ -429,6 +452,8 @@ public:
             return buffer && writeIndices(*buffer, data) && item->associateWithIndexBuffer(buffer);
         };
         if (fill ? !bind(ItemKind::face) || !bind(ItemKind::fillStroke) : !bind(ItemKind::line)) return;
+        if (shape && !shape->templateIndices.empty() && !bind(ItemKind::templateStroke)) return;
+        if (fill && shape && !shape->templateTriangles.empty() && !bind(ItemKind::templateFace)) return;
         buffersDirty_.store(false, std::memory_order_relaxed);
     }
 
@@ -450,7 +475,7 @@ private:
     }
 
     bool updateItem(MRenderItemList& items, ItemKind kind, const DisplayState& display,
-        const MColor& dormant, const DrawSettings& settings) {
+        const MColor& dormant, const DrawSettings& settings, bool fill) {
         const int index = items.indexOf(itemName(kind));
         auto* item = index >= 0 ? items.itemAt(index) : nullptr;
         if (!item) {
@@ -465,16 +490,18 @@ private:
         if (item->isDrawLast() != settings.drawOnTop) item->setDrawLast(settings.drawOnTop);
         const bool drawable = settings.transparency < 1.0f;
         const bool show = display.visible && drawable;
-        item->setSelectionMask(selectionMask(display.selectable && drawable));
+        const bool templated = isTemplate(kind);
+        item->setSelectionMask(selectionMask(display.selectable && drawable && !templated));
         item->setHideOnPlayback(display.hideOnPlayback);
         auto color = display.color;
         auto alternate = dormant;
+        if (templated && show) color = alternate = controllerTemplate::displayColor(dormant);
         if (settings.transparency > 0.0f) {
             color = cubeDisplay::withTransparency(color, settings.transparency);
             alternate = cubeDisplay::withTransparency(alternate, settings.transparency);
         }
-        const bool ready = !show || filledCube::setItemShader(*item, color, kind != ItemKind::face, false,
-            &alternate, kind == ItemKind::line ? settings.lineWidth : 1.0f);
+        const bool ready = !show || filledCube::setItemShader(*item, color, !isFace(kind), false,
+            &alternate, usesLineWidth(kind, fill) ? settings.lineWidth : 1.0f);
         item->enable(show && ready);
         return ready;
     }
@@ -482,6 +509,13 @@ private:
     GeometryAdjustment adjustment_;
     std::atomic<bool> buffersDirty_{true};
     std::atomic<bool> deferGeometryUploads_{false};
+    bool hasTemplateStroke_ = false;
+    bool hasTemplateFace_ = false;
+};
+
+struct TemplateBuffers {
+    std::unique_ptr<MIndexBuffer> strokes;
+    std::unique_ptr<MIndexBuffer> faces;
 };
 
 struct Buffers {
@@ -502,6 +536,7 @@ struct Buffers {
     MIndexBuffer edges;
     std::shared_ptr<const StaticGeometry> geometry;
     std::unique_ptr<MIndexBuffer> faces;
+    std::unique_ptr<TemplateBuffers> templateBuffers;
     bool hasStrokes = false;
 };
 
@@ -520,6 +555,16 @@ std::shared_ptr<Buffers> createBuffers(MRenderer& renderer, const std::shared_pt
     if (faces.count) {
         buffers->faces = std::make_unique<MIndexBuffer>(MGeometry::kUnsignedInt32);
         if (!writeIndices(*buffers->faces, faces)) return nullptr;
+    }
+    if (shape && (!shape->templateIndices.empty() || !shape->templateTriangles.empty())) {
+        buffers->templateBuffers = std::make_unique<TemplateBuffers>();
+        for (const auto kind : {ItemKind::templateStroke, ItemKind::templateFace}) {
+            const auto data = indicesFor(shape.get(), kind);
+            if (!data.count) continue;
+            auto& buffer = isFace(kind) ? buffers->templateBuffers->faces : buffers->templateBuffers->strokes;
+            buffer = std::make_unique<MIndexBuffer>(MGeometry::kUnsignedInt32);
+            if (!writeIndices(*buffer, data)) return nullptr;
+        }
     }
     return buffers;
 }
@@ -560,6 +605,32 @@ struct Deformation {
     bool mirrored = false;
 };
 
+struct TemplateItems {
+    void setGeometry(const StaticGeometry* shape, bool fill) {
+        const bool strokes = shape && !shape->templateIndices.empty();
+        const bool faces = fill && shape && !shape->templateTriangles.empty();
+        active = strokes || faces;
+        count = shape ? static_cast<unsigned int>(!shape->indices.empty()) +
+            (fill && !shape->triangles.empty()) + strokes + faces : 1;
+    }
+
+    void readColor(const displayCache::DisplayMonitor* monitor, const MColor& fallback) {
+        const auto revision = monitor && monitor->ready() ? monitor->displayRevision() : 0;
+        if (!revision || colorRevision != revision) {
+            pendingColor = controllerTemplate::displayColor(fallback);
+            colorRevision = revision;
+        }
+    }
+
+    MUint64 strokeId = 0;
+    MUint64 faceId = 0;
+    std::uint64_t colorRevision = 0;
+    MColor pendingColor;
+    MColor appliedColor;
+    unsigned int count = 1;
+    bool active = false;
+};
+
 class SubSceneOverride final : public MPxSubSceneOverride {
 public:
     explicit SubSceneOverride(const MObject& object) : MPxSubSceneOverride(object), object_(object) {
@@ -595,7 +666,6 @@ public:
             pending_ = {};
         }
         if (!pending_.display.visible) return current_.display.visible && container.count() != 0;
-        unsigned int expectedItems = 1;
         if (node) {
             const auto revision = node->geometryRevision();
             const auto style = node->styleRevision();
@@ -605,25 +675,26 @@ public:
                 if (next.revision == revision) {
                     deformation_.shape = std::move(next);
                     deformation_.style = style;
+                    templateItems_.setGeometry(deformation_.shape.geometry.get(), isFill(style));
                 }
             }
             const bool fill = currentFill();
-            if (const auto* shape = deformation_.shape.geometry.get()) {
-                expectedItems = static_cast<unsigned int>(!shape->indices.empty()) +
-                    static_cast<unsigned int>(fill && !shape->triangles.empty());
-            }
             if ((!readDrawEarly && node->readDrawSettings(deformation_.draw)) || styleChanged)
                 deformation_.drawDirty = drawChanged(fill);
-            if (!expectedItems || deformation_.draw.values.transparency >= 1.0f) {
+            if (!templateItems_.count || deformation_.draw.values.transparency >= 1.0f) {
                 pending_.display.visible = false;
                 pending_.display.selectable = false;
                 return current_.display.visible && container.count() != 0;
             }
             node->applyDeformation(pending_.matrix, deformation_.sample);
+            if (templateItems_.active) {
+                templateItems_.readColor(monitor, pending_.display.color);
+                if (templateItems_.pendingColor != templateItems_.appliedColor) return true;
+            }
             if (deformation_.style != deformation_.appliedStyle || deformation_.drawDirty ||
                 (buffers_ && buffers_->geometry != deformation_.shape.geometry)) return true;
         }
-        return !ready_ || !(pending_ == current_) || container.count() != expectedItems ||
+        return !ready_ || !(pending_ == current_) || container.count() != templateItems_.count ||
             !buffers_->matches(MRenderer::theRenderer());
     }
 
@@ -649,22 +720,33 @@ public:
             ready_ = false;
         }
         const bool rebuild = !ready_ || !current_.display.visible;
+        const auto* templated = buffers_->templateBuffers.get();
+        const bool fill = currentFill();
+        const bool mirrored = fill && (buffers_->faces || (templated && templated->faces)) &&
+            pending_.matrix.det3x3() < 0.0;
         bool applied;
-        if (currentFill()) {
-            const bool mirrored = buffers_->faces && pending_.matrix.det3x3() < 0.0;
+        if (fill) {
             applied = (!buffers_->faces || updateItem(container, ItemKind::face, *buffers_->faces,
                 deformation_.faceId, rebuild, mirrored)) &&
                 (!buffers_->hasStrokes || updateItem(container, ItemKind::fillStroke, buffers_->edges,
                     itemId_, rebuild, false));
-            if (applied) deformation_.mirrored = mirrored;
         } else {
-            applied = updateItem(container, ItemKind::line, buffers_->edges, itemId_, rebuild, false);
+            applied = !buffers_->hasStrokes ||
+                updateItem(container, ItemKind::line, buffers_->edges, itemId_, rebuild, false);
+        }
+        if (applied && templated) {
+            applied = (!templated->faces || updateItem(container, ItemKind::templateFace, *templated->faces,
+                templateItems_.faceId, rebuild, mirrored)) &&
+                (!templated->strokes || updateItem(container, ItemKind::templateStroke, *templated->strokes,
+                    templateItems_.strokeId, rebuild, false));
+            if (applied) templateItems_.appliedColor = templateItems_.pendingColor;
         }
         if (!applied) {
             disableItems(container);
             ready_ = false;
             return;
         }
+        if (fill) deformation_.mirrored = mirrored;
         deformation_.appliedStyle = deformation_.style;
         if (deformation_.drawDirty) {
             deformation_.appliedDraw = deformation_.draw.values;
@@ -674,7 +756,12 @@ public:
         ready_ = true;
     }
 
-    bool getSelectionPath(const MRenderItem&, MDagPath& path) const override {
+    bool getSelectionPath(const MRenderItem& item, MDagPath& path) const override {
+        const auto name = item.name();
+        if (name == templateStrokeItemName || name == templateFaceItemName) {
+            path = MDagPath();
+            return true;
+        }
         path = ready_ && current_.display.selectable ? current_.path : MDagPath();
         if ((deformation_.node && deformation_.appliedStyle != deformation_.node->styleRevision()) ||
             (isFill(deformation_.appliedStyle) && path.isValid() && !path.pop())) path = MDagPath();
@@ -696,11 +783,14 @@ private:
             const auto* item = container.find(name);
             return item && item->InternalObjectId() == id && !item->isEnabled();
         };
-        if (!isFill(deformation_.appliedStyle)) return count == 1 && disabled(lineItemName, itemId_);
-        const auto expected = static_cast<unsigned int>(buffers_->faces != nullptr) + buffers_->hasStrokes;
-        return count == expected &&
+        if (count != templateItems_.count) return false;
+        const bool fill = isFill(deformation_.appliedStyle);
+        const auto* templated = buffers_->templateBuffers.get();
+        return (!templated ||
+                ((!templated->faces || disabled(templateFaceItemName, templateItems_.faceId)) &&
+                 (!templated->strokes || disabled(templateStrokeItemName, templateItems_.strokeId)))) &&
             (!buffers_->faces || disabled(faceItemName, deformation_.faceId)) &&
-            (!buffers_->hasStrokes || disabled(fillStrokeItemName, itemId_));
+            (!buffers_->hasStrokes || disabled(fill ? fillStrokeItemName : lineItemName, itemId_));
     }
 
     bool drawChanged(bool fill) const {
@@ -710,10 +800,14 @@ private:
             (!fill && next.lineWidth != applied.lineWidth);
     }
 
-    static void disableItems(MSubSceneContainer& container) {
+    void disableItems(MSubSceneContainer& container) const {
         if (auto* item = container.find(lineItemName)) item->enable(false);
         if (auto* item = container.find(faceItemName)) item->enable(false);
         if (auto* item = container.find(fillStrokeItemName)) item->enable(false);
+        if (buffers_ && buffers_->templateBuffers) {
+            if (auto* item = container.find(templateStrokeItemName)) item->enable(false);
+            if (auto* item = container.find(templateFaceItemName)) item->enable(false);
+        }
     }
 
     bool readPathAndMatrix(std::uint64_t graph) const {
@@ -752,21 +846,25 @@ private:
 
     bool applyItem(MRenderItem& item, ItemKind kind, MIndexBuffer& indexBuffer, bool rebuild, bool mirrored) {
         bool bindGeometry = rebuild;
-        bool shaderChanged = rebuild || pending_.display.color != current_.display.color;
+        const bool templated = isTemplate(kind);
+        const bool face = isFace(kind);
+        const bool lineWidth = usesLineWidth(kind, currentFill());
+        auto color = templated ? templateItems_.pendingColor : pending_.display.color;
+        const auto& appliedColor = templated ? templateItems_.appliedColor : current_.display.color;
+        bool shaderChanged = rebuild || color != appliedColor;
         const auto& next = deformation_.draw.values;
         if (deformation_.drawDirty) {
             const auto& applied = deformation_.appliedDraw;
             bindGeometry |= next.drawOnTop != applied.drawOnTop;
             shaderChanged |= next.transparency != applied.transparency ||
-                (kind == ItemKind::line && next.lineWidth != applied.lineWidth);
+                (lineWidth && next.lineWidth != applied.lineWidth);
         }
         if (bindGeometry && item.isDrawLast() != next.drawOnTop) item.setDrawLast(next.drawOnTop);
-        if (kind == ItemKind::face && mirrored != deformation_.mirrored) shaderChanged = true;
+        if (face && mirrored != deformation_.mirrored) shaderChanged = true;
         if (shaderChanged) {
-            auto color = pending_.display.color;
             if (next.transparency > 0.0f) color = cubeDisplay::withTransparency(color, next.transparency);
-            if (!filledCube::setItemShader(item, color, kind != ItemKind::face, mirrored, nullptr,
-                    kind == ItemKind::line ? next.lineWidth : 1.0f)) return false;
+            if (!filledCube::setItemShader(item, color, !face, mirrored, nullptr,
+                    lineWidth ? next.lineWidth : 1.0f)) return false;
         }
         if ((rebuild || pending_.matrix != current_.matrix) && !item.setMatrix(&pending_.matrix)) return false;
         if (bindGeometry) {
@@ -776,7 +874,7 @@ private:
             if (!setGeometryForRenderItem(item, vertices, indexBuffer, &box)) return false;
         }
         if (rebuild || pending_.display.selectable != current_.display.selectable)
-            item.setSelectionMask(selectionMask(pending_.display.selectable));
+            item.setSelectionMask(selectionMask(pending_.display.selectable && !templated));
         if (rebuild || pending_.display.hideOnPlayback != current_.display.hideOnPlayback)
             item.setHideOnPlayback(pending_.display.hideOnPlayback);
         if (!item.isEnabled()) item.enable(true);
@@ -792,6 +890,7 @@ private:
     MUint64 itemId_ = 0;
     bool ready_ = false;
     mutable Deformation deformation_;
+    mutable TemplateItems templateItems_;
 };
 
 }
