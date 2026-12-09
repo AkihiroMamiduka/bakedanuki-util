@@ -39,8 +39,6 @@ _SHAPE_PORTS = {
     "bdCtrlShp_DeformableCube": (*_DRAW_PORTS, *_DEFORM_PORTS),
     "bdCtrlShp_Square": _DRAW_PORTS,
     "bdCtrlShp_DeformableSquare": (*_DRAW_PORTS, *_DEFORM_PORTS),
-    "bdCtrlShp_TemplateSquare": _DRAW_PORTS,
-    "bdCtrlShp_DeformableTemplateSquare": (*_DRAW_PORTS, *_DEFORM_PORTS),
     "bdCtrlShp_ArcRadial": _DRAW_PORTS,
     "bdCtrlShp_DeformableArcRadial": (*_DRAW_PORTS, *_DEFORM_PORTS),
     "bdCtrlShp_ArcAxial": _DRAW_PORTS,
@@ -156,3 +154,10 @@ def test_every_module_version_resolves_the_distributed_templates():
             assert (
                 template_directory / f"NE{node_type}Template.xml"
             ).is_file()
+        for node_type in (
+            "bdCtrlShp_TemplateSquare",
+            "bdCtrlShp_DeformableTemplateSquare",
+        ):
+            assert not (
+                template_directory / f"NE{node_type}Template.xml"
+            ).exists()

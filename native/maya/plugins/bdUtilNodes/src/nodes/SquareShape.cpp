@@ -7,7 +7,6 @@
 #include "bdUtilNodes/draw/FilledCubeDraw.h"
 #include "bdUtilNodes/nodes/LocatorChannelBox.h"
 #include "bdUtilNodes/nodes/SquareAdjustment.h"
-#include "bdUtilNodes/nodes/TemplateSquareShape.h"
 #include "ControllerDrawAttributes.h"
 #include "PlanarDeformationNode.h"
 #include "DeformableCubeDisplayStateCache.h"
@@ -62,10 +61,8 @@ const MString arcFillLineItemName("bdArcFillLines");
 const MString templateStrokeItemName("bdSquareTemplateStroke");
 const MString templateFaceItemName("bdSquareTemplateFace");
 constexpr unsigned int faces[] = {0, 1, 2, 0, 2, 3, 0, 2, 1, 0, 3, 2};
-TemplateSquareAttributes fixedAttributes;
-TemplateSquareAttributes deformableAttributes;
-TemplateSquareAttributes fixedTemplateAttributes;
-TemplateSquareAttributes deformableTemplateAttributes;
+SquareAttributes fixedAttributes;
+SquareAttributes deformableAttributes;
 ArcAttributes fixedRadialAttributes(false);
 ArcAttributes deformableRadialAttributes(false);
 ArcAttributes fixedAxialAttributes(true);
@@ -127,8 +124,6 @@ struct DrawAttributes : controllerDraw::DrawAttributes {
 
 DrawAttributes fixedDrawAttributes;
 DrawAttributes deformableDrawAttributes;
-DrawAttributes fixedTemplateDrawAttributes;
-DrawAttributes deformableTemplateDrawAttributes;
 DrawAttributes fixedRadialDrawAttributes;
 DrawAttributes deformableRadialDrawAttributes;
 DrawAttributes fixedAxialDrawAttributes;
@@ -320,41 +315,30 @@ public:
 };
 
 struct AxialDeformationAttributes;
-struct TemplateSquareDeformationAttributes;
-using AdjustableSquareNode = AdjustablePlanarNode<TemplateSquareAttributes>;
-using DeformableSquareNode = DeformablePlanarNode<TemplateSquareAttributes>;
-using DeformableTemplateSquareNode = DeformablePlanarNode<TemplateSquareAttributes, TemplateSquareDeformationAttributes>;
+using AdjustableSquareNode = AdjustablePlanarNode<SquareAttributes>;
+using DeformableSquareNode = DeformablePlanarNode<SquareAttributes>;
 using AdjustableArcNode = AdjustablePlanarNode<ArcAttributes>;
 using DeformableRadialNode = DeformablePlanarNode<ArcAttributes>;
 using DeformableAxialNode = DeformablePlanarNode<ArcAttributes, AxialDeformationAttributes>;
 
 enum class ItemKind { line, fillFace, fillLine, templateStroke, templateFace };
 
-template<class Attributes>
-constexpr bool supportsTemplate = std::is_same_v<Attributes, TemplateSquareAttributes> ||
-    std::is_same_v<Attributes, ArcAttributes>;
-
-template<class Attributes>
 bool isTemplateItem(ItemKind kind) {
-    return supportsTemplate<Attributes> && (kind == ItemKind::templateStroke || kind == ItemKind::templateFace);
+    return kind == ItemKind::templateStroke || kind == ItemKind::templateFace;
 }
 
-template<class Attributes>
 bool isFaceItem(ItemKind kind) {
-    return kind == ItemKind::fillFace || (supportsTemplate<Attributes> && kind == ItemKind::templateFace);
+    return kind == ItemKind::fillFace || kind == ItemKind::templateFace;
 }
 
-template<class Attributes>
 bool usesLineWidth(ItemKind kind, bool fill) {
-    return kind == ItemKind::line || (supportsTemplate<Attributes> && !fill && kind == ItemKind::templateStroke);
+    return kind == ItemKind::line || (!fill && kind == ItemKind::templateStroke);
 }
 
 template<class Attributes>
 const MString& shapeItemName(ItemKind kind) {
-    if constexpr (supportsTemplate<Attributes>) {
-        if (kind == ItemKind::templateStroke) return templateStrokeItemName;
-        if (kind == ItemKind::templateFace) return templateFaceItemName;
-    }
+    if (kind == ItemKind::templateStroke) return templateStrokeItemName;
+    if (kind == ItemKind::templateFace) return templateFaceItemName;
     if constexpr (std::is_same_v<Attributes, ArcAttributes>) {
         if (kind == ItemKind::fillFace) return arcFaceItemName;
         return kind == ItemKind::fillLine ? arcFillLineItemName : arcLineItemName;
@@ -366,7 +350,7 @@ const MString& shapeItemName(ItemKind kind) {
 
 template<class Attributes>
 MRenderItem* createItem(ItemKind kind) {
-    const bool lines = !isFaceItem<Attributes>(kind);
+    const bool lines = !isFaceItem(kind);
     auto* item = MRenderItem::Create(shapeItemName<Attributes>(kind), MRenderItem::NonMaterialSceneItem,
         lines ? MGeometry::kLines : MGeometry::kTriangles);
     if (!item) return nullptr;
@@ -407,14 +391,11 @@ const StaticGeometry* renderShape(const StaticGeometry* shape, const StaticGeome
     }
 }
 
-template<class Attributes>
 IndexData indicesFor(const StaticGeometry* shape, ItemKind kind) {
-    if constexpr (supportsTemplate<Attributes>) {
-        if (isTemplateItem<Attributes>(kind)) {
-            if (!shape) return {};
-            const auto& indices = kind == ItemKind::templateFace ? shape->templateTriangles : shape->templateIndices;
-            return {indices.data(), static_cast<unsigned int>(indices.size())};
-        }
+    if (isTemplateItem(kind)) {
+        if (!shape) return {};
+        const auto& indices = kind == ItemKind::templateFace ? shape->templateTriangles : shape->templateIndices;
+        return {indices.data(), static_cast<unsigned int>(indices.size())};
     }
     if (shape) {
         const auto& indices = kind == ItemKind::fillFace ? shape->triangles : shape->indices;
@@ -433,8 +414,6 @@ struct GeometryTemplateItems {
     bool stroke = false;
     bool face = false;
 };
-
-struct NoTemplateItems {};
 
 bool writeIndices(MIndexBuffer& buffer, IndexData data) {
     auto* values = buffer.acquire(data.count, true);
@@ -523,21 +502,19 @@ public:
         const auto* shape = renderShape<Attributes>(adjustment_.geometry.get(), stock_);
         const bool fill = isFill(style);
         const auto update = [&](ItemKind kind) {
-            if (!indicesFor<Attributes>(shape, kind).count) return removeItem(items, itemName(kind));
+            if (!indicesFor(shape, kind).count) return removeItem(items, itemName(kind));
             return updateItem(items, kind, visible, dormant, settings, fill);
         };
         bool ready = fill ? update(ItemKind::fillFace) && update(ItemKind::fillLine) : update(ItemKind::line);
-        if constexpr (supportsTemplate<Attributes>) {
-            const bool stroke = shape && !shape->templateIndices.empty();
-            const bool face = fill && shape && !shape->templateTriangles.empty();
-            if (ready && (stroke || templateItems_.stroke)) {
-                ready = update(ItemKind::templateStroke);
-                if (ready) templateItems_.stroke = stroke;
-            }
-            if (ready && (face || templateItems_.face)) {
-                ready = face ? update(ItemKind::templateFace) : removeItem(items, itemName(ItemKind::templateFace));
-                if (ready) templateItems_.face = face;
-            }
+        const bool stroke = shape && !shape->templateIndices.empty();
+        const bool face = fill && shape && !shape->templateTriangles.empty();
+        if (ready && (stroke || templateItems_.stroke)) {
+            ready = update(ItemKind::templateStroke);
+            if (ready) templateItems_.stroke = stroke;
+        }
+        if (ready && (face || templateItems_.face)) {
+            ready = face ? update(ItemKind::templateFace) : removeItem(items, itemName(ItemKind::templateFace));
+            if (ready) templateItems_.face = face;
         }
         if (ready) {
             adjustment_.renderedStyle.store(style, std::memory_order_release);
@@ -549,14 +526,10 @@ public:
         MGeometry& geometry) override {
         const auto* shape = renderShape<Attributes>(adjustment_.geometry.get(), stock_);
         const bool fill = isFill(adjustment_.style.load(std::memory_order_acquire));
-        if (shape && shape->indices.empty() && (!fill || shape->triangles.empty())) {
-            bool empty = true;
-            if constexpr (supportsTemplate<Attributes>)
-                empty = shape->templateIndices.empty() && (!fill || shape->templateTriangles.empty());
-            if (empty) {
-                buffersDirty_.store(false, std::memory_order_relaxed);
-                return;
-            }
+        if (shape && shape->indices.empty() && shape->templateIndices.empty() &&
+            (!fill || (shape->triangles.empty() && shape->templateTriangles.empty()))) {
+            buffersDirty_.store(false, std::memory_order_relaxed);
+            return;
         }
         const auto& descriptors = requirements.vertexRequirements();
         for (int i = 0; i < descriptors.length(); ++i) {
@@ -571,15 +544,13 @@ public:
             const int index = items.indexOf(itemName(kind));
             if (index < 0) return true;
             const auto* item = items.itemAt(index);
-            const auto data = indicesFor<Attributes>(shape, kind);
+            const auto data = indicesFor(shape, kind);
             auto* indices = item && data.count ? geometry.createIndexBuffer(MGeometry::kUnsignedInt32) : nullptr;
             return indices && writeIndices(*indices, data) && item->associateWithIndexBuffer(indices);
         };
         if (fill ? !bind(ItemKind::fillFace) || !bind(ItemKind::fillLine) : !bind(ItemKind::line)) return;
-        if constexpr (supportsTemplate<Attributes>) {
-            if (shape && !shape->templateIndices.empty() && !bind(ItemKind::templateStroke)) return;
-            if (fill && shape && !shape->templateTriangles.empty() && !bind(ItemKind::templateFace)) return;
-        }
+        if (shape && !shape->templateIndices.empty() && !bind(ItemKind::templateStroke)) return;
+        if (fill && shape && !shape->templateTriangles.empty() && !bind(ItemKind::templateFace)) return;
         buffersDirty_.store(false, std::memory_order_relaxed);
     }
 
@@ -618,7 +589,7 @@ private:
         if (item->isDrawLast() != settings.drawOnTop) item->setDrawLast(settings.drawOnTop);
         const bool drawable = settings.transparency < 1.0f;
         const bool show = display.visible && drawable;
-        const bool templated = isTemplateItem<Attributes>(kind);
+        const bool templated = isTemplateItem(kind);
         item->setSelectionMask(selectionMask(display.selectable && drawable && !templated));
         item->setHideOnPlayback(display.hideOnPlayback);
         auto color = display.color;
@@ -628,8 +599,8 @@ private:
             color = cubeDisplay::withTransparency(color, settings.transparency);
             alternate = cubeDisplay::withTransparency(alternate, settings.transparency);
         }
-        const bool ready = !show || filledCube::setItemShader(*item, color, !isFaceItem<Attributes>(kind), false,
-            &alternate, usesLineWidth<Attributes>(kind, fill) ? settings.lineWidth : 1.0f);
+        const bool ready = !show || filledCube::setItemShader(*item, color, !isFaceItem(kind), false,
+            &alternate, usesLineWidth(kind, fill) ? settings.lineWidth : 1.0f);
         item->enable(show && ready);
         return ready;
     }
@@ -638,7 +609,7 @@ private:
     const StaticGeometry* const stock_ = stockShape<Attributes>();
     std::atomic<bool> buffersDirty_{true};
     std::atomic<bool> deferGeometryUploads_{false};
-    std::conditional_t<supportsTemplate<Attributes>, GeometryTemplateItems, NoTemplateItems> templateItems_;
+    GeometryTemplateItems templateItems_;
 };
 
 struct TemplateIndexBuffers {
@@ -678,30 +649,28 @@ std::shared_ptr<Buffers> createBuffers(MRenderer& renderer, const std::shared_pt
     auto buffers = std::make_shared<Buffers>(renderer, shape, fill);
     const auto* source = renderShape<Attributes>(shape.get(), stock);
     if (!writePositions(buffers->positions, source)) return nullptr;
-    const auto lines = indicesFor<Attributes>(source, fill ? ItemKind::fillLine : ItemKind::line);
+    const auto lines = indicesFor(source, fill ? ItemKind::fillLine : ItemKind::line);
     if (lines.count && !writeIndices(buffers->indices, lines)) return nullptr;
     if (fill) {
-        const auto triangles = indicesFor<Attributes>(source, ItemKind::fillFace);
+        const auto triangles = indicesFor(source, ItemKind::fillFace);
         if (triangles.count) {
             buffers->faceIndices = std::make_unique<MIndexBuffer>(MGeometry::kUnsignedInt32);
             if (!writeIndices(*buffers->faceIndices, triangles)) return nullptr;
         }
     }
-    if constexpr (supportsTemplate<Attributes>) {
-        const auto stroke = indicesFor<Attributes>(source, ItemKind::templateStroke);
-        const auto face = fill ? indicesFor<Attributes>(source, ItemKind::templateFace) : IndexData{};
-        if (stroke.count || face.count) {
-            buffers->templateIndices = std::make_unique<TemplateIndexBuffers>();
-            if (stroke.count) {
-                auto& indices = buffers->templateIndices->stroke;
-                indices = std::make_unique<MIndexBuffer>(MGeometry::kUnsignedInt32);
-                if (!writeIndices(*indices, stroke)) return nullptr;
-            }
-            if (face.count) {
-                auto& indices = buffers->templateIndices->face;
-                indices = std::make_unique<MIndexBuffer>(MGeometry::kUnsignedInt32);
-                if (!writeIndices(*indices, face)) return nullptr;
-            }
+    const auto stroke = indicesFor(source, ItemKind::templateStroke);
+    const auto face = fill ? indicesFor(source, ItemKind::templateFace) : IndexData{};
+    if (stroke.count || face.count) {
+        buffers->templateIndices = std::make_unique<TemplateIndexBuffers>();
+        if (stroke.count) {
+            auto& indices = buffers->templateIndices->stroke;
+            indices = std::make_unique<MIndexBuffer>(MGeometry::kUnsignedInt32);
+            if (!writeIndices(*indices, stroke)) return nullptr;
+        }
+        if (face.count) {
+            auto& indices = buffers->templateIndices->face;
+            indices = std::make_unique<MIndexBuffer>(MGeometry::kUnsignedInt32);
+            if (!writeIndices(*indices, face)) return nullptr;
         }
     }
     return buffers;
@@ -713,12 +682,10 @@ std::shared_ptr<Buffers> buffersFor(MRenderer* renderer, const std::shared_ptr<c
     if (!renderer || !renderer->getShaderManager()) return nullptr;
     if (shape) return createBuffers<Attributes>(*renderer, shape, stock, fill);
     const std::lock_guard<std::mutex> lock(buffersMutex);
-    using StockAttributes = std::conditional_t<std::is_same_v<Attributes, TemplateSquareAttributes>,
-        SquareAttributes, Attributes>;
-    auto& shared = sharedBuffers<StockAttributes>[fill];
+    auto& shared = sharedBuffers<Attributes>[fill];
     auto buffers = shared.lock();
     if (buffers && buffers->matches(renderer)) return buffers;
-    buffers = createBuffers<StockAttributes>(*renderer, nullptr, stock, fill);
+    buffers = createBuffers<Attributes>(*renderer, nullptr, stock, fill);
     shared = buffers;
     return buffers;
 }
@@ -737,8 +704,8 @@ struct SceneState {
 
 struct SubSceneTemplateItems {
     void setGeometry(const StaticGeometry* shape, bool fill) {
-        hasNormalLines = indicesFor<TemplateSquareAttributes>(shape, fill ? ItemKind::fillLine : ItemKind::line).count != 0;
-        const bool hasNormalFace = fill && indicesFor<TemplateSquareAttributes>(shape, ItemKind::fillFace).count != 0;
+        hasNormalLines = indicesFor(shape, fill ? ItemKind::fillLine : ItemKind::line).count != 0;
+        const bool hasNormalFace = fill && indicesFor(shape, ItemKind::fillFace).count != 0;
         const bool hasTemplateStroke = shape && !shape->templateIndices.empty();
         const bool hasTemplateFace = fill && shape && !shape->templateTriangles.empty();
         count = static_cast<unsigned int>(hasNormalLines) + hasNormalFace + hasTemplateStroke + hasTemplateFace;
@@ -822,32 +789,22 @@ public:
                 if (next.revision) {
                     deformation_.shape = std::move(next);
                     deformation_.style = style;
-                    if constexpr (supportsTemplate<Attributes>)
-                        templateItems_.setGeometry(renderShape<Attributes>(deformation_.shape.geometry.get(), stock_),
-                            isFill(style));
+                    templateItems_.setGeometry(renderShape<Attributes>(deformation_.shape.geometry.get(), stock_),
+                        isFill(style));
                 }
             }
             if (!readDrawEarly) node->readDrawSettings(deformation_.draw);
             const bool fill = isFill(deformation_.style);
-            if constexpr (supportsTemplate<Attributes>) {
-                expectedItems = templateItems_.count;
-            } else {
-                const auto* shape = renderShape<Attributes>(deformation_.shape.geometry.get(), stock_);
-                expectedItems = static_cast<unsigned int>(
-                    indicesFor<Attributes>(shape, fill ? ItemKind::fillLine : ItemKind::line).count != 0);
-                if (fill) expectedItems += static_cast<unsigned int>(indicesFor<Attributes>(shape, ItemKind::fillFace).count != 0);
-            }
+            expectedItems = templateItems_.count;
             if (!expectedItems || deformation_.draw.values.transparency == 1.0f) {
                 pending_.display.visible = false;
                 pending_.display.selectable = false;
                 return current_.display.visible && container.count() != 0;
             }
             node->applyDeformation(pending_.matrix, deformation_.sample);
-            if constexpr (supportsTemplate<Attributes>) {
-                if (templateItems_.active) {
-                    templateItems_.readColor(monitor, pending_.display.color);
-                    if (templateItems_.pendingColor != templateItems_.appliedColor) return true;
-                }
+            if (templateItems_.active) {
+                templateItems_.readColor(monitor, pending_.display.color);
+                if (templateItems_.pendingColor != templateItems_.appliedColor) return true;
             }
             if (deformation_.style != deformation_.appliedStyle || drawChanged(fill) ||
                 (buffers_ && buffers_->geometry != deformation_.shape.geometry)) return true;
@@ -875,10 +832,7 @@ public:
         }
 
         const bool rebuild = !ready_ || !current_.display.visible;
-        const bool hasLines = [&] {
-            if constexpr (supportsTemplate<Attributes>) return templateItems_.hasNormalLines;
-            return !fill || indicesFor<Attributes>(renderShape<Attributes>(shape.get(), stock_), ItemKind::fillLine).count != 0;
-        }();
+        const bool hasLines = templateItems_.hasNormalLines;
         // 既定の両面四角形には反転専用のシェーダーが不要。
         const bool mirrored = fill && shape && pending_.matrix.det3x3() < 0.0;
         bool applied = false;
@@ -889,15 +843,13 @@ public:
         } else {
             applied = !hasLines || updateItem(container, ItemKind::line, buffers_->indices, itemId_, rebuild, false);
         }
-        if constexpr (supportsTemplate<Attributes>) {
-            if (applied && buffers_->templateIndices) {
-                const auto& indices = *buffers_->templateIndices;
-                applied = (!indices.face || updateItem(container, ItemKind::templateFace, *indices.face,
-                    templateItems_.faceId, rebuild, mirrored)) &&
-                    (!indices.stroke || updateItem(container, ItemKind::templateStroke, *indices.stroke,
-                    templateItems_.strokeId, rebuild, false));
-                if (applied) templateItems_.appliedColor = templateItems_.pendingColor;
-            }
+        if (applied && buffers_->templateIndices) {
+            const auto& indices = *buffers_->templateIndices;
+            applied = (!indices.face || updateItem(container, ItemKind::templateFace, *indices.face,
+                templateItems_.faceId, rebuild, mirrored)) &&
+                (!indices.stroke || updateItem(container, ItemKind::templateStroke, *indices.stroke,
+                templateItems_.strokeId, rebuild, false));
+            if (applied) templateItems_.appliedColor = templateItems_.pendingColor;
         }
         if (!applied) {
             disableItems(container);
@@ -912,12 +864,10 @@ public:
     }
 
     bool getSelectionPath(const MRenderItem& item, MDagPath& path) const override {
-        if constexpr (supportsTemplate<Attributes>) {
-            const auto name = item.name();
-            if (name == templateStrokeItemName || name == templateFaceItemName) {
-                path = MDagPath();
-                return true;
-            }
+        const auto name = item.name();
+        if (name == templateStrokeItemName || name == templateFaceItemName) {
+            path = MDagPath();
+            return true;
         }
         path = ready_ && current_.display.selectable ? current_.path : MDagPath();
         if ((deformation_.node && deformation_.appliedStyle != deformation_.node->styleRevision()) ||
@@ -944,22 +894,13 @@ private:
             const auto* item = container.find(name);
             return item && item->InternalObjectId() == id && !item->isEnabled();
         };
-        if constexpr (supportsTemplate<Attributes>) {
-            if (count != templateItems_.count) return false;
-            const auto normalLines = buffers_->fill ? ItemKind::fillLine : ItemKind::line;
-            if (templateItems_.hasNormalLines && !disabled(itemName(normalLines), itemId_)) return false;
-            if (buffers_->faceIndices && !disabled(itemName(ItemKind::fillFace), deformation_.faceId)) return false;
-            const auto* indices = buffers_->templateIndices.get();
-            return !indices || ((!indices->stroke || disabled(templateStrokeItemName, templateItems_.strokeId)) &&
-                (!indices->face || disabled(templateFaceItemName, templateItems_.faceId)));
-        }
-        if (!buffers_->fill) return count == 1 && disabled(itemName(ItemKind::line), itemId_);
-        const bool hasLines = indicesFor<Attributes>(renderShape<Attributes>(buffers_->geometry.get(), stock_),
-            ItemKind::fillLine).count != 0;
-        const auto expected = static_cast<unsigned int>(buffers_->faceIndices != nullptr) + hasLines;
-        return count == expected &&
-            (!buffers_->faceIndices || disabled(itemName(ItemKind::fillFace), deformation_.faceId)) &&
-            (!hasLines || disabled(itemName(ItemKind::fillLine), itemId_));
+        if (count != templateItems_.count) return false;
+        const auto normalLines = buffers_->fill ? ItemKind::fillLine : ItemKind::line;
+        if (templateItems_.hasNormalLines && !disabled(itemName(normalLines), itemId_)) return false;
+        if (buffers_->faceIndices && !disabled(itemName(ItemKind::fillFace), deformation_.faceId)) return false;
+        const auto* indices = buffers_->templateIndices.get();
+        return !indices || ((!indices->stroke || disabled(templateStrokeItemName, templateItems_.strokeId)) &&
+            (!indices->face || disabled(templateFaceItemName, templateItems_.faceId)));
     }
 
     bool drawChanged(bool fill) const {
@@ -973,11 +914,9 @@ private:
         if (auto* item = container.find(itemName(ItemKind::line))) item->enable(false);
         if (auto* item = container.find(itemName(ItemKind::fillFace))) item->enable(false);
         if (auto* item = container.find(itemName(ItemKind::fillLine))) item->enable(false);
-        if constexpr (supportsTemplate<Attributes>) {
-            if (buffers_ && buffers_->templateIndices) {
-                if (auto* item = container.find(templateStrokeItemName)) item->enable(false);
-                if (auto* item = container.find(templateFaceItemName)) item->enable(false);
-            }
+        if (buffers_ && buffers_->templateIndices) {
+            if (auto* item = container.find(templateStrokeItemName)) item->enable(false);
+            if (auto* item = container.find(templateFaceItemName)) item->enable(false);
         }
     }
 
@@ -1015,15 +954,13 @@ private:
         const bool orderChanged = next.drawOnTop != applied.drawOnTop;
         bool shaderChanged = rebuild || pending_.display.color != current_.display.color;
         auto color = pending_.display.color;
-        const bool templated = isTemplateItem<Attributes>(kind);
-        if constexpr (supportsTemplate<Attributes>) {
-            if (templated) {
-                color = templateItems_.pendingColor;
-                shaderChanged = rebuild || color != templateItems_.appliedColor;
-            }
+        const bool templated = isTemplateItem(kind);
+        if (templated) {
+            color = templateItems_.pendingColor;
+            shaderChanged = rebuild || color != templateItems_.appliedColor;
         }
-        const bool hasWidth = usesLineWidth<Attributes>(kind, currentFill());
-        const bool face = isFaceItem<Attributes>(kind);
+        const bool hasWidth = usesLineWidth(kind, currentFill());
+        const bool face = isFaceItem(kind);
         const float width = hasWidth ? next.lineWidth : 1.0f;
         if ((rebuild || orderChanged) && item->isDrawLast() != next.drawOnTop) item->setDrawLast(next.drawOnTop);
         shaderChanged |= next.transparency != applied.transparency ||
@@ -1057,7 +994,7 @@ private:
     SceneState current_;
     std::shared_ptr<Buffers> buffers_;
     const StaticGeometry* const stock_ = stockShape<Attributes>();
-    mutable std::conditional_t<supportsTemplate<Attributes>, SubSceneTemplateItems, NoTemplateItems> templateItems_;
+    mutable SubSceneTemplateItems templateItems_;
     MUint64 itemId_ = 0;
     bool ready_ = false;
 };
@@ -1073,7 +1010,7 @@ void* createDeformableNode() { return new DeformableSquareNode(deformableAttribu
 MStatus initializeDeformableNode() {
     return DeformableSquareNode::initialize(deformableAttributes, deformableDrawAttributes, "__________", "_________");
 }
-MPxGeometryOverride* createFixedGeometryOverride(const MObject& object) { return new GeometryOverride<TemplateSquareAttributes>(object); }
+MPxGeometryOverride* createFixedGeometryOverride(const MObject& object) { return new GeometryOverride<SquareAttributes>(object); }
 MPxSubSceneOverride* createDeformableSubSceneOverride(const MObject& object) {
     return new SubSceneOverride<DeformableSquareNode>(object);
 }
@@ -1124,36 +1061,6 @@ MHWRender::MPxSubSceneOverride* createAxialSubSceneOverride(const MObject& objec
 void cleanupDrawResources() {
     const std::lock_guard<std::mutex> lock(buffersMutex);
     for (auto& buffers : sharedBuffers<ArcAttributes>) buffers.reset();
-}
-
-}
-
-namespace bdUtilNodes::templateSquare {
-
-using namespace squareShape;
-
-const ShapeType fixed{"bdCtrlShp_TemplateSquare", MTypeId(0x0014272D), "drawdb/geometry/bdCtrlShp_TemplateSquare"};
-const ShapeType deformable{"bdCtrlShp_DeformableTemplateSquare", MTypeId(0x0014272E),
-    "drawdb/subscene/bdCtrlShp_DeformableTemplateSquare"};
-const MString registrant("bdTemplateSquareShape");
-
-void* createFixedNode() { return new AdjustableSquareNode(fixedTemplateAttributes, fixedTemplateDrawAttributes, true); }
-MStatus initializeFixedNode() {
-    const auto status = fixedTemplateAttributes.initialize();
-    return status ? fixedTemplateDrawAttributes.initialize() : status;
-}
-void* createDeformableNode() {
-    return new DeformableTemplateSquareNode(deformableTemplateAttributes, deformableTemplateDrawAttributes);
-}
-MStatus initializeDeformableNode() {
-    return DeformableTemplateSquareNode::initialize(deformableTemplateAttributes, deformableTemplateDrawAttributes,
-        "__________", "_________");
-}
-MHWRender::MPxGeometryOverride* createFixedGeometryOverride(const MObject& object) {
-    return new GeometryOverride<TemplateSquareAttributes>(object);
-}
-MHWRender::MPxSubSceneOverride* createDeformableSubSceneOverride(const MObject& object) {
-    return new SubSceneOverride<DeformableTemplateSquareNode>(object);
 }
 
 }

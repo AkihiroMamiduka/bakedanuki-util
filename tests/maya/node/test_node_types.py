@@ -92,9 +92,9 @@ def test_node_types_has_completion_names_and_caches_classes(new_scene):
     class_names = node_types.available_class_names()
 
     expected_counts = {
-        2025: 1285,
-        2026: 1344,
-        2027: 1353,
+        2025: 1283,
+        2026: 1342,
+        2027: 1351,
     }
     assert len(class_names) == expected_counts[maya_major_version()]
     assert class_names == tuple(sorted(class_names))
@@ -119,12 +119,10 @@ def test_node_types_has_completion_names_and_caches_classes(new_scene):
         "BdCtrlShpDeformableCube",
         "BdCtrlShpDeformableLine",
         "BdCtrlShpDeformableSquare",
-        "BdCtrlShpDeformableTemplateSquare",
         "BdCtrlShpGallery",
         "BdCtrlShpFocusBoundingBox",
         "BdCtrlShpLine",
         "BdCtrlShpSquare",
-        "BdCtrlShpTemplateSquare",
     }.issubset(class_names)
     assert "BdShpLFocusBoundingSquare" not in class_names
     assert {
@@ -135,6 +133,8 @@ def test_node_types_has_completion_names_and_caches_classes(new_scene):
         "BdCtrlShpFDeformableSimpleCube",
         "BdCtrlShpDeformableSimpleSquare",
         "BdCtrlShpSimpleSquare",
+        "BdCtrlShpDeformableTemplateSquare",
+        "BdCtrlShpTemplateSquare",
         "BdCtrlShpLCube",
         "BdCtrlShpLDeformableCube",
         "BdCtrlShpLFocusBoundingBox",

@@ -437,8 +437,9 @@ MStatus SquareAttributes::initialize() {
         axisRotate_.create("axisRotate", "axisRotate", Kind::angle, "123", "123"),
         axisScale_.create("axisScale", "axisScale", Kind::number, "123", "123"),
     }) if (!result) return result;
-    return addStaticAttributes({rootSize_, geoOffset_.parent, geoRotate_.parent, geoScale_.parent,
+    status = addStaticAttributes({rootSize_, geoOffset_.parent, geoRotate_.parent, geoScale_.parent,
         axisOffset_.parent, axisRotate_.parent, axisScale_.parent, size_});
+    return status ? template_.initialize("___________") : status;
 }
 
 MStatus SquareAttributes::lockSeparators(const MObject& node) const {
@@ -446,7 +447,7 @@ MStatus SquareAttributes::lockSeparators(const MObject& node) const {
         const auto status = MPlug(node, attribute).setLocked(true);
         if (!status) return status;
     }
-    return MS::kSuccess;
+    return template_.lockSeparator(node);
 }
 
 bool SquareAttributes::contains(const MObject& attribute) const {
@@ -457,15 +458,13 @@ bool SquareAttributes::contains(const MObject& attribute) const {
         partAttributes_.contains(attribute) || attribute == wide_ || attribute == wideWidth_ ||
         attribute == guideLine_ || attribute == offsetLine_ || attribute == rootSize_ || attribute == size_ ||
         geoOffset_.contains(attribute) || geoRotate_.contains(attribute) || geoScale_.contains(attribute) ||
-        axisOffset_.contains(attribute) || axisRotate_.contains(attribute) || axisScale_.contains(attribute);
+        axisOffset_.contains(attribute) || axisRotate_.contains(attribute) || axisScale_.contains(attribute) ||
+        template_.contains(attribute);
 }
 
 bool SquareAttributes::read(const MObject& node, std::shared_ptr<const StaticGeometry>& output, bool filled) const {
-    return readGeometry(node, output, filled, {});
-}
-
-bool SquareAttributes::readGeometry(const MObject& node, std::shared_ptr<const StaticGeometry>& output, bool filled,
-    const TemplateSettings& templateSettings) const {
+    TemplateSettings templateSettings;
+    if (!template_.read(node, filled, templateSettings)) return false;
     MStatus status;
     Settings settings;
     settings.firstAxis = MPlug(node, axes_[0]).asShort(&status);
@@ -519,25 +518,6 @@ bool SquareAttributes::readGeometry(const MObject& node, std::shared_ptr<const S
     if (settings.usesStockGeometry(filled) && !templateSettings.body) output.reset();
     else output = buildGeometry(settings, filled, templateSettings);
     return true;
-}
-
-MStatus TemplateSquareAttributes::initialize() {
-    const auto status = SquareAttributes::initialize();
-    return status ? template_.initialize("___________") : status;
-}
-
-MStatus TemplateSquareAttributes::lockSeparators(const MObject& node) const {
-    const auto status = SquareAttributes::lockSeparators(node);
-    return status ? template_.lockSeparator(node) : status;
-}
-
-bool TemplateSquareAttributes::contains(const MObject& attribute) const {
-    return SquareAttributes::contains(attribute) || template_.contains(attribute);
-}
-
-bool TemplateSquareAttributes::read(const MObject& node, std::shared_ptr<const StaticGeometry>& output, bool filled) const {
-    TemplateSettings settings;
-    return template_.read(node, filled, settings) && readGeometry(node, output, filled, settings);
 }
 
 }

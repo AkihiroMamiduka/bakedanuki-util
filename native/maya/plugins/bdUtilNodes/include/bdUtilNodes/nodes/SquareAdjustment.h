@@ -37,10 +37,6 @@ public:
     bool contains(const MObject& attribute) const;
     bool read(const MObject& node, std::shared_ptr<const StaticGeometry>& output, bool filled = false) const;
 
-protected:
-    bool readGeometry(const MObject& node, std::shared_ptr<const StaticGeometry>& output, bool filled,
-        const detail::TemplateSettings& templateSettings) const;
-
 private:
     using Triple = fixedCube::AdjustmentAttributes::Triple;
 
@@ -52,16 +48,6 @@ private:
     fixedCube::FinAttributes finAttributes_;
     fixedCube::PartAttributes partAttributes_;
     Triple geoOffset_, geoRotate_, geoScale_, axisOffset_, axisRotate_, axisScale_;
-};
-
-class TemplateSquareAttributes : public SquareAttributes {
-public:
-    MStatus initialize();
-    MStatus lockSeparators(const MObject& node) const;
-    bool contains(const MObject& attribute) const;
-    bool read(const MObject& node, std::shared_ptr<const StaticGeometry>& output, bool filled = false) const;
-
-private:
     controllerTemplate::Attributes template_;
 };
 

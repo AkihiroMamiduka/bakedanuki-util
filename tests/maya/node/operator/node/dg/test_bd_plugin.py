@@ -30,10 +30,6 @@ _ARC_TYPE_IDS = {
     "bdCtrlShp_ArcAxial": 0x0014272B,
     "bdCtrlShp_DeformableArcAxial": 0x0014272C,
 }
-_TEMPLATE_SQUARE_TYPE_IDS = {
-    "bdCtrlShp_TemplateSquare": 0x0014272D,
-    "bdCtrlShp_DeformableTemplateSquare": 0x0014272E,
-}
 _FIXED_LINE_TYPE = "bdCtrlShp_Line"
 _DEFORMABLE_LINE_TYPE = "bdCtrlShp_DeformableLine"
 _LINE_TYPES = {
@@ -273,10 +269,9 @@ def test_node_type_ids_are_unique_and_in_registered_block(maya_cmds, maya_om):
     plugin_name = _load_bd_util_nodes(maya_cmds)
     node_types = maya_cmds.pluginInfo(plugin_name, query=True, dependNode=True)
 
-    assert len(node_types) == 173
+    assert len(node_types) == 171
     assert {
         *_ARC_TYPE_IDS,
-        *_TEMPLATE_SQUARE_TYPE_IDS,
         *_COLOR_CUBE_TYPES,
         *_CUBE_TYPES,
         *_LINE_TYPES,
@@ -304,17 +299,18 @@ def test_node_type_ids_are_unique_and_in_registered_block(maya_cmds, maya_om):
         "bdCtrlShpL_DeformableSimpleCube",
         "bdCtrlShp_SimpleSquare",
         "bdCtrlShp_DeformableSimpleSquare",
+        "bdCtrlShp_TemplateSquare",
+        "bdCtrlShp_DeformableTemplateSquare",
     }.isdisjoint(node_types)
 
     type_ids = [
         maya_om.MNodeClass(node_type).typeId.id() for node_type in node_types
     ]
     assert len(type_ids) == len(set(type_ids))
+    assert {0x0014272D, 0x0014272E}.isdisjoint(type_ids)
     assert set(range(0x00142770, 0x00142776)).isdisjoint(type_ids)
     assert maya_om.MNodeClass("bdCtrlShp_Gallery").typeId.id() == 0x0014271F
-    for shape_type, shape_id in (
-        _ARC_TYPE_IDS | _TEMPLATE_SQUARE_TYPE_IDS
-    ).items():
+    for shape_type, shape_id in _ARC_TYPE_IDS.items():
         assert maya_om.MNodeClass(shape_type).typeId.id() == shape_id
     assert all(
         _REGISTERED_NODE_ID_START <= type_id <= _REGISTERED_NODE_ID_END
@@ -328,7 +324,6 @@ def test_node_type_ids_are_unique_and_in_registered_block(maya_cmds, maya_om):
         "bdCtrlShp_Gallery",
         _FOCUS_BOX_TYPE,
         *_ARC_TYPE_IDS,
-        *_TEMPLATE_SQUARE_TYPE_IDS,
         *_COLOR_CUBE_TYPES,
         *_CUBE_TYPES,
         *_SQUARE_TYPES,
@@ -1007,6 +1002,33 @@ def test_square_static_shape_attributes_and_axis_transform(
         "_________",
         *_CONTROLLER_DRAW_ATTRIBUTES,
     ]
+    for attribute in _SQUARE_TEMPLATE_ATTRIBUTES:
+        assert (
+            c.attributeQuery(attribute, node=node, longName=True) == attribute
+        )
+        assert (
+            c.attributeQuery(attribute, node=node, shortName=True) == attribute
+        )
+        plug = f"{node}.{attribute}"
+        if attribute == "rateTmp":
+            assert c.getAttr(plug, type=True) == "double"
+            assert c.getAttr(plug) == pytest.approx(0.7)
+        else:
+            assert c.getAttr(plug, type=True) == "bool"
+            assert not c.getAttr(plug)
+    assert c.attributeQuery("rateTmp", node=node, range=True) == [0.0, 1.0]
+    assert c.attributeQuery("template", node=node, shortName=True) == "tmp"
+    for attribute in (
+        "bodyTemplate",
+        "templateRate",
+        "templateInvert",
+        "partTemplate",
+        "finTemplate",
+        "guideLineTemplate",
+        "offsetLineTemplate",
+        "templateFill",
+    ):
+        assert not c.attributeQuery(attribute, node=node, exists=True)
 
     distance = maya_om.MDistance.internalToUI
     c.setAttr(f"{node}.offset1P", distance(2.5))
@@ -1046,6 +1068,74 @@ def test_square_static_shape_attributes_and_axis_transform(
     c.file(save=True, type="mayaAscii", force=True)
     c.file(path, open=True, force=True)
     assert _local_bounds(maya_om, node) == pytest.approx(after_edit)
+
+
+@pytest.mark.parametrize("node_type", _ADJUSTABLE_SQUARE_TYPES)
+@pytest.mark.parametrize("draw_style", (0, 1), ids=("line", "fill"))
+def test_square_template_toggles_preserve_adjusted_bounds(
+    maya_cmds, maya_om, new_scene, node_type, draw_style
+):
+    c = maya_cmds
+    _load_bd_util_nodes(c)
+    node = c.createNode(node_type)
+    distance = maya_om.MDistance.internalToUI
+    settings = {
+        "drawStyle": draw_style,
+        "wide": True,
+        "wideWidth": distance(0.18),
+        "offsetLine": True,
+        "geoOffsetX": distance(0.25),
+        "offset2": distance(0.15),
+        "scale1P3": 1.25,
+        "guideLine": True,
+        "part": True,
+        "partShape": 2,
+        "partType": 1,
+        "fin": True,
+        "finOffsetH": distance(0.65),
+    }
+    for attribute, value in settings.items():
+        c.setAttr(f"{node}.{attribute}", value)
+    adjusted = _local_bounds(maya_om, node)
+    assert adjusted != _SQUARE_BOUNDS
+    for attribute in ("bodyTmp", "partTmp", "finTmp", "guideTmp", "offsetTmp"):
+        c.setAttr(f"{node}.{attribute}", True)
+    for invert in (False, True):
+        c.setAttr(f"{node}.invertTmp", invert)
+        for rate in (0.0, 0.7, 1.0):
+            c.setAttr(f"{node}.rateTmp", rate)
+            assert _local_bounds(maya_om, node) == pytest.approx(
+                adjusted, abs=1e-9
+            )
+
+
+def test_deformable_square_template_keeps_deformation_and_undo(
+    maya_cmds, maya_om, new_scene
+):
+    c = maya_cmds
+    _load_bd_util_nodes(c)
+    node = c.createNode(_DEFORMABLE_SQUARE_TYPE)
+    driver = c.createNode("transform", name="templateDriver")
+    c.setAttr(f"{node}.deformType", 1)
+    c.setAttr(f"{driver}.scaleX", -2.0)
+    c.setAttr(f"{driver}.scaleZ", 1.5)
+    c.connectAttr(f"{driver}.scale", f"{node}.deformScale")
+    bounds = pytest.approx((-1.0, 0.0, -0.75, 1.0, 0.0, 0.75), abs=1e-9)
+
+    undo_enabled = c.undoInfo(query=True, state=True)
+    c.undoInfo(stateWithoutFlush=True)
+    try:
+        c.setAttr(f"{node}.bodyTmp", True)
+        assert c.getAttr(f"{node}.bodyTmp")
+        assert _local_bounds(maya_om, node) == bounds
+        c.undo()
+        assert not c.getAttr(f"{node}.bodyTmp")
+        assert _local_bounds(maya_om, node) == bounds
+        c.redo()
+        assert c.getAttr(f"{node}.bodyTmp")
+        assert _local_bounds(maya_om, node) == bounds
+    finally:
+        c.undoInfo(stateWithoutFlush=undo_enabled)
 
 
 @pytest.mark.parametrize("node_type", _ADJUSTABLE_SQUARE_TYPES)

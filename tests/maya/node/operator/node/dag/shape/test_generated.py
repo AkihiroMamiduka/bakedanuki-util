@@ -37,7 +37,7 @@ def test_all_generated_shape_modules_import():
     }
     available_public_module_names = public_module_names - future_module_names
 
-    assert len(public_module_names) == 113
+    assert len(public_module_names) == 111
     assert {
         "bd_ctrl_shp_arc_axial",
         "bd_ctrl_shp_arc_radial",
@@ -49,15 +49,15 @@ def test_all_generated_shape_modules_import():
         "bd_ctrl_shp_deformable_cube",
         "bd_ctrl_shp_deformable_line",
         "bd_ctrl_shp_deformable_square",
-        "bd_ctrl_shp_deformable_template_square",
         "bd_ctrl_shp_gallery",
         "bd_ctrl_shp_line",
         "bd_ctrl_shp_square",
-        "bd_ctrl_shp_template_square",
     }.issubset(available_public_module_names)
     assert {
         "bd_ctrl_shp_simple_square",
         "bd_ctrl_shp_deformable_simple_square",
+        "bd_ctrl_shp_template_square",
+        "bd_ctrl_shp_deformable_template_square",
     }.isdisjoint(public_module_names)
     assert generated_module_names == available_public_module_names | {"shape"}
 

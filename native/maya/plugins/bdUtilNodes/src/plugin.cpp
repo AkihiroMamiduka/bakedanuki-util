@@ -12,7 +12,6 @@
 #include "bdUtilNodes/nodes/BdShpUnifiedCubeNode.h"
 #include "bdUtilNodes/nodes/ColorCubeShape.h"
 #include "bdUtilNodes/nodes/SquareShape.h"
-#include "bdUtilNodes/nodes/TemplateSquareShape.h"
 #include "bdUtilNodes/nodes/ArcShape.h"
 #include "bdUtilNodes/nodes/LineShape.h"
 #include "bdUtilNodes/nodes/BdCtrlShpFocusBoundingBoxNode.h"
@@ -223,13 +222,12 @@ struct DrawOverrideRegistration {
 namespace filled = bdUtilNodes::filledCube;
 namespace unified = bdUtilNodes::unifiedCube;
 namespace square = bdUtilNodes::squareShape;
-namespace templateSquare = bdUtilNodes::templateSquare;
 namespace arc = bdUtilNodes::arcShape;
 namespace line = bdUtilNodes::lineShape;
 namespace colorCube = bdUtilNodes::colorCube;
 
-const std::array<DrawOverrideRegistration, 16>& drawOverrides() {
-    static const std::array<DrawOverrideRegistration, 16> overrides = {{
+const std::array<DrawOverrideRegistration, 14>& drawOverrides() {
+    static const std::array<DrawOverrideRegistration, 14> overrides = {{
         {
             BdControllerShapeNode::drawClassification,
             BdControllerShapeNode::drawRegistrantId,
@@ -246,9 +244,6 @@ const std::array<DrawOverrideRegistration, 16>& drawOverrides() {
             BdShpLDeformableCubeNode::createSubSceneOverride},
         {square::fixed.classification, square::registrant, square::createFixedGeometryOverride},
         {square::deformable.classification, square::registrant, nullptr, square::createDeformableSubSceneOverride},
-        {templateSquare::fixed.classification, templateSquare::registrant, templateSquare::createFixedGeometryOverride},
-        {templateSquare::deformable.classification, templateSquare::registrant, nullptr,
-            templateSquare::createDeformableSubSceneOverride},
         {line::fixed.classification, line::registrant, line::createFixedGeometryOverride},
         {line::deformable.classification, line::registrant, nullptr, line::createDeformableSubSceneOverride},
         {colorCube::fixed.classification, colorCube::registrant, colorCube::createFixedGeometryOverride},
@@ -261,8 +256,8 @@ const std::array<DrawOverrideRegistration, 16>& drawOverrides() {
     return overrides;
 }
 
-const std::array<NodeRegistration, 173>& nodeRegistrations() {
-    static const std::array<NodeRegistration, 173> registrations = {{
+const std::array<NodeRegistration, 171>& nodeRegistrations() {
+    static const std::array<NodeRegistration, 171> registrations = {{
         {
             unified::fixedName, unified::fixedId, unified::createFixed, unified::initializeFixed,
             MPxNode::kLocatorNode, &unified::fixedClassification,
@@ -278,14 +273,6 @@ const std::array<NodeRegistration, 173>& nodeRegistrations() {
         {
             square::deformable.name, square::deformable.id, square::createDeformableNode,
             square::initializeDeformableNode, MPxNode::kLocatorNode, &square::deformable.classification,
-        },
-        {
-            templateSquare::fixed.name, templateSquare::fixed.id, templateSquare::createFixedNode,
-            templateSquare::initializeFixedNode, MPxNode::kLocatorNode, &templateSquare::fixed.classification,
-        },
-        {
-            templateSquare::deformable.name, templateSquare::deformable.id, templateSquare::createDeformableNode,
-            templateSquare::initializeDeformableNode, MPxNode::kLocatorNode, &templateSquare::deformable.classification,
         },
         {
             line::fixed.name, line::fixed.id, line::createFixedNode, line::initializeFixedNode,

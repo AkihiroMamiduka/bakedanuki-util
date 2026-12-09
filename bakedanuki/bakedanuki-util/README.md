@@ -707,8 +707,7 @@ Maya 2026.3.3／OpenGL で同じ条件を使い、各型1,000個を別々の起�
 
 Cube、Square、Line、ColorCube、ArcRadial、ArcAxial の通常版と変形版で使えます。
 本体と付属形状を Maya の Template 色で表示し、その部分をビューポートのクリック選択から外せます。
-通常表示の部分からは、同じ親 transform を選択できます。`bdCtrlShp_TemplateSquare` と
-`bdCtrlShp_DeformableTemplateSquare` も、対応する Square と同じ設定を持ちます。
+通常表示の部分からは、同じ親 transform を選択できます。
 
 | 属性 | 動作 |
 | --- | --- |
