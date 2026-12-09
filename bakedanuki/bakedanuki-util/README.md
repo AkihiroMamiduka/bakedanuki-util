@@ -705,7 +705,7 @@ Maya 2026.3.3／OpenGL で同じ条件を使い、各型1,000個を別々の起�
 
 ### コントローラーの Template 表示
 
-Cube、Square、Line、ColorCube、ArcRadial、ArcAxial の通常版と変形版で使えます。
+Cube、Square、Line、CrossLine、ColorCube、ArcRadial、ArcAxial の通常版と変形版で使えます。
 本体と付属形状を Maya の Template 色で表示し、その部分をビューポートのクリック選択から外せます。
 通常表示の部分からは、同じ親 transform を選択できます。
 
@@ -721,6 +721,7 @@ Cube、Square、Line、ColorCube、ArcRadial、ArcAxial の通常版と変形版
 
 Square、Cube、ColorCube の Line は各辺の両端を Template 区間にします。ColorCube の通常区間には本来の軸色が残ります。
 Line と Arc は、Part を付けていないときは本体の中央を Template 区間にし、片側の端に Part を付けた場合は反対側から区間を取ります。
+CrossLine は各腕の交差点側を Template 区間にします。
 Arc の `AtApex` は円弧の両端を Template 区間にします。Arc の付属形状には `partTmp` と `offsetTmp` を使います。
 
 #### Template が既定で OFF のときの再生速度
@@ -968,6 +969,44 @@ Maya 2026.3.3／OpenGL で、各1,000本、Channel Box を閉じた同じ条件�
 キャッシュ OFF・充填済みともに比較によって差の向きが変わり、再現する速度低下は確認されませんでした。
 計測は `build/line_nodes` の `final_a_*`、`final_b_*`、`final_deform_pair_*`、`final_deform_repeat_*` に記録しています。
 両型の線・塗り・透過・クリック選択は `final_gate_*` で確認し、`verify.cmd -IncludeNative` も通過しました。
+
+### コントローラー用 CrossLine
+
+CrossLine は第1軸と第3軸に沿う十字です。既定ではローカル XZ 平面で
+X と Z のそれぞれ `−0.5 cm` から `+0.5 cm` までを結びます。
+
+| ノード | 描画方式 |
+| --- | --- |
+| `bdCtrlShp_CrossLine` | Geometry |
+| `bdCtrlShp_DeformableCrossLine` | SubScene |
+
+`axis1` と `axis2` が軸の向きを決めます。`offset1P`、`offset1N`、`offset3P`、`offset3N` は4つの端の位置、
+`offset2` は第2軸方向の平面位置を調整します。本体は各軸の両端の中点で交差し、`offsetLine` もその交差点へつながります。
+`geoScale` と `axisScale` でシェイプ全体の倍率を設定できます。
+`wide` を ON にすると本体は交差部が一体の十字の帯になります。
+幅がある場合は `drawStyle = Fill` で帯を塗り、幅がない本体は線で表示します。
+
+`partType = AtEnd` は第1軸の正側、`AtEnds` は4つの端に Part を付けます。
+Fin は第1軸に沿って伸びます。GuideLine は Wide のときに表示します。
+描画、テンプレート表示と変形入力は、上記の CrossLine の形状に合わせて [Line](#コントローラー用-line) と同じ属性で設定できます。
+
+```python
+ctrl, shape = bd_nodes.create.with_transform.bdCtrlShp_CrossLine(
+    name="cross_line_ctrl",
+)
+mod.do_it_dag()
+```
+
+#### CrossLine の既定形状の再生速度
+
+Maya 2026.3.3／OpenGL で、通常版・変形版を各1,000個表示し、親 transform を再生しました。
+変形入力は未接続で、Line／Fill と Cached Playback の OFF／充填済みを各71実描画、5回ずつ計測しました。
+属性なし版と実装版の起動順を入れ替えた2回の比較で、すべての代表フレームが一致しました。
+通常版 Fill の充填済みでは `+0.44` と `+0.17 ms／実描画` の差が出ました。
+この条件だけを取り出し、キャッシュの計測順を揃えると、差は OFF で `−0.06 ms`、充填済みで `+0.07 ms` でした。
+実画面では、通常版・変形版とも、半透明の Wide Fill の交差部に面の重複がなく、交差部から選択できることを確認しました。
+計測と描画の記録は `build/template_square/cross_line` の `cross_line_r1_*`、`cross_line_r2_*`、
+`cross_line_fill_match_*`、`cross_line_visual_r2` にあります。
 
 ### コントローラー用 ColorCube
 
@@ -1260,6 +1299,8 @@ bakedanuki/
         NEbdCtrlShp_SquareTemplate.xml
         NEbdCtrlShp_DeformableSquareTemplate.xml
         NEbdCtrlShp_DeformableLineTemplate.xml
+        NEbdCtrlShp_CrossLineTemplate.xml
+        NEbdCtrlShp_DeformableCrossLineTemplate.xml
         NEbdCtrlShp_DeformableColorCubeTemplate.xml
         NEbdCtrlShp_GalleryTemplate.xml
         NEbdCtrlShp_FocusBoundingBoxTemplate.xml
@@ -1277,8 +1318,8 @@ plug-ins: plug-ins/maya2025
 ```
 
 Node Editor の Custom Mode（`4` キー）では、`bdCtrlShp_Gallery` に `transformMatrix` を表示します。
-Cube と Square、および変形版の Cube・Square・Line・ColorCube には、`drawOnTop`、`transparency`、
-`drawWidth` の順に描画ポートを表示します。変形版の Cube・Square・Line では、その後に `deformMatrix`、
+Cube・Square・CrossLine の両型と、変形版の Line・ColorCube には、`drawOnTop`、`transparency`、
+`drawWidth` の順に描画ポートを表示します。変形版の Cube・Square・Line・CrossLine では、その後に `deformMatrix`、
 `deformScale`、`deformQuat`、`deformRotate`、`deformRotateOrder` を表示します。変形版の ColorCube では
 描画ポートの後に `deformScale` を表示します。
 `bdCtrlShp_FocusBoundingBox` はノード名だけを表示します。

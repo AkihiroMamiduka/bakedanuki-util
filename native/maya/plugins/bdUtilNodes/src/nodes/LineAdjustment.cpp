@@ -26,9 +26,11 @@ MStatus LineAttributes::initialize() {
     axes_[1] = createSignedAxisAttribute("axis2", "axis2", 2, status);
     if (!status) return status;
 
-    constexpr const char* offsetNames[] = {"offset1P", "offset1N"};
-    for (std::size_t i = 0; i < offsets_.size(); ++i) {
-        offsets_[i] = unit.create(offsetNames[i], offsetNames[i], MDistance(0.5, MDistance::kCentimeters), &status);
+    constexpr const char* offsetNames[] = {"offset1P", "offset1N", "offset2", "offset3P", "offset3N"};
+    const std::size_t offsetCount = crossLine_ ? offsets_.size() : 2;
+    for (std::size_t i = 0; i < offsetCount; ++i) {
+        offsets_[i] = unit.create(offsetNames[i], offsetNames[i], MDistance(i == 2 ? 0.0 : 0.5,
+            MDistance::kCentimeters), &status);
         if (!status) return status;
     }
 
@@ -64,6 +66,12 @@ MStatus LineAttributes::initialize() {
     if (!status) return status;
     status = axisRotate_.create("axisRotate", "axisRotate", Kind::angle, "123", "123");
     if (!status) return status;
+    if (crossLine_) {
+        status = geoScale_.create("geoScale", "geoScale", Kind::number);
+        if (!status) return status;
+        status = axisScale_.create("axisScale", "axisScale", Kind::number, "123", "123");
+        if (!status) return status;
+    }
 
     std::size_t separatorIndex = 0;
     const auto addSeparator = [&] {
@@ -87,7 +95,11 @@ MStatus LineAttributes::initialize() {
     };
     status = addGroup(axes_);
     if (!status) return status;
-    status = addGroup(offsets_);
+    for (std::size_t i = 0; i < offsetCount; ++i) {
+        status = addStaticAttribute(offsets_[i]);
+        if (!status) return status;
+    }
+    status = addSeparator();
     if (!status) return status;
     status = addGroup(std::array{fin_, finAttributes_.type, finAttributes_.height, finAttributes_.widthScale});
     if (!status) return status;
@@ -100,8 +112,9 @@ MStatus LineAttributes::initialize() {
     status = addGroup(std::array{offsetLine_});
     if (!status) return status;
 
-    for (const auto& attribute : {rootSize_, geoOffset_.parent, geoRotate_.parent,
-        axisOffset_.parent, axisRotate_.parent, size_}) {
+    for (const auto& attribute : {rootSize_, geoOffset_.parent, geoRotate_.parent, geoScale_.parent,
+        axisOffset_.parent, axisRotate_.parent, axisScale_.parent, size_}) {
+        if (attribute.isNull()) continue;
         status = addStaticAttribute(attribute);
         if (!status) return status;
     }
@@ -122,7 +135,8 @@ bool LineAttributes::contains(const MObject& attribute) const {
     return attribute == fin_ || finAttributes_.contains(attribute) || partAttributes_.contains(attribute) ||
         attribute == wide_ || attribute == wideWidth_ || attribute == guideLine_ || attribute == offsetLine_ ||
         attribute == rootSize_ || attribute == size_ || geoOffset_.contains(attribute) || geoRotate_.contains(attribute) ||
-        axisOffset_.contains(attribute) || axisRotate_.contains(attribute) || templateAttributes_.contains(attribute);
+        axisOffset_.contains(attribute) || axisRotate_.contains(attribute) || templateAttributes_.contains(attribute) ||
+        (crossLine_ && (geoScale_.contains(attribute) || axisScale_.contains(attribute)));
 }
 
 bool LineAttributes::read(const MObject& node, std::shared_ptr<const StaticGeometry>& output, bool filled) const {
@@ -137,6 +151,15 @@ bool LineAttributes::read(const MObject& node, std::shared_ptr<const StaticGeome
     if (!status) return false;
     settings.negative = -MPlug(node, offsets_[1]).asMDistance(&status).asCentimeters();
     if (!status) return false;
+    detail::CrossLineSettings cross;
+    if (crossLine_) {
+        cross.depth = MPlug(node, offsets_[2]).asMDistance(&status).asCentimeters();
+        if (!status) return false;
+        cross.thirdPositive = MPlug(node, offsets_[3]).asMDistance(&status).asCentimeters();
+        if (!status) return false;
+        cross.thirdNegative = -MPlug(node, offsets_[4]).asMDistance(&status).asCentimeters();
+        if (!status) return false;
+    }
 
     fixedCube::AdjustmentSettings adjustment;
     adjustment.rootSize = MPlug(node, rootSize_).asDouble(&status);
@@ -144,6 +167,8 @@ bool LineAttributes::read(const MObject& node, std::shared_ptr<const StaticGeome
     adjustment.size = MPlug(node, size_).asDouble(&status);
     if (!status || !geoOffset_.read(node, adjustment.translate) || !geoRotate_.read(node, adjustment.rotate) ||
         !axisOffset_.read(node, adjustment.axisTranslate) || !axisRotate_.read(node, adjustment.axisRotate)) return false;
+    if (crossLine_ && (!geoScale_.read(node, adjustment.scale) ||
+        !axisScale_.read(node, adjustment.axisScale))) return false;
 
     const bool fin = MPlug(node, fin_).asBool(&status);
     if (!status) return false;
@@ -168,22 +193,29 @@ bool LineAttributes::read(const MObject& node, std::shared_ptr<const StaticGeome
     }
     settings.guideLine = MPlug(node, guideLine_).asBool(&status);
     if (!status) return false;
+    if (crossLine_ && settings.wideWidth == 0) settings.guideLine = false;
     settings.offsetLine = MPlug(node, offsetLine_).asBool(&status);
     if (!status) return false;
     if (!templateAttributes_.read(node, filled, settings.templateSettings)) return false;
 
     const auto axes = resolveSignedShapeAxes(firstAxis, secondAxis);
-    if (axes.first.component == 0 && settings.negative == -0.5 && settings.positive == 0.5 &&
+    const bool stockAxes = crossLine_ ? firstAxis == 0 && secondAxis == 2 && cross.depth == 0 &&
+        cross.thirdNegative == -0.5 && cross.thirdPositive == 0.5 : axes.first.component == 0;
+    if (stockAxes && settings.negative == -0.5 && settings.positive == 0.5 &&
         !adjustment.hasTransform() && !settings.fin && !settings.part && settings.wideWidth == 0 &&
         !settings.guideLine && !settings.offsetLine && !settings.templateSettings.body) {
         output.reset();
         return true;
     }
 
-    const auto first = axes.first.vector(), second = axes.second.vector();
-    const fixedCube::AdjustmentTransform transform(adjustment, first, second, first ^ second);
     auto geometry = std::make_shared<StaticGeometry>();
-    detail::buildGeometry(*geometry, settings, transform, filled);
+    if (crossLine_) {
+        detail::buildCrossGeometry(*geometry, settings, cross, adjustment, firstAxis, secondAxis, filled);
+    } else {
+        const auto first = axes.first.vector(), second = axes.second.vector();
+        const fixedCube::AdjustmentTransform transform(adjustment, first, second, first ^ second);
+        detail::buildGeometry(*geometry, settings, transform, filled);
+    }
     output = std::move(geometry);
     return true;
 }

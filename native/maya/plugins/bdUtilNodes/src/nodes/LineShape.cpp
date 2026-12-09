@@ -34,6 +34,9 @@ namespace bdUtilNodes::lineShape {
 const ShapeType fixed{"bdCtrlShp_Line", MTypeId(0x00142725), "drawdb/geometry/bdCtrlShp_Line"};
 const ShapeType deformable{"bdCtrlShp_DeformableLine", MTypeId(0x00142726),
     "drawdb/subscene/bdCtrlShp_DeformableLine"};
+const ShapeType fixedCrossLine{"bdCtrlShp_CrossLine", MTypeId(0x0014272D), "drawdb/geometry/bdCtrlShp_CrossLine"};
+const ShapeType deformableCrossLine{"bdCtrlShp_DeformableCrossLine", MTypeId(0x0014272E),
+    "drawdb/subscene/bdCtrlShp_DeformableCrossLine"};
 const MString registrant("bdLineShape");
 
 namespace {
@@ -42,8 +45,28 @@ using filledCube::DisplayState;
 using fixedCube::DrawSettings;
 namespace displayCache = bdUtilNodes::deformableCubeDisplay;
 
-constexpr float points[][3] = {{-0.5f, 0.0f, 0.0f}, {0.5f, 0.0f, 0.0f}};
-constexpr unsigned int indices[] = {0, 1};
+using Position = float[3];
+struct Buffers;
+
+struct StockGeometry {
+    const Position* positions;
+    unsigned int vertexCount;
+    const unsigned int* indices;
+    unsigned int indexCount;
+    MBoundingBox bounds;
+    mutable std::weak_ptr<Buffers> sharedBuffers;
+};
+
+constexpr Position linePoints[] = {{-0.5f, 0.0f, 0.0f}, {0.5f, 0.0f, 0.0f}};
+constexpr unsigned int lineIndices[] = {0, 1};
+const StockGeometry lineStock{linePoints, 2, lineIndices, 2,
+    MBoundingBox(MPoint(-0.5, 0.0, 0.0), MPoint(0.5, 0.0, 0.0)), {}};
+
+constexpr Position crossLinePoints[] = {{0.0f, 0.0f, 0.0f}, {-0.5f, 0.0f, 0.0f}, {0.5f, 0.0f, 0.0f},
+    {0.0f, 0.0f, -0.5f}, {0.0f, 0.0f, 0.5f}};
+constexpr unsigned int crossLineIndices[] = {0, 1, 0, 2, 0, 3, 0, 4};
+const StockGeometry crossLineStock{crossLinePoints, 5, crossLineIndices, 8,
+    MBoundingBox(MPoint(-0.5, 0.0, -0.5), MPoint(0.5, 0.0, 0.5)), {}};
 const MString lineItemName("bdLine");
 const MString fillStrokeItemName("bdLineFillStroke");
 const MString faceItemName("bdLineFace");
@@ -51,12 +74,12 @@ const MString templateStrokeItemName("bdLineTemplateStroke");
 const MString templateFaceItemName("bdLineTemplateFace");
 LineAttributes fixedAttributes;
 LineAttributes deformableAttributes;
+LineAttributes fixedCrossLineAttributes(true);
+LineAttributes deformableCrossLineAttributes(true);
 DrawAttributes fixedDrawAttributes;
 DrawAttributes deformableDrawAttributes;
-
-MBoundingBox stockBounds() {
-    return MBoundingBox(MPoint(-0.5, 0.0, 0.0), MPoint(0.5, 0.0, 0.0));
-}
+DrawAttributes fixedCrossLineDrawAttributes;
+DrawAttributes deformableCrossLineDrawAttributes;
 
 MSelectionMask selectionMask(bool selectable) {
     return selectable ? MSelectionMask(MSelectionMask::kSelectLocators) : MSelectionMask();
@@ -64,8 +87,9 @@ MSelectionMask selectionMask(bool selectable) {
 
 class LineNode : public MPxLocatorNode {
 public:
+    explicit LineNode(const StockGeometry& stock) : stock_(stock) {}
     bool isBounded() const override { return true; }
-    MBoundingBox boundingBox() const override { return stockBounds(); }
+    MBoundingBox boundingBox() const override { return stock_.bounds; }
     MSelectionMask getShapeSelectionMask() const override { return selectionMask(true); }
 
     void getCacheSetup(
@@ -77,6 +101,9 @@ public:
         MPxLocatorNode::getCacheSetup(evaluationNode, disablingInfo, setupInfo, monitoredAttributes);
         setupInfo.setPreference(MNodeCacheSetupInfo::kWantToCacheByDefault, true);
     }
+
+protected:
+    const StockGeometry& stock_;
 };
 
 struct StaticShapeSample {
@@ -93,8 +120,10 @@ bool isFill(std::uint64_t style) { return (style & 1) != 0; }
 
 class AdjustableLineNode : public LineNode {
 public:
-    AdjustableLineNode(const LineAttributes& attributes, const DrawAttributes& drawAttributes, bool usesGeometryOverride)
-        : attributes_(attributes), drawAttributes_(drawAttributes), usesGeometryOverride_(usesGeometryOverride) {}
+    AdjustableLineNode(const StockGeometry& stock, const LineAttributes& attributes, const DrawAttributes& drawAttributes,
+        bool usesGeometryOverride)
+        : LineNode(stock), attributes_(attributes), drawAttributes_(drawAttributes),
+          usesGeometryOverride_(usesGeometryOverride) {}
 
     void postConstructor() override {
         LineNode::postConstructor();
@@ -187,7 +216,7 @@ public:
 
     MBoundingBox boundingBox() const override {
         const auto shape = geometry(geometryRevision(), isFill(styleRevision())).geometry;
-        return shape ? shape->bounds : stockBounds();
+        return shape ? shape->bounds : stock_.bounds;
     }
 
 private:
@@ -227,37 +256,44 @@ private:
     mutable StaticShapeSample shapes_[2];
 };
 
-using LineDeformation = deform::PlanarDeformationNode<AdjustableLineNode>;
-
-class DeformableLineNode final : public LineDeformation {
+template<class AttributeTag = void>
+class DeformableLineNode final : public deform::PlanarDeformationNode<AdjustableLineNode, AttributeTag> {
+    using Base = deform::PlanarDeformationNode<AdjustableLineNode, AttributeTag>;
 public:
-    DeformableLineNode() : LineDeformation(deformableAttributes, deformableDrawAttributes, false) {}
+    using Base::Base;
 
-    static MStatus initialize() {
-        if (const auto status = initializeMode("_________"); !status) return status;
-        if (const auto status = deformableAttributes.initialize(); !status) return status;
-        if (const auto status = deformableDrawAttributes.initialize(); !status) return status;
-        return initializeInputs();
+    static MStatus initialize(LineAttributes& attributes, DrawAttributes& drawAttributes) {
+        if (const auto status = Base::initializeMode("_________"); !status) return status;
+        if (const auto status = attributes.initialize(); !status) return status;
+        if (const auto status = drawAttributes.initialize(); !status) return status;
+        return Base::initializeInputs();
     }
 
     MBoundingBox boundingBox() const override {
-        const auto shape = geometry(geometryRevision(), isFill(styleRevision())).geometry;
-        const auto revision = deformationRevision();
-        if (hasIdentityDeformation(revision)) return shape ? shape->bounds : stockBounds();
-        const auto sample = readDeformation(revision);
-        if (sample.identity) return shape ? shape->bounds : stockBounds();
+        const auto shape = this->geometry(this->geometryRevision(), isFill(this->styleRevision())).geometry;
+        const auto revision = this->deformationRevision();
+        const auto& stock = this->stock_;
+        if (this->hasIdentityDeformation(revision)) return shape ? shape->bounds : stock.bounds;
+        const auto sample = this->readDeformation(revision);
+        if (sample.identity) return shape ? shape->bounds : stock.bounds;
         if (shape && shape->positions.empty()) return shape->bounds;
-        if (usesScale(sample)) return fixedCube::scaledBounds(shape ? shape->bounds : stockBounds(), sample.value);
+        if (Base::usesScale(sample)) return fixedCube::scaledBounds(shape ? shape->bounds : stock.bounds, sample.value);
 
         MBoundingBox box;
         if (shape) {
             for (const auto& point : shape->positions) box.expand(point * sample.value);
         } else {
-            for (const auto& point : points) box.expand(MPoint(point[0], point[1], point[2]) * sample.value);
+            for (unsigned int i = 0; i < stock.vertexCount; ++i) {
+                const auto& point = stock.positions[i];
+                box.expand(MPoint(point[0], point[1], point[2]) * sample.value);
+            }
         }
         return box;
     }
 };
+
+struct CrossLineDeformationAttributes;
+using DeformableCrossLineNode = DeformableLineNode<CrossLineDeformationAttributes>;
 
 enum class ItemKind { line, fillStroke, face, templateStroke, templateFace };
 
@@ -285,24 +321,19 @@ MRenderItem* createItem(ItemKind kind) {
     return item;
 }
 
-template<class Buffer, class Value, unsigned int Count>
-bool writeBuffer(Buffer& buffer, const Value (&data)[Count]) {
-    auto* values = buffer.acquire(Count, true);
+bool writePositions(MVertexBuffer& buffer, const StaticGeometry* shape, const StockGeometry& stock) {
+    const auto count = shape ? static_cast<unsigned int>(shape->positions.size()) : stock.vertexCount;
+    auto* values = static_cast<float*>(buffer.acquire(count, true));
     if (!values) return false;
-    std::memcpy(values, data, sizeof(data));
-    buffer.commit(values);
-    return true;
-}
-
-bool writePositions(MVertexBuffer& buffer, const StaticGeometry* shape) {
-    if (!shape) return writeBuffer(buffer, points);
-    auto* values = static_cast<float*>(buffer.acquire(static_cast<unsigned int>(shape->positions.size()), true));
-    if (!values) return false;
-    float* next = values;
-    for (const auto& point : shape->positions) {
-        *next++ = static_cast<float>(point.x);
-        *next++ = static_cast<float>(point.y);
-        *next++ = static_cast<float>(point.z);
+    if (shape) {
+        float* next = values;
+        for (const auto& point : shape->positions) {
+            *next++ = static_cast<float>(point.x);
+            *next++ = static_cast<float>(point.y);
+            *next++ = static_cast<float>(point.z);
+        }
+    } else {
+        std::memcpy(values, stock.positions, count * sizeof(Position));
     }
     buffer.commit(values);
     return true;
@@ -313,7 +344,7 @@ struct IndexData {
     unsigned int count = 0;
 };
 
-IndexData indicesFor(const StaticGeometry* shape, ItemKind kind) {
+IndexData indicesFor(const StaticGeometry* shape, const StockGeometry& stock, ItemKind kind) {
     if (shape) {
         const auto& source = isTemplate(kind)
             ? (isFace(kind) ? shape->templateTriangles : shape->templateIndices)
@@ -321,7 +352,7 @@ IndexData indicesFor(const StaticGeometry* shape, ItemKind kind) {
         return {source.data(), static_cast<unsigned int>(source.size())};
     }
     if (isFace(kind) || isTemplate(kind)) return {};
-    return {indices, sizeof(indices) / sizeof(indices[0])};
+    return {stock.indices, stock.indexCount};
 }
 
 bool writeIndices(MIndexBuffer& buffer, IndexData data) {
@@ -344,7 +375,7 @@ struct GeometryAdjustment {
 
 class GeometryOverride final : public MPxGeometryOverride {
 public:
-    explicit GeometryOverride(const MObject& object) : MPxGeometryOverride(object) {
+    GeometryOverride(const MObject& object, const StockGeometry& stock) : MPxGeometryOverride(object), stock_(stock) {
         adjustment_.node = static_cast<AdjustableLineNode*>(MFnDependencyNode(object).userNode());
     }
 
@@ -405,7 +436,7 @@ public:
         }
         const auto* shape = adjustment_.geometry.get();
         const auto update = [&](ItemKind kind) {
-            if (!indicesFor(shape, kind).count) return removeItem(items, kind);
+            if (!indicesFor(shape, stock_, kind).count) return removeItem(items, kind);
             return updateItem(items, kind, display, dormant, adjustment_.draw.values, fill);
         };
         bool ready = fill ? update(ItemKind::face) && update(ItemKind::fillStroke) : update(ItemKind::line);
@@ -441,13 +472,13 @@ public:
             if (descriptor.semantic() != MGeometry::kPosition) continue;
             if (descriptor.dataType() != MGeometry::kFloat || descriptor.dimension() != 3) return;
             auto* vertices = geometry.createVertexBuffer(descriptor);
-            if (!vertices || !writePositions(*vertices, shape)) return;
+            if (!vertices || !writePositions(*vertices, shape, stock_)) return;
         }
         const auto bind = [&](ItemKind kind) {
             const int index = items.indexOf(itemName(kind));
             if (index < 0) return true;
             const auto* item = items.itemAt(index);
-            const auto data = indicesFor(shape, kind);
+            const auto data = indicesFor(shape, stock_, kind);
             auto* buffer = item && data.count ? geometry.createIndexBuffer(MGeometry::kUnsignedInt32) : nullptr;
             return buffer && writeIndices(*buffer, data) && item->associateWithIndexBuffer(buffer);
         };
@@ -506,6 +537,7 @@ private:
         return ready;
     }
 
+    const StockGeometry& stock_;
     GeometryAdjustment adjustment_;
     std::atomic<bool> buffersDirty_{true};
     std::atomic<bool> deferGeometryUploads_{false};
@@ -540,18 +572,18 @@ struct Buffers {
     bool hasStrokes = false;
 };
 
-std::weak_ptr<Buffers> sharedBuffers;
 std::mutex buffersMutex;
 
-std::shared_ptr<Buffers> createBuffers(MRenderer& renderer, const std::shared_ptr<const StaticGeometry>& shape) {
+std::shared_ptr<Buffers> createBuffers(MRenderer& renderer, const std::shared_ptr<const StaticGeometry>& shape,
+    const StockGeometry& stock) {
     auto buffers = std::make_shared<Buffers>(renderer, shape);
-    if (!writePositions(buffers->positions, shape.get())) return nullptr;
-    const auto strokes = indicesFor(shape.get(), ItemKind::line);
+    if (!writePositions(buffers->positions, shape.get(), stock)) return nullptr;
+    const auto strokes = indicesFor(shape.get(), stock, ItemKind::line);
     if (strokes.count) {
         if (!writeIndices(buffers->edges, strokes)) return nullptr;
         buffers->hasStrokes = true;
     }
-    const auto faces = indicesFor(shape.get(), ItemKind::face);
+    const auto faces = indicesFor(shape.get(), stock, ItemKind::face);
     if (faces.count) {
         buffers->faces = std::make_unique<MIndexBuffer>(MGeometry::kUnsignedInt32);
         if (!writeIndices(*buffers->faces, faces)) return nullptr;
@@ -559,7 +591,7 @@ std::shared_ptr<Buffers> createBuffers(MRenderer& renderer, const std::shared_pt
     if (shape && (!shape->templateIndices.empty() || !shape->templateTriangles.empty())) {
         buffers->templateBuffers = std::make_unique<TemplateBuffers>();
         for (const auto kind : {ItemKind::templateStroke, ItemKind::templateFace}) {
-            const auto data = indicesFor(shape.get(), kind);
+            const auto data = indicesFor(shape.get(), stock, kind);
             if (!data.count) continue;
             auto& buffer = isFace(kind) ? buffers->templateBuffers->faces : buffers->templateBuffers->strokes;
             buffer = std::make_unique<MIndexBuffer>(MGeometry::kUnsignedInt32);
@@ -569,14 +601,15 @@ std::shared_ptr<Buffers> createBuffers(MRenderer& renderer, const std::shared_pt
     return buffers;
 }
 
-std::shared_ptr<Buffers> buffersFor(MRenderer* renderer, const std::shared_ptr<const StaticGeometry>& shape) {
+std::shared_ptr<Buffers> buffersFor(MRenderer* renderer, const std::shared_ptr<const StaticGeometry>& shape,
+    const StockGeometry& stock) {
     if (!renderer || !renderer->getShaderManager()) return nullptr;
-    if (shape) return createBuffers(*renderer, shape);
+    if (shape) return createBuffers(*renderer, shape, stock);
     const std::lock_guard<std::mutex> lock(buffersMutex);
-    auto buffers = sharedBuffers.lock();
+    auto buffers = stock.sharedBuffers.lock();
     if (buffers && buffers->matches(renderer)) return buffers;
-    buffers = createBuffers(*renderer, nullptr);
-    sharedBuffers = buffers;
+    buffers = createBuffers(*renderer, nullptr, stock);
+    stock.sharedBuffers = buffers;
     return buffers;
 }
 
@@ -592,9 +625,10 @@ struct SceneState {
     }
 };
 
+template<class DeformableNode>
 struct Deformation {
-    const DeformableLineNode* node = nullptr;
-    DeformableLineNode::MatrixSample sample;
+    const DeformableNode* node = nullptr;
+    typename DeformableNode::MatrixSample sample;
     StaticShapeSample shape;
     DrawSample draw;
     DrawSettings appliedDraw;
@@ -631,10 +665,12 @@ struct TemplateItems {
     bool active = false;
 };
 
+template<class DeformableNode>
 class SubSceneOverride final : public MPxSubSceneOverride {
 public:
-    explicit SubSceneOverride(const MObject& object) : MPxSubSceneOverride(object), object_(object) {
-        deformation_.node = static_cast<DeformableLineNode*>(MFnDependencyNode(object).userNode());
+    SubSceneOverride(const MObject& object, const StockGeometry& stock)
+        : MPxSubSceneOverride(object), stock_(stock), object_(object) {
+        deformation_.node = static_cast<DeformableNode*>(MFnDependencyNode(object).userNode());
     }
     DrawAPI supportedDrawAPIs() const override { return kAllDevices; }
 
@@ -708,7 +744,7 @@ public:
         const auto shape = deformation_.shape.geometry;
         auto* renderer = MRenderer::theRenderer();
         if (!buffers_ || !buffers_->matches(renderer) || buffers_->geometry != shape) {
-            auto next = buffersFor(renderer, shape);
+            auto next = buffersFor(renderer, shape, stock_);
             // 描画項目を破棄してから、関連付けていたバッファを解放する。
             container.clear();
             buffers_ = std::move(next);
@@ -771,7 +807,7 @@ public:
 private:
     bool currentFill() const { return isFill(deformation_.style); }
 
-    bool transparentItemsAreCurrent(const MSubSceneContainer& container, const DeformableLineNode& node) const {
+    bool transparentItemsAreCurrent(const MSubSceneContainer& container, const DeformableNode& node) const {
         const auto count = container.count();
         if (count == 0) return true;
         if (!ready_ || !buffers_ || !buffers_->matches(MRenderer::theRenderer()) ||
@@ -870,7 +906,7 @@ private:
         if (bindGeometry) {
             MVertexBufferArray vertices;
             vertices.addBuffer("positions", &buffers_->positions);
-            const auto box = buffers_->geometry ? buffers_->geometry->bounds : stockBounds();
+            const auto& box = buffers_->geometry ? buffers_->geometry->bounds : stock_.bounds;
             if (!setGeometryForRenderItem(item, vertices, indexBuffer, &box)) return false;
         }
         if (rebuild || pending_.display.selectable != current_.display.selectable)
@@ -881,6 +917,7 @@ private:
         return true;
     }
 
+    const StockGeometry& stock_;
     MObject object_;
     mutable SceneState pending_;
     mutable displayCache::DisplayCache<DisplayState> display_;
@@ -889,27 +926,52 @@ private:
     std::shared_ptr<Buffers> buffers_;
     MUint64 itemId_ = 0;
     bool ready_ = false;
-    mutable Deformation deformation_;
+    mutable Deformation<DeformableNode> deformation_;
     mutable TemplateItems templateItems_;
 };
 
 }
 
-void* createFixedNode() { return new AdjustableLineNode(fixedAttributes, fixedDrawAttributes, true); }
+void* createFixedNode() { return new AdjustableLineNode(lineStock, fixedAttributes, fixedDrawAttributes, true); }
 MStatus initializeFixedNode() {
     const auto status = fixedAttributes.initialize();
     return status ? fixedDrawAttributes.initialize() : status;
 }
-void* createDeformableNode() { return new DeformableLineNode; }
-MStatus initializeDeformableNode() { return DeformableLineNode::initialize(); }
-MPxGeometryOverride* createFixedGeometryOverride(const MObject& object) { return new GeometryOverride(object); }
+void* createDeformableNode() {
+    return new DeformableLineNode<>(lineStock, deformableAttributes, deformableDrawAttributes, false);
+}
+MStatus initializeDeformableNode() {
+    return DeformableLineNode<>::initialize(deformableAttributes, deformableDrawAttributes);
+}
+MPxGeometryOverride* createFixedGeometryOverride(const MObject& object) { return new GeometryOverride(object, lineStock); }
 MPxSubSceneOverride* createDeformableSubSceneOverride(const MObject& object) {
-    return new SubSceneOverride(object);
+    return new SubSceneOverride<DeformableLineNode<>>(object, lineStock);
+}
+
+void* createFixedCrossLineNode() {
+    return new AdjustableLineNode(crossLineStock, fixedCrossLineAttributes, fixedCrossLineDrawAttributes, true);
+}
+MStatus initializeFixedCrossLineNode() {
+    const auto status = fixedCrossLineAttributes.initialize();
+    return status ? fixedCrossLineDrawAttributes.initialize() : status;
+}
+void* createDeformableCrossLineNode() {
+    return new DeformableCrossLineNode(crossLineStock, deformableCrossLineAttributes, deformableCrossLineDrawAttributes, false);
+}
+MStatus initializeDeformableCrossLineNode() {
+    return DeformableCrossLineNode::initialize(deformableCrossLineAttributes, deformableCrossLineDrawAttributes);
+}
+MPxGeometryOverride* createCrossLineGeometryOverride(const MObject& object) {
+    return new GeometryOverride(object, crossLineStock);
+}
+MPxSubSceneOverride* createDeformableCrossLineSubSceneOverride(const MObject& object) {
+    return new SubSceneOverride<DeformableCrossLineNode>(object, crossLineStock);
 }
 
 void cleanupDrawResources() {
     const std::lock_guard<std::mutex> lock(buffersMutex);
-    sharedBuffers.reset();
+    lineStock.sharedBuffers.reset();
+    crossLineStock.sharedBuffers.reset();
 }
 
 }

@@ -28,6 +28,8 @@ struct StaticGeometry {
 
 class LineAttributes {
 public:
+    explicit LineAttributes(bool crossLine = false) : crossLine_(crossLine) {}
+
     MStatus initialize();
     MStatus lockSeparators(const MObject& node) const;
     bool contains(const MObject& attribute) const;
@@ -36,13 +38,14 @@ public:
 private:
     using Triple = fixedCube::AdjustmentAttributes::Triple;
 
+    const bool crossLine_;
     std::array<MObject, 2> axes_;
-    std::array<MObject, 2> offsets_;
+    std::array<MObject, 5> offsets_;
     std::array<MObject, 7> separators_;
     MObject fin_, wide_, wideWidth_, guideLine_, offsetLine_, rootSize_, size_;
     fixedCube::FinAttributes finAttributes_;
     fixedCube::PartAttributes partAttributes_;
-    Triple geoOffset_, geoRotate_, axisOffset_, axisRotate_;
+    Triple geoOffset_, geoRotate_, geoScale_, axisOffset_, axisRotate_, axisScale_;
     controllerTemplate::Attributes templateAttributes_;
 };
 
@@ -59,8 +62,16 @@ struct LineSettings {
     controllerTemplate::Settings templateSettings;
 };
 
+struct CrossLineSettings {
+    double depth = 0;
+    double thirdNegative = -0.5;
+    double thirdPositive = 0.5;
+};
+
 void buildGeometry(StaticGeometry& geometry, const LineSettings& settings,
     const fixedCube::AdjustmentTransform& transform, bool filled);
+void buildCrossGeometry(StaticGeometry& geometry, const LineSettings& line, const CrossLineSettings& cross,
+    const fixedCube::AdjustmentSettings& adjustment, short firstAxis, short secondAxis, bool filled);
 
 }
 

@@ -520,6 +520,9 @@ from .operator.node.dag.shape.bd_ctrl_shp_arc_radial import (
 from .operator.node.dag.shape.bd_ctrl_shp_color_cube import (
     BdCtrlShpColorCube as _BdCtrlShpColorCube,
 )
+from .operator.node.dag.shape.bd_ctrl_shp_cross_line import (
+    BdCtrlShpCrossLine as _BdCtrlShpCrossLine,
+)
 from .operator.node.dag.shape.bd_ctrl_shp_cube import (
     BdCtrlShpCube as _BdCtrlShpCube,
 )
@@ -531,6 +534,9 @@ from .operator.node.dag.shape.bd_ctrl_shp_deformable_arc_radial import (
 )
 from .operator.node.dag.shape.bd_ctrl_shp_deformable_color_cube import (
     BdCtrlShpDeformableColorCube as _BdCtrlShpDeformableColorCube,
+)
+from .operator.node.dag.shape.bd_ctrl_shp_deformable_cross_line import (
+    BdCtrlShpDeformableCrossLine as _BdCtrlShpDeformableCrossLine,
 )
 from .operator.node.dag.shape.bd_ctrl_shp_deformable_cube import (
     BdCtrlShpDeformableCube as _BdCtrlShpDeformableCube,
@@ -3059,6 +3065,8 @@ class NodeTypes:
     @property
     def BdCtrlShpColorCube(self) -> type[_BdCtrlShpColorCube]: ...
     @property
+    def BdCtrlShpCrossLine(self) -> type[_BdCtrlShpCrossLine]: ...
+    @property
     def BdCtrlShpCube(self) -> type[_BdCtrlShpCube]: ...
     @property
     def BdCtrlShpDeformableArcAxial(
@@ -3072,6 +3080,10 @@ class NodeTypes:
     def BdCtrlShpDeformableColorCube(
         self,
     ) -> type[_BdCtrlShpDeformableColorCube]: ...
+    @property
+    def BdCtrlShpDeformableCrossLine(
+        self,
+    ) -> type[_BdCtrlShpDeformableCrossLine]: ...
     @property
     def BdCtrlShpDeformableCube(self) -> type[_BdCtrlShpDeformableCube]: ...
     @property

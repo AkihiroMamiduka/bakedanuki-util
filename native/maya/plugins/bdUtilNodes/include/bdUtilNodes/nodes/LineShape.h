@@ -18,7 +18,7 @@ struct ShapeType {
     MString classification;
 };
 
-extern const ShapeType fixed, deformable;
+extern const ShapeType fixed, deformable, fixedCrossLine, deformableCrossLine;
 extern const MString registrant;
 
 void* createFixedNode();
@@ -27,6 +27,12 @@ void* createDeformableNode();
 MStatus initializeDeformableNode();
 MHWRender::MPxGeometryOverride* createFixedGeometryOverride(const MObject& object);
 MHWRender::MPxSubSceneOverride* createDeformableSubSceneOverride(const MObject& object);
+void* createFixedCrossLineNode();
+MStatus initializeFixedCrossLineNode();
+void* createDeformableCrossLineNode();
+MStatus initializeDeformableCrossLineNode();
+MHWRender::MPxGeometryOverride* createCrossLineGeometryOverride(const MObject& object);
+MHWRender::MPxSubSceneOverride* createDeformableCrossLineSubSceneOverride(const MObject& object);
 void cleanupDrawResources();
 
 }

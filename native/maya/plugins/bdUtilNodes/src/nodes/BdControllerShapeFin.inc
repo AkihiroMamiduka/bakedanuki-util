@@ -119,6 +119,7 @@ void appendShapeFin(const ShapeSettings& settings, PartGeometry& geometry, bool 
     }
     if (!keepStandardFrame && (outline == 118 || outline == 119)) trimWideCross3AxisFin(settings, mapped.geometry);
     trimFinEndParts(settings, mapped);
+    omitCrossLineFilledOutline(settings.fill && settings.crossLineFinFacesOnly, mapped.geometry);
     for (std::size_t i = 0; i < mapped.geometry.strokes.size(); ++i) {
         geometry.strokes.push_back(std::move(mapped.geometry.strokes[i]));
         geometry.strokeStyles.push_back(mapped.geometry.strokeStyles[i]);

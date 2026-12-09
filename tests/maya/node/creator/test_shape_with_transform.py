@@ -96,15 +96,17 @@ def test_shape_with_transform_exposes_only_creatable_shapes(new_scene):
 
     assert node_creator.with_transform is creator
     assert creator.mesh is mesh_creator
-    assert len(creator.available_node_names()) == 94
+    assert len(creator.available_node_names()) == 96
     assert {
         "bdCtrlShp_ArcAxial",
         "bdCtrlShp_ArcRadial",
         "bdCtrlShp_ColorCube",
+        "bdCtrlShp_CrossLine",
         "bdCtrlShp_Cube",
         "bdCtrlShp_DeformableArcAxial",
         "bdCtrlShp_DeformableArcRadial",
         "bdCtrlShp_DeformableColorCube",
+        "bdCtrlShp_DeformableCrossLine",
         "bdCtrlShp_DeformableCube",
         "bdCtrlShp_DeformableLine",
         "bdCtrlShp_DeformableSquare",

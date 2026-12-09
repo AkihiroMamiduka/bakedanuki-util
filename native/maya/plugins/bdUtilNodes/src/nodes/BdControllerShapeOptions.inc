@@ -768,6 +768,12 @@ struct GuideBodyGeometry {
     Strokes strokes;
 };
 
+void omitCrossLineFilledOutline(bool omit, PartGeometry& geometry) {
+    if (!omit || geometry.fillParts.empty()) return;
+    geometry.strokes.clear();
+    geometry.strokeStyles.clear();
+}
+
 bool makeOptionShapeGeometry(const ShapeSettings& settings, PartGeometry& geometry,
     GuideBodyGeometry* guideBody = nullptr) {
     const short outline = outlinePresetIndex(settings.shape);
@@ -873,6 +879,8 @@ bool makeOptionShapeGeometry(const ShapeSettings& settings, PartGeometry& geomet
         guideBody->volumes = std::move(bodyVolumes);
         guideBody->strokes = builder.geometry.strokes;
     }
+    omitCrossLineFilledOutline(settings.fill && settings.crossLineBodyFacesOnly, builder.geometry);
+    omitCrossLineFilledOutline(settings.fill && settings.crossLinePartFacesOnly, heads.geometry);
     mergeOptionGeometry(builder.geometry, std::move(heads.geometry));
     geometry = std::move(builder.geometry);
     return true;

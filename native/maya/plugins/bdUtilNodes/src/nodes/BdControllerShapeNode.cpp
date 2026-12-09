@@ -225,6 +225,9 @@ struct ShapeSettings {
     bool partTemplate = false;
     bool finTemplate = false;
     bool fill = false;
+    bool crossLineBodyFacesOnly = false;
+    bool crossLinePartFacesOnly = false;
+    bool crossLineFinFacesOnly = false;
     bool part = false;
     short partShape = 0;
     short partType = 0;
@@ -448,6 +451,9 @@ bool sameSettings(const ShapeSettings& left, const ShapeSettings& right) {
         left.partTemplate == right.partTemplate && left.finTemplate == right.finTemplate &&
         left.templateFill == right.templateFill &&
         left.fill == right.fill &&
+        left.crossLineBodyFacesOnly == right.crossLineBodyFacesOnly &&
+        left.crossLinePartFacesOnly == right.crossLinePartFacesOnly &&
+        left.crossLineFinFacesOnly == right.crossLineFinFacesOnly &&
         left.part == right.part && left.partShape == right.partShape &&
         left.partType == right.partType && left.wideWidth == right.wideWidth &&
         left.circleAngle == right.circleAngle &&
@@ -3290,6 +3296,68 @@ void bdUtilNodes::squareShape::detail::buildFilledGeometry(StaticGeometry& geome
     geometry.bounds = filled.box;
 }
 
+namespace {
+
+void applyPlanarShapeAdjustment(ShapeSettings& settings, const bdUtilNodes::fixedCube::AdjustmentSettings& adjustment) {
+    settings.baseSpaceFaceScale = adjustment.faceScale;
+    settings.rootSize = adjustment.rootSize;
+    settings.size = adjustment.size;
+    settings.translate = adjustment.translate;
+    settings.rotateAngles = adjustment.rotate;
+    settings.scale = adjustment.scale;
+    settings.axisTranslate = adjustment.axisTranslate;
+    settings.axisRotateAngles = adjustment.axisRotate;
+    settings.axisScale = adjustment.axisScale;
+}
+
+template<class Geometry>
+void writePlanarShapeGeometry(Geometry& result, const PartGeometry& shape, bool filled, bool offsetTemplate) {
+    const bdUtilNodes::fixedCube::AdjustmentSettings identity;
+    const bdUtilNodes::fixedCube::AdjustmentTransform transform(identity, MVector::xAxis, MVector::yAxis, MVector::zAxis);
+    bdUtilNodes::filledCube::ShapeGeometry buffers;
+    std::vector<unsigned int> templateLines;
+    FilledCubeGeometryBuilder builder(buffers, transform);
+    if (filled) for (const auto& facePart : shape.fillParts) {
+        auto& triangles = facePart.style == StrokeStyle::Template ? result.templateTriangles : buffers.triangles;
+        builder.appendFacePart(facePart, triangles);
+    }
+    for (std::size_t index = 0; index < shape.strokes.size(); ++index) {
+        const auto& stroke = shape.strokes[index];
+        auto& lines = shape.strokeStyles[index] == StrokeStyle::Template ? templateLines : buffers.lines;
+        for (unsigned int i = 1; i < stroke.length(); ++i) {
+            builder.appendTransformedLine({stroke[i - 1], stroke[i]}, lines);
+        }
+    }
+    if (shape.offsetLine.length() == 2) {
+        auto& lines = offsetTemplate ? templateLines : buffers.lines;
+        builder.appendTransformedLine({shape.offsetLine[0], shape.offsetLine[1]}, lines);
+    }
+    if (!builder.finish(std::array{shape.bounds.min(), shape.bounds.max()})) {
+        buffers.vertices.push_back(MPoint::origin);
+        buffers.box.expand(MPoint::origin);
+    }
+
+    result.positions = std::move(buffers.vertices);
+    result.triangles = std::move(buffers.triangles);
+    result.bounds = buffers.box;
+    std::unordered_set<std::uint64_t> segments;
+    segments.reserve((buffers.lines.size() + templateLines.size()) / 2);
+    const auto appendUnique = [&](const std::vector<unsigned int>& lines, std::vector<unsigned int>& indices) {
+        indices.reserve(lines.size());
+        for (std::size_t i = 0; i < lines.size(); i += 2) {
+            const auto a = lines[i], b = lines[i + 1];
+            if (a == b) continue;
+            const auto [first, second] = std::minmax(a, b);
+            const auto key = (static_cast<std::uint64_t>(first) << 32) | second;
+            if (segments.insert(key).second) indices.insert(indices.end(), {a, b});
+        }
+    };
+    appendUnique(buffers.lines, result.indices);
+    appendUnique(templateLines, result.templateIndices);
+}
+
+}
+
 std::shared_ptr<const bdUtilNodes::squareShape::StaticGeometry> bdUtilNodes::arcShape::buildGeometry(
     const GeometrySettings& source, bool axial, bool filled) {
     ShapeSettings settings;
@@ -3314,16 +3382,7 @@ std::shared_ptr<const bdUtilNodes::squareShape::StaticGeometry> bdUtilNodes::arc
     const auto& offset = source.offsets;
     settings.baseSpaceMinus = MVector(-offset[1], offset[2] - 0.5, -offset[4]);
     settings.baseSpacePlus = MVector(offset[0], offset[2] + 0.5, offset[3]);
-    const auto& adjustment = source.adjustment;
-    settings.baseSpaceFaceScale = adjustment.faceScale;
-    settings.rootSize = adjustment.rootSize;
-    settings.size = adjustment.size;
-    settings.translate = adjustment.translate;
-    settings.rotateAngles = adjustment.rotate;
-    settings.scale = adjustment.scale;
-    settings.axisTranslate = adjustment.axisTranslate;
-    settings.axisRotateAngles = adjustment.axisRotate;
-    settings.axisScale = adjustment.axisScale;
+    applyPlanarShapeAdjustment(settings, source.adjustment);
 
     const auto& part = source.part;
     if (part && settings.circleAngle > 0.0 && part->size != 0.0) {
@@ -3340,56 +3399,91 @@ std::shared_ptr<const bdUtilNodes::squareShape::StaticGeometry> bdUtilNodes::arc
     normalizeShapeSettings(settings);
     const auto arc = makeBaseGeometry(settings);
 
-    // Gallery と同じ頂点と表示区分を Square の描画バッファ形式へ変換する。
-    const fixedCube::AdjustmentSettings identity;
-    const fixedCube::AdjustmentTransform transform(identity, MVector::xAxis, MVector::yAxis, MVector::zAxis);
-    filledCube::ShapeGeometry buffers;
     auto result = std::make_shared<squareShape::StaticGeometry>();
-    std::vector<unsigned int> templateLines;
-    FilledCubeGeometryBuilder builder(buffers, transform);
-    if (filled) for (const auto& facePart : arc->fillParts) {
-        auto& triangles = facePart.style == StrokeStyle::Template ? result->templateTriangles : buffers.triangles;
-        builder.appendFacePart(facePart, triangles);
-    }
-    for (std::size_t index = 0; index < arc->strokes.size(); ++index) {
-        const auto& stroke = arc->strokes[index];
-        auto& lines = arc->strokeStyles[index] == StrokeStyle::Template ? templateLines : buffers.lines;
-        for (unsigned int i = 1; i < stroke.length(); ++i) {
-            builder.appendTransformedLine({stroke[i - 1], stroke[i]}, lines);
-        }
-    }
-    if (arc->offsetLine.length() == 2) {
-        auto& lines = templating.offsetLine ? templateLines : buffers.lines;
-        builder.appendTransformedLine({arc->offsetLine[0], arc->offsetLine[1]}, lines);
-    }
-    if (!builder.finish(std::array{arc->bounds.min(), arc->bounds.max()})) {
-        buffers.vertices.push_back(MPoint::origin);
-        buffers.box.expand(MPoint::origin);
-    }
-
-    result->positions = std::move(buffers.vertices);
-    result->triangles = std::move(buffers.triangles);
-    result->bounds = buffers.box;
-    std::unordered_set<std::uint64_t> segments;
-    segments.reserve((buffers.lines.size() + templateLines.size()) / 2);
-    const auto appendUnique = [&](const std::vector<unsigned int>& lines, std::vector<unsigned int>& indices) {
-        indices.reserve(lines.size());
-        for (std::size_t i = 0; i < lines.size(); i += 2) {
-            const auto a = lines[i], b = lines[i + 1];
-            if (a == b) continue;
-            const auto [first, second] = std::minmax(a, b);
-            const auto key = (static_cast<std::uint64_t>(first) << 32) | second;
-            if (segments.insert(key).second) indices.insert(indices.end(), {a, b});
-        }
-    };
-    appendUnique(buffers.lines, result->indices);
-    appendUnique(templateLines, result->templateIndices);
+    writePlanarShapeGeometry(*result, *arc, filled, templating.offsetLine);
     return result;
 }
 
 const std::shared_ptr<const bdUtilNodes::squareShape::StaticGeometry>& bdUtilNodes::arcShape::stockGeometry() {
     static const auto geometry = buildGeometry({}, false, false);
     return geometry;
+}
+
+void bdUtilNodes::lineShape::detail::buildCrossGeometry(StaticGeometry& geometry, const LineSettings& line,
+    const CrossLineSettings& cross, const fixedCube::AdjustmentSettings& adjustment,
+    short firstAxis, short secondAxis, bool filled) {
+    for (const auto value : {line.negative, line.positive, cross.thirdNegative, cross.thirdPositive, cross.depth}) {
+        if (!std::isfinite(value)) {
+            geometry.positions.push_back(MPoint::origin);
+            geometry.bounds.expand(MPoint::origin);
+            return;
+        }
+    }
+    ShapeSettings settings;
+    settings.shape = partPreset(53);
+    settings.firstAxis = firstAxis;
+    settings.secondAxis = secondAxis;
+    settings.baseSpaceMinus = MVector(line.negative, cross.depth - 0.5, cross.thirdNegative);
+    settings.baseSpacePlus = MVector(line.positive, cross.depth + 0.5, cross.thirdPositive);
+    applyPlanarShapeAdjustment(settings, adjustment);
+    settings.fill = filled;
+    if (filled && adjustment.size != 0.0 && adjustment.rootSize != 0.0) {
+        // 面が残るかは、軸回転の前後でどの軸をゼロにするかで決まる。
+        const auto axes = resolveSignedShapeAxes(firstAxis, secondAxis);
+        const auto first = axes.first.vector(), second = axes.second.vector();
+        const auto retainedComponents = [](const MVector& scale) {
+            return MVector(scale.x != 0.0, scale.y != 0.0, scale.z != 0.0);
+        };
+        fixedCube::AdjustmentSettings projection;
+        projection.axisRotate = adjustment.axisRotate;
+        projection.axisScale = retainedComponents(adjustment.axisScale);
+        projection.scale = retainedComponents(adjustment.scale);
+        const fixedCube::AdjustmentTransform transform(projection, first, second, first ^ second);
+        const auto x = transform.point(MPoint(1, 0, 0)) - MPoint::origin;
+        const auto y = transform.point(MPoint(0, 1, 0)) - MPoint::origin;
+        const auto z = transform.point(MPoint(0, 0, 1)) - MPoint::origin;
+        const bool firstSpan = line.negative != line.positive;
+        const bool thirdSpan = cross.thirdNegative != cross.thirdPositive;
+        settings.crossLineBodyFacesOnly = firstSpan && thirdSpan && (x ^ z).length() > 1e-12;
+        settings.crossLineFinFacesOnly = firstSpan && (x ^ y).length() > 1e-12;
+        // 端ごとに面の向きが異なる Part は、縮退時にすべての代替線を残す。
+        settings.crossLinePartFacesOnly = firstSpan && thirdSpan &&
+            projection.scale == MVector(1, 1, 1) && projection.axisScale == MVector(1, 1, 1);
+    }
+    settings.wide = line.wideWidth > 1e-12;
+    settings.wideWidth = line.wideWidth;
+    settings.guideLine = settings.wide && line.guideLine;
+    settings.showOffsetLine = line.offsetLine;
+    const auto& templates = line.templateSettings;
+    settings.templateLine = templates.body;
+    settings.templateLineRate = filled ? 1.0 : templates.rate;
+    settings.templateLineInvert = !filled && templates.invert;
+    settings.templateFill = filled && templates.body;
+    settings.partTemplate = templates.part;
+    settings.finTemplate = templates.fin;
+    settings.guideLineTemplate = templates.guideLine;
+    if (const auto& part = line.part) {
+        settings.part = std::isfinite(part->offset) && std::isfinite(part->size) &&
+            std::isfinite(part->primarySizeScale) && std::isfinite(part->otherSizeScale) &&
+            std::isfinite(part->lengthScale) && std::isfinite(part->widthScale) && std::isfinite(part->heightScale);
+        settings.partShape = std::clamp<short>(part->shape, 0, 10);
+        settings.partType = part->type == 1 ? 1 : 0;
+        settings.partOffset = part->offset;
+        settings.partSize = part->size;
+        settings.partPrimarySizeScale = part->primarySizeScale;
+        settings.partOtherSizeScale = part->otherSizeScale;
+        settings.partLengthScale = part->lengthScale;
+        settings.partWidthScale = part->widthScale;
+        settings.partHeightScale = part->heightScale;
+    }
+    if (const auto& fin = line.fin) {
+        settings.fin = std::isfinite(fin->height) && std::isfinite(fin->widthScale);
+        settings.finType = fin->tapered ? 1 : 0;
+        settings.partFinHeight = fin->height;
+        settings.finWidthScale = fin->widthScale;
+    }
+    normalizeShapeSettings(settings);
+    writePlanarShapeGeometry(geometry, *makeBaseGeometry(settings), filled, templates.offsetLine);
 }
 
 void bdUtilNodes::lineShape::detail::buildGeometry(StaticGeometry& geometry, const LineSettings& line,

@@ -30,6 +30,10 @@ _ARC_TYPE_IDS = {
     "bdCtrlShp_ArcAxial": 0x0014272B,
     "bdCtrlShp_DeformableArcAxial": 0x0014272C,
 }
+_CROSS_LINE_TYPES = {
+    "bdCtrlShp_CrossLine": ("geometry", 0x0014272D),
+    "bdCtrlShp_DeformableCrossLine": ("subscene", 0x0014272E),
+}
 _FIXED_LINE_TYPE = "bdCtrlShp_Line"
 _DEFORMABLE_LINE_TYPE = "bdCtrlShp_DeformableLine"
 _LINE_TYPES = {
@@ -269,10 +273,11 @@ def test_node_type_ids_are_unique_and_in_registered_block(maya_cmds, maya_om):
     plugin_name = _load_bd_util_nodes(maya_cmds)
     node_types = maya_cmds.pluginInfo(plugin_name, query=True, dependNode=True)
 
-    assert len(node_types) == 171
+    assert len(node_types) == 173
     assert {
         *_ARC_TYPE_IDS,
         *_COLOR_CUBE_TYPES,
+        *_CROSS_LINE_TYPES,
         *_CUBE_TYPES,
         *_LINE_TYPES,
         *_SQUARE_TYPES,
@@ -307,11 +312,16 @@ def test_node_type_ids_are_unique_and_in_registered_block(maya_cmds, maya_om):
         maya_om.MNodeClass(node_type).typeId.id() for node_type in node_types
     ]
     assert len(type_ids) == len(set(type_ids))
-    assert {0x0014272D, 0x0014272E}.isdisjoint(type_ids)
     assert set(range(0x00142770, 0x00142776)).isdisjoint(type_ids)
     assert maya_om.MNodeClass("bdCtrlShp_Gallery").typeId.id() == 0x0014271F
     for shape_type, shape_id in _ARC_TYPE_IDS.items():
         assert maya_om.MNodeClass(shape_type).typeId.id() == shape_id
+    for shape_type, (classification, type_id) in _CROSS_LINE_TYPES.items():
+        assert maya_om.MNodeClass(shape_type).typeId.id() == type_id
+        assert (
+            f"drawdb/{classification}/{shape_type}"
+            in maya_cmds.getClassification(shape_type)
+        )
     assert all(
         _REGISTERED_NODE_ID_START <= type_id <= _REGISTERED_NODE_ID_END
         for type_id in type_ids
@@ -325,6 +335,7 @@ def test_node_type_ids_are_unique_and_in_registered_block(maya_cmds, maya_om):
         _FOCUS_BOX_TYPE,
         *_ARC_TYPE_IDS,
         *_COLOR_CUBE_TYPES,
+        *_CROSS_LINE_TYPES,
         *_CUBE_TYPES,
         *_SQUARE_TYPES,
     ),
