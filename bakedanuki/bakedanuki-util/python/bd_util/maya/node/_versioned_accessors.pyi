@@ -732,6 +732,9 @@ from .operator.node.dag.shape.bd_ctrl_shp_deformable_cylinder import (
 from .operator.node.dag.shape.bd_ctrl_shp_deformable_diamond import (
     BdCtrlShpDeformableDiamond as _BdCtrlShpDeformableDiamond,
 )
+from .operator.node.dag.shape.bd_ctrl_shp_deformable_diamond_arrow_planar import (
+    BdCtrlShpDeformableDiamondArrowPlanar as _BdCtrlShpDeformableDiamondArrowPlanar,
+)
 from .operator.node.dag.shape.bd_ctrl_shp_deformable_line import (
     BdCtrlShpDeformableLine as _BdCtrlShpDeformableLine,
 )
@@ -752,6 +755,9 @@ from .operator.node.dag.shape.bd_ctrl_shp_deformable_triangle import (
 )
 from .operator.node.dag.shape.bd_ctrl_shp_diamond import (
     BdCtrlShpDiamond as _BdCtrlShpDiamond,
+)
+from .operator.node.dag.shape.bd_ctrl_shp_diamond_arrow_planar import (
+    BdCtrlShpDiamondArrowPlanar as _BdCtrlShpDiamondArrowPlanar,
 )
 from .operator.node.dag.shape.bd_ctrl_shp_focus_bounding_box import (
     BdCtrlShpFocusBoundingBox as _BdCtrlShpFocusBoundingBox,
@@ -3666,6 +3672,15 @@ class _ShapeWithTransformCreatorCommon:
         parent: DAG | None = None,
         namespace: str | None = None,
     ) -> tuple[Transform, _BdCtrlShpDeformableDiamond]: ...
+    def bdCtrlShp_DeformableDiamondArrowPlanar(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        shape_name: str | None = None,
+        parent: DAG | None = None,
+        namespace: str | None = None,
+    ) -> tuple[Transform, _BdCtrlShpDeformableDiamondArrowPlanar]: ...
     def bdCtrlShp_DeformableLine(
         self,
         name: str | None = None,
@@ -3729,6 +3744,15 @@ class _ShapeWithTransformCreatorCommon:
         parent: DAG | None = None,
         namespace: str | None = None,
     ) -> tuple[Transform, _BdCtrlShpDiamond]: ...
+    def bdCtrlShp_DiamondArrowPlanar(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        shape_name: str | None = None,
+        parent: DAG | None = None,
+        namespace: str | None = None,
+    ) -> tuple[Transform, _BdCtrlShpDiamondArrowPlanar]: ...
     def bdCtrlShp_FocusBoundingBox(
         self,
         name: str | None = None,
@@ -7837,6 +7861,14 @@ class _NodeCreatorCommon:
         parent: Transform,
         namespace: str | None = None,
     ) -> _BdCtrlShpDeformableDiamond: ...
+    def bdCtrlShp_DeformableDiamondArrowPlanar(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        parent: Transform,
+        namespace: str | None = None,
+    ) -> _BdCtrlShpDeformableDiamondArrowPlanar: ...
     def bdCtrlShp_DeformableLine(
         self,
         name: str | None = None,
@@ -7893,6 +7925,14 @@ class _NodeCreatorCommon:
         parent: Transform,
         namespace: str | None = None,
     ) -> _BdCtrlShpDiamond: ...
+    def bdCtrlShp_DiamondArrowPlanar(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        parent: Transform,
+        namespace: str | None = None,
+    ) -> _BdCtrlShpDiamondArrowPlanar: ...
     def bdCtrlShp_FocusBoundingBox(
         self,
         name: str | None = None,
@@ -22361,6 +22401,11 @@ class _ExistingNodeAccessorCommon:
         node: str | om.MObject,
         auto_add_attr: bool = False,
     ) -> _BdCtrlShpDeformableDiamond: ...
+    def bdCtrlShp_DeformableDiamondArrowPlanar(
+        self,
+        node: str | om.MObject,
+        auto_add_attr: bool = False,
+    ) -> _BdCtrlShpDeformableDiamondArrowPlanar: ...
     def bdCtrlShp_DeformableLine(
         self,
         node: str | om.MObject,
@@ -22396,6 +22441,11 @@ class _ExistingNodeAccessorCommon:
         node: str | om.MObject,
         auto_add_attr: bool = False,
     ) -> _BdCtrlShpDiamond: ...
+    def bdCtrlShp_DiamondArrowPlanar(
+        self,
+        node: str | om.MObject,
+        auto_add_attr: bool = False,
+    ) -> _BdCtrlShpDiamondArrowPlanar: ...
     def bdCtrlShp_FocusBoundingBox(
         self,
         node: str | om.MObject,

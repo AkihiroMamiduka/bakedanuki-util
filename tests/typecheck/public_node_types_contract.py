@@ -542,6 +542,33 @@ def square_arrow_planar_public_node_contract() -> None:
     )
 
 
+def diamond_arrow_planar_public_node_contract() -> None:
+    bd_nodes = bdu.Nodes()
+    transform, shape = (
+        bd_nodes.create.with_transform.bdCtrlShp_DiamondArrowPlanar()
+    )
+    assert_type(transform, bdu.node_types.Transform)
+    assert_type(shape, bdu.node_types.BdCtrlShpDiamondArrowPlanar)
+    assert_type(shape.drawOnTop, BoolPlugOperator)
+    assert_type(shape.wideWidth, DoubleLinearPlugOperator)
+    deformable = bd_nodes.create.bdCtrlShp_DeformableDiamondArrowPlanar(
+        parent=transform
+    )
+    assert_type(
+        deformable, bdu.node_types.BdCtrlShpDeformableDiamondArrowPlanar
+    )
+    assert_type(deformable.deformMatrix, DataMatrixPlugOperator)
+    assert_type(deformable.deformScale.get(), bdu.Double3)
+    assert_type(deformable.deformQuat.get(), bdu.Quat)
+    assert_type(deformable.deformRotate.get(), bdu.DoubleAngle3)
+    assert_type(
+        bd_nodes.existing.bdCtrlShp_DeformableDiamondArrowPlanar(
+            "diamondArrowPlanarShape"
+        ),
+        bdu.node_types.BdCtrlShpDeformableDiamondArrowPlanar,
+    )
+
+
 def diamond_public_node_contract() -> None:
     bd_nodes = bdu.Nodes()
     transform, shape = bd_nodes.create.with_transform.bdCtrlShp_Diamond()

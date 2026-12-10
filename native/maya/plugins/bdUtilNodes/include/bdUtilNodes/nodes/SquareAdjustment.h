@@ -29,7 +29,8 @@ struct StaticGeometry {
 namespace detail {
 using TemplateSettings = controllerTemplate::Settings;
 enum class PlanarKind : short {
-    square = 8, circle = 116, diamond = 79, triangle = 6, arrowPlanar = 39, squareArrowPlanar = 126,
+    square = 8, circle = 116, diamond = 79, triangle = 6,
+    arrowPlanar = 39, squareArrowPlanar = 126, diamondArrowPlanar = 123,
 };
 
 struct PlanarSettings {

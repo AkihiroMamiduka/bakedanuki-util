@@ -101,6 +101,9 @@ from ..operator.node.dag.shape.bd_ctrl_shp_deformable_cylinder import (
 from ..operator.node.dag.shape.bd_ctrl_shp_deformable_diamond import (
     BdCtrlShpDeformableDiamond,
 )
+from ..operator.node.dag.shape.bd_ctrl_shp_deformable_diamond_arrow_planar import (
+    BdCtrlShpDeformableDiamondArrowPlanar,
+)
 from ..operator.node.dag.shape.bd_ctrl_shp_deformable_line import (
     BdCtrlShpDeformableLine,
 )
@@ -120,6 +123,9 @@ from ..operator.node.dag.shape.bd_ctrl_shp_deformable_triangle import (
     BdCtrlShpDeformableTriangle,
 )
 from ..operator.node.dag.shape.bd_ctrl_shp_diamond import BdCtrlShpDiamond
+from ..operator.node.dag.shape.bd_ctrl_shp_diamond_arrow_planar import (
+    BdCtrlShpDiamondArrowPlanar,
+)
 from ..operator.node.dag.shape.bd_ctrl_shp_focus_bounding_box import (
     BdCtrlShpFocusBoundingBox,
 )
@@ -645,6 +651,15 @@ class ShapeWithTransformCreator:
         parent: DAG | None = None,
         namespace: str | None = None,
     ) -> tuple[Transform, BdCtrlShpDeformableDiamond]: ...
+    def bdCtrlShp_DeformableDiamondArrowPlanar(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        shape_name: str | None = None,
+        parent: DAG | None = None,
+        namespace: str | None = None,
+    ) -> tuple[Transform, BdCtrlShpDeformableDiamondArrowPlanar]: ...
     def bdCtrlShp_DeformableLine(
         self,
         name: str | None = None,
@@ -708,6 +723,15 @@ class ShapeWithTransformCreator:
         parent: DAG | None = None,
         namespace: str | None = None,
     ) -> tuple[Transform, BdCtrlShpDiamond]: ...
+    def bdCtrlShp_DiamondArrowPlanar(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        shape_name: str | None = None,
+        parent: DAG | None = None,
+        namespace: str | None = None,
+    ) -> tuple[Transform, BdCtrlShpDiamondArrowPlanar]: ...
     def bdCtrlShp_FocusBoundingBox(
         self,
         name: str | None = None,
