@@ -15,6 +15,7 @@
 #include "bdUtilNodes/nodes/ArcShape.h"
 #include "bdUtilNodes/nodes/ArrowPlanarShape.h"
 #include "bdUtilNodes/nodes/CapsuleShape.h"
+#include "bdUtilNodes/nodes/CircleArrowPlanarShape.h"
 #include "bdUtilNodes/nodes/CircleShape.h"
 #include "bdUtilNodes/nodes/CrossArcAxialShape.h"
 #include "bdUtilNodes/nodes/CrossArcRadialShape.h"
@@ -238,6 +239,7 @@ namespace arc = bdUtilNodes::arcShape;
 namespace arrowPlanar = bdUtilNodes::arrowPlanarShape;
 namespace squareArrowPlanar = bdUtilNodes::squareArrowPlanarShape;
 namespace diamondArrowPlanar = bdUtilNodes::diamondArrowPlanarShape;
+namespace circleArrowPlanar = bdUtilNodes::circleArrowPlanarShape;
 namespace capsule = bdUtilNodes::capsuleShape;
 namespace circle = bdUtilNodes::circleShape;
 namespace crossArcAxial = bdUtilNodes::crossArcAxialShape;
@@ -250,8 +252,8 @@ namespace triangle = bdUtilNodes::triangleShape;
 namespace line = bdUtilNodes::lineShape;
 namespace colorCube = bdUtilNodes::colorCube;
 
-const std::array<DrawOverrideRegistration, 48>& drawOverrides() {
-    static const std::array<DrawOverrideRegistration, 48> overrides = {{
+const std::array<DrawOverrideRegistration, 50>& drawOverrides() {
+    static const std::array<DrawOverrideRegistration, 50> overrides = {{
         {
             BdControllerShapeNode::drawClassification,
             BdControllerShapeNode::drawRegistrantId,
@@ -302,6 +304,10 @@ const std::array<DrawOverrideRegistration, 48>& drawOverrides() {
             diamondArrowPlanar::createFixedGeometryOverride},
         {diamondArrowPlanar::deformable.classification, diamondArrowPlanar::registrant, nullptr,
             diamondArrowPlanar::createDeformableSubSceneOverride},
+        {circleArrowPlanar::fixed.classification, circleArrowPlanar::registrant,
+            circleArrowPlanar::createFixedGeometryOverride},
+        {circleArrowPlanar::deformable.classification, circleArrowPlanar::registrant, nullptr,
+            circleArrowPlanar::createDeformableSubSceneOverride},
         {line::fixed.classification, line::registrant, line::createFixedGeometryOverride},
         {line::deformable.classification, line::registrant, nullptr, line::createDeformableSubSceneOverride},
         {colorCube::fixed.classification, colorCube::registrant, colorCube::createFixedGeometryOverride},
@@ -329,8 +335,8 @@ const std::array<DrawOverrideRegistration, 48>& drawOverrides() {
     return overrides;
 }
 
-const std::array<NodeRegistration, 205>& nodeRegistrations() {
-    static const std::array<NodeRegistration, 205> registrations = {{
+const std::array<NodeRegistration, 207>& nodeRegistrations() {
+    static const std::array<NodeRegistration, 207> registrations = {{
         {
             unified::fixedName, unified::fixedId, unified::createFixed, unified::initializeFixed,
             MPxNode::kLocatorNode, &unified::fixedClassification,
@@ -444,6 +450,15 @@ const std::array<NodeRegistration, 205>& nodeRegistrations() {
             diamondArrowPlanar::deformable.name, diamondArrowPlanar::deformable.id,
             diamondArrowPlanar::createDeformableNode, diamondArrowPlanar::initializeDeformableNode,
             MPxNode::kLocatorNode, &diamondArrowPlanar::deformable.classification,
+        },
+        {
+            circleArrowPlanar::fixed.name, circleArrowPlanar::fixed.id, circleArrowPlanar::createFixedNode,
+            circleArrowPlanar::initializeFixedNode, MPxNode::kLocatorNode, &circleArrowPlanar::fixed.classification,
+        },
+        {
+            circleArrowPlanar::deformable.name, circleArrowPlanar::deformable.id,
+            circleArrowPlanar::createDeformableNode, circleArrowPlanar::initializeDeformableNode,
+            MPxNode::kLocatorNode, &circleArrowPlanar::deformable.classification,
         },
         {
             line::fixed.name, line::fixed.id, line::createFixedNode, line::initializeFixedNode,
@@ -1647,6 +1662,7 @@ MStatus uninitializePlugin(MObject pluginObject) {
     arrowPlanar::cleanupDrawResources();
     squareArrowPlanar::cleanupDrawResources();
     diamondArrowPlanar::cleanupDrawResources();
+    circleArrowPlanar::cleanupDrawResources();
     line::cleanupDrawResources();
     colorCube::cleanupDrawResources();
     filled::cleanupSubSceneResources();

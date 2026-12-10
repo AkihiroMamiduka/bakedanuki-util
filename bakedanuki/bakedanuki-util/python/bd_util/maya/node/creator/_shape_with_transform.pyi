@@ -31,6 +31,9 @@ from ..operator.node.dag.shape.bd_ctrl_shp_arrow_planar import (
 )
 from ..operator.node.dag.shape.bd_ctrl_shp_capsule import BdCtrlShpCapsule
 from ..operator.node.dag.shape.bd_ctrl_shp_circle import BdCtrlShpCircle
+from ..operator.node.dag.shape.bd_ctrl_shp_circle_arrow_planar import (
+    BdCtrlShpCircleArrowPlanar,
+)
 from ..operator.node.dag.shape.bd_ctrl_shp_color_corner_cube import (
     BdCtrlShpColorCornerCube,
 )
@@ -67,6 +70,9 @@ from ..operator.node.dag.shape.bd_ctrl_shp_deformable_capsule import (
 )
 from ..operator.node.dag.shape.bd_ctrl_shp_deformable_circle import (
     BdCtrlShpDeformableCircle,
+)
+from ..operator.node.dag.shape.bd_ctrl_shp_deformable_circle_arrow_planar import (
+    BdCtrlShpDeformableCircleArrowPlanar,
 )
 from ..operator.node.dag.shape.bd_ctrl_shp_deformable_color_corner_cube import (
     BdCtrlShpDeformableColorCornerCube,
@@ -417,6 +423,15 @@ class ShapeWithTransformCreator:
         parent: DAG | None = None,
         namespace: str | None = None,
     ) -> tuple[Transform, BdCtrlShpCircle]: ...
+    def bdCtrlShp_CircleArrowPlanar(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        shape_name: str | None = None,
+        parent: DAG | None = None,
+        namespace: str | None = None,
+    ) -> tuple[Transform, BdCtrlShpCircleArrowPlanar]: ...
     def bdCtrlShp_ColorCornerCube(
         self,
         name: str | None = None,
@@ -552,6 +567,15 @@ class ShapeWithTransformCreator:
         parent: DAG | None = None,
         namespace: str | None = None,
     ) -> tuple[Transform, BdCtrlShpDeformableCircle]: ...
+    def bdCtrlShp_DeformableCircleArrowPlanar(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        shape_name: str | None = None,
+        parent: DAG | None = None,
+        namespace: str | None = None,
+    ) -> tuple[Transform, BdCtrlShpDeformableCircleArrowPlanar]: ...
     def bdCtrlShp_DeformableColorCornerCube(
         self,
         name: str | None = None,

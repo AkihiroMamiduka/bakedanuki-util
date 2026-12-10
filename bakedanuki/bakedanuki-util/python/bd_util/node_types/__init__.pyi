@@ -1128,6 +1128,10 @@ from ..maya.node._versioned_accessors import _BdCtrlShpCircle
 
 BdCtrlShpCircle: TypeAlias = _BdCtrlShpCircle
 
+from ..maya.node._versioned_accessors import _BdCtrlShpCircleArrowPlanar
+
+BdCtrlShpCircleArrowPlanar: TypeAlias = _BdCtrlShpCircleArrowPlanar
+
 from ..maya.node._versioned_accessors import _BdCtrlShpColorCornerCube
 
 BdCtrlShpColorCornerCube: TypeAlias = _BdCtrlShpColorCornerCube
@@ -1187,6 +1191,14 @@ BdCtrlShpDeformableCapsule: TypeAlias = _BdCtrlShpDeformableCapsule
 from ..maya.node._versioned_accessors import _BdCtrlShpDeformableCircle
 
 BdCtrlShpDeformableCircle: TypeAlias = _BdCtrlShpDeformableCircle
+
+from ..maya.node._versioned_accessors import (
+    _BdCtrlShpDeformableCircleArrowPlanar,
+)
+
+BdCtrlShpDeformableCircleArrowPlanar: TypeAlias = (
+    _BdCtrlShpDeformableCircleArrowPlanar
+)
 
 from ..maya.node._versioned_accessors import (
     _BdCtrlShpDeformableColorCornerCube,
