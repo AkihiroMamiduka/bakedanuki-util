@@ -41,6 +41,8 @@
 #include "bdUtilNodes/nodes/SquareArrowPlanarAdjustment.h"
 #include "bdUtilNodes/nodes/SquareArrowPlanarGeometry.h"
 #include "bdUtilNodes/nodes/SquareArrowPlanarShape.h"
+#include "bdUtilNodes/nodes/SquareArrowSpatialAdjustment.h"
+#include "bdUtilNodes/nodes/SquareArrowSpatialShape.h"
 #include "bdUtilNodes/nodes/TriangleAdjustment.h"
 #include "bdUtilNodes/nodes/TriangleShape.h"
 #include "ControllerDrawAttributes.h"
@@ -100,6 +102,7 @@ using octahedronShape::OctahedronAttributes;
 using sphereShape::SphereAttributes;
 using squareArrowAxialShape::SquareArrowAxialAttributes;
 using squareArrowPlanarShape::SquareArrowPlanarAttributes;
+using squareArrowSpatialShape::SquareArrowSpatialAttributes;
 using triangleShape::TriangleAttributes;
 namespace displayCache = bdUtilNodes::deformableCubeDisplay;
 
@@ -161,6 +164,9 @@ const MString squareArrowAxialFillLineItemName("bdSquareArrowAxialFillLines");
 const MString squareArrowPlanarLineItemName("bdSquareArrowPlanarLines");
 const MString squareArrowPlanarFaceItemName("bdSquareArrowPlanarFillFaces");
 const MString squareArrowPlanarFillLineItemName("bdSquareArrowPlanarFillLines");
+const MString squareArrowSpatialLineItemName("bdSquareArrowSpatialLines");
+const MString squareArrowSpatialFaceItemName("bdSquareArrowSpatialFillFaces");
+const MString squareArrowSpatialFillLineItemName("bdSquareArrowSpatialFillLines");
 const MString triangleLineItemName("bdTriangleLines");
 const MString triangleFaceItemName("bdTriangleFillFaces");
 const MString triangleFillLineItemName("bdTriangleFillLines");
@@ -205,6 +211,8 @@ SquareArrowAxialAttributes fixedSquareArrowAxialAttributes;
 SquareArrowAxialAttributes deformableSquareArrowAxialAttributes;
 SquareArrowPlanarAttributes fixedSquareArrowPlanarAttributes;
 SquareArrowPlanarAttributes deformableSquareArrowPlanarAttributes;
+SquareArrowSpatialAttributes fixedSquareArrowSpatialAttributes;
+SquareArrowSpatialAttributes deformableSquareArrowSpatialAttributes;
 TriangleAttributes fixedTriangleAttributes;
 TriangleAttributes deformableTriangleAttributes;
 
@@ -240,6 +248,8 @@ MBoundingBox stockBounds() {
         return squareArrowAxialShape::stockGeometry(false).bounds;
     } else if constexpr (std::is_same_v<Attributes, SquareArrowPlanarAttributes>) {
         return squareArrowPlanarShape::stockGeometry(false).bounds;
+    } else if constexpr (std::is_same_v<Attributes, SquareArrowSpatialAttributes>) {
+        return squareArrowSpatialShape::stockGeometry(false).bounds;
     } else if constexpr (std::is_same_v<Attributes, TriangleAttributes>) {
         return triangleShape::stockGeometry(false).bounds;
     } else {
@@ -283,6 +293,8 @@ const StaticGeometry* stockShape(bool fill = false) {
         return &squareArrowAxialShape::stockGeometry(fill);
     } else if constexpr (std::is_same_v<Attributes, SquareArrowPlanarAttributes>) {
         return &squareArrowPlanarShape::stockGeometry(fill);
+    } else if constexpr (std::is_same_v<Attributes, SquareArrowSpatialAttributes>) {
+        return &squareArrowSpatialShape::stockGeometry(fill);
     } else if constexpr (std::is_same_v<Attributes, TriangleAttributes>) {
         return &triangleShape::stockGeometry(fill);
     } else {
@@ -299,7 +311,7 @@ template<class Attributes, bool SeparateStyles =
     std::is_same_v<Attributes, DiamondArrowPlanarAttributes> || std::is_same_v<Attributes, DiamondAttributes> ||
     std::is_same_v<Attributes, OctahedronAttributes> || std::is_same_v<Attributes, SphereAttributes> ||
     std::is_same_v<Attributes, SquareArrowAxialAttributes> || std::is_same_v<Attributes, SquareArrowPlanarAttributes> ||
-    std::is_same_v<Attributes, TriangleAttributes>>
+    std::is_same_v<Attributes, SquareArrowSpatialAttributes> || std::is_same_v<Attributes, TriangleAttributes>>
 struct StockShapes {
     const StaticGeometry* get(bool) const { return shape; }
     const StaticGeometry* const shape = stockShape<Attributes>();
@@ -385,6 +397,8 @@ DrawAttributes fixedSquareArrowAxialDrawAttributes;
 DrawAttributes deformableSquareArrowAxialDrawAttributes;
 DrawAttributes fixedSquareArrowPlanarDrawAttributes;
 DrawAttributes deformableSquareArrowPlanarDrawAttributes;
+DrawAttributes fixedSquareArrowSpatialDrawAttributes;
+DrawAttributes deformableSquareArrowSpatialDrawAttributes;
 DrawAttributes fixedTriangleDrawAttributes;
 DrawAttributes deformableTriangleDrawAttributes;
 
@@ -627,6 +641,8 @@ using AdjustableSquareArrowAxialNode = AdjustablePlanarNode<SquareArrowAxialAttr
 using DeformableSquareArrowAxialNode = DeformablePlanarNode<SquareArrowAxialAttributes>;
 using AdjustableSquareArrowPlanarNode = AdjustablePlanarNode<SquareArrowPlanarAttributes>;
 using DeformableSquareArrowPlanarNode = DeformablePlanarNode<SquareArrowPlanarAttributes>;
+using AdjustableSquareArrowSpatialNode = AdjustablePlanarNode<SquareArrowSpatialAttributes>;
+using DeformableSquareArrowSpatialNode = DeformablePlanarNode<SquareArrowSpatialAttributes>;
 using AdjustableTriangleNode = AdjustablePlanarNode<TriangleAttributes>;
 using DeformableTriangleNode = DeformablePlanarNode<TriangleAttributes>;
 
@@ -699,6 +715,9 @@ const MString& shapeItemName(ItemKind kind) {
     } else if constexpr (std::is_same_v<Attributes, SquareArrowPlanarAttributes>) {
         if (kind == ItemKind::fillFace) return squareArrowPlanarFaceItemName;
         return kind == ItemKind::fillLine ? squareArrowPlanarFillLineItemName : squareArrowPlanarLineItemName;
+    } else if constexpr (std::is_same_v<Attributes, SquareArrowSpatialAttributes>) {
+        if (kind == ItemKind::fillFace) return squareArrowSpatialFaceItemName;
+        return kind == ItemKind::fillLine ? squareArrowSpatialFillLineItemName : squareArrowSpatialLineItemName;
     } else if constexpr (std::is_same_v<Attributes, TriangleAttributes>) {
         if (kind == ItemKind::fillFace) return triangleFaceItemName;
         return kind == ItemKind::fillLine ? triangleFillLineItemName : triangleLineItemName;
@@ -1207,7 +1226,8 @@ public:
             std::is_same_v<Attributes, CircleArrowAxialAttributes> ||
             std::is_same_v<Attributes, CylinderAttributes> || std::is_same_v<Attributes, DiamondArrowAxialAttributes> ||
             std::is_same_v<Attributes, OctahedronAttributes> || std::is_same_v<Attributes, SphereAttributes> ||
-            std::is_same_v<Attributes, SquareArrowAxialAttributes>;
+            std::is_same_v<Attributes, SquareArrowAxialAttributes> ||
+            std::is_same_v<Attributes, SquareArrowSpatialAttributes>;
         const bool mirrored = fill && (shape || stockSingleSided) && pending_.matrix.det3x3() < 0.0;
         bool applied = false;
         if (fill) {
@@ -2088,6 +2108,45 @@ MHWRender::MPxSubSceneOverride* createDeformableSubSceneOverride(const MObject& 
 void cleanupDrawResources() {
     const std::lock_guard<std::mutex> lock(squareShape::buffersMutex);
     for (auto& buffers : squareShape::sharedBuffers<ArrowSpatialAttributes>) buffers.reset();
+}
+
+}
+
+namespace bdUtilNodes::squareArrowSpatialShape {
+
+using squareShape::ShapeType;
+
+const ShapeType fixed{"bdCtrlShp_SquareArrowSpatial", MTypeId(0x00142759),
+    "drawdb/geometry/bdCtrlShp_SquareArrowSpatial"};
+const ShapeType deformable{"bdCtrlShp_DeformableSquareArrowSpatial", MTypeId(0x0014275A),
+    "drawdb/subscene/bdCtrlShp_DeformableSquareArrowSpatial"};
+const MString registrant("bdSquareArrowSpatialShape");
+
+void* createFixedNode() {
+    return new squareShape::AdjustableSquareArrowSpatialNode(squareShape::fixedSquareArrowSpatialAttributes,
+        squareShape::fixedSquareArrowSpatialDrawAttributes, true);
+}
+MStatus initializeFixedNode() {
+    const auto status = squareShape::fixedSquareArrowSpatialAttributes.initialize();
+    return status ? squareShape::fixedSquareArrowSpatialDrawAttributes.initialize() : status;
+}
+void* createDeformableNode() {
+    return new squareShape::DeformableSquareArrowSpatialNode(squareShape::deformableSquareArrowSpatialAttributes,
+        squareShape::deformableSquareArrowSpatialDrawAttributes);
+}
+MStatus initializeDeformableNode() {
+    return squareShape::DeformableSquareArrowSpatialNode::initialize(squareShape::deformableSquareArrowSpatialAttributes,
+        squareShape::deformableSquareArrowSpatialDrawAttributes, "__________", "_________");
+}
+MHWRender::MPxGeometryOverride* createFixedGeometryOverride(const MObject& object) {
+    return new squareShape::GeometryOverride<SquareArrowSpatialAttributes>(object);
+}
+MHWRender::MPxSubSceneOverride* createDeformableSubSceneOverride(const MObject& object) {
+    return new squareShape::SubSceneOverride<squareShape::DeformableSquareArrowSpatialNode>(object);
+}
+void cleanupDrawResources() {
+    const std::lock_guard<std::mutex> lock(squareShape::buffersMutex);
+    for (auto& buffers : squareShape::sharedBuffers<SquareArrowSpatialAttributes>) buffers.reset();
 }
 
 }

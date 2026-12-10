@@ -43,6 +43,7 @@ enum class SolidShapeKind : short {
     squareArrowAxial = 41,
     circleArrowAxial = 43,
     capsule = 122,
+    squareArrowSpatial = 124,
     diamondArrowAxial = 128,
     arrowSpatial = 129,
 };

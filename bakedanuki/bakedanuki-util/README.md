@@ -705,7 +705,7 @@ Maya 2026.3.3／OpenGL で同じ条件を使い、各型1,000個を別々の起�
 
 ### コントローラーの Template 表示
 
-Cube、Octahedron、Sphere、Cylinder、Capsule、Square、Triangle、Diamond、Circle、ArrowPlanar、SquareArrowPlanar、DiamondArrowPlanar、CircleArrowPlanar、SquareArrowAxial、DiamondArrowAxial、CircleArrowAxial、ArrowSpatial、Line、CrossLine、CrossLine3Axis、ColorCube、ColorCornerCube、ColorCrossLine3Axis、ColorSphere、ArcRadial、ArcAxial、CrossArcRadial、CrossArcAxial の通常版と変形版で使えます。
+Cube、Octahedron、Sphere、Cylinder、Capsule、Square、Triangle、Diamond、Circle、ArrowPlanar、SquareArrowPlanar、DiamondArrowPlanar、CircleArrowPlanar、SquareArrowAxial、DiamondArrowAxial、CircleArrowAxial、ArrowSpatial、SquareArrowSpatial、Line、CrossLine、CrossLine3Axis、ColorCube、ColorCornerCube、ColorCrossLine3Axis、ColorSphere、ArcRadial、ArcAxial、CrossArcRadial、CrossArcAxial の通常版と変形版で使えます。
 本体と付属形状を Maya の Template 色で表示し、その部分をビューポートのクリック選択から外せます。
 通常表示の部分からは、同じ親 transform を選択できます。
 
@@ -731,6 +731,7 @@ Arc の `AtApex` は円弧の両端を Template 区間にします。Arc の付�
 CrossArcRadial と CrossArcAxial は2本の円弧に同じ区間の規則を適用します。
 ArrowPlanar は先端から左右の肩までの2経路と、くぼみを経由して両肩を結ぶ1経路のそれぞれで、弧長の中央を Template 区間にします。
 ArrowSpatial は直交する2平面それぞれに、同じ3経路の規則を適用します。
+SquareArrowSpatial は箱の稜線と先端へ伸びる辺、それぞれの中央を Template 区間にします。
 SquareArrowPlanar と DiamondArrowPlanar は、完成した外周の各辺の中央を Template 区間にします。
 CircleArrowPlanar の接線は各辺の中央を Template 区間にし、円弧は Circle と同じ四分円の位相を使います。
 SquareArrowAxial と DiamondArrowAxial は底面と側面を構成する8本の辺それぞれの中央を Template 区間にします。
@@ -1342,6 +1343,68 @@ Maya 2026／OpenGL で通常版・変形版を各1,000個、初めから表示�
 
 数値は実装版の中央値から最小構成の中央値を引いた値で、単位は ms／実描画です。変形版 Line の Cache OFF と変形版 Fill の充填済みでは2組とも正の差がありました。
 記録は `build/template_square/cross_line` の `arrow_spatial_playback_0*` にあります。
+
+### コントローラー用 SquareArrowSpatial
+
+SquareArrowSpatial は Gallery と同じ、箱の前面に四角錐の先端をつなぐ立体です。既定の箱は `X=−1〜0 cm`、Y と Z はそれぞれ `−0.5〜+0.5 cm` です。先端は `(0.5, 0, 0) cm` です。Line は箱の稜線と先端へ伸びる4辺を描き、Fill は箱と先端をつないだ閉じた外側の面を描きます。
+
+| ノード | 描画方式 |
+| --- | --- |
+| `bdCtrlShp_SquareArrowSpatial` | Geometry |
+| `bdCtrlShp_DeformableSquareArrowSpatial` | SubScene |
+
+`axisSwap` は主軸を `axis1` と `axis2` の間で切り替えます。主軸の Minus 側の端座標が箱の中心です。横2軸の半幅の平均が箱の主軸方向の半幅になります。箱の中心から Plus 側の指定位置までの距離がその半幅を超えると、箱の前面から指定位置へ先端をつなぎます。指定位置が箱の中か表面にあるときは箱の形になります。主軸の端を逆転すると先端の向きも反転します。
+
+Wide は各面の縁に帯を作ります。`partType` の `AtEnd` は前方1か所、`AtEnds` は前後と横4方向の計6か所に Part を置きます。前方の Part は先端が突出する間だけ先端に追従します。GuideLine は箱の中心から各方向へ伸びます。変形版は Matrix、Scale、Quat、Rotate を `deformType` で切り替えます。
+
+```python
+ctrl, shape = bd_nodes.create.with_transform.bdCtrlShp_SquareArrowSpatial(name="square_arrow_spatial_ctrl")
+shape.offset1P.set(1.0)
+shape.drawStyle.set(shape.drawStyle.FILL)
+mod.do_it_dag()
+```
+
+#### SquareArrowSpatial の既定形状の再生速度
+
+Maya 2026／OpenGL で通常版・変形版を各1,000個、初めから表示した状態で作成し、斜めから見た状態で親 transform を再生しました。変形入力は未接続です。
+追加属性が `drawStyle` のみの最小構成と、実装版の起動順を入れ替えて比較しました。各条件を3回暖機し、71実描画を5試行ずつ計測しました。
+通常版 Fill は停止時と再生時の画像に12フレーム目で1画素、20フレーム目で2画素の差が出ました。36・72フレーム目を代表画像とした再計測では両構成で一致しました。
+
+| 条件 | Cache OFF | Cached Playback 充填済み |
+| --- | ---: | ---: |
+| 通常版 Line | −0.314 ～ +0.099 | −0.103 ～ +0.049 |
+| 通常版 Fill | −0.088 ～ +0.139 | −0.258 ～ −0.167 |
+| 変形版 Line | +0.081 ～ +0.213 | +0.153 ～ +0.161 |
+| 変形版 Fill | −0.469 ～ +0.392 | +0.246 ～ +0.437 |
+| 変形版 Fill 単独 | +0.168 ～ +0.538 | +0.214 ～ +0.376 |
+| 変形版 Fill 単独、同一 DLL の再起動差（絶対値） | 0.369 | 0.014 |
+
+単位は ms／実描画です。同一 DLL の行を除き、実装版の中央値から最小構成の中央値を引いた値です。同一 DLL の比較は1組です。
+変形版 Fill の単独計測では、充填済みの差は起動順を替えても残りました。暖機後の別計測で数えた SubScene の更新判定、描画項目の更新、行列の設定は、両構成とも実描画あたり各1,000回でした。描画プラグの読み取り、形状の更新、バッファ取得、バウンディングボックス取得はいずれも0回でした。
+計測記録は `build/template_square/cross_line` の `square_arrow_spatial_playback_0*`、`square_arrow_spatial_deform_fill_0*`、`square_arrow_spatial_fill_same_dll_01_*`、`square_arrow_spatial_fill_callbacks_*_02_before` にあります。
+
+#### SquareArrowSpatial 変形版 Fill の再計測
+
+同じ1,000個の未接続条件で、実装版と最小構成を4起動ずつの3組で比較しました。各組は同じ DLL の2起動を中央に挟み、前後の比較で起動順が逆になるよう配置しました。各起動は71実描画の9試行で、36・72フレーム目の代表画像は12起動すべてで一致しました。
+
+| 起動ごとの中央値の比較 | Cache OFF | Cached Playback 充填済み |
+| --- | ---: | ---: |
+| 実装版 − 最小構成（6比較）の範囲 | −0.201 ～ +0.481 | −0.173 ～ +0.577 |
+| 実装版 − 最小構成（6比較）の中央値 | −0.009 | +0.001 |
+| 同一 DLL の再起動差（絶対値、3比較） | 0.017 ～ 0.618 | 0.052 ～ 0.169 |
+
+単位は ms／実描画です。充填済みでも比較によって差の符号が変わり、6比較の中央値はほぼ同じでした。記録は同じフォルダの `square_arrow_spatial_repeat_*` にあります。
+
+描画設定の更新確認とローカル変形の適用は、同じ診断 DLL・同じシーンで一つずつ、または両方を省く比較も行いました。各条件は再生の順序を入れ替えて1起動あたり8組、条件の順序を逆にした2起動で計測しました。代表画像は各条件で一致しました。
+
+| 省いた処理 | Cache OFF の短縮幅 | Cached Playback 充填済みの短縮幅 |
+| --- | ---: | ---: |
+| なし（両方とも通常処理の対照） | −0.135／+0.083 | +0.151／+0.010 |
+| 描画設定の更新確認 | −0.015／−0.112 | −0.063／−0.031 |
+| ローカル変形の適用 | +0.118／+0.101 | −0.026／+0.113 |
+| 描画設定の更新確認とローカル変形の適用 | +0.047／+0.135 | +0.070／−0.234 |
+
+各値は通常処理から省略時を引いた組ごとの差の中央値で、単位は ms／実描画です。Cache OFF でローカル変形の適用を省くと約0.1 ms短縮しました。同じ実装で計った対照にも同程度の差があり、充填済みで両処理を省いた場合は起動によって差の符号が変わりました。先行計測の差を説明できる短縮は再現しませんでした。記録は同じフォルダの `square_arrow_spatial_bypass_*` にあります。
 
 ### コントローラー用 Line
 
@@ -2250,6 +2313,8 @@ bakedanuki/
         NEbdCtrlShp_DeformableCircleArrowAxialTemplate.xml
         NEbdCtrlShp_ArrowSpatialTemplate.xml
         NEbdCtrlShp_DeformableArrowSpatialTemplate.xml
+        NEbdCtrlShp_SquareArrowSpatialTemplate.xml
+        NEbdCtrlShp_DeformableSquareArrowSpatialTemplate.xml
         NEbdCtrlShp_CrossLineTemplate.xml
         NEbdCtrlShp_CrossLine3AxisTemplate.xml
         NEbdCtrlShp_DeformableCrossLineTemplate.xml
@@ -2277,8 +2342,8 @@ plug-ins: plug-ins/maya2025
 ```
 
 Node Editor の Custom Mode（`4` キー）では、`bdCtrlShp_Gallery` に `transformMatrix` を表示します。
-Cube・Octahedron・Sphere・Cylinder・Capsule・Square・Triangle・Diamond・Circle・ArrowPlanar・SquareArrowPlanar・DiamondArrowPlanar・CircleArrowPlanar・SquareArrowAxial・DiamondArrowAxial・CircleArrowAxial・ArrowSpatial・CrossArcRadial・CrossArcAxial・CrossLine・CrossLine3Axis・ColorCornerCube・ColorCrossLine3Axis・ColorSphere の両型と、変形版の Line・ColorCube には、`drawOnTop`、`transparency`、
-`drawWidth` の順に描画ポートを表示します。変形版の Cube・Octahedron・Sphere・Cylinder・Capsule・Square・Triangle・Diamond・Circle・ArrowPlanar・SquareArrowPlanar・DiamondArrowPlanar・CircleArrowPlanar・SquareArrowAxial・DiamondArrowAxial・CircleArrowAxial・ArrowSpatial・Line・CrossArcRadial・CrossArcAxial・CrossLine・CrossLine3Axis では、その後に `deformMatrix`、
+Cube・Octahedron・Sphere・Cylinder・Capsule・Square・Triangle・Diamond・Circle・ArrowPlanar・SquareArrowPlanar・DiamondArrowPlanar・CircleArrowPlanar・SquareArrowAxial・DiamondArrowAxial・CircleArrowAxial・ArrowSpatial・SquareArrowSpatial・CrossArcRadial・CrossArcAxial・CrossLine・CrossLine3Axis・ColorCornerCube・ColorCrossLine3Axis・ColorSphere の両型と、変形版の Line・ColorCube には、`drawOnTop`、`transparency`、
+`drawWidth` の順に描画ポートを表示します。変形版の Cube・Octahedron・Sphere・Cylinder・Capsule・Square・Triangle・Diamond・Circle・ArrowPlanar・SquareArrowPlanar・DiamondArrowPlanar・CircleArrowPlanar・SquareArrowAxial・DiamondArrowAxial・CircleArrowAxial・ArrowSpatial・SquareArrowSpatial・Line・CrossArcRadial・CrossArcAxial・CrossLine・CrossLine3Axis では、その後に `deformMatrix`、
 `deformScale`、`deformQuat`、`deformRotate`、`deformRotateOrder` を表示します。変形版の ColorCube・ColorCornerCube・ColorCrossLine3Axis・ColorSphere では
 描画ポートの後に `deformScale` を表示します。
 `bdCtrlShp_FocusBoundingBox` はノード名だけを表示します。

@@ -143,6 +143,9 @@ from ..operator.node.dag.shape.bd_ctrl_shp_deformable_square_arrow_axial import 
 from ..operator.node.dag.shape.bd_ctrl_shp_deformable_square_arrow_planar import (
     BdCtrlShpDeformableSquareArrowPlanar,
 )
+from ..operator.node.dag.shape.bd_ctrl_shp_deformable_square_arrow_spatial import (
+    BdCtrlShpDeformableSquareArrowSpatial,
+)
 from ..operator.node.dag.shape.bd_ctrl_shp_deformable_triangle import (
     BdCtrlShpDeformableTriangle,
 )
@@ -168,6 +171,9 @@ from ..operator.node.dag.shape.bd_ctrl_shp_square_arrow_axial import (
 )
 from ..operator.node.dag.shape.bd_ctrl_shp_square_arrow_planar import (
     BdCtrlShpSquareArrowPlanar,
+)
+from ..operator.node.dag.shape.bd_ctrl_shp_square_arrow_spatial import (
+    BdCtrlShpSquareArrowSpatial,
 )
 from ..operator.node.dag.shape.bd_ctrl_shp_triangle import BdCtrlShpTriangle
 from ..operator.node.dag.shape.bezier_curve import BezierCurve
@@ -807,6 +813,15 @@ class ShapeWithTransformCreator:
         parent: DAG | None = None,
         namespace: str | None = None,
     ) -> tuple[Transform, BdCtrlShpDeformableSquareArrowPlanar]: ...
+    def bdCtrlShp_DeformableSquareArrowSpatial(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        shape_name: str | None = None,
+        parent: DAG | None = None,
+        namespace: str | None = None,
+    ) -> tuple[Transform, BdCtrlShpDeformableSquareArrowSpatial]: ...
     def bdCtrlShp_DeformableTriangle(
         self,
         name: str | None = None,
@@ -915,6 +930,15 @@ class ShapeWithTransformCreator:
         parent: DAG | None = None,
         namespace: str | None = None,
     ) -> tuple[Transform, BdCtrlShpSquareArrowPlanar]: ...
+    def bdCtrlShp_SquareArrowSpatial(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        shape_name: str | None = None,
+        parent: DAG | None = None,
+        namespace: str | None = None,
+    ) -> tuple[Transform, BdCtrlShpSquareArrowSpatial]: ...
     def bdCtrlShp_Triangle(
         self,
         name: str | None = None,
