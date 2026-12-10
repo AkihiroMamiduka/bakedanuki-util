@@ -648,6 +648,9 @@ from .operator.node.dag.shape.bd_ctrl_shp_arc_radial import (
 from .operator.node.dag.shape.bd_ctrl_shp_arrow_planar import (
     BdCtrlShpArrowPlanar as _BdCtrlShpArrowPlanar,
 )
+from .operator.node.dag.shape.bd_ctrl_shp_arrow_spatial import (
+    BdCtrlShpArrowSpatial as _BdCtrlShpArrowSpatial,
+)
 from .operator.node.dag.shape.bd_ctrl_shp_capsule import (
     BdCtrlShpCapsule as _BdCtrlShpCapsule,
 )
@@ -698,6 +701,9 @@ from .operator.node.dag.shape.bd_ctrl_shp_deformable_arc_radial import (
 )
 from .operator.node.dag.shape.bd_ctrl_shp_deformable_arrow_planar import (
     BdCtrlShpDeformableArrowPlanar as _BdCtrlShpDeformableArrowPlanar,
+)
+from .operator.node.dag.shape.bd_ctrl_shp_deformable_arrow_spatial import (
+    BdCtrlShpDeformableArrowSpatial as _BdCtrlShpDeformableArrowSpatial,
 )
 from .operator.node.dag.shape.bd_ctrl_shp_deformable_capsule import (
     BdCtrlShpDeformableCapsule as _BdCtrlShpDeformableCapsule,
@@ -3444,6 +3450,15 @@ class _ShapeWithTransformCreatorCommon:
         parent: DAG | None = None,
         namespace: str | None = None,
     ) -> tuple[Transform, _BdCtrlShpArrowPlanar]: ...
+    def bdCtrlShp_ArrowSpatial(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        shape_name: str | None = None,
+        parent: DAG | None = None,
+        namespace: str | None = None,
+    ) -> tuple[Transform, _BdCtrlShpArrowSpatial]: ...
     def bdCtrlShp_Capsule(
         self,
         name: str | None = None,
@@ -3597,6 +3612,15 @@ class _ShapeWithTransformCreatorCommon:
         parent: DAG | None = None,
         namespace: str | None = None,
     ) -> tuple[Transform, _BdCtrlShpDeformableArrowPlanar]: ...
+    def bdCtrlShp_DeformableArrowSpatial(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        shape_name: str | None = None,
+        parent: DAG | None = None,
+        namespace: str | None = None,
+    ) -> tuple[Transform, _BdCtrlShpDeformableArrowSpatial]: ...
     def bdCtrlShp_DeformableCapsule(
         self,
         name: str | None = None,
@@ -7733,6 +7757,14 @@ class _NodeCreatorCommon:
         parent: Transform,
         namespace: str | None = None,
     ) -> _BdCtrlShpArrowPlanar: ...
+    def bdCtrlShp_ArrowSpatial(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        parent: Transform,
+        namespace: str | None = None,
+    ) -> _BdCtrlShpArrowSpatial: ...
     def bdCtrlShp_Capsule(
         self,
         name: str | None = None,
@@ -7869,6 +7901,14 @@ class _NodeCreatorCommon:
         parent: Transform,
         namespace: str | None = None,
     ) -> _BdCtrlShpDeformableArrowPlanar: ...
+    def bdCtrlShp_DeformableArrowSpatial(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        parent: Transform,
+        namespace: str | None = None,
+    ) -> _BdCtrlShpDeformableArrowSpatial: ...
     def bdCtrlShp_DeformableCapsule(
         self,
         name: str | None = None,
@@ -22421,6 +22461,11 @@ class _ExistingNodeAccessorCommon:
         node: str | om.MObject,
         auto_add_attr: bool = False,
     ) -> _BdCtrlShpArrowPlanar: ...
+    def bdCtrlShp_ArrowSpatial(
+        self,
+        node: str | om.MObject,
+        auto_add_attr: bool = False,
+    ) -> _BdCtrlShpArrowSpatial: ...
     def bdCtrlShp_Capsule(
         self,
         node: str | om.MObject,
@@ -22506,6 +22551,11 @@ class _ExistingNodeAccessorCommon:
         node: str | om.MObject,
         auto_add_attr: bool = False,
     ) -> _BdCtrlShpDeformableArrowPlanar: ...
+    def bdCtrlShp_DeformableArrowSpatial(
+        self,
+        node: str | om.MObject,
+        auto_add_attr: bool = False,
+    ) -> _BdCtrlShpDeformableArrowSpatial: ...
     def bdCtrlShp_DeformableCapsule(
         self,
         node: str | om.MObject,

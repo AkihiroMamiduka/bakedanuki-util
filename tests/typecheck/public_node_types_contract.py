@@ -484,6 +484,30 @@ def circle_arrow_axial_public_node_contract() -> None:
     )
 
 
+def arrow_spatial_public_node_contract() -> None:
+    bd_nodes = bdu.Nodes()
+    transform, shape = bd_nodes.create.with_transform.bdCtrlShp_ArrowSpatial()
+    assert_type(transform, bdu.node_types.Transform)
+    assert_type(shape, bdu.node_types.BdCtrlShpArrowSpatial)
+    assert_type(shape.offset3P, DoubleLinearPlugOperator)
+    assert_type(shape.scale1N3, DoublePlugOperator)
+    assert_type(shape.geoRotate.get(), bdu.DoubleAngle3)
+    deformable = bd_nodes.create.bdCtrlShp_DeformableArrowSpatial(
+        parent=transform
+    )
+    assert_type(deformable, bdu.node_types.BdCtrlShpDeformableArrowSpatial)
+    assert_type(deformable.deformMatrix, DataMatrixPlugOperator)
+    assert_type(deformable.deformScale.get(), bdu.Double3)
+    assert_type(deformable.deformQuat.get(), bdu.Quat)
+    assert_type(deformable.deformRotate.get(), bdu.DoubleAngle3)
+    assert_type(
+        bd_nodes.existing.bdCtrlShp_DeformableArrowSpatial(
+            "arrowSpatialShape"
+        ),
+        bdu.node_types.BdCtrlShpDeformableArrowSpatial,
+    )
+
+
 def cylinder_public_node_contract() -> None:
     bd_nodes = bdu.Nodes()
     transform, shape = bd_nodes.create.with_transform.bdCtrlShp_Cylinder()

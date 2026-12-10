@@ -44,6 +44,7 @@ enum class SolidShapeKind : short {
     circleArrowAxial = 43,
     capsule = 122,
     diamondArrowAxial = 128,
+    arrowSpatial = 129,
 };
 
 #ifndef BD_CUBE_RESEARCH_LEGACY_NAMES

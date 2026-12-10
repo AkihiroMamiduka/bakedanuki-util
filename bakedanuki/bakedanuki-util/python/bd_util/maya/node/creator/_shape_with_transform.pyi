@@ -29,6 +29,9 @@ from ..operator.node.dag.shape.bd_ctrl_shp_arc_radial import BdCtrlShpArcRadial
 from ..operator.node.dag.shape.bd_ctrl_shp_arrow_planar import (
     BdCtrlShpArrowPlanar,
 )
+from ..operator.node.dag.shape.bd_ctrl_shp_arrow_spatial import (
+    BdCtrlShpArrowSpatial,
+)
 from ..operator.node.dag.shape.bd_ctrl_shp_capsule import BdCtrlShpCapsule
 from ..operator.node.dag.shape.bd_ctrl_shp_circle import BdCtrlShpCircle
 from ..operator.node.dag.shape.bd_ctrl_shp_circle_arrow_axial import (
@@ -67,6 +70,9 @@ from ..operator.node.dag.shape.bd_ctrl_shp_deformable_arc_radial import (
 )
 from ..operator.node.dag.shape.bd_ctrl_shp_deformable_arrow_planar import (
     BdCtrlShpDeformableArrowPlanar,
+)
+from ..operator.node.dag.shape.bd_ctrl_shp_deformable_arrow_spatial import (
+    BdCtrlShpDeformableArrowSpatial,
 )
 from ..operator.node.dag.shape.bd_ctrl_shp_deformable_capsule import (
     BdCtrlShpDeformableCapsule,
@@ -423,6 +429,15 @@ class ShapeWithTransformCreator:
         parent: DAG | None = None,
         namespace: str | None = None,
     ) -> tuple[Transform, BdCtrlShpArrowPlanar]: ...
+    def bdCtrlShp_ArrowSpatial(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        shape_name: str | None = None,
+        parent: DAG | None = None,
+        namespace: str | None = None,
+    ) -> tuple[Transform, BdCtrlShpArrowSpatial]: ...
     def bdCtrlShp_Capsule(
         self,
         name: str | None = None,
@@ -576,6 +591,15 @@ class ShapeWithTransformCreator:
         parent: DAG | None = None,
         namespace: str | None = None,
     ) -> tuple[Transform, BdCtrlShpDeformableArrowPlanar]: ...
+    def bdCtrlShp_DeformableArrowSpatial(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        shape_name: str | None = None,
+        parent: DAG | None = None,
+        namespace: str | None = None,
+    ) -> tuple[Transform, BdCtrlShpDeformableArrowSpatial]: ...
     def bdCtrlShp_DeformableCapsule(
         self,
         name: str | None = None,

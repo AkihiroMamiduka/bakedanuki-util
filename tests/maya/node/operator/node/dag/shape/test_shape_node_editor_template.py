@@ -49,6 +49,8 @@ _SHAPE_PORTS = {
     "bdCtrlShp_DeformableDiamondArrowAxial": (*_DRAW_PORTS, *_DEFORM_PORTS),
     "bdCtrlShp_CircleArrowAxial": _DRAW_PORTS,
     "bdCtrlShp_DeformableCircleArrowAxial": (*_DRAW_PORTS, *_DEFORM_PORTS),
+    "bdCtrlShp_ArrowSpatial": _DRAW_PORTS,
+    "bdCtrlShp_DeformableArrowSpatial": (*_DRAW_PORTS, *_DEFORM_PORTS),
     "bdCtrlShp_Cube": _DRAW_PORTS,
     "bdCtrlShp_DeformableCube": (*_DRAW_PORTS, *_DEFORM_PORTS),
     "bdCtrlShp_Square": _DRAW_PORTS,

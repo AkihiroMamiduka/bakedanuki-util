@@ -217,6 +217,8 @@
 | `bdCtrlShp_DeformableDiamondArrowAxial` | `0x00142754` | 変形型 DiamondArrowAxial |
 | `bdCtrlShp_CircleArrowAxial` | `0x00142755` | 固定 CircleArrowAxial |
 | `bdCtrlShp_DeformableCircleArrowAxial` | `0x00142756` | 変形型 CircleArrowAxial |
+| `bdCtrlShp_ArrowSpatial` | `0x00142757` | 固定 ArrowSpatial |
+| `bdCtrlShp_DeformableArrowSpatial` | `0x00142758` | 変形型 ArrowSpatial |
 | `bdShpL_Cube` | `0x00142770` | 研究用 DLL の固定 Line Cube |
 | `bdShpL_DeformableCube` | `0x00142771` | 研究用 DLL の変形 Line Cube |
 | `bdShpL_CubeWithFin` | `0x00142772` | Fin の比較研究用 |
@@ -233,10 +235,10 @@
 - block size: 256
 
 既存ノードは、開発用 ID の相対順序を保って `0x00142680` から `0x0014271F` までへ割り当てました。
-配布版の CtrlShp 56型は `0x0014271F` から `0x00142756` までにまとまっています。
+配布版の CtrlShp 58型は `0x0014271F` から `0x00142758` までにまとまっています。
 Fin 寸法固定版と静的属性版は、研究用 DLL の比較条件を揃えるため `0x00142772` と `0x00142773` を共有します。
 未使用 ID は `0x001426AA`、`0x001426AB`、および
-`0x00142757` から `0x0014276F`、`0x00142776` から `0x0014277F` までです。
+`0x00142759` から `0x0014276F`、`0x00142776` から `0x0014277F` までです。
 
 新しい node type は未使用 ID から割り当て、この表へ登録します。
 正式リリースまたは保存済みのシーンで使用した `MTypeId` は、そのノードの廃止後も予約します。

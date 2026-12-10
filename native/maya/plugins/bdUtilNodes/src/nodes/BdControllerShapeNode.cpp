@@ -70,6 +70,7 @@
 #if !defined(BD_CUBE_RESEARCH_LEGACY_NAMES) && !defined(BD_FILLED_CUBE_RESEARCH)
 #include "bdUtilNodes/nodes/ArcGeometry.h"
 #include "bdUtilNodes/nodes/ArrowPlanarGeometry.h"
+#include "bdUtilNodes/nodes/ArrowSpatialAdjustment.h"
 #include "bdUtilNodes/nodes/LineAdjustment.h"
 #include "bdUtilNodes/nodes/CapsuleAdjustment.h"
 #include "bdUtilNodes/nodes/CircleAdjustment.h"
@@ -3426,6 +3427,9 @@ std::shared_ptr<const bdUtilNodes::squareShape::StaticGeometry> buildSolidGeomet
         if (settings.individualCapsule) {
             // 接合円が重なっても半球の主軸方向の厚みは残る。
             span[mainAxis] = std::abs(span[mainAxis]) + bodyAxisRadius(settings, false) + bodyAxisRadius(settings, true);
+        } else if (kind == bdUtilNodes::fixedCube::SolidShapeKind::arrowSpatial) {
+            // 端座標が一致しても、横幅から求めた主軸方向の長さが本体に残る。
+            span[mainAxis] = arrowRearDepth(settings) + bulkArrowFront(settings);
         }
         const auto x = transformPoint(MPoint(1, 0, 0), transform) - origin;
         const auto y = transformPoint(MPoint(0, 1, 0), transform) - origin;
@@ -3581,6 +3585,15 @@ const bdUtilNodes::squareShape::StaticGeometry& bdUtilNodes::circleArrowAxialSha
         return *surface;
     }
     static const auto outline = buildSolidGeometry(fixedCube::SolidShapeKind::circleArrowAxial, {}, false, false);
+    return *outline;
+}
+
+const bdUtilNodes::squareShape::StaticGeometry& bdUtilNodes::arrowSpatialShape::stockGeometry(bool filled) {
+    if (filled) {
+        static const auto surface = buildSolidGeometry(fixedCube::SolidShapeKind::arrowSpatial, {}, true, false);
+        return *surface;
+    }
+    static const auto outline = buildSolidGeometry(fixedCube::SolidShapeKind::arrowSpatial, {}, false, false);
     return *outline;
 }
 
