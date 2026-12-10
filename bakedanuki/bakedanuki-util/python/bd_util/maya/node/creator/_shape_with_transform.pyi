@@ -26,6 +26,9 @@ from ..operator.node.dag.shape.area_light import AreaLight
 from ..operator.node.dag.shape.base_lattice import BaseLattice
 from ..operator.node.dag.shape.bd_ctrl_shp_arc_axial import BdCtrlShpArcAxial
 from ..operator.node.dag.shape.bd_ctrl_shp_arc_radial import BdCtrlShpArcRadial
+from ..operator.node.dag.shape.bd_ctrl_shp_arrow_planar import (
+    BdCtrlShpArrowPlanar,
+)
 from ..operator.node.dag.shape.bd_ctrl_shp_capsule import BdCtrlShpCapsule
 from ..operator.node.dag.shape.bd_ctrl_shp_circle import BdCtrlShpCircle
 from ..operator.node.dag.shape.bd_ctrl_shp_color_corner_cube import (
@@ -55,6 +58,9 @@ from ..operator.node.dag.shape.bd_ctrl_shp_deformable_arc_axial import (
 )
 from ..operator.node.dag.shape.bd_ctrl_shp_deformable_arc_radial import (
     BdCtrlShpDeformableArcRadial,
+)
+from ..operator.node.dag.shape.bd_ctrl_shp_deformable_arrow_planar import (
+    BdCtrlShpDeformableArrowPlanar,
 )
 from ..operator.node.dag.shape.bd_ctrl_shp_deformable_capsule import (
     BdCtrlShpDeformableCapsule,
@@ -372,6 +378,15 @@ class ShapeWithTransformCreator:
         parent: DAG | None = None,
         namespace: str | None = None,
     ) -> tuple[Transform, BdCtrlShpArcRadial]: ...
+    def bdCtrlShp_ArrowPlanar(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        shape_name: str | None = None,
+        parent: DAG | None = None,
+        namespace: str | None = None,
+    ) -> tuple[Transform, BdCtrlShpArrowPlanar]: ...
     def bdCtrlShp_Capsule(
         self,
         name: str | None = None,
@@ -498,6 +513,15 @@ class ShapeWithTransformCreator:
         parent: DAG | None = None,
         namespace: str | None = None,
     ) -> tuple[Transform, BdCtrlShpDeformableArcRadial]: ...
+    def bdCtrlShp_DeformableArrowPlanar(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        shape_name: str | None = None,
+        parent: DAG | None = None,
+        namespace: str | None = None,
+    ) -> tuple[Transform, BdCtrlShpDeformableArrowPlanar]: ...
     def bdCtrlShp_DeformableCapsule(
         self,
         name: str | None = None,

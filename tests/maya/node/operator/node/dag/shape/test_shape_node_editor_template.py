@@ -35,6 +35,8 @@ _DEFORM_PORTS = (
 _FOCUS_BOX_TYPE = "bdCtrlShp_FocusBoundingBox"
 _GALLERY_TYPE = "bdCtrlShp_Gallery"
 _SHAPE_PORTS = {
+    "bdCtrlShp_ArrowPlanar": _DRAW_PORTS,
+    "bdCtrlShp_DeformableArrowPlanar": (*_DRAW_PORTS, *_DEFORM_PORTS),
     "bdCtrlShp_Cube": _DRAW_PORTS,
     "bdCtrlShp_DeformableCube": (*_DRAW_PORTS, *_DEFORM_PORTS),
     "bdCtrlShp_Square": _DRAW_PORTS,

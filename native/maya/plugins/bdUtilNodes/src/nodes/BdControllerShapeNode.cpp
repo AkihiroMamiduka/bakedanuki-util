@@ -69,6 +69,7 @@
 #include "bdUtilNodes/nodes/FixedCubeShape.h"
 #if !defined(BD_CUBE_RESEARCH_LEGACY_NAMES) && !defined(BD_FILLED_CUBE_RESEARCH)
 #include "bdUtilNodes/nodes/ArcGeometry.h"
+#include "bdUtilNodes/nodes/ArrowPlanarGeometry.h"
 #include "bdUtilNodes/nodes/LineAdjustment.h"
 #include "bdUtilNodes/nodes/CapsuleAdjustment.h"
 #include "bdUtilNodes/nodes/CircleAdjustment.h"
@@ -3590,8 +3591,9 @@ std::shared_ptr<const bdUtilNodes::squareShape::StaticGeometry> bdUtilNodes::squ
         const auto x = transformPoint(MPoint(1, 0, 0), transform) - origin;
         const auto y = transformPoint(MPoint(0, 1, 0), transform) - origin;
         const auto z = transformPoint(MPoint(0, 0, 1), transform) - origin;
-        const bool spansFirst = offset[0] != -offset[1];
         const bool spansThird = offset[3] != -offset[4];
+        // ArrowPlanar の主軸には横幅から決まる最小の長さがある。
+        const bool spansFirst = offset[0] != -offset[1] || (kind == PlanarKind::arrowPlanar && spansThird);
         settings.crossLineBodyFacesOnly = spansFirst && spansThird && (x ^ z).length() > 1e-12;
         settings.crossLineFinFacesOnly = spansFirst && (x ^ y).length() > 1e-12;
         settings.crossLinePartFacesOnly = spansFirst && spansThird && std::abs((x ^ y) * z) > 1e-12;
@@ -3628,6 +3630,16 @@ const bdUtilNodes::squareShape::StaticGeometry& bdUtilNodes::triangleShape::stoc
         return *surface;
     }
     static const auto outline = buildPresetGeometry(PlanarKind::triangle, {}, false, {});
+    return *outline;
+}
+
+const bdUtilNodes::squareShape::StaticGeometry& bdUtilNodes::arrowPlanarShape::stockGeometry(bool filled) {
+    using namespace squareShape::detail;
+    if (filled) {
+        static const auto surface = buildPresetGeometry(PlanarKind::arrowPlanar, {}, true, {});
+        return *surface;
+    }
+    static const auto outline = buildPresetGeometry(PlanarKind::arrowPlanar, {}, false, {});
     return *outline;
 }
 

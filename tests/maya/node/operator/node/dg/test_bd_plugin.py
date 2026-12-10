@@ -72,6 +72,10 @@ _CROSS_ARC_TYPES = {
     "bdCtrlShp_CrossArcAxial": ("geometry", 0x00142747),
     "bdCtrlShp_DeformableCrossArcAxial": ("subscene", 0x00142748),
 }
+_ARROW_TYPES = {
+    "bdCtrlShp_ArrowPlanar": ("geometry", 0x00142749),
+    "bdCtrlShp_DeformableArrowPlanar": ("subscene", 0x0014274A),
+}
 _CROSS_LINE_TYPES = {
     "bdCtrlShp_CrossLine": ("geometry", 0x0014272D),
     "bdCtrlShp_DeformableCrossLine": ("subscene", 0x0014272E),
@@ -317,9 +321,10 @@ def test_node_type_ids_are_unique_and_in_registered_block(maya_cmds, maya_om):
     plugin_name = _load_bd_util_nodes(maya_cmds)
     node_types = maya_cmds.pluginInfo(plugin_name, query=True, dependNode=True)
 
-    assert len(node_types) == 199
+    assert len(node_types) == 201
     assert {
         *_ARC_TYPE_IDS,
+        *_ARROW_TYPES,
         *_CIRCLE_TYPES,
         *_ADDITIONAL_COLOR_SHAPE_TYPES,
         *_COLOR_CUBE_TYPES,
@@ -370,7 +375,8 @@ def test_node_type_ids_are_unique_and_in_registered_block(maya_cmds, maya_om):
     for shape_type, shape_id in _ARC_TYPE_IDS.items():
         assert maya_om.MNodeClass(shape_type).typeId.id() == shape_id
     for shape_type, (classification, type_id) in (
-        _CIRCLE_TYPES
+        _ARROW_TYPES
+        | _CIRCLE_TYPES
         | _SPHERE_TYPES
         | _DIAMOND_TYPES
         | _TRIANGLE_TYPES
@@ -398,6 +404,7 @@ def test_node_type_ids_are_unique_and_in_registered_block(maya_cmds, maya_om):
         "bdCtrlShp_Gallery",
         _FOCUS_BOX_TYPE,
         *_ARC_TYPE_IDS,
+        *_ARROW_TYPES,
         *_CIRCLE_TYPES,
         *_DIAMOND_TYPES,
         *_ADDITIONAL_COLOR_SHAPE_TYPES,

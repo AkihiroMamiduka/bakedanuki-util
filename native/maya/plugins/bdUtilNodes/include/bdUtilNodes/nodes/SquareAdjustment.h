@@ -28,7 +28,7 @@ struct StaticGeometry {
 
 namespace detail {
 using TemplateSettings = controllerTemplate::Settings;
-enum class PlanarKind : short { square = 8, circle = 116, diamond = 79, triangle = 6 };
+enum class PlanarKind : short { square = 8, circle = 116, diamond = 79, triangle = 6, arrowPlanar = 39 };
 
 struct PlanarSettings {
     static constexpr std::array<double, 5> defaultOffsets{0.5, 0.5, 0, 0.5, 0.5};

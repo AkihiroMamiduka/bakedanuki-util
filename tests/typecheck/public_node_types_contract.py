@@ -494,6 +494,27 @@ def cross_arc_axial_public_node_contract() -> None:
     )
 
 
+def arrow_planar_public_node_contract() -> None:
+    bd_nodes = bdu.Nodes()
+    transform, shape = bd_nodes.create.with_transform.bdCtrlShp_ArrowPlanar()
+    assert_type(transform, bdu.node_types.Transform)
+    assert_type(shape, bdu.node_types.BdCtrlShpArrowPlanar)
+    assert_type(shape.drawOnTop, BoolPlugOperator)
+    assert_type(shape.wideWidth, DoubleLinearPlugOperator)
+    deformable = bd_nodes.create.bdCtrlShp_DeformableArrowPlanar(
+        parent=transform
+    )
+    assert_type(deformable, bdu.node_types.BdCtrlShpDeformableArrowPlanar)
+    assert_type(deformable.deformMatrix, DataMatrixPlugOperator)
+    assert_type(deformable.deformScale.get(), bdu.Double3)
+    assert_type(deformable.deformQuat.get(), bdu.Quat)
+    assert_type(deformable.deformRotate.get(), bdu.DoubleAngle3)
+    assert_type(
+        bd_nodes.existing.bdCtrlShp_DeformableArrowPlanar("arrowPlanarShape"),
+        bdu.node_types.BdCtrlShpDeformableArrowPlanar,
+    )
+
+
 def diamond_public_node_contract() -> None:
     bd_nodes = bdu.Nodes()
     transform, shape = bd_nodes.create.with_transform.bdCtrlShp_Diamond()

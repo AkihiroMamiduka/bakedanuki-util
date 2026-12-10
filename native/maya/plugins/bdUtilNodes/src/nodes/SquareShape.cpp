@@ -2,6 +2,9 @@
 #include "bdUtilNodes/nodes/ArcAdjustment.h"
 #include "bdUtilNodes/nodes/ArcGeometry.h"
 #include "bdUtilNodes/nodes/ArcShape.h"
+#include "bdUtilNodes/nodes/ArrowPlanarAdjustment.h"
+#include "bdUtilNodes/nodes/ArrowPlanarGeometry.h"
+#include "bdUtilNodes/nodes/ArrowPlanarShape.h"
 #include "bdUtilNodes/nodes/CapsuleAdjustment.h"
 #include "bdUtilNodes/nodes/CapsuleShape.h"
 #include "bdUtilNodes/nodes/CircleAdjustment.h"
@@ -64,6 +67,7 @@ using namespace MHWRender;
 using filledCube::DisplayState;
 using fixedCube::DrawSettings;
 using arcShape::ArcAttributes;
+using arrowPlanarShape::ArrowPlanarAttributes;
 using capsuleShape::CapsuleAttributes;
 using circleShape::CircleAttributes;
 using crossArcAxialShape::CrossArcAxialAttributes;
@@ -85,6 +89,9 @@ const MString fillLineItemName("bdSquareFillLines");
 const MString arcLineItemName("bdArcLines");
 const MString arcFaceItemName("bdArcFillFaces");
 const MString arcFillLineItemName("bdArcFillLines");
+const MString arrowPlanarLineItemName("bdArrowPlanarLines");
+const MString arrowPlanarFaceItemName("bdArrowPlanarFillFaces");
+const MString arrowPlanarFillLineItemName("bdArrowPlanarFillLines");
 const MString capsuleLineItemName("bdCapsuleLines");
 const MString capsuleFaceItemName("bdCapsuleFillFaces");
 const MString capsuleFillLineItemName("bdCapsuleFillLines");
@@ -121,6 +128,8 @@ ArcAttributes fixedRadialAttributes(false);
 ArcAttributes deformableRadialAttributes(false);
 ArcAttributes fixedAxialAttributes(true);
 ArcAttributes deformableAxialAttributes(true);
+ArrowPlanarAttributes fixedArrowPlanarAttributes;
+ArrowPlanarAttributes deformableArrowPlanarAttributes;
 CapsuleAttributes fixedCapsuleAttributes;
 CapsuleAttributes deformableCapsuleAttributes;
 CircleAttributes fixedCircleAttributes;
@@ -144,6 +153,8 @@ template<class Attributes>
 MBoundingBox stockBounds() {
     if constexpr (std::is_same_v<Attributes, ArcAttributes>) {
         return arcShape::stockGeometry()->bounds;
+    } else if constexpr (std::is_same_v<Attributes, ArrowPlanarAttributes>) {
+        return arrowPlanarShape::stockGeometry(false).bounds;
     } else if constexpr (std::is_same_v<Attributes, CapsuleAttributes>) {
         return capsuleShape::stockGeometry(false).bounds;
     } else if constexpr (std::is_same_v<Attributes, CrossArcAxialAttributes>) {
@@ -167,6 +178,8 @@ template<class Attributes>
 const StaticGeometry* stockShape(bool fill = false) {
     if constexpr (std::is_same_v<Attributes, ArcAttributes>) {
         return arcShape::stockGeometry().get();
+    } else if constexpr (std::is_same_v<Attributes, ArrowPlanarAttributes>) {
+        return &arrowPlanarShape::stockGeometry(fill);
     } else if constexpr (std::is_same_v<Attributes, CapsuleAttributes>) {
         return &capsuleShape::stockGeometry(fill);
     } else if constexpr (std::is_same_v<Attributes, CircleAttributes>) {
@@ -191,10 +204,10 @@ const StaticGeometry* stockShape(bool fill = false) {
 }
 
 template<class Attributes, bool SeparateStyles =
-    std::is_same_v<Attributes, CapsuleAttributes> || std::is_same_v<Attributes, CircleAttributes> ||
-    std::is_same_v<Attributes, CylinderAttributes> || std::is_same_v<Attributes, DiamondAttributes> ||
-    std::is_same_v<Attributes, OctahedronAttributes> || std::is_same_v<Attributes, SphereAttributes> ||
-    std::is_same_v<Attributes, TriangleAttributes>>
+    std::is_same_v<Attributes, ArrowPlanarAttributes> || std::is_same_v<Attributes, CapsuleAttributes> ||
+    std::is_same_v<Attributes, CircleAttributes> || std::is_same_v<Attributes, CylinderAttributes> ||
+    std::is_same_v<Attributes, DiamondAttributes> || std::is_same_v<Attributes, OctahedronAttributes> ||
+    std::is_same_v<Attributes, SphereAttributes> || std::is_same_v<Attributes, TriangleAttributes>>
 struct StockShapes {
     const StaticGeometry* get(bool) const { return shape; }
     const StaticGeometry* const shape = stockShape<Attributes>();
@@ -248,6 +261,8 @@ DrawAttributes fixedRadialDrawAttributes;
 DrawAttributes deformableRadialDrawAttributes;
 DrawAttributes fixedAxialDrawAttributes;
 DrawAttributes deformableAxialDrawAttributes;
+DrawAttributes fixedArrowPlanarDrawAttributes;
+DrawAttributes deformableArrowPlanarDrawAttributes;
 DrawAttributes fixedCapsuleDrawAttributes;
 DrawAttributes deformableCapsuleDrawAttributes;
 DrawAttributes fixedCircleDrawAttributes;
@@ -474,6 +489,8 @@ using DeformableSquareNode = DeformablePlanarNode<SquareAttributes>;
 using AdjustableArcNode = AdjustablePlanarNode<ArcAttributes>;
 using DeformableRadialNode = DeformablePlanarNode<ArcAttributes>;
 using DeformableAxialNode = DeformablePlanarNode<ArcAttributes, AxialDeformationAttributes>;
+using AdjustableArrowPlanarNode = AdjustablePlanarNode<ArrowPlanarAttributes>;
+using DeformableArrowPlanarNode = DeformablePlanarNode<ArrowPlanarAttributes>;
 using AdjustableCapsuleNode = AdjustablePlanarNode<CapsuleAttributes>;
 using DeformableCapsuleNode = DeformablePlanarNode<CapsuleAttributes>;
 using AdjustableCircleNode = AdjustablePlanarNode<CircleAttributes>;
@@ -514,6 +531,9 @@ const MString& shapeItemName(ItemKind kind) {
     if constexpr (std::is_same_v<Attributes, ArcAttributes>) {
         if (kind == ItemKind::fillFace) return arcFaceItemName;
         return kind == ItemKind::fillLine ? arcFillLineItemName : arcLineItemName;
+    } else if constexpr (std::is_same_v<Attributes, ArrowPlanarAttributes>) {
+        if (kind == ItemKind::fillFace) return arrowPlanarFaceItemName;
+        return kind == ItemKind::fillLine ? arrowPlanarFillLineItemName : arrowPlanarLineItemName;
     } else if constexpr (std::is_same_v<Attributes, CapsuleAttributes>) {
         if (kind == ItemKind::fillFace) return capsuleFaceItemName;
         return kind == ItemKind::fillLine ? capsuleFillLineItemName : capsuleLineItemName;
@@ -1614,6 +1634,44 @@ MHWRender::MPxSubSceneOverride* createDeformableSubSceneOverride(const MObject& 
 void cleanupDrawResources() {
     const std::lock_guard<std::mutex> lock(squareShape::buffersMutex);
     for (auto& buffers : squareShape::sharedBuffers<CrossArcAxialAttributes>) buffers.reset();
+}
+
+}
+
+namespace bdUtilNodes::arrowPlanarShape {
+
+using squareShape::ShapeType;
+
+const ShapeType fixed{"bdCtrlShp_ArrowPlanar", MTypeId(0x00142749), "drawdb/geometry/bdCtrlShp_ArrowPlanar"};
+const ShapeType deformable{"bdCtrlShp_DeformableArrowPlanar", MTypeId(0x0014274A),
+    "drawdb/subscene/bdCtrlShp_DeformableArrowPlanar"};
+const MString registrant("bdArrowPlanarShape");
+
+void* createFixedNode() {
+    return new squareShape::AdjustableArrowPlanarNode(squareShape::fixedArrowPlanarAttributes,
+        squareShape::fixedArrowPlanarDrawAttributes, true);
+}
+MStatus initializeFixedNode() {
+    const auto status = squareShape::fixedArrowPlanarAttributes.initialize();
+    return status ? squareShape::fixedArrowPlanarDrawAttributes.initialize() : status;
+}
+void* createDeformableNode() {
+    return new squareShape::DeformableArrowPlanarNode(squareShape::deformableArrowPlanarAttributes,
+        squareShape::deformableArrowPlanarDrawAttributes);
+}
+MStatus initializeDeformableNode() {
+    return squareShape::DeformableArrowPlanarNode::initialize(squareShape::deformableArrowPlanarAttributes,
+        squareShape::deformableArrowPlanarDrawAttributes, "__________", "_________");
+}
+MHWRender::MPxGeometryOverride* createFixedGeometryOverride(const MObject& object) {
+    return new squareShape::GeometryOverride<ArrowPlanarAttributes>(object);
+}
+MHWRender::MPxSubSceneOverride* createDeformableSubSceneOverride(const MObject& object) {
+    return new squareShape::SubSceneOverride<squareShape::DeformableArrowPlanarNode>(object);
+}
+void cleanupDrawResources() {
+    const std::lock_guard<std::mutex> lock(squareShape::buffersMutex);
+    for (auto& buffers : squareShape::sharedBuffers<ArrowPlanarAttributes>) buffers.reset();
 }
 
 }
