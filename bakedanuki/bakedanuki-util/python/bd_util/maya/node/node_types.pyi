@@ -625,6 +625,9 @@ from .operator.node.dag.shape.bd_ctrl_shp_deformable_sphere import (
 from .operator.node.dag.shape.bd_ctrl_shp_deformable_square import (
     BdCtrlShpDeformableSquare as _BdCtrlShpDeformableSquare,
 )
+from .operator.node.dag.shape.bd_ctrl_shp_deformable_square_arrow_axial import (
+    BdCtrlShpDeformableSquareArrowAxial as _BdCtrlShpDeformableSquareArrowAxial,
+)
 from .operator.node.dag.shape.bd_ctrl_shp_deformable_square_arrow_planar import (
     BdCtrlShpDeformableSquareArrowPlanar as _BdCtrlShpDeformableSquareArrowPlanar,
 )
@@ -654,6 +657,9 @@ from .operator.node.dag.shape.bd_ctrl_shp_sphere import (
 )
 from .operator.node.dag.shape.bd_ctrl_shp_square import (
     BdCtrlShpSquare as _BdCtrlShpSquare,
+)
+from .operator.node.dag.shape.bd_ctrl_shp_square_arrow_axial import (
+    BdCtrlShpSquareArrowAxial as _BdCtrlShpSquareArrowAxial,
 )
 from .operator.node.dag.shape.bd_ctrl_shp_square_arrow_planar import (
     BdCtrlShpSquareArrowPlanar as _BdCtrlShpSquareArrowPlanar,
@@ -3281,6 +3287,10 @@ class NodeTypes:
         self,
     ) -> type[_BdCtrlShpDeformableSquare]: ...
     @property
+    def BdCtrlShpDeformableSquareArrowAxial(
+        self,
+    ) -> type[_BdCtrlShpDeformableSquareArrowAxial]: ...
+    @property
     def BdCtrlShpDeformableSquareArrowPlanar(
         self,
     ) -> type[_BdCtrlShpDeformableSquareArrowPlanar]: ...
@@ -3308,6 +3318,10 @@ class NodeTypes:
     def BdCtrlShpSphere(self) -> type[_BdCtrlShpSphere]: ...
     @property
     def BdCtrlShpSquare(self) -> type[_BdCtrlShpSquare]: ...
+    @property
+    def BdCtrlShpSquareArrowAxial(
+        self,
+    ) -> type[_BdCtrlShpSquareArrowAxial]: ...
     @property
     def BdCtrlShpSquareArrowPlanar(
         self,

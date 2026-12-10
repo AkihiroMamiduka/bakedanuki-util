@@ -36,7 +36,7 @@ struct StaticGeometry;
 
 namespace bdUtilNodes::fixedCube {
 
-enum class SolidShapeKind : short { octahedron = 24, sphere = 33, cylinder = 36, capsule = 122 };
+enum class SolidShapeKind : short { octahedron = 24, sphere = 33, cylinder = 36, squareArrowAxial = 41, capsule = 122 };
 
 #ifndef BD_CUBE_RESEARCH_LEGACY_NAMES
 template<bool IsArc>

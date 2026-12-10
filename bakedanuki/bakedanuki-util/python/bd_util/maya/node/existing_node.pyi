@@ -505,6 +505,9 @@ from .operator.node.dag.shape.bd_ctrl_shp_deformable_sphere import (
 from .operator.node.dag.shape.bd_ctrl_shp_deformable_square import (
     BdCtrlShpDeformableSquare,
 )
+from .operator.node.dag.shape.bd_ctrl_shp_deformable_square_arrow_axial import (
+    BdCtrlShpDeformableSquareArrowAxial,
+)
 from .operator.node.dag.shape.bd_ctrl_shp_deformable_square_arrow_planar import (
     BdCtrlShpDeformableSquareArrowPlanar,
 )
@@ -523,6 +526,9 @@ from .operator.node.dag.shape.bd_ctrl_shp_line import BdCtrlShpLine
 from .operator.node.dag.shape.bd_ctrl_shp_octahedron import BdCtrlShpOctahedron
 from .operator.node.dag.shape.bd_ctrl_shp_sphere import BdCtrlShpSphere
 from .operator.node.dag.shape.bd_ctrl_shp_square import BdCtrlShpSquare
+from .operator.node.dag.shape.bd_ctrl_shp_square_arrow_axial import (
+    BdCtrlShpSquareArrowAxial,
+)
 from .operator.node.dag.shape.bd_ctrl_shp_square_arrow_planar import (
     BdCtrlShpSquareArrowPlanar,
 )
@@ -3934,6 +3940,12 @@ class ExistingNode:
         auto_add_attr: bool = False,
     ) -> BdCtrlShpDeformableSquare: ...
     @staticmethod
+    def bdCtrlShp_DeformableSquareArrowAxial(
+        node: str | om.MObject,
+        modifier_manager: ModifierManager | None = None,
+        auto_add_attr: bool = False,
+    ) -> BdCtrlShpDeformableSquareArrowAxial: ...
+    @staticmethod
     def bdCtrlShp_DeformableSquareArrowPlanar(
         node: str | om.MObject,
         modifier_manager: ModifierManager | None = None,
@@ -3993,6 +4005,12 @@ class ExistingNode:
         modifier_manager: ModifierManager | None = None,
         auto_add_attr: bool = False,
     ) -> BdCtrlShpSquare: ...
+    @staticmethod
+    def bdCtrlShp_SquareArrowAxial(
+        node: str | om.MObject,
+        modifier_manager: ModifierManager | None = None,
+        auto_add_attr: bool = False,
+    ) -> BdCtrlShpSquareArrowAxial: ...
     @staticmethod
     def bdCtrlShp_SquareArrowPlanar(
         node: str | om.MObject,

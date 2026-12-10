@@ -753,6 +753,9 @@ from .operator.node.dag.shape.bd_ctrl_shp_deformable_sphere import (
 from .operator.node.dag.shape.bd_ctrl_shp_deformable_square import (
     BdCtrlShpDeformableSquare as _BdCtrlShpDeformableSquare,
 )
+from .operator.node.dag.shape.bd_ctrl_shp_deformable_square_arrow_axial import (
+    BdCtrlShpDeformableSquareArrowAxial as _BdCtrlShpDeformableSquareArrowAxial,
+)
 from .operator.node.dag.shape.bd_ctrl_shp_deformable_square_arrow_planar import (
     BdCtrlShpDeformableSquareArrowPlanar as _BdCtrlShpDeformableSquareArrowPlanar,
 )
@@ -782,6 +785,9 @@ from .operator.node.dag.shape.bd_ctrl_shp_sphere import (
 )
 from .operator.node.dag.shape.bd_ctrl_shp_square import (
     BdCtrlShpSquare as _BdCtrlShpSquare,
+)
+from .operator.node.dag.shape.bd_ctrl_shp_square_arrow_axial import (
+    BdCtrlShpSquareArrowAxial as _BdCtrlShpSquareArrowAxial,
 )
 from .operator.node.dag.shape.bd_ctrl_shp_square_arrow_planar import (
     BdCtrlShpSquareArrowPlanar as _BdCtrlShpSquareArrowPlanar,
@@ -3741,6 +3747,15 @@ class _ShapeWithTransformCreatorCommon:
         parent: DAG | None = None,
         namespace: str | None = None,
     ) -> tuple[Transform, _BdCtrlShpDeformableSquare]: ...
+    def bdCtrlShp_DeformableSquareArrowAxial(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        shape_name: str | None = None,
+        parent: DAG | None = None,
+        namespace: str | None = None,
+    ) -> tuple[Transform, _BdCtrlShpDeformableSquareArrowAxial]: ...
     def bdCtrlShp_DeformableSquareArrowPlanar(
         self,
         name: str | None = None,
@@ -3831,6 +3846,15 @@ class _ShapeWithTransformCreatorCommon:
         parent: DAG | None = None,
         namespace: str | None = None,
     ) -> tuple[Transform, _BdCtrlShpSquare]: ...
+    def bdCtrlShp_SquareArrowAxial(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        shape_name: str | None = None,
+        parent: DAG | None = None,
+        namespace: str | None = None,
+    ) -> tuple[Transform, _BdCtrlShpSquareArrowAxial]: ...
     def bdCtrlShp_SquareArrowPlanar(
         self,
         name: str | None = None,
@@ -7941,6 +7965,14 @@ class _NodeCreatorCommon:
         parent: Transform,
         namespace: str | None = None,
     ) -> _BdCtrlShpDeformableSquare: ...
+    def bdCtrlShp_DeformableSquareArrowAxial(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        parent: Transform,
+        namespace: str | None = None,
+    ) -> _BdCtrlShpDeformableSquareArrowAxial: ...
     def bdCtrlShp_DeformableSquareArrowPlanar(
         self,
         name: str | None = None,
@@ -8021,6 +8053,14 @@ class _NodeCreatorCommon:
         parent: Transform,
         namespace: str | None = None,
     ) -> _BdCtrlShpSquare: ...
+    def bdCtrlShp_SquareArrowAxial(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        parent: Transform,
+        namespace: str | None = None,
+    ) -> _BdCtrlShpSquareArrowAxial: ...
     def bdCtrlShp_SquareArrowPlanar(
         self,
         name: str | None = None,
@@ -22476,6 +22516,11 @@ class _ExistingNodeAccessorCommon:
         node: str | om.MObject,
         auto_add_attr: bool = False,
     ) -> _BdCtrlShpDeformableSquare: ...
+    def bdCtrlShp_DeformableSquareArrowAxial(
+        self,
+        node: str | om.MObject,
+        auto_add_attr: bool = False,
+    ) -> _BdCtrlShpDeformableSquareArrowAxial: ...
     def bdCtrlShp_DeformableSquareArrowPlanar(
         self,
         node: str | om.MObject,
@@ -22526,6 +22571,11 @@ class _ExistingNodeAccessorCommon:
         node: str | om.MObject,
         auto_add_attr: bool = False,
     ) -> _BdCtrlShpSquare: ...
+    def bdCtrlShp_SquareArrowAxial(
+        self,
+        node: str | om.MObject,
+        auto_add_attr: bool = False,
+    ) -> _BdCtrlShpSquareArrowAxial: ...
     def bdCtrlShp_SquareArrowPlanar(
         self,
         node: str | om.MObject,
