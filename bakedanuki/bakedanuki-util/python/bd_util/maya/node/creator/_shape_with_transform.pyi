@@ -31,6 +31,9 @@ from ..operator.node.dag.shape.bd_ctrl_shp_arrow_planar import (
 )
 from ..operator.node.dag.shape.bd_ctrl_shp_capsule import BdCtrlShpCapsule
 from ..operator.node.dag.shape.bd_ctrl_shp_circle import BdCtrlShpCircle
+from ..operator.node.dag.shape.bd_ctrl_shp_circle_arrow_axial import (
+    BdCtrlShpCircleArrowAxial,
+)
 from ..operator.node.dag.shape.bd_ctrl_shp_circle_arrow_planar import (
     BdCtrlShpCircleArrowPlanar,
 )
@@ -70,6 +73,9 @@ from ..operator.node.dag.shape.bd_ctrl_shp_deformable_capsule import (
 )
 from ..operator.node.dag.shape.bd_ctrl_shp_deformable_circle import (
     BdCtrlShpDeformableCircle,
+)
+from ..operator.node.dag.shape.bd_ctrl_shp_deformable_circle_arrow_axial import (
+    BdCtrlShpDeformableCircleArrowAxial,
 )
 from ..operator.node.dag.shape.bd_ctrl_shp_deformable_circle_arrow_planar import (
     BdCtrlShpDeformableCircleArrowPlanar,
@@ -435,6 +441,15 @@ class ShapeWithTransformCreator:
         parent: DAG | None = None,
         namespace: str | None = None,
     ) -> tuple[Transform, BdCtrlShpCircle]: ...
+    def bdCtrlShp_CircleArrowAxial(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        shape_name: str | None = None,
+        parent: DAG | None = None,
+        namespace: str | None = None,
+    ) -> tuple[Transform, BdCtrlShpCircleArrowAxial]: ...
     def bdCtrlShp_CircleArrowPlanar(
         self,
         name: str | None = None,
@@ -579,6 +594,15 @@ class ShapeWithTransformCreator:
         parent: DAG | None = None,
         namespace: str | None = None,
     ) -> tuple[Transform, BdCtrlShpDeformableCircle]: ...
+    def bdCtrlShp_DeformableCircleArrowAxial(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        shape_name: str | None = None,
+        parent: DAG | None = None,
+        namespace: str | None = None,
+    ) -> tuple[Transform, BdCtrlShpDeformableCircleArrowAxial]: ...
     def bdCtrlShp_DeformableCircleArrowPlanar(
         self,
         name: str | None = None,

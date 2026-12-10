@@ -364,11 +364,16 @@ OptionHeads makeCageAttachmentHeads(const ShapeSettings& settings, const PartGeo
 
 PartGeometry makeCageAttachmentFin(const ShapeSettings& settings, const PartGeometry& baseBody,
     const PartGeometry& actualBody) {
-    if (!settings.fin || isArcOutline(outlinePresetIndex(settings.shape)) || partFinHeight(settings) == 0.0) return {};
+    const short outline = outlinePresetIndex(settings.shape);
+    if (!settings.fin || isArcOutline(outline) || partFinHeight(settings) == 0.0) return {};
     auto source = untransformedShapeSettings(settings);
     source.part = source.guideLine = false;
+    if (outline == static_cast<short>(bdUtilNodes::fixedCube::SolidShapeKind::circleArrowAxial) && settings.finType == 0) {
+        // Standard Fin の根元と上辺を Cage に沿わせてから、Fill の輪郭を省く。
+        source.crossLineFinFacesOnly = false;
+    }
     PartGeometry fin;
-    if (isCenteredArrowBody(settings) || outlinePresetIndex(settings.shape) == kDiamondArrowAxialOutline) {
+    if (isCenteredArrowBody(settings) || outline == kDiamondArrowAxialOutline) {
         fin = makeExtendedArrowFinGeometry(source);
     } else if (isArrowBody(settings)) {
         auto raw = source;
@@ -378,7 +383,6 @@ PartGeometry makeCageAttachmentFin(const ShapeSettings& settings, const PartGeom
         fin = makeArrowFinGeometry(source, raw);
     } else if (isCapsuleBody(settings)) fin = makeCapsuleFinGeometry(source);
     else fin = singularBaseSpaceFin(source, settings.finType == 0);
-    const short outline = outlinePresetIndex(source.shape);
     const bool planar = hasLegacyPlanarOrientation(outline);
     auto nativeHeight = colorAttachmentVector(planar ? MVector(1, 0, 0) : MVector(0, 1, 0), source);
     if (outline == 52 || outline == 105 || outline == 57 || outline == 65 || (outline >= 92 && outline <= 95)) {

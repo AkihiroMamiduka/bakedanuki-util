@@ -526,6 +526,9 @@ from .operator.node.dag.shape.bd_ctrl_shp_capsule import (
 from .operator.node.dag.shape.bd_ctrl_shp_circle import (
     BdCtrlShpCircle as _BdCtrlShpCircle,
 )
+from .operator.node.dag.shape.bd_ctrl_shp_circle_arrow_axial import (
+    BdCtrlShpCircleArrowAxial as _BdCtrlShpCircleArrowAxial,
+)
 from .operator.node.dag.shape.bd_ctrl_shp_circle_arrow_planar import (
     BdCtrlShpCircleArrowPlanar as _BdCtrlShpCircleArrowPlanar,
 )
@@ -573,6 +576,9 @@ from .operator.node.dag.shape.bd_ctrl_shp_deformable_capsule import (
 )
 from .operator.node.dag.shape.bd_ctrl_shp_deformable_circle import (
     BdCtrlShpDeformableCircle as _BdCtrlShpDeformableCircle,
+)
+from .operator.node.dag.shape.bd_ctrl_shp_deformable_circle_arrow_axial import (
+    BdCtrlShpDeformableCircleArrowAxial as _BdCtrlShpDeformableCircleArrowAxial,
 )
 from .operator.node.dag.shape.bd_ctrl_shp_deformable_circle_arrow_planar import (
     BdCtrlShpDeformableCircleArrowPlanar as _BdCtrlShpDeformableCircleArrowPlanar,
@@ -3183,6 +3189,10 @@ class NodeTypes:
     @property
     def BdCtrlShpCircle(self) -> type[_BdCtrlShpCircle]: ...
     @property
+    def BdCtrlShpCircleArrowAxial(
+        self,
+    ) -> type[_BdCtrlShpCircleArrowAxial]: ...
+    @property
     def BdCtrlShpCircleArrowPlanar(
         self,
     ) -> type[_BdCtrlShpCircleArrowPlanar]: ...
@@ -3228,6 +3238,10 @@ class NodeTypes:
     def BdCtrlShpDeformableCircle(
         self,
     ) -> type[_BdCtrlShpDeformableCircle]: ...
+    @property
+    def BdCtrlShpDeformableCircleArrowAxial(
+        self,
+    ) -> type[_BdCtrlShpDeformableCircleArrowAxial]: ...
     @property
     def BdCtrlShpDeformableCircleArrowPlanar(
         self,

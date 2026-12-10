@@ -654,6 +654,9 @@ from .operator.node.dag.shape.bd_ctrl_shp_capsule import (
 from .operator.node.dag.shape.bd_ctrl_shp_circle import (
     BdCtrlShpCircle as _BdCtrlShpCircle,
 )
+from .operator.node.dag.shape.bd_ctrl_shp_circle_arrow_axial import (
+    BdCtrlShpCircleArrowAxial as _BdCtrlShpCircleArrowAxial,
+)
 from .operator.node.dag.shape.bd_ctrl_shp_circle_arrow_planar import (
     BdCtrlShpCircleArrowPlanar as _BdCtrlShpCircleArrowPlanar,
 )
@@ -701,6 +704,9 @@ from .operator.node.dag.shape.bd_ctrl_shp_deformable_capsule import (
 )
 from .operator.node.dag.shape.bd_ctrl_shp_deformable_circle import (
     BdCtrlShpDeformableCircle as _BdCtrlShpDeformableCircle,
+)
+from .operator.node.dag.shape.bd_ctrl_shp_deformable_circle_arrow_axial import (
+    BdCtrlShpDeformableCircleArrowAxial as _BdCtrlShpDeformableCircleArrowAxial,
 )
 from .operator.node.dag.shape.bd_ctrl_shp_deformable_circle_arrow_planar import (
     BdCtrlShpDeformableCircleArrowPlanar as _BdCtrlShpDeformableCircleArrowPlanar,
@@ -3456,6 +3462,15 @@ class _ShapeWithTransformCreatorCommon:
         parent: DAG | None = None,
         namespace: str | None = None,
     ) -> tuple[Transform, _BdCtrlShpCircle]: ...
+    def bdCtrlShp_CircleArrowAxial(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        shape_name: str | None = None,
+        parent: DAG | None = None,
+        namespace: str | None = None,
+    ) -> tuple[Transform, _BdCtrlShpCircleArrowAxial]: ...
     def bdCtrlShp_CircleArrowPlanar(
         self,
         name: str | None = None,
@@ -3600,6 +3615,15 @@ class _ShapeWithTransformCreatorCommon:
         parent: DAG | None = None,
         namespace: str | None = None,
     ) -> tuple[Transform, _BdCtrlShpDeformableCircle]: ...
+    def bdCtrlShp_DeformableCircleArrowAxial(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        shape_name: str | None = None,
+        parent: DAG | None = None,
+        namespace: str | None = None,
+    ) -> tuple[Transform, _BdCtrlShpDeformableCircleArrowAxial]: ...
     def bdCtrlShp_DeformableCircleArrowPlanar(
         self,
         name: str | None = None,
@@ -7725,6 +7749,14 @@ class _NodeCreatorCommon:
         parent: Transform,
         namespace: str | None = None,
     ) -> _BdCtrlShpCircle: ...
+    def bdCtrlShp_CircleArrowAxial(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        parent: Transform,
+        namespace: str | None = None,
+    ) -> _BdCtrlShpCircleArrowAxial: ...
     def bdCtrlShp_CircleArrowPlanar(
         self,
         name: str | None = None,
@@ -7853,6 +7885,14 @@ class _NodeCreatorCommon:
         parent: Transform,
         namespace: str | None = None,
     ) -> _BdCtrlShpDeformableCircle: ...
+    def bdCtrlShp_DeformableCircleArrowAxial(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        parent: Transform,
+        namespace: str | None = None,
+    ) -> _BdCtrlShpDeformableCircleArrowAxial: ...
     def bdCtrlShp_DeformableCircleArrowPlanar(
         self,
         name: str | None = None,
@@ -22391,6 +22431,11 @@ class _ExistingNodeAccessorCommon:
         node: str | om.MObject,
         auto_add_attr: bool = False,
     ) -> _BdCtrlShpCircle: ...
+    def bdCtrlShp_CircleArrowAxial(
+        self,
+        node: str | om.MObject,
+        auto_add_attr: bool = False,
+    ) -> _BdCtrlShpCircleArrowAxial: ...
     def bdCtrlShp_CircleArrowPlanar(
         self,
         node: str | om.MObject,
@@ -22471,6 +22516,11 @@ class _ExistingNodeAccessorCommon:
         node: str | om.MObject,
         auto_add_attr: bool = False,
     ) -> _BdCtrlShpDeformableCircle: ...
+    def bdCtrlShp_DeformableCircleArrowAxial(
+        self,
+        node: str | om.MObject,
+        auto_add_attr: bool = False,
+    ) -> _BdCtrlShpDeformableCircleArrowAxial: ...
     def bdCtrlShp_DeformableCircleArrowPlanar(
         self,
         node: str | om.MObject,

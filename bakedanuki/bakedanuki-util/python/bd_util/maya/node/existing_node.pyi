@@ -414,6 +414,9 @@ from .operator.node.dag.shape.bd_ctrl_shp_arrow_planar import (
 )
 from .operator.node.dag.shape.bd_ctrl_shp_capsule import BdCtrlShpCapsule
 from .operator.node.dag.shape.bd_ctrl_shp_circle import BdCtrlShpCircle
+from .operator.node.dag.shape.bd_ctrl_shp_circle_arrow_axial import (
+    BdCtrlShpCircleArrowAxial,
+)
 from .operator.node.dag.shape.bd_ctrl_shp_circle_arrow_planar import (
     BdCtrlShpCircleArrowPlanar,
 )
@@ -453,6 +456,9 @@ from .operator.node.dag.shape.bd_ctrl_shp_deformable_capsule import (
 )
 from .operator.node.dag.shape.bd_ctrl_shp_deformable_circle import (
     BdCtrlShpDeformableCircle,
+)
+from .operator.node.dag.shape.bd_ctrl_shp_deformable_circle_arrow_axial import (
+    BdCtrlShpDeformableCircleArrowAxial,
 )
 from .operator.node.dag.shape.bd_ctrl_shp_deformable_circle_arrow_planar import (
     BdCtrlShpDeformableCircleArrowPlanar,
@@ -3748,6 +3754,12 @@ class ExistingNode:
         auto_add_attr: bool = False,
     ) -> BdCtrlShpCircle: ...
     @staticmethod
+    def bdCtrlShp_CircleArrowAxial(
+        node: str | om.MObject,
+        modifier_manager: ModifierManager | None = None,
+        auto_add_attr: bool = False,
+    ) -> BdCtrlShpCircleArrowAxial: ...
+    @staticmethod
     def bdCtrlShp_CircleArrowPlanar(
         node: str | om.MObject,
         modifier_manager: ModifierManager | None = None,
@@ -3843,6 +3855,12 @@ class ExistingNode:
         modifier_manager: ModifierManager | None = None,
         auto_add_attr: bool = False,
     ) -> BdCtrlShpDeformableCircle: ...
+    @staticmethod
+    def bdCtrlShp_DeformableCircleArrowAxial(
+        node: str | om.MObject,
+        modifier_manager: ModifierManager | None = None,
+        auto_add_attr: bool = False,
+    ) -> BdCtrlShpDeformableCircleArrowAxial: ...
     @staticmethod
     def bdCtrlShp_DeformableCircleArrowPlanar(
         node: str | om.MObject,
