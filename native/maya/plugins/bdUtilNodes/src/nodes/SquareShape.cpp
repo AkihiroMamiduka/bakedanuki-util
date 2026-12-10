@@ -6,6 +6,7 @@
 #include "bdUtilNodes/nodes/CapsuleShape.h"
 #include "bdUtilNodes/nodes/CircleAdjustment.h"
 #include "bdUtilNodes/nodes/CircleShape.h"
+#include "bdUtilNodes/nodes/CrossArcAxialShape.h"
 #include "bdUtilNodes/nodes/CrossArcRadialShape.h"
 #include "bdUtilNodes/draw/CubeDisplayColor.h"
 #include "bdUtilNodes/draw/CubeDrawSettings.h"
@@ -65,6 +66,7 @@ using fixedCube::DrawSettings;
 using arcShape::ArcAttributes;
 using capsuleShape::CapsuleAttributes;
 using circleShape::CircleAttributes;
+using crossArcAxialShape::CrossArcAxialAttributes;
 using crossArcRadialShape::CrossArcRadialAttributes;
 using cylinderShape::CylinderAttributes;
 using diamondShape::DiamondAttributes;
@@ -89,6 +91,9 @@ const MString capsuleFillLineItemName("bdCapsuleFillLines");
 const MString circleLineItemName("bdCircleLines");
 const MString circleFaceItemName("bdCircleFillFaces");
 const MString circleFillLineItemName("bdCircleFillLines");
+const MString crossArcAxialLineItemName("bdCrossArcAxialLines");
+const MString crossArcAxialFaceItemName("bdCrossArcAxialFillFaces");
+const MString crossArcAxialFillLineItemName("bdCrossArcAxialFillLines");
 const MString crossArcRadialLineItemName("bdCrossArcRadialLines");
 const MString crossArcRadialFaceItemName("bdCrossArcRadialFillFaces");
 const MString crossArcRadialFillLineItemName("bdCrossArcRadialFillLines");
@@ -120,6 +125,8 @@ CapsuleAttributes fixedCapsuleAttributes;
 CapsuleAttributes deformableCapsuleAttributes;
 CircleAttributes fixedCircleAttributes;
 CircleAttributes deformableCircleAttributes;
+CrossArcAxialAttributes fixedCrossArcAxialAttributes;
+CrossArcAxialAttributes deformableCrossArcAxialAttributes;
 CrossArcRadialAttributes fixedCrossArcRadialAttributes;
 CrossArcRadialAttributes deformableCrossArcRadialAttributes;
 CylinderAttributes fixedCylinderAttributes;
@@ -139,6 +146,8 @@ MBoundingBox stockBounds() {
         return arcShape::stockGeometry()->bounds;
     } else if constexpr (std::is_same_v<Attributes, CapsuleAttributes>) {
         return capsuleShape::stockGeometry(false).bounds;
+    } else if constexpr (std::is_same_v<Attributes, CrossArcAxialAttributes>) {
+        return crossArcAxialShape::stockGeometry()->bounds;
     } else if constexpr (std::is_same_v<Attributes, CrossArcRadialAttributes>) {
         return crossArcRadialShape::stockGeometry()->bounds;
     } else if constexpr (std::is_same_v<Attributes, CylinderAttributes>) {
@@ -162,6 +171,8 @@ const StaticGeometry* stockShape(bool fill = false) {
         return &capsuleShape::stockGeometry(fill);
     } else if constexpr (std::is_same_v<Attributes, CircleAttributes>) {
         return &circleShape::stockGeometry(fill);
+    } else if constexpr (std::is_same_v<Attributes, CrossArcAxialAttributes>) {
+        return crossArcAxialShape::stockGeometry().get();
     } else if constexpr (std::is_same_v<Attributes, CrossArcRadialAttributes>) {
         return crossArcRadialShape::stockGeometry().get();
     } else if constexpr (std::is_same_v<Attributes, CylinderAttributes>) {
@@ -241,6 +252,8 @@ DrawAttributes fixedCapsuleDrawAttributes;
 DrawAttributes deformableCapsuleDrawAttributes;
 DrawAttributes fixedCircleDrawAttributes;
 DrawAttributes deformableCircleDrawAttributes;
+DrawAttributes fixedCrossArcAxialDrawAttributes;
+DrawAttributes deformableCrossArcAxialDrawAttributes;
 DrawAttributes fixedCrossArcRadialDrawAttributes;
 DrawAttributes deformableCrossArcRadialDrawAttributes;
 DrawAttributes fixedCylinderDrawAttributes;
@@ -465,6 +478,8 @@ using AdjustableCapsuleNode = AdjustablePlanarNode<CapsuleAttributes>;
 using DeformableCapsuleNode = DeformablePlanarNode<CapsuleAttributes>;
 using AdjustableCircleNode = AdjustablePlanarNode<CircleAttributes>;
 using DeformableCircleNode = DeformablePlanarNode<CircleAttributes>;
+using AdjustableCrossArcAxialNode = AdjustablePlanarNode<CrossArcAxialAttributes>;
+using DeformableCrossArcAxialNode = DeformablePlanarNode<CrossArcAxialAttributes>;
 using AdjustableCrossArcRadialNode = AdjustablePlanarNode<CrossArcRadialAttributes>;
 using DeformableCrossArcRadialNode = DeformablePlanarNode<CrossArcRadialAttributes>;
 using AdjustableCylinderNode = AdjustablePlanarNode<CylinderAttributes>;
@@ -505,6 +520,9 @@ const MString& shapeItemName(ItemKind kind) {
     } else if constexpr (std::is_same_v<Attributes, CircleAttributes>) {
         if (kind == ItemKind::fillFace) return circleFaceItemName;
         return kind == ItemKind::fillLine ? circleFillLineItemName : circleLineItemName;
+    } else if constexpr (std::is_same_v<Attributes, CrossArcAxialAttributes>) {
+        if (kind == ItemKind::fillFace) return crossArcAxialFaceItemName;
+        return kind == ItemKind::fillLine ? crossArcAxialFillLineItemName : crossArcAxialLineItemName;
     } else if constexpr (std::is_same_v<Attributes, CrossArcRadialAttributes>) {
         if (kind == ItemKind::fillFace) return crossArcRadialFaceItemName;
         return kind == ItemKind::fillLine ? crossArcRadialFillLineItemName : crossArcRadialLineItemName;
@@ -1004,8 +1022,10 @@ public:
         const bool fill = currentFill();
         const auto& shape = deformation_.shape.geometry;
         auto* renderer = MRenderer::theRenderer();
-        // 幅のない既定の CrossArcRadial は両スタイルで同じ線バッファを使う。
-        const bool sharedStroke = std::is_same_v<Attributes, CrossArcRadialAttributes> && !shape;
+        // 幅のない既定の CrossArc は両スタイルで同じ線バッファを使う。
+        constexpr bool sharesStockStroke = std::is_same_v<Attributes, CrossArcAxialAttributes> ||
+            std::is_same_v<Attributes, CrossArcRadialAttributes>;
+        const bool sharedStroke = sharesStockStroke && !shape;
         const bool bufferFill = fill && !sharedStroke;
         if (!buffers_ || !buffers_->matches(renderer) || buffers_->fill != bufferFill || buffers_->geometry != shape) {
             auto next = buffersFor<Attributes>(renderer, shape, stock_.get(fill), bufferFill);
@@ -1556,6 +1576,44 @@ MHWRender::MPxSubSceneOverride* createDeformableSubSceneOverride(const MObject& 
 void cleanupDrawResources() {
     const std::lock_guard<std::mutex> lock(squareShape::buffersMutex);
     for (auto& buffers : squareShape::sharedBuffers<CrossArcRadialAttributes>) buffers.reset();
+}
+
+}
+
+namespace bdUtilNodes::crossArcAxialShape {
+
+using squareShape::ShapeType;
+
+const ShapeType fixed{"bdCtrlShp_CrossArcAxial", MTypeId(0x00142747), "drawdb/geometry/bdCtrlShp_CrossArcAxial"};
+const ShapeType deformable{"bdCtrlShp_DeformableCrossArcAxial", MTypeId(0x00142748),
+    "drawdb/subscene/bdCtrlShp_DeformableCrossArcAxial"};
+const MString registrant("bdCrossArcAxialShape");
+
+void* createFixedNode() {
+    return new squareShape::AdjustableCrossArcAxialNode(squareShape::fixedCrossArcAxialAttributes,
+        squareShape::fixedCrossArcAxialDrawAttributes, true);
+}
+MStatus initializeFixedNode() {
+    const auto status = squareShape::fixedCrossArcAxialAttributes.initialize();
+    return status ? squareShape::fixedCrossArcAxialDrawAttributes.initialize("________") : status;
+}
+void* createDeformableNode() {
+    return new squareShape::DeformableCrossArcAxialNode(squareShape::deformableCrossArcAxialAttributes,
+        squareShape::deformableCrossArcAxialDrawAttributes);
+}
+MStatus initializeDeformableNode() {
+    return squareShape::DeformableCrossArcAxialNode::initialize(squareShape::deformableCrossArcAxialAttributes,
+        squareShape::deformableCrossArcAxialDrawAttributes, "_________", "________");
+}
+MHWRender::MPxGeometryOverride* createFixedGeometryOverride(const MObject& object) {
+    return new squareShape::GeometryOverride<CrossArcAxialAttributes>(object);
+}
+MHWRender::MPxSubSceneOverride* createDeformableSubSceneOverride(const MObject& object) {
+    return new squareShape::SubSceneOverride<squareShape::DeformableCrossArcAxialNode>(object);
+}
+void cleanupDrawResources() {
+    const std::lock_guard<std::mutex> lock(squareShape::buffersMutex);
+    for (auto& buffers : squareShape::sharedBuffers<CrossArcAxialAttributes>) buffers.reset();
 }
 
 }

@@ -663,6 +663,9 @@ from .operator.node.dag.shape.bd_ctrl_shp_color_cube import (
 from .operator.node.dag.shape.bd_ctrl_shp_color_sphere import (
     BdCtrlShpColorSphere as _BdCtrlShpColorSphere,
 )
+from .operator.node.dag.shape.bd_ctrl_shp_cross_arc_axial import (
+    BdCtrlShpCrossArcAxial as _BdCtrlShpCrossArcAxial,
+)
 from .operator.node.dag.shape.bd_ctrl_shp_cross_arc_radial import (
     BdCtrlShpCrossArcRadial as _BdCtrlShpCrossArcRadial,
 )
@@ -701,6 +704,9 @@ from .operator.node.dag.shape.bd_ctrl_shp_deformable_color_cube import (
 )
 from .operator.node.dag.shape.bd_ctrl_shp_deformable_color_sphere import (
     BdCtrlShpDeformableColorSphere as _BdCtrlShpDeformableColorSphere,
+)
+from .operator.node.dag.shape.bd_ctrl_shp_deformable_cross_arc_axial import (
+    BdCtrlShpDeformableCrossArcAxial as _BdCtrlShpDeformableCrossArcAxial,
 )
 from .operator.node.dag.shape.bd_ctrl_shp_deformable_cross_arc_radial import (
     BdCtrlShpDeformableCrossArcRadial as _BdCtrlShpDeformableCrossArcRadial,
@@ -3441,6 +3447,15 @@ class _ShapeWithTransformCreatorCommon:
         parent: DAG | None = None,
         namespace: str | None = None,
     ) -> tuple[Transform, _BdCtrlShpColorSphere]: ...
+    def bdCtrlShp_CrossArcAxial(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        shape_name: str | None = None,
+        parent: DAG | None = None,
+        namespace: str | None = None,
+    ) -> tuple[Transform, _BdCtrlShpCrossArcAxial]: ...
     def bdCtrlShp_CrossArcRadial(
         self,
         name: str | None = None,
@@ -3558,6 +3573,15 @@ class _ShapeWithTransformCreatorCommon:
         parent: DAG | None = None,
         namespace: str | None = None,
     ) -> tuple[Transform, _BdCtrlShpDeformableColorSphere]: ...
+    def bdCtrlShp_DeformableCrossArcAxial(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        shape_name: str | None = None,
+        parent: DAG | None = None,
+        namespace: str | None = None,
+    ) -> tuple[Transform, _BdCtrlShpDeformableCrossArcAxial]: ...
     def bdCtrlShp_DeformableCrossArcRadial(
         self,
         name: str | None = None,
@@ -7581,6 +7605,14 @@ class _NodeCreatorCommon:
         parent: Transform,
         namespace: str | None = None,
     ) -> _BdCtrlShpColorSphere: ...
+    def bdCtrlShp_CrossArcAxial(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        parent: Transform,
+        namespace: str | None = None,
+    ) -> _BdCtrlShpCrossArcAxial: ...
     def bdCtrlShp_CrossArcRadial(
         self,
         name: str | None = None,
@@ -7685,6 +7717,14 @@ class _NodeCreatorCommon:
         parent: Transform,
         namespace: str | None = None,
     ) -> _BdCtrlShpDeformableColorSphere: ...
+    def bdCtrlShp_DeformableCrossArcAxial(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        parent: Transform,
+        namespace: str | None = None,
+    ) -> _BdCtrlShpDeformableCrossArcAxial: ...
     def bdCtrlShp_DeformableCrossArcRadial(
         self,
         name: str | None = None,
@@ -22126,6 +22166,11 @@ class _ExistingNodeAccessorCommon:
         node: str | om.MObject,
         auto_add_attr: bool = False,
     ) -> _BdCtrlShpColorSphere: ...
+    def bdCtrlShp_CrossArcAxial(
+        self,
+        node: str | om.MObject,
+        auto_add_attr: bool = False,
+    ) -> _BdCtrlShpCrossArcAxial: ...
     def bdCtrlShp_CrossArcRadial(
         self,
         node: str | om.MObject,
@@ -22191,6 +22236,11 @@ class _ExistingNodeAccessorCommon:
         node: str | om.MObject,
         auto_add_attr: bool = False,
     ) -> _BdCtrlShpDeformableColorSphere: ...
+    def bdCtrlShp_DeformableCrossArcAxial(
+        self,
+        node: str | om.MObject,
+        auto_add_attr: bool = False,
+    ) -> _BdCtrlShpDeformableCrossArcAxial: ...
     def bdCtrlShp_DeformableCrossArcRadial(
         self,
         node: str | om.MObject,

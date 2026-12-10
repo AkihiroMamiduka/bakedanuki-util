@@ -1065,6 +1065,10 @@ from ..maya.node._versioned_accessors import _BdCtrlShpColorSphere
 
 BdCtrlShpColorSphere: TypeAlias = _BdCtrlShpColorSphere
 
+from ..maya.node._versioned_accessors import _BdCtrlShpCrossArcAxial
+
+BdCtrlShpCrossArcAxial: TypeAlias = _BdCtrlShpCrossArcAxial
+
 from ..maya.node._versioned_accessors import _BdCtrlShpCrossArcRadial
 
 BdCtrlShpCrossArcRadial: TypeAlias = _BdCtrlShpCrossArcRadial
@@ -1124,6 +1128,10 @@ BdCtrlShpDeformableColorCube: TypeAlias = _BdCtrlShpDeformableColorCube
 from ..maya.node._versioned_accessors import _BdCtrlShpDeformableColorSphere
 
 BdCtrlShpDeformableColorSphere: TypeAlias = _BdCtrlShpDeformableColorSphere
+
+from ..maya.node._versioned_accessors import _BdCtrlShpDeformableCrossArcAxial
+
+BdCtrlShpDeformableCrossArcAxial: TypeAlias = _BdCtrlShpDeformableCrossArcAxial
 
 from ..maya.node._versioned_accessors import _BdCtrlShpDeformableCrossArcRadial
 

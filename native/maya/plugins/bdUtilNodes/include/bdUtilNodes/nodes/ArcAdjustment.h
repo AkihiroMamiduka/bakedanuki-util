@@ -53,3 +53,12 @@ public:
 };
 
 }
+
+namespace bdUtilNodes::crossArcAxialShape {
+
+class CrossArcAxialAttributes : public arcShape::ArcAttributes {
+public:
+    CrossArcAxialAttributes();
+};
+
+}

@@ -15,6 +15,7 @@
 #include "bdUtilNodes/nodes/ArcShape.h"
 #include "bdUtilNodes/nodes/CapsuleShape.h"
 #include "bdUtilNodes/nodes/CircleShape.h"
+#include "bdUtilNodes/nodes/CrossArcAxialShape.h"
 #include "bdUtilNodes/nodes/CrossArcRadialShape.h"
 #include "bdUtilNodes/nodes/CylinderShape.h"
 #include "bdUtilNodes/nodes/DiamondShape.h"
@@ -233,6 +234,7 @@ namespace square = bdUtilNodes::squareShape;
 namespace arc = bdUtilNodes::arcShape;
 namespace capsule = bdUtilNodes::capsuleShape;
 namespace circle = bdUtilNodes::circleShape;
+namespace crossArcAxial = bdUtilNodes::crossArcAxialShape;
 namespace crossArcRadial = bdUtilNodes::crossArcRadialShape;
 namespace cylinder = bdUtilNodes::cylinderShape;
 namespace diamond = bdUtilNodes::diamondShape;
@@ -242,8 +244,8 @@ namespace triangle = bdUtilNodes::triangleShape;
 namespace line = bdUtilNodes::lineShape;
 namespace colorCube = bdUtilNodes::colorCube;
 
-const std::array<DrawOverrideRegistration, 40>& drawOverrides() {
-    static const std::array<DrawOverrideRegistration, 40> overrides = {{
+const std::array<DrawOverrideRegistration, 42>& drawOverrides() {
+    static const std::array<DrawOverrideRegistration, 42> overrides = {{
         {
             BdControllerShapeNode::drawClassification,
             BdControllerShapeNode::drawRegistrantId,
@@ -280,6 +282,9 @@ const std::array<DrawOverrideRegistration, 40>& drawOverrides() {
         {crossArcRadial::fixed.classification, crossArcRadial::registrant, crossArcRadial::createFixedGeometryOverride},
         {crossArcRadial::deformable.classification, crossArcRadial::registrant, nullptr,
             crossArcRadial::createDeformableSubSceneOverride},
+        {crossArcAxial::fixed.classification, crossArcAxial::registrant, crossArcAxial::createFixedGeometryOverride},
+        {crossArcAxial::deformable.classification, crossArcAxial::registrant, nullptr,
+            crossArcAxial::createDeformableSubSceneOverride},
         {line::fixed.classification, line::registrant, line::createFixedGeometryOverride},
         {line::deformable.classification, line::registrant, nullptr, line::createDeformableSubSceneOverride},
         {colorCube::fixed.classification, colorCube::registrant, colorCube::createFixedGeometryOverride},
@@ -307,8 +312,8 @@ const std::array<DrawOverrideRegistration, 40>& drawOverrides() {
     return overrides;
 }
 
-const std::array<NodeRegistration, 197>& nodeRegistrations() {
-    static const std::array<NodeRegistration, 197> registrations = {{
+const std::array<NodeRegistration, 199>& nodeRegistrations() {
+    static const std::array<NodeRegistration, 199> registrations = {{
         {
             unified::fixedName, unified::fixedId, unified::createFixed, unified::initializeFixed,
             MPxNode::kLocatorNode, &unified::fixedClassification,
@@ -388,6 +393,14 @@ const std::array<NodeRegistration, 197>& nodeRegistrations() {
         {
             crossArcRadial::deformable.name, crossArcRadial::deformable.id, crossArcRadial::createDeformableNode,
             crossArcRadial::initializeDeformableNode, MPxNode::kLocatorNode, &crossArcRadial::deformable.classification,
+        },
+        {
+            crossArcAxial::fixed.name, crossArcAxial::fixed.id, crossArcAxial::createFixedNode,
+            crossArcAxial::initializeFixedNode, MPxNode::kLocatorNode, &crossArcAxial::fixed.classification,
+        },
+        {
+            crossArcAxial::deformable.name, crossArcAxial::deformable.id, crossArcAxial::createDeformableNode,
+            crossArcAxial::initializeDeformableNode, MPxNode::kLocatorNode, &crossArcAxial::deformable.classification,
         },
         {
             line::fixed.name, line::fixed.id, line::createFixedNode, line::initializeFixedNode,
@@ -1587,6 +1600,7 @@ MStatus uninitializePlugin(MObject pluginObject) {
     cylinder::cleanupDrawResources();
     capsule::cleanupDrawResources();
     crossArcRadial::cleanupDrawResources();
+    crossArcAxial::cleanupDrawResources();
     line::cleanupDrawResources();
     colorCube::cleanupDrawResources();
     filled::cleanupSubSceneResources();

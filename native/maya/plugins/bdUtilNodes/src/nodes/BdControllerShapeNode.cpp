@@ -3687,6 +3687,10 @@ const std::shared_ptr<const bdUtilNodes::squareShape::StaticGeometry>& bdUtilNod
     return geometry;
 }
 
+const std::shared_ptr<const bdUtilNodes::squareShape::StaticGeometry>& bdUtilNodes::crossArcAxialShape::stockGeometry() {
+    return crossArcRadialShape::stockGeometry();
+}
+
 void bdUtilNodes::lineShape::detail::buildCrossGeometry(StaticGeometry& geometry, const LineSettings& line,
     const CrossLineSettings& cross, const fixedCube::AdjustmentSettings& adjustment,
     short firstAxis, short secondAxis, LineKind kind, bool filled) {

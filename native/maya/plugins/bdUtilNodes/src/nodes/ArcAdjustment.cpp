@@ -201,3 +201,6 @@ bool ArcAttributes::read(const MObject& node, std::shared_ptr<const squareShape:
 
 bdUtilNodes::crossArcRadialShape::CrossArcRadialAttributes::CrossArcRadialAttributes()
     : ArcAttributes(arcShape::ArcKind::crossRadial) {}
+
+bdUtilNodes::crossArcAxialShape::CrossArcAxialAttributes::CrossArcAxialAttributes()
+    : ArcAttributes(arcShape::ArcKind::crossAxial) {}

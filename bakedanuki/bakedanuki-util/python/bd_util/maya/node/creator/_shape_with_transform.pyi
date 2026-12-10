@@ -38,6 +38,9 @@ from ..operator.node.dag.shape.bd_ctrl_shp_color_cube import BdCtrlShpColorCube
 from ..operator.node.dag.shape.bd_ctrl_shp_color_sphere import (
     BdCtrlShpColorSphere,
 )
+from ..operator.node.dag.shape.bd_ctrl_shp_cross_arc_axial import (
+    BdCtrlShpCrossArcAxial,
+)
 from ..operator.node.dag.shape.bd_ctrl_shp_cross_arc_radial import (
     BdCtrlShpCrossArcRadial,
 )
@@ -70,6 +73,9 @@ from ..operator.node.dag.shape.bd_ctrl_shp_deformable_color_cube import (
 )
 from ..operator.node.dag.shape.bd_ctrl_shp_deformable_color_sphere import (
     BdCtrlShpDeformableColorSphere,
+)
+from ..operator.node.dag.shape.bd_ctrl_shp_deformable_cross_arc_axial import (
+    BdCtrlShpDeformableCrossArcAxial,
 )
 from ..operator.node.dag.shape.bd_ctrl_shp_deformable_cross_arc_radial import (
     BdCtrlShpDeformableCrossArcRadial,
@@ -420,6 +426,15 @@ class ShapeWithTransformCreator:
         parent: DAG | None = None,
         namespace: str | None = None,
     ) -> tuple[Transform, BdCtrlShpColorSphere]: ...
+    def bdCtrlShp_CrossArcAxial(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        shape_name: str | None = None,
+        parent: DAG | None = None,
+        namespace: str | None = None,
+    ) -> tuple[Transform, BdCtrlShpCrossArcAxial]: ...
     def bdCtrlShp_CrossArcRadial(
         self,
         name: str | None = None,
@@ -537,6 +552,15 @@ class ShapeWithTransformCreator:
         parent: DAG | None = None,
         namespace: str | None = None,
     ) -> tuple[Transform, BdCtrlShpDeformableColorSphere]: ...
+    def bdCtrlShp_DeformableCrossArcAxial(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        shape_name: str | None = None,
+        parent: DAG | None = None,
+        namespace: str | None = None,
+    ) -> tuple[Transform, BdCtrlShpDeformableCrossArcAxial]: ...
     def bdCtrlShp_DeformableCrossArcRadial(
         self,
         name: str | None = None,

@@ -51,6 +51,8 @@ _SHAPE_PORTS = {
     "bdCtrlShp_DeformableCapsule": (*_DRAW_PORTS, *_DEFORM_PORTS),
     "bdCtrlShp_CrossArcRadial": _DRAW_PORTS,
     "bdCtrlShp_DeformableCrossArcRadial": (*_DRAW_PORTS, *_DEFORM_PORTS),
+    "bdCtrlShp_CrossArcAxial": _DRAW_PORTS,
+    "bdCtrlShp_DeformableCrossArcAxial": (*_DRAW_PORTS, *_DEFORM_PORTS),
     "bdCtrlShp_Diamond": _DRAW_PORTS,
     "bdCtrlShp_DeformableDiamond": (*_DRAW_PORTS, *_DEFORM_PORTS),
     "bdCtrlShp_Triangle": _DRAW_PORTS,

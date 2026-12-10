@@ -66,9 +66,11 @@ _CAPSULE_TYPES = {
     "bdCtrlShp_Capsule": ("geometry", 0x00142743),
     "bdCtrlShp_DeformableCapsule": ("subscene", 0x00142744),
 }
-_CROSS_ARC_RADIAL_TYPES = {
+_CROSS_ARC_TYPES = {
     "bdCtrlShp_CrossArcRadial": ("geometry", 0x00142745),
     "bdCtrlShp_DeformableCrossArcRadial": ("subscene", 0x00142746),
+    "bdCtrlShp_CrossArcAxial": ("geometry", 0x00142747),
+    "bdCtrlShp_DeformableCrossArcAxial": ("subscene", 0x00142748),
 }
 _CROSS_LINE_TYPES = {
     "bdCtrlShp_CrossLine": ("geometry", 0x0014272D),
@@ -315,14 +317,14 @@ def test_node_type_ids_are_unique_and_in_registered_block(maya_cmds, maya_om):
     plugin_name = _load_bd_util_nodes(maya_cmds)
     node_types = maya_cmds.pluginInfo(plugin_name, query=True, dependNode=True)
 
-    assert len(node_types) == 197
+    assert len(node_types) == 199
     assert {
         *_ARC_TYPE_IDS,
         *_CIRCLE_TYPES,
         *_ADDITIONAL_COLOR_SHAPE_TYPES,
         *_COLOR_CUBE_TYPES,
         *_CROSS_LINE_TYPES,
-        *_CROSS_ARC_RADIAL_TYPES,
+        *_CROSS_ARC_TYPES,
         *_CUBE_TYPES,
         *_CAPSULE_TYPES,
         *_CYLINDER_TYPES,
@@ -375,7 +377,7 @@ def test_node_type_ids_are_unique_and_in_registered_block(maya_cmds, maya_om):
         | _OCTAHEDRON_TYPES
         | _CYLINDER_TYPES
         | _CAPSULE_TYPES
-        | _CROSS_ARC_RADIAL_TYPES
+        | _CROSS_ARC_TYPES
         | _CROSS_LINE_TYPES
         | _ADDITIONAL_COLOR_SHAPE_TYPES
     ).items():
@@ -401,7 +403,7 @@ def test_node_type_ids_are_unique_and_in_registered_block(maya_cmds, maya_om):
         *_ADDITIONAL_COLOR_SHAPE_TYPES,
         *_COLOR_CUBE_TYPES,
         *_CROSS_LINE_TYPES,
-        *_CROSS_ARC_RADIAL_TYPES,
+        *_CROSS_ARC_TYPES,
         *_CUBE_TYPES,
         *_CAPSULE_TYPES,
         *_CYLINDER_TYPES,

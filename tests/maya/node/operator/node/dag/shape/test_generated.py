@@ -37,7 +37,7 @@ def test_all_generated_shape_modules_import():
     }
     available_public_module_names = public_module_names - future_module_names
 
-    assert len(public_module_names) == 137
+    assert len(public_module_names) == 139
     assert {
         "bd_ctrl_shp_arc_axial",
         "bd_ctrl_shp_arc_radial",
