@@ -76,6 +76,7 @@
 #include "bdUtilNodes/nodes/CircleArrowPlanarGeometry.h"
 #include "bdUtilNodes/nodes/CylinderAdjustment.h"
 #include "bdUtilNodes/nodes/DiamondAdjustment.h"
+#include "bdUtilNodes/nodes/DiamondArrowAxialAdjustment.h"
 #include "bdUtilNodes/nodes/DiamondArrowPlanarGeometry.h"
 #include "bdUtilNodes/nodes/OctahedronAdjustment.h"
 #include "bdUtilNodes/nodes/SquareAdjustment.h"
@@ -3561,6 +3562,15 @@ const bdUtilNodes::squareShape::StaticGeometry& bdUtilNodes::squareArrowAxialSha
         return *surface;
     }
     static const auto outline = buildSolidGeometry(fixedCube::SolidShapeKind::squareArrowAxial, {}, false, false);
+    return *outline;
+}
+
+const bdUtilNodes::squareShape::StaticGeometry& bdUtilNodes::diamondArrowAxialShape::stockGeometry(bool filled) {
+    if (filled) {
+        static const auto surface = buildSolidGeometry(fixedCube::SolidShapeKind::diamondArrowAxial, {}, true, false);
+        return *surface;
+    }
+    static const auto outline = buildSolidGeometry(fixedCube::SolidShapeKind::diamondArrowAxial, {}, false, false);
     return *outline;
 }
 

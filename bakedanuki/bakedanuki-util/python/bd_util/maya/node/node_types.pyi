@@ -610,6 +610,9 @@ from .operator.node.dag.shape.bd_ctrl_shp_deformable_cylinder import (
 from .operator.node.dag.shape.bd_ctrl_shp_deformable_diamond import (
     BdCtrlShpDeformableDiamond as _BdCtrlShpDeformableDiamond,
 )
+from .operator.node.dag.shape.bd_ctrl_shp_deformable_diamond_arrow_axial import (
+    BdCtrlShpDeformableDiamondArrowAxial as _BdCtrlShpDeformableDiamondArrowAxial,
+)
 from .operator.node.dag.shape.bd_ctrl_shp_deformable_diamond_arrow_planar import (
     BdCtrlShpDeformableDiamondArrowPlanar as _BdCtrlShpDeformableDiamondArrowPlanar,
 )
@@ -636,6 +639,9 @@ from .operator.node.dag.shape.bd_ctrl_shp_deformable_triangle import (
 )
 from .operator.node.dag.shape.bd_ctrl_shp_diamond import (
     BdCtrlShpDiamond as _BdCtrlShpDiamond,
+)
+from .operator.node.dag.shape.bd_ctrl_shp_diamond_arrow_axial import (
+    BdCtrlShpDiamondArrowAxial as _BdCtrlShpDiamondArrowAxial,
 )
 from .operator.node.dag.shape.bd_ctrl_shp_diamond_arrow_planar import (
     BdCtrlShpDiamondArrowPlanar as _BdCtrlShpDiamondArrowPlanar,
@@ -3269,6 +3275,10 @@ class NodeTypes:
         self,
     ) -> type[_BdCtrlShpDeformableDiamond]: ...
     @property
+    def BdCtrlShpDeformableDiamondArrowAxial(
+        self,
+    ) -> type[_BdCtrlShpDeformableDiamondArrowAxial]: ...
+    @property
     def BdCtrlShpDeformableDiamondArrowPlanar(
         self,
     ) -> type[_BdCtrlShpDeformableDiamondArrowPlanar]: ...
@@ -3300,6 +3310,10 @@ class NodeTypes:
     ) -> type[_BdCtrlShpDeformableTriangle]: ...
     @property
     def BdCtrlShpDiamond(self) -> type[_BdCtrlShpDiamond]: ...
+    @property
+    def BdCtrlShpDiamondArrowAxial(
+        self,
+    ) -> type[_BdCtrlShpDiamondArrowAxial]: ...
     @property
     def BdCtrlShpDiamondArrowPlanar(
         self,

@@ -738,6 +738,9 @@ from .operator.node.dag.shape.bd_ctrl_shp_deformable_cylinder import (
 from .operator.node.dag.shape.bd_ctrl_shp_deformable_diamond import (
     BdCtrlShpDeformableDiamond as _BdCtrlShpDeformableDiamond,
 )
+from .operator.node.dag.shape.bd_ctrl_shp_deformable_diamond_arrow_axial import (
+    BdCtrlShpDeformableDiamondArrowAxial as _BdCtrlShpDeformableDiamondArrowAxial,
+)
 from .operator.node.dag.shape.bd_ctrl_shp_deformable_diamond_arrow_planar import (
     BdCtrlShpDeformableDiamondArrowPlanar as _BdCtrlShpDeformableDiamondArrowPlanar,
 )
@@ -764,6 +767,9 @@ from .operator.node.dag.shape.bd_ctrl_shp_deformable_triangle import (
 )
 from .operator.node.dag.shape.bd_ctrl_shp_diamond import (
     BdCtrlShpDiamond as _BdCtrlShpDiamond,
+)
+from .operator.node.dag.shape.bd_ctrl_shp_diamond_arrow_axial import (
+    BdCtrlShpDiamondArrowAxial as _BdCtrlShpDiamondArrowAxial,
 )
 from .operator.node.dag.shape.bd_ctrl_shp_diamond_arrow_planar import (
     BdCtrlShpDiamondArrowPlanar as _BdCtrlShpDiamondArrowPlanar,
@@ -3702,6 +3708,15 @@ class _ShapeWithTransformCreatorCommon:
         parent: DAG | None = None,
         namespace: str | None = None,
     ) -> tuple[Transform, _BdCtrlShpDeformableDiamond]: ...
+    def bdCtrlShp_DeformableDiamondArrowAxial(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        shape_name: str | None = None,
+        parent: DAG | None = None,
+        namespace: str | None = None,
+    ) -> tuple[Transform, _BdCtrlShpDeformableDiamondArrowAxial]: ...
     def bdCtrlShp_DeformableDiamondArrowPlanar(
         self,
         name: str | None = None,
@@ -3783,6 +3798,15 @@ class _ShapeWithTransformCreatorCommon:
         parent: DAG | None = None,
         namespace: str | None = None,
     ) -> tuple[Transform, _BdCtrlShpDiamond]: ...
+    def bdCtrlShp_DiamondArrowAxial(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        shape_name: str | None = None,
+        parent: DAG | None = None,
+        namespace: str | None = None,
+    ) -> tuple[Transform, _BdCtrlShpDiamondArrowAxial]: ...
     def bdCtrlShp_DiamondArrowPlanar(
         self,
         name: str | None = None,
@@ -7925,6 +7949,14 @@ class _NodeCreatorCommon:
         parent: Transform,
         namespace: str | None = None,
     ) -> _BdCtrlShpDeformableDiamond: ...
+    def bdCtrlShp_DeformableDiamondArrowAxial(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        parent: Transform,
+        namespace: str | None = None,
+    ) -> _BdCtrlShpDeformableDiamondArrowAxial: ...
     def bdCtrlShp_DeformableDiamondArrowPlanar(
         self,
         name: str | None = None,
@@ -7997,6 +8029,14 @@ class _NodeCreatorCommon:
         parent: Transform,
         namespace: str | None = None,
     ) -> _BdCtrlShpDiamond: ...
+    def bdCtrlShp_DiamondArrowAxial(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        parent: Transform,
+        namespace: str | None = None,
+    ) -> _BdCtrlShpDiamondArrowAxial: ...
     def bdCtrlShp_DiamondArrowPlanar(
         self,
         name: str | None = None,
@@ -22491,6 +22531,11 @@ class _ExistingNodeAccessorCommon:
         node: str | om.MObject,
         auto_add_attr: bool = False,
     ) -> _BdCtrlShpDeformableDiamond: ...
+    def bdCtrlShp_DeformableDiamondArrowAxial(
+        self,
+        node: str | om.MObject,
+        auto_add_attr: bool = False,
+    ) -> _BdCtrlShpDeformableDiamondArrowAxial: ...
     def bdCtrlShp_DeformableDiamondArrowPlanar(
         self,
         node: str | om.MObject,
@@ -22536,6 +22581,11 @@ class _ExistingNodeAccessorCommon:
         node: str | om.MObject,
         auto_add_attr: bool = False,
     ) -> _BdCtrlShpDiamond: ...
+    def bdCtrlShp_DiamondArrowAxial(
+        self,
+        node: str | om.MObject,
+        auto_add_attr: bool = False,
+    ) -> _BdCtrlShpDiamondArrowAxial: ...
     def bdCtrlShp_DiamondArrowPlanar(
         self,
         node: str | om.MObject,

@@ -705,7 +705,7 @@ Maya 2026.3.3／OpenGL で同じ条件を使い、各型1,000個を別々の起�
 
 ### コントローラーの Template 表示
 
-Cube、Octahedron、Sphere、Cylinder、Capsule、Square、Triangle、Diamond、Circle、ArrowPlanar、SquareArrowPlanar、DiamondArrowPlanar、CircleArrowPlanar、SquareArrowAxial、Line、CrossLine、CrossLine3Axis、ColorCube、ColorCornerCube、ColorCrossLine3Axis、ColorSphere、ArcRadial、ArcAxial、CrossArcRadial、CrossArcAxial の通常版と変形版で使えます。
+Cube、Octahedron、Sphere、Cylinder、Capsule、Square、Triangle、Diamond、Circle、ArrowPlanar、SquareArrowPlanar、DiamondArrowPlanar、CircleArrowPlanar、SquareArrowAxial、DiamondArrowAxial、Line、CrossLine、CrossLine3Axis、ColorCube、ColorCornerCube、ColorCrossLine3Axis、ColorSphere、ArcRadial、ArcAxial、CrossArcRadial、CrossArcAxial の通常版と変形版で使えます。
 本体と付属形状を Maya の Template 色で表示し、その部分をビューポートのクリック選択から外せます。
 通常表示の部分からは、同じ親 transform を選択できます。
 
@@ -732,7 +732,7 @@ CrossArcRadial と CrossArcAxial は2本の円弧に同じ区間の規則を適�
 ArrowPlanar は先端から左右の肩までの2経路と、くぼみを経由して両肩を結ぶ1経路のそれぞれで、弧長の中央を Template 区間にします。
 SquareArrowPlanar と DiamondArrowPlanar は、完成した外周の各辺の中央を Template 区間にします。
 CircleArrowPlanar の接線は各辺の中央を Template 区間にし、円弧は Circle と同じ四分円の位相を使います。
-SquareArrowAxial は底面と側面を構成する8本の辺それぞれの中央を Template 区間にします。
+SquareArrowAxial と DiamondArrowAxial は底面と側面を構成する8本の辺それぞれの中央を Template 区間にします。
 
 #### Template が既定で OFF のときの再生速度
 
@@ -1193,6 +1193,80 @@ Maya 2026／OpenGL で通常版・変形版を各1,000個表示し、斜めか�
 計数用 DLL を使った別計測では、両キャッシュ条件とも最小構成・実装版の全試行で、`requiresUpdate`、`update`、描画項目更新、`setMatrix` が実描画あたり各1,000回でした。
 境界ボックスの取得、DAG パスの取り直し、ジオメトリの更新、バッファの取得は、暖機後の再生区間でいずれも0回でした。
 この比較では呼び出し回数に差がなく、正式版の描画経路は検証済みの実装を採用しています。記録は同じフォルダの `square_arrow_axial_line_same_dll_*`、`square_arrow_axial_line_restart_ab_*`、`square_arrow_axial_line_callbacks_*` にあります。
+
+### コントローラー用 DiamondArrowAxial
+
+DiamondArrowAxial は Gallery と同じ、菱形の底面を持つ錐です。既定の底面はローカル `X=−0.5 cm` で、頂点は `(−0.5, ±0.5, 0) cm` と `(−0.5, 0, ±0.5) cm` です。先端は `(0.5, 0, 0) cm` です。Line は底面の4辺と先端へ伸びる4辺、Fill は底面と4つの側面を描きます。
+
+| ノード | 描画方式 |
+| --- | --- |
+| `bdCtrlShp_DiamondArrowAxial` | Geometry |
+| `bdCtrlShp_DeformableDiamondArrowAxial` | SubScene |
+
+主軸と端の指定は SquareArrowAxial と共通です。`axisSwap` で `axis1` と `axis2` のどちらを主軸にするか切り替えます。横2軸の端座標は菱形の対角線の両端を決めます。主軸の端を逆転すると先端が向く方向も反転し、両端を同じ位置にすると本体は底面の平面に収まります。
+
+形状調整、付属形状、Template の属性は SquareArrowAxial と共通です。Wide は各面の縁に帯を作ります。GuideLine は底面の中心から、本体の先端と底面の4頂点へ伸びます。`partType` の `AtEnd` と `AtEnds` は、どちらも先端1か所に Part を配置します。`AtEnd` の大きさは `partSize` で調整し、`AtEnds` では `partMainSize` がその倍率になります。変形版は Matrix、Scale、Quat、Rotate を `deformType` で切り替えます。
+
+```python
+ctrl, shape = bd_nodes.create.with_transform.bdCtrlShp_DiamondArrowAxial(name="diamond_arrow_axial_ctrl")
+shape.offset1P.set(1.0)
+shape.drawStyle.set(shape.drawStyle.FILL)
+mod.do_it_dag()
+```
+
+#### DiamondArrowAxial の既定形状の再生速度
+
+Maya 2026／OpenGL で通常版・変形版を各1,000個表示し、斜めから見た状態で親 transform を再生しました。変形入力は未接続です。
+最小構成の追加属性は `drawStyle` のみです。起動順を入れ替え、各条件を3回暖機してから71実描画、5試行ずつ計測しました。12・36・72フレーム目の代表画像は、完走した比較で一致しました。
+
+| 条件 | Cache OFF | Cached Playback 充填済み |
+| --- | ---: | ---: |
+| 通常版 Line | −0.165 ～ +0.378 | −0.027 ～ +0.104 |
+| 通常版 Fill | −0.273 ～ +0.088 | −0.254 ～ +0.256 |
+| 変形版 Line | −0.003 ～ +0.083 | −0.074 ～ +0.146 |
+| 変形版 Fill | +0.040 ～ +0.060 | −0.156 ～ +0.133 |
+| 通常版 Line 単独 | −0.038 ～ +0.128 | +0.113 ～ +0.398 |
+
+数値は実装版の中央値から最小構成の中央値を引いた値で、単位は ms／実描画です。
+4条件を続けた比較では、通常版の初回の画像照合で1個を検出できない試行が実装版と最小構成の両方にありました。表には1,000個を確認できた再試行の結果を載せています。
+計測記録は `build/template_square/cross_line` の `diamond_arrow_axial_playback_0*` と `diamond_arrow_axial_probe_line_0*` にあります。
+
+通常版 Line では、非表示の親にまとめた1,000個を一度に再表示した直後の描画で、実装版を読み込んだ計測用 Maya が2回停止しました。2回目は VP2 の描画項目の統合判定でアクセス違反を記録しています。どちらも再生開始前です。
+描画統合を無効にした2組と、通常設定での再試行は完走しました。統合を無効にした比較では再生が遅くなり、配布版は既定の統合設定で描画します。
+
+| 通常版 Line 単独の追加比較 | Cache OFF | Cached Playback 充填済み |
+| --- | ---: | ---: |
+| 同じ DLL を再起動した差の絶対値、2組 | 0.066 ～ 0.180 | 0.148 ～ 0.173 |
+| 一括再表示、9試行の中央値（完走した1組） | −0.139 | +0.263 |
+| 一括再表示、通常設定での再試行 | −0.052 | +0.556 |
+| 初めから表示状態で作成、起動順を入れ替えた2組 | −0.273 ～ +0.147 | −0.058 ～ +0.093 |
+
+初めから表示状態で作成した比較は実装版・最小構成の全4起動が完走しました。
+暖機後のコールバックを別途集計したところ、両構成とも実描画あたり `requiresUpdateRenderItems` は1,000回、`requiresGeometryUpdate` は Cache OFF で0回、充填済みで2,000回でした。描画属性の読み取り、描画項目の更新、頂点バッファの作成は全試行で0回でした。一括再表示時の停止の原因は未特定です。
+追加計測の記録は同じフォルダの `diamond_arrow_axial_fixed_line_same_dll_*`、`diamond_arrow_axial_fixed_line_9trials_*`、`diamond_arrow_axial_consolidation_*`、`diamond_arrow_axial_initially_visible_*`、`diamond_arrow_axial_line_callbacks_full_03_before`、`diamond_arrow_axial_line_callbacks_minimal_03_before` にあります。
+
+#### DiamondArrowAxial の一括再表示の追試
+
+同じ Maya 2026／OpenGL のパネルで、通常版 Line 1,000個の親を再表示しました。対象パネルの最初の描画完了通知で、1,000個すべてが画像にあることを照合しました。
+新規シーンの試験は、実装版 Geometry・最小構成 Geometry・通常版を SubScene に切り替えた比較版とも、独立した2起動で各6回、計36回完走しました。
+
+同一シーンを描画した後、約0.75秒間隔で非表示と再表示を繰り返した試験では、実装版 Geometry が3回目の再表示直後の描画中にアクセス違反で停止しました。親の `visibility` を戻す操作は返り、パネルの描画完了通知には到達していません。
+最小構成 Geometry と比較用 SubScene は、それぞれ12回の再表示を完走しました。
+
+初めから表示状態で作成した別の再生比較では、SubScene が Geometry より Cache OFF で3.60〜4.07 ms、充填済みで3.32〜3.88 ms／実描画遅くなりました。両構成で代表画像は一致しました。
+
+| 追加条件 | 結果 |
+| --- | --- |
+| 実装版 Geometry、同一シーン、約2秒間隔 | 12回完走 |
+| 描画処理を記録した Geometry、新規シーン | 初回再表示の描画完了前にアクセス違反 |
+| 描画処理を記録した Geometry、同一シーン、約0.75秒間隔 | 11回完走、12回目の最初の画像で1個の輪郭が欠落 |
+| Line の描画統合だけを無効にした Geometry、新規シーン | 初回再表示の最初の画像で1個の輪郭が欠落 |
+| Line の描画統合だけを無効にした Geometry、同一シーン、約0.75秒間隔 | 12回完走 |
+| 配布版の変形版、変形入力未接続、新規シーン | 6回完走 |
+| 配布版の変形版、変形入力未接続、同一シーン、約0.75秒間隔 | 2起動で各12回完走 |
+
+描画処理を記録した試験では、停止と輪郭欠落のいずれも、1,000個の描画項目に頂点とインデックスを設定した後に発生しました。表示時にシェーダーが未設定の項目、または頂点を書かずに転送完了とした項目は観測されませんでした。本体の描画統合を無効にした版でも欠落したため、正式版の Geometry にこの変更は適用していません。
+記録は `build/template_square/cross_line` の `diamond_arrow_axial_visibility_cold_*`、`diamond_arrow_axial_visibility_retained_*`、`diamond_arrow_axial_normal_override_*` にあります。
 
 ### コントローラー用 Line
 
@@ -2095,6 +2169,8 @@ bakedanuki/
         NEbdCtrlShp_DeformableCircleArrowPlanarTemplate.xml
         NEbdCtrlShp_SquareArrowAxialTemplate.xml
         NEbdCtrlShp_DeformableSquareArrowAxialTemplate.xml
+        NEbdCtrlShp_DiamondArrowAxialTemplate.xml
+        NEbdCtrlShp_DeformableDiamondArrowAxialTemplate.xml
         NEbdCtrlShp_CrossLineTemplate.xml
         NEbdCtrlShp_CrossLine3AxisTemplate.xml
         NEbdCtrlShp_DeformableCrossLineTemplate.xml
@@ -2122,8 +2198,8 @@ plug-ins: plug-ins/maya2025
 ```
 
 Node Editor の Custom Mode（`4` キー）では、`bdCtrlShp_Gallery` に `transformMatrix` を表示します。
-Cube・Octahedron・Sphere・Cylinder・Capsule・Square・Triangle・Diamond・Circle・ArrowPlanar・SquareArrowPlanar・DiamondArrowPlanar・CircleArrowPlanar・SquareArrowAxial・CrossArcRadial・CrossArcAxial・CrossLine・CrossLine3Axis・ColorCornerCube・ColorCrossLine3Axis・ColorSphere の両型と、変形版の Line・ColorCube には、`drawOnTop`、`transparency`、
-`drawWidth` の順に描画ポートを表示します。変形版の Cube・Octahedron・Sphere・Cylinder・Capsule・Square・Triangle・Diamond・Circle・ArrowPlanar・SquareArrowPlanar・DiamondArrowPlanar・CircleArrowPlanar・SquareArrowAxial・Line・CrossArcRadial・CrossArcAxial・CrossLine・CrossLine3Axis では、その後に `deformMatrix`、
+Cube・Octahedron・Sphere・Cylinder・Capsule・Square・Triangle・Diamond・Circle・ArrowPlanar・SquareArrowPlanar・DiamondArrowPlanar・CircleArrowPlanar・SquareArrowAxial・DiamondArrowAxial・CrossArcRadial・CrossArcAxial・CrossLine・CrossLine3Axis・ColorCornerCube・ColorCrossLine3Axis・ColorSphere の両型と、変形版の Line・ColorCube には、`drawOnTop`、`transparency`、
+`drawWidth` の順に描画ポートを表示します。変形版の Cube・Octahedron・Sphere・Cylinder・Capsule・Square・Triangle・Diamond・Circle・ArrowPlanar・SquareArrowPlanar・DiamondArrowPlanar・CircleArrowPlanar・SquareArrowAxial・DiamondArrowAxial・Line・CrossArcRadial・CrossArcAxial・CrossLine・CrossLine3Axis では、その後に `deformMatrix`、
 `deformScale`、`deformQuat`、`deformRotate`、`deformRotateOrder` を表示します。変形版の ColorCube・ColorCornerCube・ColorCrossLine3Axis・ColorSphere では
 描画ポートの後に `deformScale` を表示します。
 `bdCtrlShp_FocusBoundingBox` はノード名だけを表示します。

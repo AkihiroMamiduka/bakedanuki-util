@@ -490,6 +490,9 @@ from .operator.node.dag.shape.bd_ctrl_shp_deformable_cylinder import (
 from .operator.node.dag.shape.bd_ctrl_shp_deformable_diamond import (
     BdCtrlShpDeformableDiamond,
 )
+from .operator.node.dag.shape.bd_ctrl_shp_deformable_diamond_arrow_axial import (
+    BdCtrlShpDeformableDiamondArrowAxial,
+)
 from .operator.node.dag.shape.bd_ctrl_shp_deformable_diamond_arrow_planar import (
     BdCtrlShpDeformableDiamondArrowPlanar,
 )
@@ -515,6 +518,9 @@ from .operator.node.dag.shape.bd_ctrl_shp_deformable_triangle import (
     BdCtrlShpDeformableTriangle,
 )
 from .operator.node.dag.shape.bd_ctrl_shp_diamond import BdCtrlShpDiamond
+from .operator.node.dag.shape.bd_ctrl_shp_diamond_arrow_axial import (
+    BdCtrlShpDiamondArrowAxial,
+)
 from .operator.node.dag.shape.bd_ctrl_shp_diamond_arrow_planar import (
     BdCtrlShpDiamondArrowPlanar,
 )
@@ -3910,6 +3916,12 @@ class ExistingNode:
         auto_add_attr: bool = False,
     ) -> BdCtrlShpDeformableDiamond: ...
     @staticmethod
+    def bdCtrlShp_DeformableDiamondArrowAxial(
+        node: str | om.MObject,
+        modifier_manager: ModifierManager | None = None,
+        auto_add_attr: bool = False,
+    ) -> BdCtrlShpDeformableDiamondArrowAxial: ...
+    @staticmethod
     def bdCtrlShp_DeformableDiamondArrowPlanar(
         node: str | om.MObject,
         modifier_manager: ModifierManager | None = None,
@@ -3963,6 +3975,12 @@ class ExistingNode:
         modifier_manager: ModifierManager | None = None,
         auto_add_attr: bool = False,
     ) -> BdCtrlShpDiamond: ...
+    @staticmethod
+    def bdCtrlShp_DiamondArrowAxial(
+        node: str | om.MObject,
+        modifier_manager: ModifierManager | None = None,
+        auto_add_attr: bool = False,
+    ) -> BdCtrlShpDiamondArrowAxial: ...
     @staticmethod
     def bdCtrlShp_DiamondArrowPlanar(
         node: str | om.MObject,
