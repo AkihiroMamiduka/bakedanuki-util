@@ -37,6 +37,8 @@ _GALLERY_TYPE = "bdCtrlShp_Gallery"
 _SHAPE_PORTS = {
     "bdCtrlShp_ArrowPlanar": _DRAW_PORTS,
     "bdCtrlShp_DeformableArrowPlanar": (*_DRAW_PORTS, *_DEFORM_PORTS),
+    "bdCtrlShp_SquareArrowPlanar": _DRAW_PORTS,
+    "bdCtrlShp_DeformableSquareArrowPlanar": (*_DRAW_PORTS, *_DEFORM_PORTS),
     "bdCtrlShp_Cube": _DRAW_PORTS,
     "bdCtrlShp_DeformableCube": (*_DRAW_PORTS, *_DEFORM_PORTS),
     "bdCtrlShp_Square": _DRAW_PORTS,

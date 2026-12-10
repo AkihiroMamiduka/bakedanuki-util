@@ -77,6 +77,7 @@
 #include "bdUtilNodes/nodes/DiamondAdjustment.h"
 #include "bdUtilNodes/nodes/OctahedronAdjustment.h"
 #include "bdUtilNodes/nodes/SquareAdjustment.h"
+#include "bdUtilNodes/nodes/SquareArrowPlanarGeometry.h"
 #include "bdUtilNodes/nodes/SphereAdjustment.h"
 #include "bdUtilNodes/nodes/TriangleAdjustment.h"
 #endif
@@ -3592,8 +3593,8 @@ std::shared_ptr<const bdUtilNodes::squareShape::StaticGeometry> bdUtilNodes::squ
         const auto y = transformPoint(MPoint(0, 1, 0), transform) - origin;
         const auto z = transformPoint(MPoint(0, 0, 1), transform) - origin;
         const bool spansThird = offset[3] != -offset[4];
-        // ArrowPlanar の主軸には横幅から決まる最小の長さがある。
-        const bool spansFirst = offset[0] != -offset[1] || (kind == PlanarKind::arrowPlanar && spansThird);
+        // 平面の矢印は主軸の両端が重なっても横幅から最小の長さを確保する。
+        const bool spansFirst = offset[0] != -offset[1] || (spansThird && isPlanarArrowBody(settings));
         settings.crossLineBodyFacesOnly = spansFirst && spansThird && (x ^ z).length() > 1e-12;
         settings.crossLineFinFacesOnly = spansFirst && (x ^ y).length() > 1e-12;
         settings.crossLinePartFacesOnly = spansFirst && spansThird && std::abs((x ^ y) * z) > 1e-12;
@@ -3640,6 +3641,16 @@ const bdUtilNodes::squareShape::StaticGeometry& bdUtilNodes::arrowPlanarShape::s
         return *surface;
     }
     static const auto outline = buildPresetGeometry(PlanarKind::arrowPlanar, {}, false, {});
+    return *outline;
+}
+
+const bdUtilNodes::squareShape::StaticGeometry& bdUtilNodes::squareArrowPlanarShape::stockGeometry(bool filled) {
+    using namespace squareShape::detail;
+    if (filled) {
+        static const auto surface = buildPresetGeometry(PlanarKind::squareArrowPlanar, {}, true, {});
+        return *surface;
+    }
+    static const auto outline = buildPresetGeometry(PlanarKind::squareArrowPlanar, {}, false, {});
     return *outline;
 }
 

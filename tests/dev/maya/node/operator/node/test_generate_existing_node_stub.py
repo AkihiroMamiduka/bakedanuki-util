@@ -134,7 +134,7 @@ def test_shape_with_transform_stub_uses_only_creatable_shapes():
         python_root
     )
 
-    assert len(definitions) == 124
+    assert len(definitions) == 126
     assert {
         ("bdCtrlShp_ArcAxial", "BdCtrlShpArcAxial"),
         ("bdCtrlShp_ArcRadial", "BdCtrlShpArcRadial"),
@@ -188,10 +188,15 @@ def test_shape_with_transform_stub_uses_only_creatable_shapes():
         ("bdCtrlShp_DeformableLine", "BdCtrlShpDeformableLine"),
         ("bdCtrlShp_DeformableOctahedron", "BdCtrlShpDeformableOctahedron"),
         ("bdCtrlShp_DeformableSquare", "BdCtrlShpDeformableSquare"),
+        (
+            "bdCtrlShp_DeformableSquareArrowPlanar",
+            "BdCtrlShpDeformableSquareArrowPlanar",
+        ),
         ("bdCtrlShp_Gallery", "BdCtrlShpGallery"),
         ("bdCtrlShp_Line", "BdCtrlShpLine"),
         ("bdCtrlShp_Octahedron", "BdCtrlShpOctahedron"),
         ("bdCtrlShp_Square", "BdCtrlShpSquare"),
+        ("bdCtrlShp_SquareArrowPlanar", "BdCtrlShpSquareArrowPlanar"),
         ("bdCtrlShp_Triangle", "BdCtrlShpTriangle"),
         ("bdCtrlShp_DeformableTriangle", "BdCtrlShpDeformableTriangle"),
     }.issubset((item.node_type, item.class_name) for item in definitions)

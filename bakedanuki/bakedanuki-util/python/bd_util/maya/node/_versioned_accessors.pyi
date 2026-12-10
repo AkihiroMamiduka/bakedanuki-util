@@ -744,6 +744,9 @@ from .operator.node.dag.shape.bd_ctrl_shp_deformable_sphere import (
 from .operator.node.dag.shape.bd_ctrl_shp_deformable_square import (
     BdCtrlShpDeformableSquare as _BdCtrlShpDeformableSquare,
 )
+from .operator.node.dag.shape.bd_ctrl_shp_deformable_square_arrow_planar import (
+    BdCtrlShpDeformableSquareArrowPlanar as _BdCtrlShpDeformableSquareArrowPlanar,
+)
 from .operator.node.dag.shape.bd_ctrl_shp_deformable_triangle import (
     BdCtrlShpDeformableTriangle as _BdCtrlShpDeformableTriangle,
 )
@@ -767,6 +770,9 @@ from .operator.node.dag.shape.bd_ctrl_shp_sphere import (
 )
 from .operator.node.dag.shape.bd_ctrl_shp_square import (
     BdCtrlShpSquare as _BdCtrlShpSquare,
+)
+from .operator.node.dag.shape.bd_ctrl_shp_square_arrow_planar import (
+    BdCtrlShpSquareArrowPlanar as _BdCtrlShpSquareArrowPlanar,
 )
 from .operator.node.dag.shape.bd_ctrl_shp_triangle import (
     BdCtrlShpTriangle as _BdCtrlShpTriangle,
@@ -3696,6 +3702,15 @@ class _ShapeWithTransformCreatorCommon:
         parent: DAG | None = None,
         namespace: str | None = None,
     ) -> tuple[Transform, _BdCtrlShpDeformableSquare]: ...
+    def bdCtrlShp_DeformableSquareArrowPlanar(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        shape_name: str | None = None,
+        parent: DAG | None = None,
+        namespace: str | None = None,
+    ) -> tuple[Transform, _BdCtrlShpDeformableSquareArrowPlanar]: ...
     def bdCtrlShp_DeformableTriangle(
         self,
         name: str | None = None,
@@ -3768,6 +3783,15 @@ class _ShapeWithTransformCreatorCommon:
         parent: DAG | None = None,
         namespace: str | None = None,
     ) -> tuple[Transform, _BdCtrlShpSquare]: ...
+    def bdCtrlShp_SquareArrowPlanar(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        shape_name: str | None = None,
+        parent: DAG | None = None,
+        namespace: str | None = None,
+    ) -> tuple[Transform, _BdCtrlShpSquareArrowPlanar]: ...
     def bdCtrlShp_Triangle(
         self,
         name: str | None = None,
@@ -7845,6 +7869,14 @@ class _NodeCreatorCommon:
         parent: Transform,
         namespace: str | None = None,
     ) -> _BdCtrlShpDeformableSquare: ...
+    def bdCtrlShp_DeformableSquareArrowPlanar(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        parent: Transform,
+        namespace: str | None = None,
+    ) -> _BdCtrlShpDeformableSquareArrowPlanar: ...
     def bdCtrlShp_DeformableTriangle(
         self,
         name: str | None = None,
@@ -7909,6 +7941,14 @@ class _NodeCreatorCommon:
         parent: Transform,
         namespace: str | None = None,
     ) -> _BdCtrlShpSquare: ...
+    def bdCtrlShp_SquareArrowPlanar(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        parent: Transform,
+        namespace: str | None = None,
+    ) -> _BdCtrlShpSquareArrowPlanar: ...
     def bdCtrlShp_Triangle(
         self,
         name: str | None = None,
@@ -22341,6 +22381,11 @@ class _ExistingNodeAccessorCommon:
         node: str | om.MObject,
         auto_add_attr: bool = False,
     ) -> _BdCtrlShpDeformableSquare: ...
+    def bdCtrlShp_DeformableSquareArrowPlanar(
+        self,
+        node: str | om.MObject,
+        auto_add_attr: bool = False,
+    ) -> _BdCtrlShpDeformableSquareArrowPlanar: ...
     def bdCtrlShp_DeformableTriangle(
         self,
         node: str | om.MObject,
@@ -22381,6 +22426,11 @@ class _ExistingNodeAccessorCommon:
         node: str | om.MObject,
         auto_add_attr: bool = False,
     ) -> _BdCtrlShpSquare: ...
+    def bdCtrlShp_SquareArrowPlanar(
+        self,
+        node: str | om.MObject,
+        auto_add_attr: bool = False,
+    ) -> _BdCtrlShpSquareArrowPlanar: ...
     def bdCtrlShp_Triangle(
         self,
         node: str | om.MObject,

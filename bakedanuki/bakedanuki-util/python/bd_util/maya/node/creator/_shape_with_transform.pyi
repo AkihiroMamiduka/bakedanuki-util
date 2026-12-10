@@ -113,6 +113,9 @@ from ..operator.node.dag.shape.bd_ctrl_shp_deformable_sphere import (
 from ..operator.node.dag.shape.bd_ctrl_shp_deformable_square import (
     BdCtrlShpDeformableSquare,
 )
+from ..operator.node.dag.shape.bd_ctrl_shp_deformable_square_arrow_planar import (
+    BdCtrlShpDeformableSquareArrowPlanar,
+)
 from ..operator.node.dag.shape.bd_ctrl_shp_deformable_triangle import (
     BdCtrlShpDeformableTriangle,
 )
@@ -127,6 +130,9 @@ from ..operator.node.dag.shape.bd_ctrl_shp_octahedron import (
 )
 from ..operator.node.dag.shape.bd_ctrl_shp_sphere import BdCtrlShpSphere
 from ..operator.node.dag.shape.bd_ctrl_shp_square import BdCtrlShpSquare
+from ..operator.node.dag.shape.bd_ctrl_shp_square_arrow_planar import (
+    BdCtrlShpSquareArrowPlanar,
+)
 from ..operator.node.dag.shape.bd_ctrl_shp_triangle import BdCtrlShpTriangle
 from ..operator.node.dag.shape.bezier_curve import BezierCurve
 from ..operator.node.dag.shape.camera import Camera
@@ -675,6 +681,15 @@ class ShapeWithTransformCreator:
         parent: DAG | None = None,
         namespace: str | None = None,
     ) -> tuple[Transform, BdCtrlShpDeformableSquare]: ...
+    def bdCtrlShp_DeformableSquareArrowPlanar(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        shape_name: str | None = None,
+        parent: DAG | None = None,
+        namespace: str | None = None,
+    ) -> tuple[Transform, BdCtrlShpDeformableSquareArrowPlanar]: ...
     def bdCtrlShp_DeformableTriangle(
         self,
         name: str | None = None,
@@ -747,6 +762,15 @@ class ShapeWithTransformCreator:
         parent: DAG | None = None,
         namespace: str | None = None,
     ) -> tuple[Transform, BdCtrlShpSquare]: ...
+    def bdCtrlShp_SquareArrowPlanar(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        shape_name: str | None = None,
+        parent: DAG | None = None,
+        namespace: str | None = None,
+    ) -> tuple[Transform, BdCtrlShpSquareArrowPlanar]: ...
     def bdCtrlShp_Triangle(
         self,
         name: str | None = None,
