@@ -76,6 +76,7 @@
 #include "bdUtilNodes/nodes/CircleAdjustment.h"
 #include "bdUtilNodes/nodes/CircleArrowAxialAdjustment.h"
 #include "bdUtilNodes/nodes/CircleArrowPlanarGeometry.h"
+#include "bdUtilNodes/nodes/CircleArrowSpatialAdjustment.h"
 #include "bdUtilNodes/nodes/CylinderAdjustment.h"
 #include "bdUtilNodes/nodes/DiamondAdjustment.h"
 #include "bdUtilNodes/nodes/DiamondArrowAxialAdjustment.h"
@@ -3420,7 +3421,8 @@ std::shared_ptr<const bdUtilNodes::squareShape::StaticGeometry> buildSolidGeomet
     settings.individualCapsule = kind == bdUtilNodes::fixedCube::SolidShapeKind::capsule;
     normalizeShapeSettings(settings);
     const bool roundBodyWithAxis = settings.individualCylinder || settings.individualCapsule;
-    const bool preserveWideBounds = settings.individualCapsule && settings.wide;
+    const bool preserveWideBounds = settings.wide &&
+        (settings.individualCapsule || kind == bdUtilNodes::fixedCube::SolidShapeKind::circleArrowSpatial);
     if (filled || (roundBodyWithAxis && settings.wide)) {
         const ShapeTransform transform(settings);
         const auto origin = transformPoint(MPoint::origin, transform);
@@ -3431,7 +3433,8 @@ std::shared_ptr<const bdUtilNodes::squareShape::StaticGeometry> buildSolidGeomet
             span[mainAxis] = std::abs(span[mainAxis]) + bodyAxisRadius(settings, false) + bodyAxisRadius(settings, true);
         } else if (kind == bdUtilNodes::fixedCube::SolidShapeKind::arrowSpatial ||
             kind == bdUtilNodes::fixedCube::SolidShapeKind::squareArrowSpatial ||
-            kind == bdUtilNodes::fixedCube::SolidShapeKind::diamondArrowSpatial) {
+            kind == bdUtilNodes::fixedCube::SolidShapeKind::diamondArrowSpatial ||
+            kind == bdUtilNodes::fixedCube::SolidShapeKind::circleArrowSpatial) {
             // 端座標が一致しても、横幅から求めた主軸方向の長さが本体に残る。
             span[mainAxis] = arrowRearDepth(settings) + bulkArrowFront(settings);
         }
@@ -3616,6 +3619,15 @@ const bdUtilNodes::squareShape::StaticGeometry& bdUtilNodes::diamondArrowSpatial
         return *surface;
     }
     static const auto outline = buildSolidGeometry(fixedCube::SolidShapeKind::diamondArrowSpatial, {}, false, false);
+    return *outline;
+}
+
+const bdUtilNodes::squareShape::StaticGeometry& bdUtilNodes::circleArrowSpatialShape::stockGeometry(bool filled) {
+    if (filled) {
+        static const auto surface = buildSolidGeometry(fixedCube::SolidShapeKind::circleArrowSpatial, {}, true, false);
+        return *surface;
+    }
+    static const auto outline = buildSolidGeometry(fixedCube::SolidShapeKind::circleArrowSpatial, {}, false, false);
     return *outline;
 }
 

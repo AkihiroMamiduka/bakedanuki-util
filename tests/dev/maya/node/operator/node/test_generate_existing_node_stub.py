@@ -134,7 +134,7 @@ def test_shape_with_transform_stub_uses_only_creatable_shapes():
         python_root
     )
 
-    assert len(definitions) == 142
+    assert len(definitions) == 144
     assert {
         ("bdCtrlShp_ArcAxial", "BdCtrlShpArcAxial"),
         ("bdCtrlShp_ArcRadial", "BdCtrlShpArcRadial"),
@@ -144,6 +144,7 @@ def test_shape_with_transform_stub_uses_only_creatable_shapes():
         ("bdCtrlShp_Circle", "BdCtrlShpCircle"),
         ("bdCtrlShp_CircleArrowAxial", "BdCtrlShpCircleArrowAxial"),
         ("bdCtrlShp_CircleArrowPlanar", "BdCtrlShpCircleArrowPlanar"),
+        ("bdCtrlShp_CircleArrowSpatial", "BdCtrlShpCircleArrowSpatial"),
         ("bdCtrlShp_Diamond", "BdCtrlShpDiamond"),
         ("bdCtrlShp_DiamondArrowAxial", "BdCtrlShpDiamondArrowAxial"),
         ("bdCtrlShp_DiamondArrowPlanar", "BdCtrlShpDiamondArrowPlanar"),
@@ -184,6 +185,10 @@ def test_shape_with_transform_stub_uses_only_creatable_shapes():
         (
             "bdCtrlShp_DeformableCircleArrowPlanar",
             "BdCtrlShpDeformableCircleArrowPlanar",
+        ),
+        (
+            "bdCtrlShp_DeformableCircleArrowSpatial",
+            "BdCtrlShpDeformableCircleArrowSpatial",
         ),
         ("bdCtrlShp_DeformableDiamond", "BdCtrlShpDeformableDiamond"),
         (

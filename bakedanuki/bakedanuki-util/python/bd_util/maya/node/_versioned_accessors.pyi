@@ -663,6 +663,9 @@ from .operator.node.dag.shape.bd_ctrl_shp_circle_arrow_axial import (
 from .operator.node.dag.shape.bd_ctrl_shp_circle_arrow_planar import (
     BdCtrlShpCircleArrowPlanar as _BdCtrlShpCircleArrowPlanar,
 )
+from .operator.node.dag.shape.bd_ctrl_shp_circle_arrow_spatial import (
+    BdCtrlShpCircleArrowSpatial as _BdCtrlShpCircleArrowSpatial,
+)
 from .operator.node.dag.shape.bd_ctrl_shp_color_corner_cube import (
     BdCtrlShpColorCornerCube as _BdCtrlShpColorCornerCube,
 )
@@ -716,6 +719,9 @@ from .operator.node.dag.shape.bd_ctrl_shp_deformable_circle_arrow_axial import (
 )
 from .operator.node.dag.shape.bd_ctrl_shp_deformable_circle_arrow_planar import (
     BdCtrlShpDeformableCircleArrowPlanar as _BdCtrlShpDeformableCircleArrowPlanar,
+)
+from .operator.node.dag.shape.bd_ctrl_shp_deformable_circle_arrow_spatial import (
+    BdCtrlShpDeformableCircleArrowSpatial as _BdCtrlShpDeformableCircleArrowSpatial,
 )
 from .operator.node.dag.shape.bd_ctrl_shp_deformable_color_corner_cube import (
     BdCtrlShpDeformableColorCornerCube as _BdCtrlShpDeformableColorCornerCube,
@@ -3507,6 +3513,15 @@ class _ShapeWithTransformCreatorCommon:
         parent: DAG | None = None,
         namespace: str | None = None,
     ) -> tuple[Transform, _BdCtrlShpCircleArrowPlanar]: ...
+    def bdCtrlShp_CircleArrowSpatial(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        shape_name: str | None = None,
+        parent: DAG | None = None,
+        namespace: str | None = None,
+    ) -> tuple[Transform, _BdCtrlShpCircleArrowSpatial]: ...
     def bdCtrlShp_ColorCornerCube(
         self,
         name: str | None = None,
@@ -3669,6 +3684,15 @@ class _ShapeWithTransformCreatorCommon:
         parent: DAG | None = None,
         namespace: str | None = None,
     ) -> tuple[Transform, _BdCtrlShpDeformableCircleArrowPlanar]: ...
+    def bdCtrlShp_DeformableCircleArrowSpatial(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        shape_name: str | None = None,
+        parent: DAG | None = None,
+        namespace: str | None = None,
+    ) -> tuple[Transform, _BdCtrlShpDeformableCircleArrowSpatial]: ...
     def bdCtrlShp_DeformableColorCornerCube(
         self,
         name: str | None = None,
@@ -7845,6 +7869,14 @@ class _NodeCreatorCommon:
         parent: Transform,
         namespace: str | None = None,
     ) -> _BdCtrlShpCircleArrowPlanar: ...
+    def bdCtrlShp_CircleArrowSpatial(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        parent: Transform,
+        namespace: str | None = None,
+    ) -> _BdCtrlShpCircleArrowSpatial: ...
     def bdCtrlShp_ColorCornerCube(
         self,
         name: str | None = None,
@@ -7989,6 +8021,14 @@ class _NodeCreatorCommon:
         parent: Transform,
         namespace: str | None = None,
     ) -> _BdCtrlShpDeformableCircleArrowPlanar: ...
+    def bdCtrlShp_DeformableCircleArrowSpatial(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        parent: Transform,
+        namespace: str | None = None,
+    ) -> _BdCtrlShpDeformableCircleArrowSpatial: ...
     def bdCtrlShp_DeformableColorCornerCube(
         self,
         name: str | None = None,
@@ -22566,6 +22606,11 @@ class _ExistingNodeAccessorCommon:
         node: str | om.MObject,
         auto_add_attr: bool = False,
     ) -> _BdCtrlShpCircleArrowPlanar: ...
+    def bdCtrlShp_CircleArrowSpatial(
+        self,
+        node: str | om.MObject,
+        auto_add_attr: bool = False,
+    ) -> _BdCtrlShpCircleArrowSpatial: ...
     def bdCtrlShp_ColorCornerCube(
         self,
         node: str | om.MObject,
@@ -22656,6 +22701,11 @@ class _ExistingNodeAccessorCommon:
         node: str | om.MObject,
         auto_add_attr: bool = False,
     ) -> _BdCtrlShpDeformableCircleArrowPlanar: ...
+    def bdCtrlShp_DeformableCircleArrowSpatial(
+        self,
+        node: str | om.MObject,
+        auto_add_attr: bool = False,
+    ) -> _BdCtrlShpDeformableCircleArrowSpatial: ...
     def bdCtrlShp_DeformableColorCornerCube(
         self,
         node: str | om.MObject,

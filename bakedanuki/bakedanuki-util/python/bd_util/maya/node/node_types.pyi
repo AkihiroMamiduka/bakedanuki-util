@@ -535,6 +535,9 @@ from .operator.node.dag.shape.bd_ctrl_shp_circle_arrow_axial import (
 from .operator.node.dag.shape.bd_ctrl_shp_circle_arrow_planar import (
     BdCtrlShpCircleArrowPlanar as _BdCtrlShpCircleArrowPlanar,
 )
+from .operator.node.dag.shape.bd_ctrl_shp_circle_arrow_spatial import (
+    BdCtrlShpCircleArrowSpatial as _BdCtrlShpCircleArrowSpatial,
+)
 from .operator.node.dag.shape.bd_ctrl_shp_color_corner_cube import (
     BdCtrlShpColorCornerCube as _BdCtrlShpColorCornerCube,
 )
@@ -588,6 +591,9 @@ from .operator.node.dag.shape.bd_ctrl_shp_deformable_circle_arrow_axial import (
 )
 from .operator.node.dag.shape.bd_ctrl_shp_deformable_circle_arrow_planar import (
     BdCtrlShpDeformableCircleArrowPlanar as _BdCtrlShpDeformableCircleArrowPlanar,
+)
+from .operator.node.dag.shape.bd_ctrl_shp_deformable_circle_arrow_spatial import (
+    BdCtrlShpDeformableCircleArrowSpatial as _BdCtrlShpDeformableCircleArrowSpatial,
 )
 from .operator.node.dag.shape.bd_ctrl_shp_deformable_color_corner_cube import (
     BdCtrlShpDeformableColorCornerCube as _BdCtrlShpDeformableColorCornerCube,
@@ -3217,6 +3223,10 @@ class NodeTypes:
         self,
     ) -> type[_BdCtrlShpCircleArrowPlanar]: ...
     @property
+    def BdCtrlShpCircleArrowSpatial(
+        self,
+    ) -> type[_BdCtrlShpCircleArrowSpatial]: ...
+    @property
     def BdCtrlShpColorCornerCube(self) -> type[_BdCtrlShpColorCornerCube]: ...
     @property
     def BdCtrlShpColorCrossLine3Axis(
@@ -3270,6 +3280,10 @@ class NodeTypes:
     def BdCtrlShpDeformableCircleArrowPlanar(
         self,
     ) -> type[_BdCtrlShpDeformableCircleArrowPlanar]: ...
+    @property
+    def BdCtrlShpDeformableCircleArrowSpatial(
+        self,
+    ) -> type[_BdCtrlShpDeformableCircleArrowSpatial]: ...
     @property
     def BdCtrlShpDeformableColorCornerCube(
         self,

@@ -96,7 +96,7 @@ def test_shape_with_transform_exposes_only_creatable_shapes(new_scene):
 
     assert node_creator.with_transform is creator
     assert creator.mesh is mesh_creator
-    assert len(creator.available_node_names()) == 142
+    assert len(creator.available_node_names()) == 144
     assert {
         "bdCtrlShp_ArcAxial",
         "bdCtrlShp_ArcRadial",
@@ -105,6 +105,7 @@ def test_shape_with_transform_exposes_only_creatable_shapes(new_scene):
         "bdCtrlShp_Circle",
         "bdCtrlShp_CircleArrowAxial",
         "bdCtrlShp_CircleArrowPlanar",
+        "bdCtrlShp_CircleArrowSpatial",
         "bdCtrlShp_Sphere",
         "bdCtrlShp_Octahedron",
         "bdCtrlShp_Cylinder",
@@ -130,6 +131,7 @@ def test_shape_with_transform_exposes_only_creatable_shapes(new_scene):
         "bdCtrlShp_DeformableCircle",
         "bdCtrlShp_DeformableCircleArrowAxial",
         "bdCtrlShp_DeformableCircleArrowPlanar",
+        "bdCtrlShp_DeformableCircleArrowSpatial",
         "bdCtrlShp_DeformableSphere",
         "bdCtrlShp_DeformableOctahedron",
         "bdCtrlShp_DeformableCylinder",

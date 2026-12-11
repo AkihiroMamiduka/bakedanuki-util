@@ -93,6 +93,8 @@ _ARROW_TYPES = {
     "bdCtrlShp_DeformableSquareArrowSpatial": ("subscene", 0x0014275A),
     "bdCtrlShp_DiamondArrowSpatial": ("geometry", 0x0014275B),
     "bdCtrlShp_DeformableDiamondArrowSpatial": ("subscene", 0x0014275C),
+    "bdCtrlShp_CircleArrowSpatial": ("geometry", 0x0014275D),
+    "bdCtrlShp_DeformableCircleArrowSpatial": ("subscene", 0x0014275E),
 }
 _CROSS_LINE_TYPES = {
     "bdCtrlShp_CrossLine": ("geometry", 0x0014272D),
@@ -339,7 +341,7 @@ def test_node_type_ids_are_unique_and_in_registered_block(maya_cmds, maya_om):
     plugin_name = _load_bd_util_nodes(maya_cmds)
     node_types = maya_cmds.pluginInfo(plugin_name, query=True, dependNode=True)
 
-    assert len(node_types) == 219
+    assert len(node_types) == 221
     assert {
         *_ARC_TYPE_IDS,
         *_ARROW_TYPES,

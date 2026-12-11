@@ -15,6 +15,8 @@
 #include "bdUtilNodes/nodes/CircleArrowPlanarAdjustment.h"
 #include "bdUtilNodes/nodes/CircleArrowPlanarGeometry.h"
 #include "bdUtilNodes/nodes/CircleArrowPlanarShape.h"
+#include "bdUtilNodes/nodes/CircleArrowSpatialAdjustment.h"
+#include "bdUtilNodes/nodes/CircleArrowSpatialShape.h"
 #include "bdUtilNodes/nodes/CircleShape.h"
 #include "bdUtilNodes/nodes/CrossArcAxialShape.h"
 #include "bdUtilNodes/nodes/CrossArcRadialShape.h"
@@ -93,6 +95,7 @@ using arrowSpatialShape::ArrowSpatialAttributes;
 using capsuleShape::CapsuleAttributes;
 using circleArrowAxialShape::CircleArrowAxialAttributes;
 using circleArrowPlanarShape::CircleArrowPlanarAttributes;
+using circleArrowSpatialShape::CircleArrowSpatialAttributes;
 using circleShape::CircleAttributes;
 using crossArcAxialShape::CrossArcAxialAttributes;
 using crossArcRadialShape::CrossArcRadialAttributes;
@@ -137,6 +140,9 @@ const MString circleArrowAxialFillLineItemName("bdCircleArrowAxialFillLines");
 const MString circleArrowPlanarLineItemName("bdCircleArrowPlanarLines");
 const MString circleArrowPlanarFaceItemName("bdCircleArrowPlanarFillFaces");
 const MString circleArrowPlanarFillLineItemName("bdCircleArrowPlanarFillLines");
+const MString circleArrowSpatialLineItemName("bdCircleArrowSpatialLines");
+const MString circleArrowSpatialFaceItemName("bdCircleArrowSpatialFillFaces");
+const MString circleArrowSpatialFillLineItemName("bdCircleArrowSpatialFillLines");
 const MString crossArcAxialLineItemName("bdCrossArcAxialLines");
 const MString crossArcAxialFaceItemName("bdCrossArcAxialFillFaces");
 const MString crossArcAxialFillLineItemName("bdCrossArcAxialFillLines");
@@ -197,6 +203,8 @@ CircleArrowAxialAttributes fixedCircleArrowAxialAttributes;
 CircleArrowAxialAttributes deformableCircleArrowAxialAttributes;
 CircleArrowPlanarAttributes fixedCircleArrowPlanarAttributes;
 CircleArrowPlanarAttributes deformableCircleArrowPlanarAttributes;
+CircleArrowSpatialAttributes fixedCircleArrowSpatialAttributes;
+CircleArrowSpatialAttributes deformableCircleArrowSpatialAttributes;
 CrossArcAxialAttributes fixedCrossArcAxialAttributes;
 CrossArcAxialAttributes deformableCrossArcAxialAttributes;
 CrossArcRadialAttributes fixedCrossArcRadialAttributes;
@@ -238,6 +246,8 @@ MBoundingBox stockBounds() {
         return circleArrowAxialShape::stockGeometry(false).bounds;
     } else if constexpr (std::is_same_v<Attributes, CircleArrowPlanarAttributes>) {
         return circleArrowPlanarShape::stockGeometry(false).bounds;
+    } else if constexpr (std::is_same_v<Attributes, CircleArrowSpatialAttributes>) {
+        return circleArrowSpatialShape::stockGeometry(false).bounds;
     } else if constexpr (std::is_same_v<Attributes, CrossArcAxialAttributes>) {
         return crossArcAxialShape::stockGeometry()->bounds;
     } else if constexpr (std::is_same_v<Attributes, CrossArcRadialAttributes>) {
@@ -283,6 +293,8 @@ const StaticGeometry* stockShape(bool fill = false) {
         return &circleArrowAxialShape::stockGeometry(fill);
     } else if constexpr (std::is_same_v<Attributes, CircleArrowPlanarAttributes>) {
         return &circleArrowPlanarShape::stockGeometry(fill);
+    } else if constexpr (std::is_same_v<Attributes, CircleArrowSpatialAttributes>) {
+        return &circleArrowSpatialShape::stockGeometry(fill);
     } else if constexpr (std::is_same_v<Attributes, CrossArcAxialAttributes>) {
         return crossArcAxialShape::stockGeometry().get();
     } else if constexpr (std::is_same_v<Attributes, CrossArcRadialAttributes>) {
@@ -318,7 +330,8 @@ template<class Attributes, bool SeparateStyles =
     std::is_same_v<Attributes, ArrowPlanarAttributes> || std::is_same_v<Attributes, ArrowSpatialAttributes> ||
     std::is_same_v<Attributes, CapsuleAttributes> ||
     std::is_same_v<Attributes, CircleArrowAxialAttributes> || std::is_same_v<Attributes, CircleArrowPlanarAttributes> ||
-    std::is_same_v<Attributes, CircleAttributes> || std::is_same_v<Attributes, CylinderAttributes> ||
+    std::is_same_v<Attributes, CircleArrowSpatialAttributes> || std::is_same_v<Attributes, CircleAttributes> ||
+    std::is_same_v<Attributes, CylinderAttributes> ||
     std::is_same_v<Attributes, DiamondArrowAxialAttributes> ||
     std::is_same_v<Attributes, DiamondArrowPlanarAttributes> ||
     std::is_same_v<Attributes, DiamondArrowSpatialAttributes> || std::is_same_v<Attributes, DiamondAttributes> ||
@@ -384,6 +397,8 @@ DrawAttributes fixedArrowSpatialDrawAttributes;
 DrawAttributes deformableArrowSpatialDrawAttributes;
 DrawAttributes fixedCircleArrowPlanarDrawAttributes;
 DrawAttributes deformableCircleArrowPlanarDrawAttributes;
+DrawAttributes fixedCircleArrowSpatialDrawAttributes;
+DrawAttributes deformableCircleArrowSpatialDrawAttributes;
 DrawAttributes fixedCapsuleDrawAttributes;
 DrawAttributes deformableCapsuleDrawAttributes;
 DrawAttributes fixedCircleDrawAttributes;
@@ -636,6 +651,8 @@ using AdjustableCircleArrowAxialNode = AdjustablePlanarNode<CircleArrowAxialAttr
 using DeformableCircleArrowAxialNode = DeformablePlanarNode<CircleArrowAxialAttributes>;
 using AdjustableCircleArrowPlanarNode = AdjustablePlanarNode<CircleArrowPlanarAttributes>;
 using DeformableCircleArrowPlanarNode = DeformablePlanarNode<CircleArrowPlanarAttributes>;
+using AdjustableCircleArrowSpatialNode = AdjustablePlanarNode<CircleArrowSpatialAttributes>;
+using DeformableCircleArrowSpatialNode = DeformablePlanarNode<CircleArrowSpatialAttributes>;
 using AdjustableCrossArcAxialNode = AdjustablePlanarNode<CrossArcAxialAttributes>;
 using DeformableCrossArcAxialNode = DeformablePlanarNode<CrossArcAxialAttributes>;
 using AdjustableCrossArcRadialNode = AdjustablePlanarNode<CrossArcRadialAttributes>;
@@ -702,6 +719,9 @@ const MString& shapeItemName(ItemKind kind) {
     } else if constexpr (std::is_same_v<Attributes, CircleArrowPlanarAttributes>) {
         if (kind == ItemKind::fillFace) return circleArrowPlanarFaceItemName;
         return kind == ItemKind::fillLine ? circleArrowPlanarFillLineItemName : circleArrowPlanarLineItemName;
+    } else if constexpr (std::is_same_v<Attributes, CircleArrowSpatialAttributes>) {
+        if (kind == ItemKind::fillFace) return circleArrowSpatialFaceItemName;
+        return kind == ItemKind::fillLine ? circleArrowSpatialFillLineItemName : circleArrowSpatialLineItemName;
     } else if constexpr (std::is_same_v<Attributes, CrossArcAxialAttributes>) {
         if (kind == ItemKind::fillFace) return crossArcAxialFaceItemName;
         return kind == ItemKind::fillLine ? crossArcAxialFillLineItemName : crossArcAxialLineItemName;
@@ -1243,7 +1263,7 @@ public:
         const bool hasLines = templateItems_.hasNormalLines;
         // 既定形状では、外向き片面の Fill に反転専用のシェーダーを使う。
         constexpr bool stockSingleSided = std::is_same_v<Attributes, CapsuleAttributes> ||
-            std::is_same_v<Attributes, CircleArrowAxialAttributes> ||
+            std::is_same_v<Attributes, CircleArrowAxialAttributes> || std::is_same_v<Attributes, CircleArrowSpatialAttributes> ||
             std::is_same_v<Attributes, CylinderAttributes> || std::is_same_v<Attributes, DiamondArrowAxialAttributes> ||
             std::is_same_v<Attributes, DiamondArrowSpatialAttributes> ||
             std::is_same_v<Attributes, OctahedronAttributes> || std::is_same_v<Attributes, SphereAttributes> ||
@@ -2207,6 +2227,45 @@ MHWRender::MPxSubSceneOverride* createDeformableSubSceneOverride(const MObject& 
 void cleanupDrawResources() {
     const std::lock_guard<std::mutex> lock(squareShape::buffersMutex);
     for (auto& buffers : squareShape::sharedBuffers<DiamondArrowSpatialAttributes>) buffers.reset();
+}
+
+}
+
+namespace bdUtilNodes::circleArrowSpatialShape {
+
+using squareShape::ShapeType;
+
+const ShapeType fixed{"bdCtrlShp_CircleArrowSpatial", MTypeId(0x0014275D),
+    "drawdb/geometry/bdCtrlShp_CircleArrowSpatial"};
+const ShapeType deformable{"bdCtrlShp_DeformableCircleArrowSpatial", MTypeId(0x0014275E),
+    "drawdb/subscene/bdCtrlShp_DeformableCircleArrowSpatial"};
+const MString registrant("bdCircleArrowSpatialShape");
+
+void* createFixedNode() {
+    return new squareShape::AdjustableCircleArrowSpatialNode(squareShape::fixedCircleArrowSpatialAttributes,
+        squareShape::fixedCircleArrowSpatialDrawAttributes, true);
+}
+MStatus initializeFixedNode() {
+    const auto status = squareShape::fixedCircleArrowSpatialAttributes.initialize();
+    return status ? squareShape::fixedCircleArrowSpatialDrawAttributes.initialize() : status;
+}
+void* createDeformableNode() {
+    return new squareShape::DeformableCircleArrowSpatialNode(squareShape::deformableCircleArrowSpatialAttributes,
+        squareShape::deformableCircleArrowSpatialDrawAttributes);
+}
+MStatus initializeDeformableNode() {
+    return squareShape::DeformableCircleArrowSpatialNode::initialize(squareShape::deformableCircleArrowSpatialAttributes,
+        squareShape::deformableCircleArrowSpatialDrawAttributes, "__________", "_________");
+}
+MHWRender::MPxGeometryOverride* createFixedGeometryOverride(const MObject& object) {
+    return new squareShape::GeometryOverride<CircleArrowSpatialAttributes>(object);
+}
+MHWRender::MPxSubSceneOverride* createDeformableSubSceneOverride(const MObject& object) {
+    return new squareShape::SubSceneOverride<squareShape::DeformableCircleArrowSpatialNode>(object);
+}
+void cleanupDrawResources() {
+    const std::lock_guard<std::mutex> lock(squareShape::buffersMutex);
+    for (auto& buffers : squareShape::sharedBuffers<CircleArrowSpatialAttributes>) buffers.reset();
 }
 
 }
