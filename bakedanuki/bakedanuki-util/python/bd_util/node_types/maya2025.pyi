@@ -1217,6 +1217,14 @@ BdCtrlShpDeformableDiamondArrowPlanar: TypeAlias = (
     _BdCtrlShpDeformableDiamondArrowPlanar
 )
 
+from ..maya.node._versioned_accessors import (
+    _BdCtrlShpDeformableDiamondArrowSpatial,
+)
+
+BdCtrlShpDeformableDiamondArrowSpatial: TypeAlias = (
+    _BdCtrlShpDeformableDiamondArrowSpatial
+)
+
 from ..maya.node._versioned_accessors import _BdCtrlShpDeformableLine
 
 BdCtrlShpDeformableLine: TypeAlias = _BdCtrlShpDeformableLine
@@ -1272,6 +1280,10 @@ BdCtrlShpDiamondArrowAxial: TypeAlias = _BdCtrlShpDiamondArrowAxial
 from ..maya.node._versioned_accessors import _BdCtrlShpDiamondArrowPlanar
 
 BdCtrlShpDiamondArrowPlanar: TypeAlias = _BdCtrlShpDiamondArrowPlanar
+
+from ..maya.node._versioned_accessors import _BdCtrlShpDiamondArrowSpatial
+
+BdCtrlShpDiamondArrowSpatial: TypeAlias = _BdCtrlShpDiamondArrowSpatial
 
 from ..maya.node._versioned_accessors import _BdCtrlShpFocusBoundingBox
 

@@ -80,6 +80,7 @@
 #include "bdUtilNodes/nodes/DiamondAdjustment.h"
 #include "bdUtilNodes/nodes/DiamondArrowAxialAdjustment.h"
 #include "bdUtilNodes/nodes/DiamondArrowPlanarGeometry.h"
+#include "bdUtilNodes/nodes/DiamondArrowSpatialAdjustment.h"
 #include "bdUtilNodes/nodes/OctahedronAdjustment.h"
 #include "bdUtilNodes/nodes/SquareAdjustment.h"
 #include "bdUtilNodes/nodes/SquareArrowAxialAdjustment.h"
@@ -3429,7 +3430,8 @@ std::shared_ptr<const bdUtilNodes::squareShape::StaticGeometry> buildSolidGeomet
             // 接合円が重なっても半球の主軸方向の厚みは残る。
             span[mainAxis] = std::abs(span[mainAxis]) + bodyAxisRadius(settings, false) + bodyAxisRadius(settings, true);
         } else if (kind == bdUtilNodes::fixedCube::SolidShapeKind::arrowSpatial ||
-            kind == bdUtilNodes::fixedCube::SolidShapeKind::squareArrowSpatial) {
+            kind == bdUtilNodes::fixedCube::SolidShapeKind::squareArrowSpatial ||
+            kind == bdUtilNodes::fixedCube::SolidShapeKind::diamondArrowSpatial) {
             // 端座標が一致しても、横幅から求めた主軸方向の長さが本体に残る。
             span[mainAxis] = arrowRearDepth(settings) + bulkArrowFront(settings);
         }
@@ -3605,6 +3607,15 @@ const bdUtilNodes::squareShape::StaticGeometry& bdUtilNodes::squareArrowSpatialS
         return *surface;
     }
     static const auto outline = buildSolidGeometry(fixedCube::SolidShapeKind::squareArrowSpatial, {}, false, false);
+    return *outline;
+}
+
+const bdUtilNodes::squareShape::StaticGeometry& bdUtilNodes::diamondArrowSpatialShape::stockGeometry(bool filled) {
+    if (filled) {
+        static const auto surface = buildSolidGeometry(fixedCube::SolidShapeKind::diamondArrowSpatial, {}, true, false);
+        return *surface;
+    }
+    static const auto outline = buildSolidGeometry(fixedCube::SolidShapeKind::diamondArrowSpatial, {}, false, false);
     return *outline;
 }
 

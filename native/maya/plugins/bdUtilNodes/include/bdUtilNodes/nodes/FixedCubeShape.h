@@ -38,6 +38,7 @@ namespace bdUtilNodes::fixedCube {
 
 enum class SolidShapeKind : short {
     octahedron = 24,
+    diamondArrowSpatial = 25,
     sphere = 33,
     cylinder = 36,
     squareArrowAxial = 41,

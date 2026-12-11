@@ -125,6 +125,9 @@ from ..operator.node.dag.shape.bd_ctrl_shp_deformable_diamond_arrow_axial import
 from ..operator.node.dag.shape.bd_ctrl_shp_deformable_diamond_arrow_planar import (
     BdCtrlShpDeformableDiamondArrowPlanar,
 )
+from ..operator.node.dag.shape.bd_ctrl_shp_deformable_diamond_arrow_spatial import (
+    BdCtrlShpDeformableDiamondArrowSpatial,
+)
 from ..operator.node.dag.shape.bd_ctrl_shp_deformable_line import (
     BdCtrlShpDeformableLine,
 )
@@ -155,6 +158,9 @@ from ..operator.node.dag.shape.bd_ctrl_shp_diamond_arrow_axial import (
 )
 from ..operator.node.dag.shape.bd_ctrl_shp_diamond_arrow_planar import (
     BdCtrlShpDiamondArrowPlanar,
+)
+from ..operator.node.dag.shape.bd_ctrl_shp_diamond_arrow_spatial import (
+    BdCtrlShpDiamondArrowSpatial,
 )
 from ..operator.node.dag.shape.bd_ctrl_shp_focus_bounding_box import (
     BdCtrlShpFocusBoundingBox,
@@ -759,6 +765,15 @@ class ShapeWithTransformCreator:
         parent: DAG | None = None,
         namespace: str | None = None,
     ) -> tuple[Transform, BdCtrlShpDeformableDiamondArrowPlanar]: ...
+    def bdCtrlShp_DeformableDiamondArrowSpatial(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        shape_name: str | None = None,
+        parent: DAG | None = None,
+        namespace: str | None = None,
+    ) -> tuple[Transform, BdCtrlShpDeformableDiamondArrowSpatial]: ...
     def bdCtrlShp_DeformableLine(
         self,
         name: str | None = None,
@@ -858,6 +873,15 @@ class ShapeWithTransformCreator:
         parent: DAG | None = None,
         namespace: str | None = None,
     ) -> tuple[Transform, BdCtrlShpDiamondArrowPlanar]: ...
+    def bdCtrlShp_DiamondArrowSpatial(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        shape_name: str | None = None,
+        parent: DAG | None = None,
+        namespace: str | None = None,
+    ) -> tuple[Transform, BdCtrlShpDiamondArrowSpatial]: ...
     def bdCtrlShp_FocusBoundingBox(
         self,
         name: str | None = None,
