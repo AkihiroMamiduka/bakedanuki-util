@@ -134,6 +134,9 @@ from ..operator.node.dag.shape.bd_ctrl_shp_deformable_diamond_arrow_planar impor
 from ..operator.node.dag.shape.bd_ctrl_shp_deformable_diamond_arrow_spatial import (
     BdCtrlShpDeformableDiamondArrowSpatial,
 )
+from ..operator.node.dag.shape.bd_ctrl_shp_deformable_gear import (
+    BdCtrlShpDeformableGear,
+)
 from ..operator.node.dag.shape.bd_ctrl_shp_deformable_line import (
     BdCtrlShpDeformableLine,
 )
@@ -172,6 +175,7 @@ from ..operator.node.dag.shape.bd_ctrl_shp_focus_bounding_box import (
     BdCtrlShpFocusBoundingBox,
 )
 from ..operator.node.dag.shape.bd_ctrl_shp_gallery import BdCtrlShpGallery
+from ..operator.node.dag.shape.bd_ctrl_shp_gear import BdCtrlShpGear
 from ..operator.node.dag.shape.bd_ctrl_shp_line import BdCtrlShpLine
 from ..operator.node.dag.shape.bd_ctrl_shp_octahedron import (
     BdCtrlShpOctahedron,
@@ -798,6 +802,15 @@ class ShapeWithTransformCreator:
         parent: DAG | None = None,
         namespace: str | None = None,
     ) -> tuple[Transform, BdCtrlShpDeformableDiamondArrowSpatial]: ...
+    def bdCtrlShp_DeformableGear(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        shape_name: str | None = None,
+        parent: DAG | None = None,
+        namespace: str | None = None,
+    ) -> tuple[Transform, BdCtrlShpDeformableGear]: ...
     def bdCtrlShp_DeformableLine(
         self,
         name: str | None = None,
@@ -924,6 +937,15 @@ class ShapeWithTransformCreator:
         parent: DAG | None = None,
         namespace: str | None = None,
     ) -> tuple[Transform, BdCtrlShpGallery]: ...
+    def bdCtrlShp_Gear(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        shape_name: str | None = None,
+        parent: DAG | None = None,
+        namespace: str | None = None,
+    ) -> tuple[Transform, BdCtrlShpGear]: ...
     def bdCtrlShp_Line(
         self,
         name: str | None = None,

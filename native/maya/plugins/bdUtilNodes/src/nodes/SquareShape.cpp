@@ -34,6 +34,8 @@
 #include "bdUtilNodes/nodes/DiamondArrowSpatialAdjustment.h"
 #include "bdUtilNodes/nodes/DiamondArrowSpatialShape.h"
 #include "bdUtilNodes/nodes/DiamondShape.h"
+#include "bdUtilNodes/nodes/GearAdjustment.h"
+#include "bdUtilNodes/nodes/GearShape.h"
 #include "bdUtilNodes/nodes/LocatorChannelBox.h"
 #include "bdUtilNodes/nodes/OctahedronAdjustment.h"
 #include "bdUtilNodes/nodes/OctahedronShape.h"
@@ -104,6 +106,7 @@ using diamondArrowAxialShape::DiamondArrowAxialAttributes;
 using diamondArrowPlanarShape::DiamondArrowPlanarAttributes;
 using diamondArrowSpatialShape::DiamondArrowSpatialAttributes;
 using diamondShape::DiamondAttributes;
+using gearShape::GearAttributes;
 using octahedronShape::OctahedronAttributes;
 using sphereShape::SphereAttributes;
 using squareArrowAxialShape::SquareArrowAxialAttributes;
@@ -164,6 +167,9 @@ const MString diamondArrowPlanarFillLineItemName("bdDiamondArrowPlanarFillLines"
 const MString diamondArrowSpatialLineItemName("bdDiamondArrowSpatialLines");
 const MString diamondArrowSpatialFaceItemName("bdDiamondArrowSpatialFillFaces");
 const MString diamondArrowSpatialFillLineItemName("bdDiamondArrowSpatialFillLines");
+const MString gearLineItemName("bdGearLines");
+const MString gearFaceItemName("bdGearFillFaces");
+const MString gearFillLineItemName("bdGearFillLines");
 const MString octahedronLineItemName("bdOctahedronLines");
 const MString octahedronFaceItemName("bdOctahedronFillFaces");
 const MString octahedronFillLineItemName("bdOctahedronFillLines");
@@ -219,6 +225,8 @@ DiamondArrowPlanarAttributes fixedDiamondArrowPlanarAttributes;
 DiamondArrowPlanarAttributes deformableDiamondArrowPlanarAttributes;
 DiamondArrowSpatialAttributes fixedDiamondArrowSpatialAttributes;
 DiamondArrowSpatialAttributes deformableDiamondArrowSpatialAttributes;
+GearAttributes fixedGearAttributes;
+GearAttributes deformableGearAttributes;
 OctahedronAttributes fixedOctahedronAttributes;
 OctahedronAttributes deformableOctahedronAttributes;
 SphereAttributes fixedSphereAttributes;
@@ -260,6 +268,8 @@ MBoundingBox stockBounds() {
         return diamondArrowPlanarShape::stockGeometry(false).bounds;
     } else if constexpr (std::is_same_v<Attributes, DiamondArrowSpatialAttributes>) {
         return diamondArrowSpatialShape::stockGeometry(false).bounds;
+    } else if constexpr (std::is_same_v<Attributes, GearAttributes>) {
+        return gearShape::stockGeometry(false).bounds;
     } else if constexpr (std::is_same_v<Attributes, OctahedronAttributes>) {
         return octahedronShape::stockGeometry(false).bounds;
     } else if constexpr (std::is_same_v<Attributes, SphereAttributes>) {
@@ -309,6 +319,8 @@ const StaticGeometry* stockShape(bool fill = false) {
         return &diamondArrowSpatialShape::stockGeometry(fill);
     } else if constexpr (std::is_same_v<Attributes, DiamondAttributes>) {
         return &diamondShape::stockGeometry(fill);
+    } else if constexpr (std::is_same_v<Attributes, GearAttributes>) {
+        return &gearShape::stockGeometry(fill);
     } else if constexpr (std::is_same_v<Attributes, OctahedronAttributes>) {
         return &octahedronShape::stockGeometry(fill);
     } else if constexpr (std::is_same_v<Attributes, SphereAttributes>) {
@@ -335,7 +347,8 @@ template<class Attributes, bool SeparateStyles =
     std::is_same_v<Attributes, DiamondArrowAxialAttributes> ||
     std::is_same_v<Attributes, DiamondArrowPlanarAttributes> ||
     std::is_same_v<Attributes, DiamondArrowSpatialAttributes> || std::is_same_v<Attributes, DiamondAttributes> ||
-    std::is_same_v<Attributes, OctahedronAttributes> || std::is_same_v<Attributes, SphereAttributes> ||
+    std::is_same_v<Attributes, GearAttributes> || std::is_same_v<Attributes, OctahedronAttributes> ||
+    std::is_same_v<Attributes, SphereAttributes> ||
     std::is_same_v<Attributes, SquareArrowAxialAttributes> || std::is_same_v<Attributes, SquareArrowPlanarAttributes> ||
     std::is_same_v<Attributes, SquareArrowSpatialAttributes> || std::is_same_v<Attributes, TriangleAttributes>>
 struct StockShapes {
@@ -419,6 +432,8 @@ DrawAttributes fixedDiamondArrowPlanarDrawAttributes;
 DrawAttributes deformableDiamondArrowPlanarDrawAttributes;
 DrawAttributes fixedDiamondArrowSpatialDrawAttributes;
 DrawAttributes deformableDiamondArrowSpatialDrawAttributes;
+DrawAttributes fixedGearDrawAttributes;
+DrawAttributes deformableGearDrawAttributes;
 DrawAttributes fixedOctahedronDrawAttributes;
 DrawAttributes deformableOctahedronDrawAttributes;
 DrawAttributes fixedSphereDrawAttributes;
@@ -667,6 +682,8 @@ using AdjustableDiamondArrowPlanarNode = AdjustablePlanarNode<DiamondArrowPlanar
 using DeformableDiamondArrowPlanarNode = DeformablePlanarNode<DiamondArrowPlanarAttributes>;
 using AdjustableDiamondArrowSpatialNode = AdjustablePlanarNode<DiamondArrowSpatialAttributes>;
 using DeformableDiamondArrowSpatialNode = DeformablePlanarNode<DiamondArrowSpatialAttributes>;
+using AdjustableGearNode = AdjustablePlanarNode<GearAttributes>;
+using DeformableGearNode = DeformablePlanarNode<GearAttributes>;
 using AdjustableOctahedronNode = AdjustablePlanarNode<OctahedronAttributes>;
 using DeformableOctahedronNode = DeformablePlanarNode<OctahedronAttributes>;
 using AdjustableSphereNode = AdjustablePlanarNode<SphereAttributes>;
@@ -743,6 +760,9 @@ const MString& shapeItemName(ItemKind kind) {
     } else if constexpr (std::is_same_v<Attributes, DiamondArrowSpatialAttributes>) {
         if (kind == ItemKind::fillFace) return diamondArrowSpatialFaceItemName;
         return kind == ItemKind::fillLine ? diamondArrowSpatialFillLineItemName : diamondArrowSpatialLineItemName;
+    } else if constexpr (std::is_same_v<Attributes, GearAttributes>) {
+        if (kind == ItemKind::fillFace) return gearFaceItemName;
+        return kind == ItemKind::fillLine ? gearFillLineItemName : gearLineItemName;
     } else if constexpr (std::is_same_v<Attributes, OctahedronAttributes>) {
         if (kind == ItemKind::fillFace) return octahedronFaceItemName;
         return kind == ItemKind::fillLine ? octahedronFillLineItemName : octahedronLineItemName;
@@ -2266,6 +2286,44 @@ MHWRender::MPxSubSceneOverride* createDeformableSubSceneOverride(const MObject& 
 void cleanupDrawResources() {
     const std::lock_guard<std::mutex> lock(squareShape::buffersMutex);
     for (auto& buffers : squareShape::sharedBuffers<CircleArrowSpatialAttributes>) buffers.reset();
+}
+
+}
+
+namespace bdUtilNodes::gearShape {
+
+using squareShape::ShapeType;
+
+const ShapeType fixed{"bdCtrlShp_Gear", MTypeId(0x0014275F), "drawdb/geometry/bdCtrlShp_Gear"};
+const ShapeType deformable{"bdCtrlShp_DeformableGear", MTypeId(0x00142760),
+    "drawdb/subscene/bdCtrlShp_DeformableGear"};
+const MString registrant("bdGearShape");
+
+void* createFixedNode() {
+    return new squareShape::AdjustableGearNode(squareShape::fixedGearAttributes,
+        squareShape::fixedGearDrawAttributes, true);
+}
+MStatus initializeFixedNode() {
+    const auto status = squareShape::fixedGearAttributes.initialize();
+    return status ? squareShape::fixedGearDrawAttributes.initialize() : status;
+}
+void* createDeformableNode() {
+    return new squareShape::DeformableGearNode(squareShape::deformableGearAttributes,
+        squareShape::deformableGearDrawAttributes);
+}
+MStatus initializeDeformableNode() {
+    return squareShape::DeformableGearNode::initialize(squareShape::deformableGearAttributes,
+        squareShape::deformableGearDrawAttributes, "__________", "_________");
+}
+MHWRender::MPxGeometryOverride* createFixedGeometryOverride(const MObject& object) {
+    return new squareShape::GeometryOverride<GearAttributes>(object);
+}
+MHWRender::MPxSubSceneOverride* createDeformableSubSceneOverride(const MObject& object) {
+    return new squareShape::SubSceneOverride<squareShape::DeformableGearNode>(object);
+}
+void cleanupDrawResources() {
+    const std::lock_guard<std::mutex> lock(squareShape::buffersMutex);
+    for (auto& buffers : squareShape::sharedBuffers<GearAttributes>) buffers.reset();
 }
 
 }

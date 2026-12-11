@@ -637,6 +637,9 @@ from .operator.node.dag.shape.bd_ctrl_shp_deformable_diamond_arrow_planar import
 from .operator.node.dag.shape.bd_ctrl_shp_deformable_diamond_arrow_spatial import (
     BdCtrlShpDeformableDiamondArrowSpatial as _BdCtrlShpDeformableDiamondArrowSpatial,
 )
+from .operator.node.dag.shape.bd_ctrl_shp_deformable_gear import (
+    BdCtrlShpDeformableGear as _BdCtrlShpDeformableGear,
+)
 from .operator.node.dag.shape.bd_ctrl_shp_deformable_line import (
     BdCtrlShpDeformableLine as _BdCtrlShpDeformableLine,
 )
@@ -678,6 +681,9 @@ from .operator.node.dag.shape.bd_ctrl_shp_focus_bounding_box import (
 )
 from .operator.node.dag.shape.bd_ctrl_shp_gallery import (
     BdCtrlShpGallery as _BdCtrlShpGallery,
+)
+from .operator.node.dag.shape.bd_ctrl_shp_gear import (
+    BdCtrlShpGear as _BdCtrlShpGear,
 )
 from .operator.node.dag.shape.bd_ctrl_shp_line import (
     BdCtrlShpLine as _BdCtrlShpLine,
@@ -3339,6 +3345,8 @@ class NodeTypes:
         self,
     ) -> type[_BdCtrlShpDeformableDiamondArrowSpatial]: ...
     @property
+    def BdCtrlShpDeformableGear(self) -> type[_BdCtrlShpDeformableGear]: ...
+    @property
     def BdCtrlShpDeformableLine(self) -> type[_BdCtrlShpDeformableLine]: ...
     @property
     def BdCtrlShpDeformableOctahedron(
@@ -3388,6 +3396,8 @@ class NodeTypes:
     ) -> type[_BdCtrlShpFocusBoundingBox]: ...
     @property
     def BdCtrlShpGallery(self) -> type[_BdCtrlShpGallery]: ...
+    @property
+    def BdCtrlShpGear(self) -> type[_BdCtrlShpGear]: ...
     @property
     def BdCtrlShpLine(self) -> type[_BdCtrlShpLine]: ...
     @property

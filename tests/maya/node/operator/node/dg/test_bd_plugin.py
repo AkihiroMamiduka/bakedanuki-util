@@ -50,6 +50,10 @@ _DIAMOND_TYPES = {
     "bdCtrlShp_Diamond": ("geometry", 0x0014273B),
     "bdCtrlShp_DeformableDiamond": ("subscene", 0x0014273C),
 }
+_GEAR_TYPES = {
+    "bdCtrlShp_Gear": ("geometry", 0x0014275F),
+    "bdCtrlShp_DeformableGear": ("subscene", 0x00142760),
+}
 _TRIANGLE_TYPES = {
     "bdCtrlShp_Triangle": ("geometry", 0x0014273D),
     "bdCtrlShp_DeformableTriangle": ("subscene", 0x0014273E),
@@ -341,7 +345,7 @@ def test_node_type_ids_are_unique_and_in_registered_block(maya_cmds, maya_om):
     plugin_name = _load_bd_util_nodes(maya_cmds)
     node_types = maya_cmds.pluginInfo(plugin_name, query=True, dependNode=True)
 
-    assert len(node_types) == 221
+    assert len(node_types) == 223
     assert {
         *_ARC_TYPE_IDS,
         *_ARROW_TYPES,
@@ -354,6 +358,7 @@ def test_node_type_ids_are_unique_and_in_registered_block(maya_cmds, maya_om):
         *_CAPSULE_TYPES,
         *_CYLINDER_TYPES,
         *_DIAMOND_TYPES,
+        *_GEAR_TYPES,
         *_LINE_TYPES,
         *_OCTAHEDRON_TYPES,
         *_SQUARE_TYPES,
@@ -399,6 +404,7 @@ def test_node_type_ids_are_unique_and_in_registered_block(maya_cmds, maya_om):
         | _CIRCLE_TYPES
         | _SPHERE_TYPES
         | _DIAMOND_TYPES
+        | _GEAR_TYPES
         | _TRIANGLE_TYPES
         | _OCTAHEDRON_TYPES
         | _CYLINDER_TYPES
@@ -427,6 +433,7 @@ def test_node_type_ids_are_unique_and_in_registered_block(maya_cmds, maya_om):
         *_ARROW_TYPES,
         *_CIRCLE_TYPES,
         *_DIAMOND_TYPES,
+        *_GEAR_TYPES,
         *_ADDITIONAL_COLOR_SHAPE_TYPES,
         *_COLOR_CUBE_TYPES,
         *_CROSS_LINE_TYPES,

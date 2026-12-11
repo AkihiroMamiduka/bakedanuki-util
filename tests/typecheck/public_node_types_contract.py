@@ -804,6 +804,26 @@ def diamond_public_node_contract() -> None:
     )
 
 
+def gear_public_node_contract() -> None:
+    bd_nodes = bdu.Nodes()
+    transform, shape = bd_nodes.create.with_transform.bdCtrlShp_Gear()
+    assert_type(transform, bdu.node_types.Transform)
+    assert_type(shape, bdu.node_types.BdCtrlShpGear)
+    assert_type(shape.offset2, DoubleLinearPlugOperator)
+    assert_type(shape.wideWidth, DoubleLinearPlugOperator)
+    assert_type(shape.finTmp, BoolPlugOperator)
+    deformable = bd_nodes.create.bdCtrlShp_DeformableGear(parent=transform)
+    assert_type(deformable, bdu.node_types.BdCtrlShpDeformableGear)
+    assert_type(deformable.deformMatrix, DataMatrixPlugOperator)
+    assert_type(deformable.deformScale.get(), bdu.Double3)
+    assert_type(deformable.deformQuat.get(), bdu.Quat)
+    assert_type(deformable.deformRotate.get(), bdu.DoubleAngle3)
+    assert_type(
+        bd_nodes.existing.bdCtrlShp_DeformableGear("gearShape"),
+        bdu.node_types.BdCtrlShpDeformableGear,
+    )
+
+
 def triangle_public_node_contract() -> None:
     bd_nodes = bdu.Nodes()
     transform, shape = bd_nodes.create.with_transform.bdCtrlShp_Triangle()

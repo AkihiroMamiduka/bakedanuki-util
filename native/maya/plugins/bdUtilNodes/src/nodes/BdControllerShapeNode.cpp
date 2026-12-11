@@ -82,6 +82,7 @@
 #include "bdUtilNodes/nodes/DiamondArrowAxialAdjustment.h"
 #include "bdUtilNodes/nodes/DiamondArrowPlanarGeometry.h"
 #include "bdUtilNodes/nodes/DiamondArrowSpatialAdjustment.h"
+#include "bdUtilNodes/nodes/GearAdjustment.h"
 #include "bdUtilNodes/nodes/OctahedronAdjustment.h"
 #include "bdUtilNodes/nodes/SquareAdjustment.h"
 #include "bdUtilNodes/nodes/SquareArrowAxialAdjustment.h"
@@ -3681,6 +3682,16 @@ std::shared_ptr<const bdUtilNodes::squareShape::StaticGeometry> bdUtilNodes::squ
 
     writePlanarShapeGeometry(*result, *makeBaseGeometry(settings), filled, templating.offsetLine);
     return result;
+}
+
+const bdUtilNodes::squareShape::StaticGeometry& bdUtilNodes::gearShape::stockGeometry(bool filled) {
+    using namespace squareShape::detail;
+    if (filled) {
+        static const auto surface = buildPresetGeometry(PlanarKind::gear, {}, true, {});
+        return *surface;
+    }
+    static const auto outline = buildPresetGeometry(PlanarKind::gear, {}, false, {});
+    return *outline;
 }
 
 const bdUtilNodes::squareShape::StaticGeometry& bdUtilNodes::circleShape::stockGeometry(bool filled) {

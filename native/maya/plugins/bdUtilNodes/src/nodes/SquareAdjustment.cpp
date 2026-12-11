@@ -334,6 +334,7 @@ MStatus SquareAttributes::initialize() {
     MStatus status;
     MFnNumericAttribute numeric;
     MFnUnitAttribute unit;
+    const bool hasPartAndGuide = kind_ != detail::PlanarKind::gear;
 
     std::size_t separatorIndex = 0;
     const auto addSeparator = [&] {
@@ -378,14 +379,16 @@ MStatus SquareAttributes::initialize() {
     status = addSeparator();
     if (!status) return status;
 
-    status = partAttributes_.create();
-    if (!status) return status;
-    for (const auto& attribute : partAttributes_.inputs()) {
-        status = addStaticAttribute(attribute);
+    if (hasPartAndGuide) {
+        status = partAttributes_.create();
+        if (!status) return status;
+        for (const auto& attribute : partAttributes_.inputs()) {
+            status = addStaticAttribute(attribute);
+            if (!status) return status;
+        }
+        status = addSeparator();
         if (!status) return status;
     }
-    status = addSeparator();
-    if (!status) return status;
 
     status = addToggle(wide_, "wide");
     if (!status) return status;
@@ -397,10 +400,12 @@ MStatus SquareAttributes::initialize() {
     if (!status) return status;
     status = addSeparator();
     if (!status) return status;
-    status = addToggle(guideLine_, "guideLine");
-    if (!status) return status;
-    status = addSeparator();
-    if (!status) return status;
+    if (hasPartAndGuide) {
+        status = addToggle(guideLine_, "guideLine");
+        if (!status) return status;
+        status = addSeparator();
+        if (!status) return status;
+    }
     status = addToggle(offsetLine_, "offsetLine");
     if (!status) return status;
     status = addSeparator();
@@ -420,11 +425,14 @@ MStatus SquareAttributes::initialize() {
     }) if (!result) return result;
     status = addStaticAttributes({rootSize_, geoOffset_.parent, geoRotate_.parent, geoScale_.parent,
         axisOffset_.parent, axisRotate_.parent, axisScale_.parent, size_});
-    return status ? template_.initialize("___________") : status;
+    const auto templateAttachments = hasPartAndGuide ? controllerTemplate::all
+        : controllerTemplate::fin | controllerTemplate::offsetLine;
+    return status ? template_.initialize("___________", templateAttachments) : status;
 }
 
 MStatus SquareAttributes::lockSeparators(const MObject& node) const {
     for (const auto& attribute : separators_) {
+        if (attribute.isNull()) continue;
         const auto status = MPlug(node, attribute).setLocked(true);
         if (!status) return status;
     }
@@ -477,13 +485,15 @@ bool SquareAttributes::read(const MObject& node, std::shared_ptr<const StaticGeo
         if (settings.fin->height == 0) settings.fin.reset();
     }
     if (!status) return false;
-    if (MPlug(node, partAttributes_.enabled).asBool(&status)) {
-        if (!partAttributes_.read(node, settings.part.emplace())) return false;
-        const auto& part = *settings.part;
-        if (part.size == 0 || (part.type == 1 && part.primarySizeScale == 0 && part.otherSizeScale == 0))
-            settings.part.reset();
+    if (!partAttributes_.enabled.isNull()) {
+        if (MPlug(node, partAttributes_.enabled).asBool(&status)) {
+            if (!partAttributes_.read(node, settings.part.emplace())) return false;
+            const auto& part = *settings.part;
+            if (part.size == 0 || (part.type == 1 && part.primarySizeScale == 0 && part.otherSizeScale == 0))
+                settings.part.reset();
+        }
+        if (!status) return false;
     }
-    if (!status) return false;
     settings.wide = MPlug(node, wide_).asBool(&status);
     if (settings.wide) {
         settings.wideWidth = MPlug(node, wideWidth_).asMDistance(&status).asCentimeters();
@@ -491,8 +501,10 @@ bool SquareAttributes::read(const MObject& node, std::shared_ptr<const StaticGeo
         if (!std::isfinite(settings.wideWidth) || settings.wideWidth < 0) settings.wideWidth = 0;
     }
     if (!status) return false;
-    settings.guideLine = MPlug(node, guideLine_).asBool(&status);
-    if (!status) return false;
+    if (!guideLine_.isNull()) {
+        settings.guideLine = MPlug(node, guideLine_).asBool(&status);
+        if (!status) return false;
+    }
     settings.offsetLine = MPlug(node, offsetLine_).asBool(&status);
     if (!status) return false;
 

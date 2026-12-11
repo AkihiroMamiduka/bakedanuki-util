@@ -517,6 +517,9 @@ from .operator.node.dag.shape.bd_ctrl_shp_deformable_diamond_arrow_planar import
 from .operator.node.dag.shape.bd_ctrl_shp_deformable_diamond_arrow_spatial import (
     BdCtrlShpDeformableDiamondArrowSpatial,
 )
+from .operator.node.dag.shape.bd_ctrl_shp_deformable_gear import (
+    BdCtrlShpDeformableGear,
+)
 from .operator.node.dag.shape.bd_ctrl_shp_deformable_line import (
     BdCtrlShpDeformableLine,
 )
@@ -555,6 +558,7 @@ from .operator.node.dag.shape.bd_ctrl_shp_focus_bounding_box import (
     BdCtrlShpFocusBoundingBox,
 )
 from .operator.node.dag.shape.bd_ctrl_shp_gallery import BdCtrlShpGallery
+from .operator.node.dag.shape.bd_ctrl_shp_gear import BdCtrlShpGear
 from .operator.node.dag.shape.bd_ctrl_shp_line import BdCtrlShpLine
 from .operator.node.dag.shape.bd_ctrl_shp_octahedron import BdCtrlShpOctahedron
 from .operator.node.dag.shape.bd_ctrl_shp_sphere import BdCtrlShpSphere
@@ -4000,6 +4004,12 @@ class ExistingNode:
         auto_add_attr: bool = False,
     ) -> BdCtrlShpDeformableDiamondArrowSpatial: ...
     @staticmethod
+    def bdCtrlShp_DeformableGear(
+        node: str | om.MObject,
+        modifier_manager: ModifierManager | None = None,
+        auto_add_attr: bool = False,
+    ) -> BdCtrlShpDeformableGear: ...
+    @staticmethod
     def bdCtrlShp_DeformableLine(
         node: str | om.MObject,
         modifier_manager: ModifierManager | None = None,
@@ -4083,6 +4093,12 @@ class ExistingNode:
         modifier_manager: ModifierManager | None = None,
         auto_add_attr: bool = False,
     ) -> BdCtrlShpGallery: ...
+    @staticmethod
+    def bdCtrlShp_Gear(
+        node: str | om.MObject,
+        modifier_manager: ModifierManager | None = None,
+        auto_add_attr: bool = False,
+    ) -> BdCtrlShpGear: ...
     @staticmethod
     def bdCtrlShp_Line(
         node: str | om.MObject,
