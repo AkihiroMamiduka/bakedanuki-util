@@ -90,10 +90,11 @@ schedule を検証できません。最終的な correctness test は、Maya に
 
 ### Gallery の回帰対象
 
-変更した仕様に応じて次の数値テストを選び、描画・選択・フォーカスの変更は下記のGUIテストでも確認します。
+変更した仕様に応じて次の自動テストを選び、描画・選択・フォーカスの変更は下記のGUIテストでも確認します。
 
-| 数値テスト | 主な確認対象 |
+| 自動テスト | 主な確認対象 |
 | --- | --- |
+| [test_bd_controller_shape.py](../../../tests/maya/node/operator/node/dag/shape/test_bd_controller_shape.py) の `test_node_type_defaults_and_single_shape` | Channel Box の先頭、複合属性の子を含む表示順、区切り線の位置・本数・ロック |
 | [test_bd_controller_fin_axis.py](../../../tests/maya/node/operator/node/dag/shape/test_bd_controller_fin_axis.py) | Finの属性構造と既定表示、Height / WidthScaleの独立した正負・0・履歴、Standardの軸平行とTaperedの高さ基準。静的属性への接続・キー拒否はstatic contractで確認 |
 | [test_bd_controller_shape.py](../../../tests/maya/node/operator/node/dag/shape/test_bd_controller_shape.py) / [test_bd_controller_custom_bounds.py](../../../tests/maya/node/operator/node/dag/shape/test_bd_controller_custom_bounds.py) | `boundsMode` の既定Shape、3モード、行列、プレビュー、`viewFit` とCustom Boundsの独立性 |
 | [test_bd_controller_cage_straight_edges.py](../../../tests/maya/node/operator/node/dag/shape/test_bd_controller_cage_straight_edges.py) | 元頂点だけを変形した範囲、Circleの既存64サンプル、Template境界を加えても変わらない輪郭 |
@@ -109,6 +110,7 @@ Finとフォーカスの変更を切り分ける例です。
 
 対象を絞った成功に加え、ネイティブ変更の最終確認では `verify.cmd -IncludeNative` を実行します。
 `bdCtrlShp_Gallery`専用群もまとめて確認する場合は`-IncludeControllerShape`を追加します。
+属性順を変更した場合は GUI でも親 transform を選択し、Channel Box の Shape 欄で先頭の属性とグループ間の区切りを確認します。
 GUIの結果は検証したDLLの絶対path・buildと対応付け、配布先へ置くDLLが同じ内容であることも確認します。
 一時的なhelperやテスト件数の固定値を再実行手順の前提にせず、以下のGUI実行例と終了コード・JUnit XMLを使います。
 
@@ -125,7 +127,7 @@ GUIの結果は検証したDLLの絶対path・buildと対応付け、配布先�
   短い名前でも、座標系と値の意味が読めるかを確かめます。
 - 名称変更時は、長名と短縮名を継承属性も含めて照合します。Channel Box を最小幅にして見切れと
   グループ順を確認し、新しい名前での Python の補完・値設定と Node Editor の接続ポートも照合します。
-  Cube では静的な形状属性を Channel Box から直接編集でき、描画属性は `size` の後ろにまとめています。
+  Cube では静的な形状属性を Channel Box から直接編集でき、描画属性は Template の次にまとめています。
   接続できる描画属性と `deformMatrix` は、該当する型の Node Editor から接続できます。
   [Cube の属性表](../../../bakedanuki/bakedanuki-util/README.md#固定-cube)
 
@@ -153,6 +155,12 @@ GUIの結果は検証したDLLの絶対path・buildと対応付け、配布先�
 小さな差が残る場合は実行順を反転し、同じ DLL を続けて測る対照を加えて起動間の揺れと照合します。
 [Channel Box 開閉比較](../experiments/fixed_cube/README.md#channel-box-performance)・
 [同一 DLL を使った対照](../experiments/fixed_cube/README.md#wide-off-の単体ドラッグの追加調査)
+
+個別形状で実装版と最小構成の再生差を追試する場合は、同じソースから両方をビルドし、形状と描画方式を揃えます。
+差が残る描画スタイルを単独で計測し、Cached Playback OFF と充填済みの結果を個別に確認します。
+原因候補の処理を一つずつ省いた診断版の差を、通常処理の再起動差と照合します。
+短縮が再現した場合は、変形入力・描画属性・選択の変更時も正しく更新されることを確かめてから採用を判断します。
+[Capsule 変形版 Fill の再計測と処理の切り分け](../../../bakedanuki/bakedanuki-util/README.md#capsule-変形版-fill-の再起動比較)
 
 ## Viewport 2.0描画テスト
 

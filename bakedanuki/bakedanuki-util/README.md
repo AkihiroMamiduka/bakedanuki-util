@@ -354,7 +354,7 @@ cmds.select(ctrl)
 変形版では `deformType`、ロックされた区切り線、`axis1` の順に表示します。
 両型とも、設定グループの間に区切り線を置きます。
 付属線の設定は Fin、Part、Wide、GuideLine、OffsetLine の順です。
-`size` の次に区切り線があり、末尾に `drawOnTop`、`transparency`、`drawStyle`、`drawWidth` が並びます。
+`size` の次に Template の設定があり、その後に `drawOnTop`、`transparency`、`drawStyle`、`drawWidth` が並びます。[Template の設定](#コントローラーの-template-表示)
 
 表示設定の `drawOnTop`（bool、既定 `False`）を ON にすると、不透明なモデルの後ろにある
 Cube の線もビューポートの前面に表示します。Wide・Part・Fin・GuideLine・OffsetLine にも適用します。
@@ -587,7 +587,7 @@ mod.do_it_dag()
 
 #### Square の描画設定
 
-通常版と変形版では、Channel Box の `size` に続く区切り線の後に次の属性が並びます。
+通常版と変形版では、Channel Box の Template の次に区切り線を挟み、以下の描画属性が並びます。
 
 | 属性 | 既定値 | 動作 |
 | --- | --- | --- |
@@ -2387,7 +2387,7 @@ ColorCube は、親 transform のローカル座標 `±0.5 cm` の立方体で�
 
 #### 描画設定
 
-両型とも、Channel Box の `size` に続く区切り線の後に次の属性が並びます。
+両型とも、Channel Box の Template の次に区切り線を挟み、以下の描画属性が並びます。
 
 | 属性 | 既定値 | 動作 |
 | --- | --- | --- |
