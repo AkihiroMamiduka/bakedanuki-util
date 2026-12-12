@@ -1271,22 +1271,22 @@ Custom Boundsの専用XYZ両端座標には、本体の軸指定やColorの特�
 線幅・透明度・DrawOnTopとBounds設定は、DG接続と明示的なキー設定に対応します。
 `transformMatrix` はChannel Boxに表示せず、接続と `ModifierManager` 経由の設定に対応します。
 
-Channel Boxの表示順は次の14区画です。区切りは `_` から `______________` までの
-14本の表示専用1値enumで、値は `-----------------------------------` です。
-非keyable・非接続・非保存・ロック済みとし、先頭と各区画の間へ1本ずつ置きます。
+Channel Boxは `axis1` から始まり、次の14区画を表示します。
+区画の間に置く `_` から `_____________` までの13本の区切りは、値が `-----------------------------------` の表示専用1値enumです。
+区切りは非keyable・非接続・非保存で、ロック済みです。
 
 1. `axis1`、`axis2`、`axisSwap`、`shape`
 2. `offset1P` から `offset3N` までの6属性。1P→1N→2P→2N→3P→3N
 3. `scale1P` から `scale3N` までの親6属性。1P→1N→2P→2N→3P→3N。各親に面内2軸の子を軸番号順でまとめる
-4. `drawOnTop`、`drawWidth`、`lineTransparency`、`fill`、`fillTransparency`
-5. `wide`、`wideWidth`
-6. `arcAngle`
-7. `templateLine`、`templateLineRate`、`templateLineInvert`、`templateFill`、`partTemplate`、`finTemplate`、`guideLineTemplate`、`offsetLineTemplate`
-8. `part`、`partShape`、`partType`、`partOffset`、`partSize`、`partMainSize`、`partSubSize`、`partScaleL`、`partScaleW`、`partScaleH`
-9. `fin`、`finType`、`finOffsetH`、`finScaleW`
-10. `guideLine`
-11. `offsetLine`
-12. `rootSize`、外側の移動・回転・スケール、内側の移動・回転・スケール、`size`
+4. `arcAngle`
+5. `fin`、`finType`、`finOffsetH`、`finScaleW`
+6. `part`、`partShape`、`partType`、`partOffset`、`partSize`、`partMainSize`、`partSubSize`、`partScaleL`、`partScaleW`、`partScaleH`
+7. `wide`、`wideWidth`
+8. `guideLine`
+9. `offsetLine`
+10. `rootSize`、外側の移動・回転・スケール、内側の移動・回転・スケール、`size`
+11. `templateLine`、`templateLineRate`、`templateLineInvert`、`templateFill`、`partTemplate`、`finTemplate`、`guideLineTemplate`、`offsetLineTemplate`
+12. `drawOnTop`、`lineTransparency`、`fillTransparency`、`fill`、`drawWidth`
 13. `boundsMode`、`showBoundsPreview`
 14. `customBoundsBaseSpaceXPlus` / `Minus`、`customBoundsBaseSpaceYPlus` / `Minus`、`customBoundsBaseSpaceZPlus` / `Minus`
 
@@ -2371,7 +2371,7 @@ Selection Highlightingがオフの選択中も同じ軸色を使います。
 22. lineWidthを大きくすると本体・Part・Fin・OffsetLineが画面上で太くなり、ズームやシーン単位によらず指定pixel幅を保つ。
 23. lineTransparencyの0・中間値・1を通常色・選択色・template色・軸色で確認し、fillTransparencyとは独立して変わる。
 24. drawOnTopのON/OFFで隠れた線・面を表示し、形状・クリック選択・Boundsを変えない。透明度・選択色との併用も確認する。
-25. Channel Boxの14本の区切りと14区画の順序を確認する。shape直後の区切りから `offset` 6個、次の区切りから `scale` の親6個を置き、各親に面内2軸の子をまとめる。各区画内は1P→1N→2P→2N→3P→3Nの順とする。次の区切りから表示5属性→Wide→Arc→Template、Partの`partSize`→`partMainSize`→`partSubSize`→`partScaleL`→`partScaleW`→`partScaleH`、末尾のCustom XYZ Plus/Minusも保ち、形状調整の親子への入力接続・キーの拒否、表示・Boundsの動的入力と区切りのロックを確認する。
+25. Channel Boxが `axis1`、`axis2`、`axisSwap`、`shape` から始まり、13本の区切りで14区画を分けていることを確認する。`shape` の次に `offset` 6個と `scale` の親6個をそれぞれ1P→1N→2P→2N→3P→3Nの順に並べ、`scale` の各親に面内2軸の子をまとめる。後続の区画は Arc→Fin→Part→Wide→GuideLine→OffsetLine→形状変換→Template→描画→Bounds→Custom Bounds の順で、Partの `partSize`→`partMainSize`→`partSubSize`→`partScaleL`→`partScaleW`→`partScaleH` と末尾のCustom XYZ Plus/Minusも確認する。形状調整の親子への入力接続・キーの拒否、表示・Boundsの動的入力と区切りのロックを確認する。
 26. shapeの32項目と順序、PartShapeの11項目、PartTypeの3項目と、既定shapeがCube（16）であることを確認する。Capsuleは20、Arrow系はArrowPlanar（21）からCircleArrowSpatial（31）までの11本体とし、上表の順序へ揃える。Wide/Swapped/SquareTemplate専用のenumを持たず、基本形状と独立した属性で選択する。
 27. 全本体でfillを切り替え、Shadedでは面・輪郭、Wireframeでは輪郭、Wireframe on Shadedでは両方を表示する。ColorCornerCubeの小四角は常に残る。
 28. Triangle・Square・Circle・WideArcRadialの帯・WideArcAxialの側面・Fin・Arrow3Dは両面から見える。閉じた立体の本体・小形状・Color面は外側だけ見え、内側からは見えない。負のスケール・親transform・Animation行列の反転、透視・平行投影でも確認する。

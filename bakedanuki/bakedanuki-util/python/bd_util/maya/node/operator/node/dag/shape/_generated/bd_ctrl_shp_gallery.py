@@ -231,6 +231,34 @@ class ShapeEnumField(EnumField[ShapeEnumAttrOperator, ShapeEnumPlugOperator]):
     PLUG_CLS = ShapeEnumPlugOperator
 
 
+class FinTypeEnumPlugOperator(EnumPlugOperator["FinTypeEnumAttrOperator"]):
+    __slots__ = ()
+
+    STANDARD = 0
+    TAPERED = 1
+
+
+class FinTypeEnumAttrOperator(EnumAttrOperator[FinTypeEnumPlugOperator]):
+    __slots__ = ()
+
+    STANDARD = 0
+    TAPERED = 1
+
+    NAME_MAP = {
+        STANDARD: "Standard",
+        TAPERED: "Tapered",
+    }
+
+
+class FinTypeEnumField(
+    EnumField[FinTypeEnumAttrOperator, FinTypeEnumPlugOperator]
+):
+    __slots__ = ()
+
+    ATTR_CLS = FinTypeEnumAttrOperator
+    PLUG_CLS = FinTypeEnumPlugOperator
+
+
 class PartShapeEnumPlugOperator(EnumPlugOperator["PartShapeEnumAttrOperator"]):
     __slots__ = ()
 
@@ -315,34 +343,6 @@ class PartTypeEnumField(
 
     ATTR_CLS = PartTypeEnumAttrOperator
     PLUG_CLS = PartTypeEnumPlugOperator
-
-
-class FinTypeEnumPlugOperator(EnumPlugOperator["FinTypeEnumAttrOperator"]):
-    __slots__ = ()
-
-    STANDARD = 0
-    TAPERED = 1
-
-
-class FinTypeEnumAttrOperator(EnumAttrOperator[FinTypeEnumPlugOperator]):
-    __slots__ = ()
-
-    STANDARD = 0
-    TAPERED = 1
-
-    NAME_MAP = {
-        STANDARD: "Standard",
-        TAPERED: "Tapered",
-    }
-
-
-class FinTypeEnumField(
-    EnumField[FinTypeEnumAttrOperator, FinTypeEnumPlugOperator]
-):
-    __slots__ = ()
-
-    ATTR_CLS = FinTypeEnumAttrOperator
-    PLUG_CLS = FinTypeEnumPlugOperator
 
 
 class BoundsModeEnumPlugOperator(
@@ -544,45 +544,17 @@ class GeneratedBdCtrlShpGallery(Shape):
     scale3N1 = scale3N.scale3N1
     scale3N2 = scale3N.scale3N2
 
-    drawOnTop = BoolField(default_value=False)
-
-    drawWidth = FloatField(default_value=1.0, min_value=1.0)
-
-    lineTransparency = FloatField(
-        default_value=0.0, min_value=0.0, max_value=1.0
-    )
-
-    fill = BoolField(default_value=False)
-
-    fillTransparency = FloatField(
-        default_value=0.0, min_value=0.0, max_value=1.0
-    )
-
-    wide = BoolField(default_value=False)
-
-    wideWidth = DoubleLinearField(default_value=0.05, min_value=0.0)
-
     arcAngle = DoubleAngleField(
         default_value=180.0, min_value=0.0, max_value=360.0
     )
 
-    templateLine = BoolField(default_value=False)
+    fin = BoolField(default_value=False)
 
-    templateLineRate = DoubleField(
-        default_value=0.7, min_value=0.0, max_value=1.0
-    )
+    finType = FinTypeEnumField(default_value=0)
 
-    templateLineInvert = BoolField(default_value=False)
+    finOffsetH = DoubleLinearField(default_value=0.5)
 
-    templateFill = BoolField(default_value=False)
-
-    partTemplate = BoolField(default_value=False)
-
-    finTemplate = BoolField(default_value=False)
-
-    guideLineTemplate = BoolField(default_value=False)
-
-    offsetLineTemplate = BoolField(default_value=False)
+    finScaleW = DoubleField(default_value=1.0)
 
     part = BoolField(default_value=False)
 
@@ -604,13 +576,9 @@ class GeneratedBdCtrlShpGallery(Shape):
 
     partScaleH = DoubleField(default_value=1.0)
 
-    fin = BoolField(default_value=False)
+    wide = BoolField(default_value=False)
 
-    finType = FinTypeEnumField(default_value=0)
-
-    finOffsetH = DoubleLinearField(default_value=0.5)
-
-    finScaleW = DoubleField(default_value=1.0)
+    wideWidth = DoubleLinearField(default_value=0.05, min_value=0.0)
 
     guideLine = BoolField(default_value=False)
 
@@ -649,6 +617,38 @@ class GeneratedBdCtrlShpGallery(Shape):
     axisScale3 = axisScale.axisScale3
 
     size = DoubleField(default_value=1.0)
+
+    templateLine = BoolField(default_value=False)
+
+    templateLineRate = DoubleField(
+        default_value=0.7, min_value=0.0, max_value=1.0
+    )
+
+    templateLineInvert = BoolField(default_value=False)
+
+    templateFill = BoolField(default_value=False)
+
+    partTemplate = BoolField(default_value=False)
+
+    finTemplate = BoolField(default_value=False)
+
+    guideLineTemplate = BoolField(default_value=False)
+
+    offsetLineTemplate = BoolField(default_value=False)
+
+    drawOnTop = BoolField(default_value=False)
+
+    lineTransparency = FloatField(
+        default_value=0.0, min_value=0.0, max_value=1.0
+    )
+
+    fillTransparency = FloatField(
+        default_value=0.0, min_value=0.0, max_value=1.0
+    )
+
+    fill = BoolField(default_value=False)
+
+    drawWidth = FloatField(default_value=1.0, min_value=1.0)
 
     boundsMode = BoundsModeEnumField(default_value=0)
 
