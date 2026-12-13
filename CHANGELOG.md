@@ -9,6 +9,10 @@
 
 ### Added
 
+- 1行入力の標準高16論理pxを`bd_util.ui.STANDARD_CONTROL_HEIGHT`に追加。
+  `standard_control_height()`はフォントに必要な高さを確保し、Maya内では
+  `bd_util.maya.ui.maya_standard_control_height()`で表示倍率を反映できる。
+  `apply_standard_control_style()`で高さと入力欄の上下余白・フォーカス表示を揃える。
 - `bd_util.maya.ui.shared_plugs_events()`を追加。同じ生成範囲内で作る
   `monitor=True`のscalar属性群Bindingは、単位変更・Undo・Redoと接続編集用の
   Auto Key・Layerの固定7通知を共有できる。範囲を抜けても同期を維持し、各Bindingの

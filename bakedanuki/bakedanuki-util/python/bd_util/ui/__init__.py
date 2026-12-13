@@ -1,6 +1,11 @@
 # coding: utf-8
 
 from . import qt
+from .compact_control import (
+    STANDARD_CONTROL_HEIGHT,
+    apply_standard_control_style,
+    standard_control_height,
+)
 from .dialog_anchor import DialogAnchorTracker
 from .dialog import (
     place_dialog_near,
@@ -107,6 +112,9 @@ from .window_state import (
 )
 
 __all__ = [
+    "STANDARD_CONTROL_HEIGHT",
+    "apply_standard_control_style",
+    "standard_control_height",
     "PathLineEdit",
     "add_path_actions",
     "place_dialog_near",

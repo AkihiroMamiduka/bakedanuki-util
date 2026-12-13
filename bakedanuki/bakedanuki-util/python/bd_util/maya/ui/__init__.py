@@ -81,6 +81,7 @@ from .binding import (
     resolve_float_plug,
 )
 from .callback import MayaCallbackRegistry
+from .compact_control import maya_standard_control_height
 from .dialog import (
     get_existing_directory_near,
     get_open_file_names_near,
@@ -204,6 +205,7 @@ __all__ = [
     "DockOptions",
     "DockRestoreSpec",
     "get_channel_box_precision",
+    "maya_standard_control_height",
     "get_main_window",
     "get_ui_settings_file",
     "get_ui_settings_root",

@@ -6,6 +6,31 @@ UI utilityは、利用場所ではなく依存関係で分けます。
 - `bd_util.maya.ui`には、Maya main windowやUI lifecycleとの連携処理を置きます。
 - 依存は`bd_util.maya.ui`から`bd_util.ui`への一方向とし、逆方向には依存させません。
 
+## 1行入力ウィジェットの標準高
+
+`bd_util.ui.STANDARD_CONTROL_HEIGHT`は、100%表示におけるbakedanukiの1行入力の
+基準高です。`standard_control_height(widget)`は、基準の16論理pxとフォントの高さに
+1論理pxを加えた値のうち、大きい方を返します。Maya内では
+`bd_util.maya.ui.maya_standard_control_height(widget)`が`MQtUtil.dpiScale()`で基準高を
+変換します。150%表示での基準高は24論理pxです。
+
+`apply_standard_control_style(widget)`で高さを標準高に固定します。数値入力欄、コンボボックス、
+1行の文字入力欄には上下余白とフォーカス表示のスタイルを適用し、その他のWidgetには
+高さだけを設定します。画面の表示倍率を反映したり、複数の部品を同じ高さに揃えたりする
+場合は、算出済みの論理pxを`height`へ渡します。
+
+```python
+from bd_util.maya.ui import maya_standard_control_height
+from bd_util.ui import apply_standard_control_style, qt
+
+combo = qt.QComboBox(parent)
+spin_box = qt.QDoubleSpinBox(parent)
+controls = (combo, spin_box)
+height = max(maya_standard_control_height(control) for control in controls)
+for control in controls:
+    apply_standard_control_style(control, height=height)
+```
+
 ## Viewの入力元の付け替え
 
 `FloatSpinBox`、`FloatSlider`、`FloatValueStepSpinBox`、`FloatSliderSpinBox`、

@@ -29,6 +29,7 @@ from bd_util.maya.ui import (
     MayaWindowController,
     create_ui_state_manager,
     get_main_window,
+    maya_standard_control_height,
     reset_and_show_ui_layout,
     reset_ui_layout,
     resolve_bool_plug,
@@ -51,15 +52,18 @@ from bd_util.ui import (
     FloatUnitKind,
     PythonBoolAttributeStore,
     SettingsPath,
+    STANDARD_CONTROL_HEIGHT,
     SetBoolCommand,
     UiStateManager,
     WindowController,
+    apply_standard_control_style,
     ensure_window_on_screen,
     exec_dialog_near,
     place_dialog_near,
     get_existing_directory_near,
     get_open_file_names_near,
     get_save_file_name_near,
+    standard_control_height,
     warning_near,
     qt,
 )
@@ -76,6 +80,12 @@ facade_combo = qt.QComboBox(parent=None)
 assert_type(facade_combo, qt.QComboBox)
 assert_type(facade_combo.maxVisibleItems(), int)
 assert_type(facade_combo.setMaxVisibleItems(12), None)
+assert_type(standard_control_height(facade_combo), int)
+assert_type(maya_standard_control_height(facade_combo), int)
+assert_type(
+    apply_standard_control_style(facade_combo, height=STANDARD_CONTROL_HEIGHT),
+    None,
+)
 original_combo: QtWidgets.QComboBox = facade_combo
 with place_dialog_near(SampleWindow(), qt.QPoint(100, 100)) as placement:
     assert_type(placement, None)
