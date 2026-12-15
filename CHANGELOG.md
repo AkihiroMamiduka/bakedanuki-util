@@ -9,6 +9,8 @@
 
 ### Added
 
+- `bd_util.ui.TreeWidget`を追加。展開矢印のShift＋左クリックで、その枝と子孫をまとめて
+  開閉できる。項目名のShiftクリックにはQt標準の範囲選択を使う。既存の設定やシーンの移行は不要。
 - 1行入力の標準高16論理pxを`bd_util.ui.STANDARD_CONTROL_HEIGHT`に追加。
   `standard_control_height()`はフォントに必要な高さを確保し、Maya内では
   `bd_util.maya.ui.maya_standard_control_height()`で表示倍率を反映できる。

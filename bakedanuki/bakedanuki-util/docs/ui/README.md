@@ -595,6 +595,24 @@ Undo無効設定は変更せず、書込み中の終了要求は内側のchunk�
 利用側では`finished`を操作補助の終了へも接続し、失敗後の追加入力を止めます。
 Channel Editorはこの構成を使い、フィルターによる行の除外だけを操作終了まで保留します。
 
+## ツリーの枝の一括開閉
+
+`bd_util.ui.TreeWidget`は`qt.QTreeWidget`を継承しています。展開矢印をShift＋左クリックすると、
+クリックした枝の開閉状態に配下のすべての枝を揃えます。折りたたまれている途中の枝も対象です。
+ほかの枝や現在の行選択は維持されます。
+
+```python
+from bd_util.ui import TreeWidget, qt
+
+tree = TreeWidget()
+tree.setSelectionMode(qt.QAbstractItemView.SelectionMode.ExtendedSelection)
+```
+
+矢印の通常クリックはその枝だけを開閉します。項目名のShiftクリックにはQtの選択規則が適用され、
+上の設定では範囲選択になります。開閉した項目には通常の`itemExpanded`・`itemCollapsed`が届きます。
+項目データ、Mayaの選択との同期、展開状態の保存は利用側で管理します。
+標準操作と一括開閉の確認には`tests/ui/test_tree.py`を使います。
+
 ## 中ドラッグによる一覧の並び替え要求
 
 `bd_util.ui.MiddleDragReorderListWidget`は、縦一列の`QListWidget`へ

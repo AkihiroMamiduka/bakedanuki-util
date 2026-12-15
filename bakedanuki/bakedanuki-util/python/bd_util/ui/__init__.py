@@ -103,6 +103,7 @@ from .middle_drag_reorder_list import (
     ListReorderRequest,
     MiddleDragReorderListWidget,
 )
+from .tree import TreeWidget
 from .ui_state import UiStateManager
 from .window import WindowController
 from .window_state import (
@@ -158,6 +159,7 @@ __all__ = [
     "RadioButtonSweep",
     "ListReorderRequest",
     "MiddleDragReorderListWidget",
+    "TreeWidget",
     "EnumBinding",
     "EnumComboBox",
     "EnumDefinition",
