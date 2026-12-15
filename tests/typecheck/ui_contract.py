@@ -36,6 +36,7 @@ from bd_util.maya.ui import (
 )
 from bd_util.ui import (
     PathLineEdit,
+    add_menu_section,
     add_path_actions,
     BoolBinding,
     BoolCheckBox,
@@ -57,6 +58,7 @@ from bd_util.ui import (
     UiStateManager,
     WindowController,
     apply_standard_control_style,
+    confirm_items_near,
     ensure_window_on_screen,
     exec_dialog_near,
     place_dialog_near,
@@ -75,6 +77,19 @@ class SampleWindow(QtWidgets.QDialog):
 
 assert_type(exec_dialog_near(SampleWindow(), qt.QPoint(100, 100)), int)
 assert_type(PathLineEdit("C:/work").isReadOnly(), bool)
+assert_type(add_menu_section(qt.QMenu(), "操作"), QtWidgets.QWidgetAction)
+assert_type(
+    confirm_items_near(
+        None,
+        "確認",
+        "実行しますか？",
+        ("A", "B"),
+        qt.QPoint(),
+        label="対象（2件）",
+        warning="元に戻せません。",
+    ),
+    bool,
+)
 assert_type(add_path_actions(qt.QMenu(), "C:/work", qt.QPoint()), None)
 facade_combo = qt.QComboBox(parent=None)
 assert_type(facade_combo, qt.QComboBox)

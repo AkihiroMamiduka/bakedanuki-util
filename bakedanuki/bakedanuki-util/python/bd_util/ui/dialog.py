@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Generator
+from collections.abc import Callable, Generator, Sequence
 from contextlib import contextmanager
 from pathlib import Path
 from typing import cast
@@ -13,6 +13,7 @@ from . import qt
 __all__ = [
     "place_dialog_near",
     "exec_dialog_near",
+    "confirm_items_near",
     "warning_near",
     "get_open_file_names_near",
     "get_existing_directory_near",
@@ -162,11 +163,11 @@ class _ChildMessageBoxPlacement(qt.QObject):
 
     def _owns_message(self, message: qt.QMessageBox) -> bool:
         """Window境界で途切れる祖先判定を避け、実際の親Widget階層を辿る。"""
-        parent = cast(qt.QWidget | None, message.parentWidget())
-        while parent is not None:
+        parent = message.parentWidget()
+        while parent:
             if parent is self._dialog:
                 return True
-            parent = cast(qt.QWidget | None, parent.parentWidget())
+            parent = parent.parentWidget()
         return False
 
     def dispose(self) -> None:
@@ -227,6 +228,94 @@ def exec_dialog_near(dialog: qt.QDialog, anchor: qt.QPoint) -> int:
     """
     with place_dialog_near(dialog, anchor):
         return int(dialog.exec())
+
+
+class _ConfirmationList(qt.QListWidget):
+    """初期表示を項目数に合わせ、長い一覧はスクロールで確認できるようにする。"""
+
+    def sizeHint(self) -> qt.QSize:
+        """初期の高さは3～12行を目安にし、手動での拡大を許可する。"""
+        height = max(self.fontMetrics().height(), self.sizeHintForRow(0))
+        rows = min(12, max(3, self.count()))
+        return qt.QSize(
+            max(340, 24 * height), rows * height + 2 * self.frameWidth()
+        )
+
+
+def confirm_items_near(
+    parent: qt.QWidget | None,
+    title: str,
+    text: str,
+    items: Sequence[str],
+    anchor: qt.QPoint,
+    *,
+    label: str = "",
+    warning: str = "",
+) -> bool:
+    """対象一覧を操作位置の近くに表示し、一括操作の実行を確認する。
+
+    Args:
+        parent: 所有Widget。`None`の場合は親を指定しません。
+        title: ダイアログのタイトル。
+        text: 確認の本文。改行を含む通常テキストで指定します。
+        items: 表示順に並べた対象名。選択と編集はできません。
+        anchor: 操作の起点となるグローバル座標。
+        label: 一覧の見出し。空文字なら省略します。
+        warning: 一覧の下に表示する注意文。空文字なら省略します。
+
+    Returns:
+        `Yes`のときだけ`True`。既定の`No`、Esc、閉じる操作は`False`です。
+    """
+    dialog = qt.QDialog(parent)
+    dialog.setWindowTitle(title)
+    layout = qt.QVBoxLayout(dialog)
+
+    def add_text(message: str) -> None:
+        """表示名や記号をHTMLとして解釈せず、長文は折り返す。"""
+        field = qt.QLabel(dialog)
+        field.setTextFormat(qt.Qt.TextFormat.PlainText)
+        field.setWordWrap(True)
+        field.setText(message)
+        layout.addWidget(field)
+
+    try:
+        add_text(text)
+        if label:
+            add_text(label)
+        view = _ConfirmationList(dialog)
+        view.setSelectionMode(qt.QAbstractItemView.SelectionMode.NoSelection)
+        view.setEditTriggers(qt.QAbstractItemView.EditTrigger.NoEditTriggers)
+        view.setTextElideMode(qt.Qt.TextElideMode.ElideNone)
+        view.setHorizontalScrollMode(
+            qt.QAbstractItemView.ScrollMode.ScrollPerPixel
+        )
+        for item in items:
+            view.addItem(item)
+        layout.addWidget(view, 1)
+        if warning:
+            add_text(warning)
+
+        # 初期状態やEnterの押し間違いによる実行を防ぐ
+        button = qt.QDialogButtonBox.StandardButton
+        buttons = qt.QDialogButtonBox(button.Yes | button.No, dialog)
+        layout.addWidget(buttons)
+        yes = buttons.button(button.Yes)
+        yes.setAutoDefault(False)
+        no = buttons.button(button.No)
+        no.setDefault(True)
+        no.setFocus()
+        # Mayaでは既定ボタン以外も同じ幅のクリック領域を確保する
+        width = max(75, yes.sizeHint().width(), no.sizeHint().width())
+        yes.setMinimumWidth(width)
+        no.setMinimumWidth(width)
+        buttons.accepted.connect(dialog.accept)
+        buttons.rejected.connect(dialog.reject)
+        return (
+            exec_dialog_near(dialog, anchor) == qt.QDialog.DialogCode.Accepted
+        )
+    finally:
+        if qt.isValid(dialog):
+            dialog.deleteLater()
 
 
 def warning_near(

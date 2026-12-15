@@ -8,6 +8,7 @@ from .compact_control import (
 )
 from .dialog_anchor import DialogAnchorTracker
 from .dialog import (
+    confirm_items_near,
     place_dialog_near,
     exec_dialog_near,
     get_existing_directory_near,
@@ -93,6 +94,7 @@ from .binding import (
     SetBoolCommand,
 )
 from .settings_path import SettingsPath
+from .menu import add_menu_section
 from .path import PathLineEdit, add_path_actions
 from .json_clipboard import JsonClipboard
 from .float_step_profile import FloatStepProfile, FloatStepSetting
@@ -117,10 +119,12 @@ __all__ = [
     "apply_standard_control_style",
     "standard_control_height",
     "PathLineEdit",
+    "add_menu_section",
     "add_path_actions",
     "place_dialog_near",
     "DialogAnchorTracker",
     "exec_dialog_near",
+    "confirm_items_near",
     "warning_near",
     "get_existing_directory_near",
     "get_open_file_names_near",

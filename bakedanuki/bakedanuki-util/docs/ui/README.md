@@ -1844,6 +1844,33 @@ Windows標準の保存画面とは外観が変わります。フォルダーだ�
 標準の上書き確認を有効にし、取消時は`("", "")`を返します。実際の保存・上書き可否は呼出し元の責務です。
 ネイティブのファイルダイアログへ`exec_dialog_near()`を適用する使い方は対象外です。
 
+### メニューの見出しと対象一覧の確認
+
+`bd_util.ui.add_menu_section(menu, text)`はメニューの末尾に操作不能な見出しと横線を追加し、
+メニューが所有する`QWidgetAction`を返します。標準の`addSection()`で見出しの文字を
+省略するスタイルでも見出しを表示できます。
+
+`confirm_items_near()`は`exec_dialog_near()`と同じ規則で確認画面を表示し、
+`Yes`を選んだときだけ`True`を返します。既定の`No`、Esc、ウィンドウを閉じる操作で
+取り消せます。一覧は指定順のまま選択・編集できず、長い項目や多数の項目はスクロールして
+確認できます。`label`と`warning`は省略可能です。対象の決定と実際の処理は呼出し元が行います。
+
+```python
+from bd_util.ui import add_menu_section, confirm_items_near
+
+add_menu_section(menu, "ファイル")
+paths = ("A/left.json", "B/right.json")
+confirmed = confirm_items_near(
+    parent,
+    "上書きの確認",
+    "ファイルを上書きしてよろしいですか？",
+    paths,
+    anchor,
+    label=f"対象（{len(paths)}件）",
+    warning="この操作は元に戻せません。",
+)
+```
+
 ### パスの表示・コピーとExplorer操作
 
 WindowsのExplorer操作は、bakedanuki系の共通仕様として次で統一します。

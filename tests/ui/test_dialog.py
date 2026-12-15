@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from bd_util.ui import (
+    confirm_items_near,
     exec_dialog_near,
     get_existing_directory_near,
     get_open_file_names_near,
@@ -15,6 +16,115 @@ from bd_util.ui import (
     warning_near,
 )
 from bd_util.ui import dialog as dialog_module
+
+
+@pytest.mark.parametrize("action", ("yes", "no", "enter", "escape", "close"))
+def test_confirm_items_requires_explicit_yes(
+    qt_application, monkeypatch, action
+) -> None:
+    """本文、表示順、初期選択、明示したYes以外の取消と破棄を確認する。"""
+    anchor = qt.QPoint(540, 390)
+    items = ("腕", "腕 / R", "腕 / L", "<空> & その他")
+    dialogs = []
+
+    def inspect(dialog, position):
+        """実際のボタンとキー操作でダイアログの結果を確定する。"""
+        assert position == anchor
+        dialogs.append(dialog)
+        dialog.show()
+        qt_application.processEvents()
+        assert dialog.windowTitle() == "確認"
+        labels = dialog.findChildren(qt.QLabel)
+        assert [label.text() for label in labels] == [
+            "実行しますか？",
+            "対象（4件）",
+            "<注意>",
+        ]
+        assert all(
+            label.textFormat() == qt.Qt.TextFormat.PlainText
+            for label in labels
+        )
+        view = dialog.findChild(qt.QListWidget)
+        assert tuple(view.item(i).text() for i in range(view.count())) == items
+        assert (
+            view.selectionMode()
+            == qt.QAbstractItemView.SelectionMode.NoSelection
+        )
+        assert (
+            view.editTriggers()
+            == qt.QAbstractItemView.EditTrigger.NoEditTriggers
+        )
+        buttons = dialog.findChild(qt.QDialogButtonBox)
+        button = qt.QDialogButtonBox.StandardButton
+        assert buttons.button(button.No).isDefault()
+        assert (
+            buttons.button(button.Yes).width()
+            == buttons.button(button.No).width()
+            >= 75
+        )
+        if action == "yes":
+            buttons.button(button.Yes).click()
+        elif action == "no":
+            buttons.button(button.No).click()
+        elif action == "close":
+            dialog.close()
+        else:
+            key = (
+                qt.Qt.Key.Key_Return
+                if action == "enter"
+                else qt.Qt.Key.Key_Escape
+            )
+            event = qt.QtGui.QKeyEvent(
+                qt.QEvent.Type.KeyPress, key, qt.Qt.KeyboardModifier.NoModifier
+            )
+            qt.QApplication.sendEvent(dialog, event)
+        assert not dialog.isVisible()
+        return dialog.result()
+
+    monkeypatch.setattr(dialog_module, "exec_dialog_near", inspect)
+    result = confirm_items_near(
+        None,
+        "確認",
+        "実行しますか？",
+        items,
+        anchor,
+        label="対象（4件）",
+        warning="<注意>",
+    )
+    assert result is (action == "yes")
+    qt.QApplication.sendPostedEvents(None, qt.QEvent.Type.DeferredDelete)
+    assert not qt.isValid(dialogs[0])
+
+
+def test_confirm_items_limits_initial_height_and_scrolls(
+    qt_application, monkeypatch
+) -> None:
+    """長い文字列と多数の項目は両方向にスクロールでき、初期の高さに上限がある。"""
+    heights = []
+
+    def inspect(dialog, position):
+        """余計な見出しや注意文を出さず、一覧を表示した状態で比較する。"""
+        dialog.show()
+        qt_application.processEvents()
+        view = dialog.findChild(qt.QListWidget)
+        assert len(dialog.findChildren(qt.QLabel)) == 1
+        heights.append(view.height())
+        if view.count() >= 20:
+            assert view.verticalScrollBar().maximum() > 0
+            assert view.horizontalScrollBar().maximum() > 0
+        dialog.reject()
+        return dialog.result()
+
+    monkeypatch.setattr(dialog_module, "exec_dialog_near", inspect)
+    for count in (1, 20, 1000):
+        confirm_items_near(
+            None,
+            "確認",
+            "実行しますか？",
+            ["階層 / " * 80] * count,
+            qt.QPoint(),
+        )
+    assert heights[0] < heights[1] == heights[2]
 
 
 @pytest.mark.parametrize("shown", (False, True))

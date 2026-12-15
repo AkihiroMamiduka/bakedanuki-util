@@ -2,8 +2,27 @@
 
 import pytest
 
-from bd_util.ui import PathLineEdit, add_path_actions, qt
+from bd_util.ui import PathLineEdit, add_menu_section, add_path_actions, qt
 from bd_util.ui import path as path_module
+
+
+def test_menu_section_keeps_the_visible_heading(qt_application):
+    """標準の区切り線で文字が省略される環境でも見出しと線を配置する。"""
+    menu = qt.QMenu()
+    try:
+        section = add_menu_section(menu, "<項目> & 操作")
+        assert menu.actions() == [section]
+        assert not section.isEnabled()
+        header = section.defaultWidget()
+        label = header.findChild(qt.QLabel)
+        assert label.text() == section.text() == "<項目> & 操作"
+        assert label.textFormat() == qt.Qt.TextFormat.PlainText
+        assert any(
+            line.frameShape() == qt.QtWidgets.QFrame.Shape.HLine
+            for line in header.findChildren(qt.QtWidgets.QFrame)
+        )
+    finally:
+        menu.deleteLater()
 
 
 @pytest.mark.parametrize("exists", (False, True))
@@ -21,6 +40,7 @@ def test_path_menu_preserves_existing_actions_and_copies_missing_paths(
         assert menu.actions()[0] is standard
         section, opened, copied = menu.actions()[1:]
         assert section.text() == "パス"
+        assert section.objectName() == "pathSection"
         assert not section.isEnabled()
         assert opened.isEnabled() == exists
         copied.trigger()

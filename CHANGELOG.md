@@ -9,6 +9,9 @@
 
 ### Added
 
+- `bd_util.ui.confirm_items_near()`を追加。対象一覧と注意文を操作位置で確認し、
+  既定の`No`で取り消せる。`add_menu_section()`で「パス」と同じ見出しと
+  区切り線を任意のメニューに追加できる。既存の設定やシーンの移行は不要。
 - `bd_util.ui.TreeWidget`を追加。展開矢印のShift＋左クリックで、その枝と子孫をまとめて
   開閉できる。項目名のShiftクリックにはQt標準の範囲選択を使う。既存の設定やシーンの移行は不要。
 - 1行入力の標準高16論理pxを`bd_util.ui.STANDARD_CONTROL_HEIGHT`に追加。

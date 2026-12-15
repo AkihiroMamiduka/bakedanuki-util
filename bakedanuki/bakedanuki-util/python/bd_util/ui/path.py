@@ -11,6 +11,7 @@ from typing import cast
 from ..py.path import open_path_in_explorer
 from . import qt
 from .dialog import warning_near
+from .menu import add_menu_section
 
 __all__ = ["add_path_actions", "PathLineEdit"]
 
@@ -30,33 +31,7 @@ def add_path_actions(
     """
     target = Path(os.path.abspath(Path(path).expanduser()))
     position = qt.QPoint(anchor)
-    # Mayaのstyleでもラベルが省略されない、操作不能な見出しを使う
-    section = qt.QtWidgets.QWidgetAction(menu)
-    section.setText("パス")
-    section.setObjectName("pathSection")
-    section.setEnabled(False)
-    header = qt.QWidget(menu)
-    cast(Callable[[qt.QFont], None], getattr(header, "setFont"))(menu.font())
-    layout = qt.QHBoxLayout(header)
-    layout.setContentsMargins(8, 3, 8, 3)
-    layout.setSpacing(6)
-    label = qt.QLabel("パス", header)
-    palette = label.palette()
-    palette.setColor(
-        qt.QtGui.QPalette.ColorGroup.Disabled,
-        qt.QtGui.QPalette.ColorRole.WindowText,
-        menu.palette().color(
-            qt.QtGui.QPalette.ColorGroup.Active,
-            qt.QtGui.QPalette.ColorRole.Text,
-        ),
-    )
-    label.setPalette(palette)
-    layout.addWidget(label)
-    line = qt.QtWidgets.QFrame(header)
-    line.setFrameShape(qt.QtWidgets.QFrame.Shape.HLine)
-    layout.addWidget(line, 1)
-    section.setDefaultWidget(header)
-    cast(Callable[[qt.QAction], None], getattr(menu, "addAction"))(section)
+    add_menu_section(menu, "パス").setObjectName("pathSection")
     add_action = cast(Callable[[str], qt.QAction], getattr(menu, "addAction"))
     open_action = add_action("エクスプローラで開く")
     open_action.setObjectName("openPathInExplorerAction")
