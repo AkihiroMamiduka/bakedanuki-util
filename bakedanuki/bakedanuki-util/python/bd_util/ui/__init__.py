@@ -106,6 +106,10 @@ from .middle_drag_reorder_list import (
     MiddleDragReorderListWidget,
 )
 from .tree import TreeWidget
+from .middle_drag_reorder_tree import (
+    MiddleDragReorderTreeWidget,
+    TreeReorderRequest,
+)
 from .ui_state import UiStateManager
 from .window import WindowController
 from .window_state import (
@@ -164,6 +168,8 @@ __all__ = [
     "ListReorderRequest",
     "MiddleDragReorderListWidget",
     "TreeWidget",
+    "MiddleDragReorderTreeWidget",
+    "TreeReorderRequest",
     "EnumBinding",
     "EnumComboBox",
     "EnumDefinition",

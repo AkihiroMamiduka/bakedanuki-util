@@ -1,0 +1,321 @@
+# coding: utf-8
+"""中ボタンで選択を変えず、ツリーの枝の移動を要求する。"""
+
+from dataclasses import dataclass
+from typing import cast
+
+from . import qt
+from .tree import TreeWidget
+
+__all__ = ["MiddleDragReorderTreeWidget", "TreeReorderRequest"]
+
+
+@dataclass(frozen=True, slots=True)
+class TreeReorderRequest:
+    """移動する枝と、対象を取り除いた後の挿入位置を保持する。
+
+    Attributes:
+        items: 選択中の親に含まれる子孫を除いた移動前のツリー順の項目。
+        parent: 移動先の親。最上位では`None`。
+        index: `items`を外した後の移動先の直下での挿入位置。先頭は0。
+    """
+
+    items: tuple[qt.QTreeWidgetItem, ...]
+    parent: qt.QTreeWidgetItem | None
+    index: int
+
+
+def _last_visible(item: qt.QTreeWidgetItem) -> qt.QTreeWidgetItem:
+    """展開された枝の直後に線を出すため、表示中の最後の子孫までたどる。"""
+    while item.isExpanded():
+        for index in reversed(range(item.childCount())):
+            child = item.child(index)
+            if not child.isHidden():
+                item = child
+                break
+        else:
+            break
+    return item
+
+
+class MiddleDragReorderTreeWidget(TreeWidget):
+    """中ドラッグで枝の移動を要求し、選択と階層は利用側に委ねる。
+
+    有効な移動先で中ボタンを離すと、`reorder_requested`が
+    `TreeReorderRequest`を1回通知する。要求の項目はツリーの再構築前に
+    利用側の識別子へ変換する。左ボタンの選択とShiftによる一括開閉は
+    `TreeWidget`のまま利用できる。
+    """
+
+    reorder_requested = qt.Signal(object)
+
+    def __init__(self, parent: qt.QWidget | None = None) -> None:
+        """複数選択を有効にし、Qtの左ドラッグによる項目移動を無効にする。"""
+        super().__init__(parent)
+        self._press_position: qt.QPoint | None = None
+        self._moving: tuple[qt.QTreeWidgetItem, ...] = ()
+        self._previous_cursor: qt.QCursor | None = None
+        self._had_cursor = False
+        self._indicator: qt.QRect | None = None
+        self._candidate: TreeReorderRequest | None = None
+        self._allowed = False
+        self.setSelectionMode(
+            qt.QAbstractItemView.SelectionMode.ExtendedSelection
+        )
+        self.setDragEnabled(False)
+        self.setAcceptDrops(False)
+
+        # 移動元・移動先が変わった場合は、古い項目を解放時に使わない
+        model = self.model()
+        model.rowsAboutToBeInserted.connect(self.cancel_reorder)
+        model.rowsAboutToBeRemoved.connect(self.cancel_reorder)
+        model.rowsAboutToBeMoved.connect(self.cancel_reorder)
+        model.modelAboutToBeReset.connect(self.cancel_reorder)
+        model.layoutAboutToBeChanged.connect(self.cancel_reorder)
+        model.dataChanged.connect(self.cancel_reorder)
+        self.selectionModel().selectionChanged.connect(self.cancel_reorder)
+        self.itemCollapsed.connect(self.cancel_reorder)
+        self.itemExpanded.connect(self.cancel_reorder)
+
+    def can_drop_into(self, item: qt.QTreeWidgetItem) -> bool:
+        """中央へのドロップで子を追加できる行か返す。
+
+        既定では子を持つ行を対象にする。空のグループを区別する場合は
+        利用側で上書きし、`item`の種類から判定する。
+        """
+        return item.childCount() > 0
+
+    def can_reorder(self, request: TreeReorderRequest) -> bool:
+        """循環や同じ位置への移動を除いた`request`を許可するか返す。
+
+        既定では許可する。利用側で上書きする場合、ドラッグ中と解放時に
+        呼ばれるため、ツリーを変更せずに判定する。
+        """
+        return True
+
+    def cancel_reorder(self) -> None:
+        """中ドラッグの監視を解除し、行間の線・枠・カーソルを元に戻す。"""
+        if self._press_position is None:
+            return
+        application = qt.QApplication.instance()
+        if application is not None:
+            application.removeEventFilter(self)
+        self._press_position = None
+        self._moving = ()
+        self._candidate = None
+        self._allowed = False
+        self._indicator = None
+        if self._previous_cursor is not None:
+            if self._had_cursor:
+                self.viewport().setCursor(self._previous_cursor)
+            else:
+                self.viewport().unsetCursor()
+            self._previous_cursor = None
+            self.viewport().update()
+
+    def _drag_items(
+        self, pressed: qt.QTreeWidgetItem
+    ) -> tuple[qt.QTreeWidgetItem, ...]:
+        """未選択ならその行だけ、選択済みなら最上位の選択行をツリー順に返す。"""
+        if not pressed.isSelected():
+            return (pressed,)
+
+        # 折りたたまれた枝もたどり、選択した親の子孫は重ねて渡さない
+        items: list[qt.QTreeWidgetItem] = []
+        stack = [self.invisibleRootItem()]
+        while stack:
+            branch = stack.pop()
+            if branch.isSelected() and not branch.isDisabled():
+                items.append(branch)
+                continue
+            stack.extend(
+                branch.child(i) for i in reversed(range(branch.childCount()))
+            )
+        return tuple(items)
+
+    def mousePressEvent(self, event: qt.QtGui.QMouseEvent) -> None:
+        """中押下では選択と現在行を変えずに対象を記録する。"""
+        if event.button() != qt.Qt.MouseButton.MiddleButton:
+            super().mousePressEvent(event)
+            return
+        event.accept()
+        self.cancel_reorder()
+        position = event.position().toPoint()
+        item = cast(qt.QTreeWidgetItem | None, self.itemAt(position))
+        if (
+            item is None
+            or item.isDisabled()
+            or not item.flags() & qt.Qt.ItemFlag.ItemIsSelectable
+            or self.isSortingEnabled()
+        ):
+            return
+        self._moving = self._drag_items(item)
+        self._press_position = position
+        application = qt.QApplication.instance()
+        if application is not None:
+            application.installEventFilter(self)
+
+    def eventFilter(self, object: qt.QObject, event: qt.QEvent) -> bool:
+        """中押下中だけ、ツリー外の解放やフォーカス外のEscも捕捉する。"""
+        if self._press_position is None:
+            return super().eventFilter(object, event)
+        kind = event.type()
+        if isinstance(event, qt.QtGui.QMouseEvent):
+            if kind == qt.QEvent.Type.MouseMove:
+                if not event.buttons() & qt.Qt.MouseButton.MiddleButton:
+                    self.cancel_reorder()
+                    return False
+                self._track(event, release=False)
+                return True
+            if (
+                kind == qt.QEvent.Type.MouseButtonRelease
+                and event.button() == qt.Qt.MouseButton.MiddleButton
+            ):
+                self._track(event, release=True)
+                return True
+            if kind == qt.QEvent.Type.MouseButtonPress:
+                self.cancel_reorder()
+        elif isinstance(event, qt.QtGui.QKeyEvent):
+            if kind == qt.QEvent.Type.KeyPress:
+                self.cancel_reorder()
+                if event.key() == qt.Qt.Key.Key_Escape:
+                    event.accept()
+                    return True
+        elif kind == qt.QEvent.Type.ApplicationDeactivate or (
+            object in (self, self.viewport(), self.window())
+            and kind
+            in (
+                qt.QEvent.Type.Hide,
+                qt.QEvent.Type.WindowDeactivate,
+                qt.QEvent.Type.UngrabMouse,
+                qt.QEvent.Type.EnabledChange,
+            )
+        ):
+            self.cancel_reorder()
+        return super().eventFilter(object, event)
+
+    def _track(self, event: qt.QtGui.QMouseEvent, *, release: bool) -> None:
+        """開始距離を超えた後は移動先を表示し、解放時に再判定して通知する。"""
+        event.accept()
+        pressed = self._press_position
+        if pressed is None:
+            return
+        viewport = self.viewport()
+        point = viewport.mapFromGlobal(event.globalPosition().toPoint())
+        if self._previous_cursor is None:
+            if release:
+                self.cancel_reorder()
+                return
+            if (
+                point - pressed
+            ).manhattanLength() < qt.QApplication.startDragDistance():
+                return
+            self._had_cursor = viewport.testAttribute(
+                qt.Qt.WidgetAttribute.WA_SetCursor
+            )
+            self._previous_cursor = qt.QCursor(viewport.cursor())
+
+        # 同じ親・挿入位置でマウスが動く間、利用側の検証を繰り返さない
+        request, rect = self._drop_at(point)
+        if release or request != self._candidate:
+            self._candidate = request
+            self._allowed = request is not None and self.can_reorder(request)
+        if self._press_position is None:
+            return
+        if release:
+            allowed = self._allowed
+            self.cancel_reorder()
+            if request is not None and allowed:
+                self.reorder_requested.emit(request)
+            return
+        self._indicator = rect if self._allowed else None
+        cursor = qt.Qt.CursorShape
+        viewport.setCursor(
+            cursor.ClosedHandCursor
+            if self._allowed
+            else cursor.ForbiddenCursor
+        )
+        viewport.update()
+
+    def _drop_at(
+        self, point: qt.QPoint
+    ) -> tuple[TreeReorderRequest | None, qt.QRect | None]:
+        """挿入先と表示領域を求める。高さ1の領域は行間の線を表す。"""
+        viewport = self.viewport()
+        if not viewport.rect().contains(point):
+            return None, None
+        item = cast(qt.QTreeWidgetItem | None, self.itemAt(point))
+        if item is None:
+            # 下部の空白は、最終行が深い階層にあっても最上位の末尾
+            parent = None
+            before = self.topLevelItemCount()
+            if not before:
+                return None, None
+            item = self.topLevelItem(before - 1)
+            after = True
+        else:
+            rect = self.visualItemRect(item)
+            if self.can_drop_into(item):
+                margin = max(1, rect.height() // 4)
+                if rect.top() + margin <= point.y() <= rect.bottom() - margin:
+                    if item.isDisabled():
+                        return None, None
+                    return self._request(item, item.childCount()), rect
+            parent = cast(qt.QTreeWidgetItem | None, item.parent())
+            owner = self.invisibleRootItem() if parent is None else parent
+            after = point.y() > rect.center().y()
+            before = owner.indexOfChild(item) + int(after)
+
+        # 展開中の枝の下端では、その子孫の後ろに親と同じ深さの線を引く
+        anchor = self.visualItemRect(item)
+        y = (
+            self.visualItemRect(_last_visible(item)).bottom() + 1
+            if after
+            else anchor.top()
+        )
+        line = qt.QRect(anchor.left(), max(1, y), anchor.width(), 1)
+        return self._request(parent, before), line
+
+    def _request(
+        self, parent: qt.QTreeWidgetItem | None, before: int
+    ) -> TreeReorderRequest | None:
+        """循環と同じ位置を除外し、移動する枝を外した後の位置に換算する。"""
+        ancestor = parent
+        while ancestor is not None:
+            if ancestor in self._moving:
+                return None
+            ancestor = cast(qt.QTreeWidgetItem | None, ancestor.parent())
+
+        owner = self.invisibleRootItem() if parent is None else parent
+        rows = [
+            owner.indexOfChild(item)
+            for item in self._moving
+            if item.parent() is parent
+        ]
+        index = before - sum(row < before for row in rows)
+        if len(rows) == len(self._moving) and rows == list(
+            range(index, index + len(rows))
+        ):
+            return None
+        return TreeReorderRequest(self._moving, parent, index)
+
+    def paintEvent(self, event: qt.QtGui.QPaintEvent) -> None:
+        """標準の選択表示に重ねて挿入位置の線または親になる行の枠を描く。"""
+        super().paintEvent(event)
+        rect = self._indicator
+        if rect is None:
+            return
+        painter = qt.QPainter(self.viewport())
+        try:
+            color = (
+                self.palette()
+                .color(qt.QPalette.ColorRole.Highlight)
+                .lighter(155)
+            )
+            painter.setPen(qt.QtGui.QPen(color, 2))
+            if rect.height() == 1:
+                painter.drawLine(rect.topLeft(), rect.topRight())
+            else:
+                painter.drawRect(rect.adjusted(1, 1, -1, -1))
+        finally:
+            painter.end()

@@ -9,6 +9,10 @@
 
 ### Added
 
+- `bd_util.ui.MiddleDragReorderTreeWidget`と`TreeReorderRequest`を追加。
+  左ドラッグの複数選択とShiftによる一括開閉を維持し、中ドラッグで移動する枝と
+  移動先の親・対象を取り除いた後の挿入位置を通知する。実際の移動は利用側が行う。
+  既存の`TreeWidget`・設定・シーンの移行は不要。
 - `bd_util.ui.confirm_items_near()`を追加。対象一覧と注意文を操作位置で確認し、
   既定の`No`で取り消せる。`add_menu_section()`で「パス」と同じ見出しと
   区切り線を任意のメニューに追加できる。既存の設定やシーンの移行は不要。
