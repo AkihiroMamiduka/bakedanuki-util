@@ -1045,6 +1045,18 @@ nodeも指定できます。自分自身はchainの対象外なので`until=self
 これで当初予定したDAG traversal拡張のShape filter、class-based type filter、完全一致option、
 固定child index chain、祖先・chainの境界指定は完了です。
 
+## コントローラーシェイプの開発計画
+
+既存の`Nodes`と`ModifierManager`を使い、[`bd_util.maya.ctrl_shp`](../ctrl_shp.md)で
+個別の`bdCtrlShp_`系ノードを扱います。工程番号は`bdCtrlShpEditor`の第3段階と共通です。
+
+- [ ] **3-1-1**　形状名と通常版・変形版の対応を定義し、既存の親から本体と
+  FocusBoundingBoxを判定する。編集対象にできない構成も識別する。
+- [ ] **3-2**　変更内容の事前確認、通常版Cubeの作成と命名、必要時のプラグインロード、
+  全対象の検証と一括Undoに対応する。
+- [ ] **3-3**　通常版Cubeの名前・設定の取得、親を維持する削除と再作成時の復元に対応する。
+  取得した設定を保持する期間は呼び出し側が管理する。
+
 ## 将来の拡張候補
 
 ### Joint chain単位の姿勢設定
