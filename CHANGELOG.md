@@ -9,6 +9,9 @@
 
 ### Added
 
+- `MiddleDragReorderTreeWidget`の中ドラッグで、自動展開直前に移動先の枠を点滅できる。
+  `setAutoExpandBlinkCount()`で回数、`setAutoExpandBlinkInterval()`で非表示と表示の
+  間隔を指定する。既定は点滅なし。既存コード・設定の移行は不要。
 - `exec_dialog_near()`と`place_dialog_near()`に`track_child_messages`を追加。
   子の確認画面を開かない場合は`False`でアプリケーション全体のイベント監視を省略できる。
   `confirm_items_near()`ではこの監視を省略する。既定値は`True`で既存コードの移行は不要。

@@ -45,6 +45,7 @@ class MiddleDragReorderTreeWidget(TreeWidget):
     `TreeReorderRequest`を1回通知する。要求の項目はツリーの再構築前に
     利用側の識別子へ変換する。左ボタンの選択とShiftによる一括開閉は
     `TreeWidget`のまま利用できる。自動展開は`setAutoExpandDelay()`、
+    展開前の枠の点滅は`setAutoExpandBlinkCount()`と`setAutoExpandBlinkInterval()`、
     上下端のスクロールは`setAutoScroll()`で指定する。
     """
 
@@ -66,8 +67,13 @@ class MiddleDragReorderTreeWidget(TreeWidget):
         self._notifying = False
         self._auto_expanded: list[qt.QTreeWidgetItem] = []
         self._hover: qt.QTreeWidgetItem | None = None
+        self._blink_count = 0
+        self._blink_interval = 100
+        self._blink_hidden = False
+        self._hover_clock = qt.QtCore.QElapsedTimer()
         self._expand_timer = qt.QTimer(self)
         self._expand_timer.setSingleShot(True)
+        self._expand_timer.setTimerType(qt.Qt.TimerType.PreciseTimer)
         self._expand_timer.timeout.connect(self._auto_expand)
         self._scroll_timer = qt.QTimer(self)
         self._scroll_timer.setInterval(50)
@@ -90,6 +96,40 @@ class MiddleDragReorderTreeWidget(TreeWidget):
         self.selectionModel().selectionChanged.connect(self._cancel_drag)
         self.itemCollapsed.connect(self._on_expansion_changed)
         self.itemExpanded.connect(self._on_expansion_changed)
+
+    def autoExpandBlinkCount(self) -> int:
+        """自動展開直前に枠を点滅させる設定回数を返す。既定は0回。"""
+        return self._blink_count
+
+    def setAutoExpandBlinkCount(self, count: int) -> None:
+        """自動展開の待ち時間内に行う点滅の最大回数を設定する。
+
+        Args:
+            count: 非表示と表示を1組とした回数。0で無効にする。
+
+        Raises:
+            ValueError: `count`が負の場合。
+        """
+        if count < 0:
+            raise ValueError("点滅回数には0以上を指定してください")
+        self._blink_count = count
+
+    def autoExpandBlinkInterval(self) -> int:
+        """枠の非表示・表示それぞれの時間をミリ秒で返す。既定は100ミリ秒。"""
+        return self._blink_interval
+
+    def setAutoExpandBlinkInterval(self, milliseconds: int) -> None:
+        """自動展開直前の枠の点滅間隔を設定する。
+
+        Args:
+            milliseconds: 枠の非表示・表示それぞれに使うミリ秒数。
+
+        Raises:
+            ValueError: `milliseconds`が1未満の場合。
+        """
+        if milliseconds < 1:
+            raise ValueError("点滅間隔には1ミリ秒以上を指定してください")
+        self._blink_interval = milliseconds
 
     def can_drop_into(self, item: qt.QTreeWidgetItem) -> bool:
         """中央へのドロップで子を追加できる行か返す。
@@ -156,8 +196,7 @@ class MiddleDragReorderTreeWidget(TreeWidget):
     def _stop_tracking(self) -> None:
         """利用側の確認画面を開く前にタイマー・入力監視・強調表示を解除する。"""
         self._scroll_timer.stop()
-        self._expand_timer.stop()
-        self._hover = None
+        self._stop_hover()
         for widget in self._watched:
             if qt.isValid(widget):
                 widget.removeEventFilter(self)
@@ -348,8 +387,7 @@ class MiddleDragReorderTreeWidget(TreeWidget):
             self._scroll_timer.stop()
         if hover is self._hover:
             return
-        self._expand_timer.stop()
-        self._hover = None
+        self._stop_hover()
         delay = self.autoExpandDelay()
         if (
             delay >= 0
@@ -358,14 +396,40 @@ class MiddleDragReorderTreeWidget(TreeWidget):
             and not hover.isExpanded()
         ):
             self._hover = hover
-            self._expand_timer.start(delay)
+            self._hover_clock.start()
+            self._schedule_expand(delay, delay)
+
+    def _stop_hover(self) -> None:
+        """展開待ちを解除し、次の枠や挿入線に点滅状態を残さない。"""
+        self._expand_timer.stop()
+        self._hover = None
+        self._blink_hidden = False
+
+    def _schedule_expand(self, delay: int, remaining: int) -> None:
+        """展開時刻から逆算し、次に枠が切り替わる時刻か展開時刻まで待つ。"""
+        interval = self._blink_interval
+        # 待ち時間に収まる回数だけ点滅し、最後の区間は必ず表示する
+        count = min(self._blink_count, delay // (2 * interval))
+        steps = min(2 * count, max(0, remaining - 1) // interval)
+        self._blink_hidden = steps % 2 == 1
+        self._expand_timer.start(remaining - steps * interval)
 
     def _auto_expand(self) -> None:
-        """閉じた枝を一度だけ展開し、利用側がツリーを更新した場合も中止できる。"""
+        """待機開始からの経過時間で点滅を進め、期限に達したら一度だけ展開する。"""
         item = self._hover
-        if item is None or self.autoExpandDelay() < 0:
+        if item is None:
             return
-        self._hover = None
+        delay = self.autoExpandDelay()
+        remaining = delay - self._hover_clock.elapsed()
+        if remaining > 0:
+            self._schedule_expand(delay, remaining)
+            self.viewport().update()
+            return
+
+        self._stop_hover()
+        if delay < 0:
+            self.viewport().update()
+            return
         self._auto_expanded.append(item)
         item.setExpanded(True)
         self._refresh_target()
@@ -461,7 +525,7 @@ class MiddleDragReorderTreeWidget(TreeWidget):
         """標準の選択表示に重ねて挿入位置の線または親になる行の枠を描く。"""
         super().paintEvent(event)
         rect = self._indicator
-        if rect is None:
+        if rect is None or self._blink_hidden:
             return
         painter = qt.QPainter(self.viewport())
         try:

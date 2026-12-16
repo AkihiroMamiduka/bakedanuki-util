@@ -310,6 +310,126 @@ def test_expand_only_over_allowed_center_after_delay(tree: _Tree) -> None:
     assert not closed.isExpanded()
 
 
+def _expand_timer(tree: _Tree) -> qt.QTimer:
+    """待機中の単発タイマーを取得し、実時間に依存せず次の更新を検証する。"""
+    (timer,) = (
+        child
+        for child in tree.children()
+        if isinstance(child, qt.QTimer)
+        and child.isSingleShot()
+        and child.isActive()
+    )
+    return timer
+
+
+def test_blink_settings(tree: _Tree) -> None:
+    """既定は点滅せず、不正な設定は直前の有効値を変えない。"""
+    assert tree.autoExpandBlinkCount() == 0
+    assert tree.autoExpandBlinkInterval() == 100
+    tree.setAutoExpandBlinkCount(3)
+    tree.setAutoExpandBlinkInterval(80)
+    with pytest.raises(ValueError):
+        tree.setAutoExpandBlinkCount(-1)
+    with pytest.raises(ValueError):
+        tree.setAutoExpandBlinkInterval(0)
+    assert tree.autoExpandBlinkCount() == 3
+    assert tree.autoExpandBlinkInterval() == 80
+
+
+@pytest.mark.parametrize(
+    "delay, interval, count, first_update",
+    [
+        (600, 100, 2, 200),
+        (1000, 100, 2, 600),
+        (350, 100, 2, 150),
+        (199, 100, 2, 199),
+        (600, 75, 3, 150),
+        (600, 100, 0, 600),
+    ],
+)
+def test_blink_fits_before_expansion(
+    tree: _Tree, delay: int, interval: int, count: int, first_update: int
+) -> None:
+    """展開時刻から逆算し、収まらない点滅は非表示と表示を対で省く。"""
+    tree.setAutoExpandDelay(delay)
+    tree.setAutoExpandBlinkInterval(interval)
+    tree.setAutoExpandBlinkCount(count)
+    target = tree.visualItemRect(tree.topLevelItem(3)).center()
+    _start(tree, tree.topLevelItem(0), target)
+    assert _expand_timer(tree).interval() == first_update
+    assert tree.autoExpandBlinkCount() == count
+
+
+def test_blink_tracks_elapsed_time_and_only_changes_the_frame(
+    tree: _Tree, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """同じ枠での移動や通知の遅れがあっても展開時刻と移動先を維持する。"""
+    first, closed = tree.topLevelItem(0), tree.topLevelItem(3)
+    rect = tree.visualItemRect(closed)
+    viewport = tree.viewport()
+    tree.setAutoExpandDelay(600)
+    tree.setAutoExpandBlinkCount(2)
+    _start(tree, first, rect.center())
+    frame = viewport.grab(rect).toImage()
+    timer = _expand_timer(tree)
+    elapsed = 0
+
+    def elapsed_ms(clock: qt.QtCore.QElapsedTimer) -> int:
+        """通知時刻をずらして、次の待ち時間が補正されることを確認する。"""
+        return elapsed
+
+    monkeypatch.setattr(qt.QtCore.QElapsedTimer, "elapsed", elapsed_ms)
+    for elapsed, visible, timeout in (
+        (200, False, 100),
+        (300, True, 100),
+        (425, False, 75),
+        (500, True, 100),
+    ):
+        timer.timeout.emit()
+        _mouse(tree, qt.QEvent.Type.MouseMove, rect.center() + qt.QPoint(2, 0))
+        assert timer.interval() == timeout
+        assert (viewport.grab(rect).toImage() == frame) == visible
+        assert viewport.cursor().shape() == qt.Qt.CursorShape.ClosedHandCursor
+        assert not closed.isExpanded() and len(tree.checks) == 1
+
+    elapsed = 600
+    timer.timeout.emit()
+    assert closed.isExpanded() and not timer.isActive()
+    assert viewport.grab(rect).toImage() == frame
+
+
+@pytest.mark.parametrize("action", ["drop", "cancel", "retarget"])
+def test_blink_does_not_block_or_outlive_a_drag(
+    tree: _Tree, action: str
+) -> None:
+    """枠が消えている間も移動でき、次の候補や中止後に点滅を残さない。"""
+    first, empty, opened, closed = (tree.topLevelItem(i) for i in range(4))
+    tree.setAutoExpandDelay(400)
+    tree.setAutoExpandBlinkCount(2)
+    dest = tree.visualItemRect(closed).center()
+    _start(tree, first, dest)
+    timer = _expand_timer(tree)
+    assert timer.interval() == 100
+    if action == "cancel":
+        tree.cancel_reorder()
+    elif action == "retarget":
+        # 空グループと展開済みの枝は、枠だけを描いて待機しない
+        for item in (empty, opened):
+            rect = tree.visualItemRect(item)
+            baseline = tree.viewport().grab(rect).toImage()
+            _mouse(tree, qt.QEvent.Type.MouseMove, rect.center())
+            assert not timer.isActive()
+            assert tree.viewport().grab(rect).toImage() != baseline
+        dest = tree.visualItemRect(opened).center()
+    _mouse(tree, qt.QEvent.Type.MouseButtonRelease, dest)
+    assert not timer.isActive() and not closed.isExpanded()
+    if action == "cancel":
+        assert not tree.moves
+    else:
+        parent = closed if action == "drop" else opened
+        assert tree.moves == [TreeReorderRequest((first,), parent, 2)]
+
+
 @pytest.mark.parametrize("cancel", [False, True])
 def test_restore_auto_expansion_before_and_after_notification(
     tree: _Tree, cancel: bool
