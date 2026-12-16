@@ -3,6 +3,7 @@
 import pytest
 
 from bd_util.ui import PathLineEdit, add_menu_section, add_path_actions, qt
+from bd_util.ui import _heading
 from bd_util.ui import path as path_module
 
 
@@ -21,6 +22,35 @@ def test_menu_section_keeps_the_visible_heading(qt_application):
             line.frameShape() == qt.QtWidgets.QFrame.Shape.HLine
             for line in header.findChildren(qt.QtWidgets.QFrame)
         )
+    finally:
+        menu.deleteLater()
+
+
+@pytest.mark.parametrize("text", ("#e8ebed", "#252729"))
+def test_menu_section_dims_only_heading_text(qt_application, text):
+    """明暗どちらの文字色でも、見出しだけに指定の不透明度を適用する。"""
+    menu = qt.QMenu()
+    try:
+        role = qt.QPalette.ColorRole
+        group = qt.QPalette.ColorGroup
+        palette = menu.palette()
+        original = qt.QColor(text)
+        palette.setColor(group.Active, role.Text, original)
+        menu.setPalette(palette)
+        header = add_menu_section(menu, "操作").defaultWidget()
+        label = header.findChild(qt.QLabel)
+        line = next(
+            frame
+            for frame in header.findChildren(qt.QtWidgets.QFrame)
+            if frame.frameShape() == qt.QtWidgets.QFrame.Shape.HLine
+        )
+        color = label.palette().color(group.Disabled, role.WindowText)
+        assert color.name() == text
+        assert color.alphaF() == pytest.approx(
+            _heading._HEADING_TEXT_OPACITY, abs=1 / 65535
+        )
+        assert menu.palette().color(group.Active, role.Text) == original
+        assert line.palette() == header.palette()
     finally:
         menu.deleteLater()
 

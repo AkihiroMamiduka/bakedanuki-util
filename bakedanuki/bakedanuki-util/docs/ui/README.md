@@ -6,6 +6,30 @@ UI utilityは、利用場所ではなく依存関係で分けます。
 - `bd_util.maya.ui`には、Maya main windowやUI lifecycleとの連携処理を置きます。
 - 依存は`bd_util.maya.ui`から`bd_util.ui`への一方向とし、逆方向には依存させません。
 
+## 共通ウィジェットの方針
+
+複数のツールで外観や操作を揃える必要が生じたら、`bd_util.ui.qt`の標準クラスを継承した
+共通クラスを`bd_util.ui`で公開します。利用側では用途に合う共通クラスを優先します。
+共通の設定や動作をクラスにまとめると、各ツールが生成のたびに個別の設定を適用する手間を省けます。
+
+### GroupBoxと見出しの不透明度
+
+`bd_util.ui.GroupBox`は`qt.QGroupBox`を継承し、タイトルの文字だけを薄く表示します。
+枠線、背景、内側のウィジェットの色は変えません。既存の`qt.QGroupBox`に適用するには、
+生成時のクラスを`GroupBox`に変更します。
+
+```python
+from bd_util.ui import GroupBox, qt
+
+group = GroupBox("フィルター", parent)
+layout = qt.QVBoxLayout(group)
+layout.addWidget(qt.QLineEdit(group))
+```
+
+`GroupBox`のタイトルと[メニューの見出し](#メニューの見出しと対象一覧の確認)は、
+`bd_util/ui/_heading.py`の`_HEADING_TEXT_OPACITY = 0.70`を共有します。
+値を小さくすると文字色が背景色に近づき、`1.0`で元の文字色になります。
+
 ## 1行入力ウィジェットの標準高
 
 `bd_util.ui.STANDARD_CONTROL_HEIGHT`は、100%表示におけるbakedanukiの1行入力の
@@ -1905,7 +1929,9 @@ Windows標準の保存画面とは外観が変わります。フォルダーだ�
 
 `bd_util.ui.add_menu_section(menu, text)`はメニューの末尾に操作不能な見出しと横線を追加し、
 メニューが所有する`QWidgetAction`を返します。標準の`addSection()`で見出しの文字を
-省略するスタイルでも見出しを表示できます。
+省略するスタイルでも見出しを表示できます。見出しの文字だけに
+[`GroupBox`と共通の不透明度](#groupboxと見出しの不透明度)を適用します。
+操作項目や横線の色は変わりません。
 
 `confirm_items_near()`は`exec_dialog_near()`と同じ規則で確認画面を表示し、
 `Yes`を選んだときだけ`True`を返します。既定の`No`、Esc、ウィンドウを閉じる操作で

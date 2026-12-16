@@ -35,6 +35,7 @@ from bd_util.maya.ui import (
     resolve_bool_plug,
 )
 from bd_util.ui import (
+    GroupBox,
     PathLineEdit,
     add_menu_section,
     add_path_actions,
@@ -81,6 +82,9 @@ assert_type(
     int,
 )
 assert_type(PathLineEdit("C:/work").isReadOnly(), bool)
+assert_type(GroupBox(), GroupBox)
+assert_type(GroupBox(qt.QWidget()), GroupBox)
+assert_type(GroupBox("フィルター", qt.QWidget()).title(), str)
 assert_type(add_menu_section(qt.QMenu(), "操作"), QtWidgets.QWidgetAction)
 assert_type(
     confirm_items_near(

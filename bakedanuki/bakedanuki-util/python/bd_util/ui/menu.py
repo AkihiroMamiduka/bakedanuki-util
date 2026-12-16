@@ -7,6 +7,7 @@ from collections.abc import Callable
 from typing import cast
 
 from . import qt
+from ._heading import heading_color
 
 __all__ = ["add_menu_section"]
 
@@ -33,17 +34,17 @@ def add_menu_section(menu: qt.QMenu, text: str) -> qt.QtWidgets.QWidgetAction:
     layout.setContentsMargins(8, 3, 8, 3)
     layout.setSpacing(6)
 
-    # 操作できない項目でも見出しには通常の文字色を使う
+    # 背景色を固定せず、見出しだけを実際のメニュー背景になじませる
     label = qt.QLabel(text, header)
     label.setTextFormat(qt.Qt.TextFormat.PlainText)
+    color = menu.palette().color(
+        qt.QtGui.QPalette.ColorGroup.Active, qt.QtGui.QPalette.ColorRole.Text
+    )
     palette = label.palette()
     palette.setColor(
         qt.QtGui.QPalette.ColorGroup.Disabled,
         qt.QtGui.QPalette.ColorRole.WindowText,
-        menu.palette().color(
-            qt.QtGui.QPalette.ColorGroup.Active,
-            qt.QtGui.QPalette.ColorRole.Text,
-        ),
+        heading_color(color),
     )
     label.setPalette(palette)
     layout.addWidget(label)

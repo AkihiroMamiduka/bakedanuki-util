@@ -9,6 +9,8 @@
 
 ### Added
 
+- `bd_util.ui.GroupBox`を追加。タイトルだけをメニューの見出しと同じ不透明度で描画する。
+  既存の画面で使う場合は`qt.QGroupBox`を`GroupBox`に置き換える。設定・シーンの移行は不要。
 - `MiddleDragReorderTreeWidget`の中ドラッグで、自動展開直前に移動先の枠を点滅できる。
   `setAutoExpandBlinkCount()`で回数、`setAutoExpandBlinkInterval()`で非表示と表示の
   間隔を指定する。既定は点滅なし。既存コード・設定の移行は不要。
@@ -79,6 +81,8 @@
 
 ### Changed
 
+- `add_menu_section()`の見出しに`GroupBox`のタイトルと共通の不透明度（70%）を適用し、
+  操作項目を見分けやすくした。既存コード・設定・シーンの移行は不要。
 - `MiddleDragReorderTreeWidget`の中ドラッグで、非表示の兄弟を挟む行間の挿入先を
   次の表示行の直前に統一。最後の表示行の下は全行の末尾とし、同じ親の中で表示順が
   変わらない移動は通知しない。非表示の枝は単独の移動対象から除き、子が全て非表示の

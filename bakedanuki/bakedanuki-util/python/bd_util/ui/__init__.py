@@ -94,6 +94,7 @@ from .binding import (
     SetBoolCommand,
 )
 from .settings_path import SettingsPath
+from .group_box import GroupBox
 from .menu import add_menu_section
 from .path import PathLineEdit, add_path_actions
 from .json_clipboard import JsonClipboard
@@ -122,6 +123,7 @@ __all__ = [
     "STANDARD_CONTROL_HEIGHT",
     "apply_standard_control_style",
     "standard_control_height",
+    "GroupBox",
     "PathLineEdit",
     "add_menu_section",
     "add_path_actions",
