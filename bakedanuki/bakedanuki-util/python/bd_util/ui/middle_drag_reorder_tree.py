@@ -44,7 +44,8 @@ class MiddleDragReorderTreeWidget(TreeWidget):
     有効な移動先で中ボタンを離すと、`reorder_requested`が
     `TreeReorderRequest`を1回通知する。要求の項目はツリーの再構築前に
     利用側の識別子へ変換する。左ボタンの選択とShiftによる一括開閉は
-    `TreeWidget`のまま利用できる。
+    `TreeWidget`のまま利用できる。自動展開は`setAutoExpandDelay()`、
+    上下端のスクロールは`setAutoScroll()`で指定する。
     """
 
     reorder_requested = qt.Signal(object)
@@ -59,6 +60,19 @@ class MiddleDragReorderTreeWidget(TreeWidget):
         self._indicator: qt.QRect | None = None
         self._candidate: TreeReorderRequest | None = None
         self._allowed = False
+        self._last_position = qt.QPoint()
+        self._watched: list[qt.QWidget] = []
+        self._initial_scroll: int | None = None
+        self._notifying = False
+        self._auto_expanded: list[qt.QTreeWidgetItem] = []
+        self._hover: qt.QTreeWidgetItem | None = None
+        self._expand_timer = qt.QTimer(self)
+        self._expand_timer.setSingleShot(True)
+        self._expand_timer.timeout.connect(self._auto_expand)
+        self._scroll_timer = qt.QTimer(self)
+        self._scroll_timer.setInterval(50)
+        self._scroll_timer.timeout.connect(self._auto_scroll)
+        self.verticalScrollBar().valueChanged.connect(self._refresh_target)
         self.setSelectionMode(
             qt.QAbstractItemView.SelectionMode.ExtendedSelection
         )
@@ -67,15 +81,15 @@ class MiddleDragReorderTreeWidget(TreeWidget):
 
         # 移動元・移動先が変わった場合は、古い項目を解放時に使わない
         model = self.model()
-        model.rowsAboutToBeInserted.connect(self.cancel_reorder)
-        model.rowsAboutToBeRemoved.connect(self.cancel_reorder)
-        model.rowsAboutToBeMoved.connect(self.cancel_reorder)
-        model.modelAboutToBeReset.connect(self.cancel_reorder)
-        model.layoutAboutToBeChanged.connect(self.cancel_reorder)
-        model.dataChanged.connect(self.cancel_reorder)
-        self.selectionModel().selectionChanged.connect(self.cancel_reorder)
-        self.itemCollapsed.connect(self.cancel_reorder)
-        self.itemExpanded.connect(self.cancel_reorder)
+        model.rowsAboutToBeInserted.connect(self._cancel_drag)
+        model.rowsAboutToBeRemoved.connect(self._cancel_drag)
+        model.rowsAboutToBeMoved.connect(self._cancel_drag)
+        model.modelAboutToBeReset.connect(self._cancel_drag)
+        model.layoutAboutToBeChanged.connect(self._cancel_drag)
+        model.dataChanged.connect(self._cancel_drag)
+        self.selectionModel().selectionChanged.connect(self._cancel_drag)
+        self.itemCollapsed.connect(self._on_expansion_changed)
+        self.itemExpanded.connect(self._on_expansion_changed)
 
     def can_drop_into(self, item: qt.QTreeWidgetItem) -> bool:
         """中央へのドロップで子を追加できる行か返す。
@@ -94,12 +108,60 @@ class MiddleDragReorderTreeWidget(TreeWidget):
         return True
 
     def cancel_reorder(self) -> None:
-        """中ドラッグの監視を解除し、行間の線・枠・カーソルを元に戻す。"""
-        if self._press_position is None:
+        """中ドラッグを中止し、自動展開した枝とスクロール位置を元に戻す。
+
+        `reorder_requested`の同期処理中に移動を取り消す場合も、
+        ツリーを再構築する前に呼び出す。
+        """
+        scroll = self._initial_scroll
+        if scroll is None:
             return
-        application = qt.QApplication.instance()
-        if application is not None:
-            application.removeEventFilter(self)
+        self._initial_scroll = None
+        if self._press_position is not None:
+            self._stop_tracking()
+        self._close_unused_branches(None)
+        self._auto_expanded.clear()
+        if qt.isValid(self):
+            self.verticalScrollBar().setValue(scroll)
+
+    def _cancel_drag(self) -> None:
+        """復元中も構成の変更を検出し、移動通知を受けた側の更新だけは許可する。"""
+        if not self._notifying:
+            self.cancel_reorder()
+
+    def _on_expansion_changed(self, item: qt.QTreeWidgetItem) -> None:
+        """自動展開と復元を除き、ドラッグ中に開閉されたら中止する。"""
+        if self._press_position is not None and not (
+            item in self._auto_expanded and item.isExpanded()
+        ):
+            self.cancel_reorder()
+
+    def _close_unused_branches(
+        self, parent: qt.QTreeWidgetItem | None
+    ) -> None:
+        """移動先とその祖先を残し、深い側から途中で開いた枝を閉じる。"""
+        keep: list[qt.QTreeWidgetItem] = []
+        while parent is not None:
+            keep.append(parent)
+            parent = cast(qt.QTreeWidgetItem | None, parent.parent())
+        for item in reversed(self._auto_expanded):
+            if (
+                qt.isValid(item)
+                and item.treeWidget() is self
+                and item not in keep
+                and item.isExpanded()
+            ):
+                item.setExpanded(False)
+
+    def _stop_tracking(self) -> None:
+        """利用側の確認画面を開く前にタイマー・入力監視・強調表示を解除する。"""
+        self._scroll_timer.stop()
+        self._expand_timer.stop()
+        self._hover = None
+        for widget in self._watched:
+            if qt.isValid(widget):
+                widget.removeEventFilter(self)
+        self._watched.clear()
         self._press_position = None
         self._moving = ()
         self._candidate = None
@@ -139,6 +201,8 @@ class MiddleDragReorderTreeWidget(TreeWidget):
             super().mousePressEvent(event)
             return
         event.accept()
+        if self._notifying:
+            return
         self.cancel_reorder()
         position = event.position().toPoint()
         item = cast(qt.QTreeWidgetItem | None, self.itemAt(position))
@@ -151,12 +215,17 @@ class MiddleDragReorderTreeWidget(TreeWidget):
             return
         self._moving = self._drag_items(item)
         self._press_position = position
-        application = qt.QApplication.instance()
-        if application is not None:
-            application.installEventFilter(self)
+        self._initial_scroll = self.verticalScrollBar().value()
+
+        # 押下後のマウスは領域外でもviewportに届くため、アプリ全体を監視しない
+        focus = qt.QApplication.focusWidget()
+        for widget in (self.viewport(), self, self.window(), focus):
+            if widget and widget not in self._watched:
+                self._watched.append(widget)
+                widget.installEventFilter(self)
 
     def eventFilter(self, object: qt.QObject, event: qt.QEvent) -> bool:
-        """中押下中だけ、ツリー外の解放やフォーカス外のEscも捕捉する。"""
+        """中押下中だけ、ツリー外の解放やフォーカス先のEscも捕捉する。"""
         if self._press_position is None:
             return super().eventFilter(object, event)
         kind = event.type()
@@ -215,18 +284,40 @@ class MiddleDragReorderTreeWidget(TreeWidget):
             )
             self._previous_cursor = qt.QCursor(viewport.cursor())
 
+        self._last_position = point
+        if not release:
+            self._refresh_target()
+            return
+
+        # 解放時は現在の行で判定し直し、確認中の取消用に開始時の情報を残す
+        request, _ = self._drop_at(point)
+        if request is None or not self.can_reorder(request):
+            self.cancel_reorder()
+            return
+        if self._press_position is None:
+            return
+        self._stop_tracking()
+        try:
+            self._close_unused_branches(request.parent)
+            if self._initial_scroll is not None and qt.isValid(self):
+                self._notifying = True
+                self.reorder_requested.emit(request)
+        finally:
+            self._notifying = False
+            self._initial_scroll = None
+            self._auto_expanded.clear()
+
+    def _refresh_target(self) -> None:
+        """スクロールや展開後も、カーソル直下の挿入先と補助動作を更新する。"""
+        if self._previous_cursor is None:
+            return
+        viewport = self.viewport()
+        request, rect = self._drop_at(self._last_position)
         # 同じ親・挿入位置でマウスが動く間、利用側の検証を繰り返さない
-        request, rect = self._drop_at(point)
-        if release or request != self._candidate:
+        if request != self._candidate:
             self._candidate = request
             self._allowed = request is not None and self.can_reorder(request)
         if self._press_position is None:
-            return
-        if release:
-            allowed = self._allowed
-            self.cancel_reorder()
-            if request is not None and allowed:
-                self.reorder_requested.emit(request)
             return
         self._indicator = rect if self._allowed else None
         cursor = qt.Qt.CursorShape
@@ -236,6 +327,73 @@ class MiddleDragReorderTreeWidget(TreeWidget):
             else cursor.ForbiddenCursor
         )
         viewport.update()
+
+        # 行間の線には展開先がないため、枝の枠を表示した場合だけ親を渡す
+        self._update_timers(
+            request.parent
+            if request is not None
+            and self._indicator is not None
+            and self._indicator.height() > 1
+            else None
+        )
+
+    def _update_timers(self, hover: qt.QTreeWidgetItem | None) -> None:
+        """スクロールと展開のどちらを待機するか判定する。"""
+        # スクロールで通過する枝は展開せず、中央に留まった枝だけを予約する
+        if self._scroll_direction():
+            if not self._scroll_timer.isActive():
+                self._scroll_timer.start()
+            hover = None
+        else:
+            self._scroll_timer.stop()
+        if hover is self._hover:
+            return
+        self._expand_timer.stop()
+        self._hover = None
+        delay = self.autoExpandDelay()
+        if (
+            delay >= 0
+            and hover is not None
+            and hover.childCount()
+            and not hover.isExpanded()
+        ):
+            self._hover = hover
+            self._expand_timer.start(delay)
+
+    def _auto_expand(self) -> None:
+        """閉じた枝を一度だけ展開し、利用側がツリーを更新した場合も中止できる。"""
+        item = self._hover
+        if item is None or self.autoExpandDelay() < 0:
+            return
+        self._hover = None
+        self._auto_expanded.append(item)
+        item.setExpanded(True)
+        self._refresh_target()
+
+    def _scroll_direction(self) -> int:
+        """表示領域の上下端で、さらに送れる場合だけスクロール方向を返す。"""
+        rect = self.viewport().rect()
+        if not self.hasAutoScroll() or not rect.contains(self._last_position):
+            return 0
+        margin = min(self.autoScrollMargin(), rect.height() // 3)
+        scroll = self.verticalScrollBar()
+        y = self._last_position.y()
+        if y < margin and scroll.value() > scroll.minimum():
+            return -1
+        if y >= rect.height() - margin and scroll.value() < scroll.maximum():
+            return 1
+        return 0
+
+    def _auto_scroll(self) -> None:
+        """一段送り、スクロールバーの通知で次の挿入先を取得する。"""
+        direction = self._scroll_direction()
+        if not direction or self._previous_cursor is None:
+            self._scroll_timer.stop()
+            return
+        scroll = self.verticalScrollBar()
+        scroll.setValue(
+            scroll.value() + direction * max(1, scroll.singleStep())
+        )
 
     def _drop_at(
         self, point: qt.QPoint

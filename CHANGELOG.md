@@ -9,6 +9,12 @@
 
 ### Added
 
+- `exec_dialog_near()`と`place_dialog_near()`に`track_child_messages`を追加。
+  子の確認画面を開かない場合は`False`でアプリケーション全体のイベント監視を省略できる。
+  `confirm_items_near()`ではこの監視を省略する。既定値は`True`で既存コードの移行は不要。
+- `MiddleDragReorderTreeWidget`の中ドラッグで上下端の自動スクロールと
+  `setAutoExpandDelay()`による枝の自動展開に対応。取消時は開閉と縦スクロール位置を復元する。
+  自動スクロールを使わない場合は`setAutoScroll(False)`を指定する。設定・シーンの移行は不要。
 - `bd_util.ui.MiddleDragReorderTreeWidget`と`TreeReorderRequest`を追加。
   左ドラッグの複数選択とShiftによる一括開閉を維持し、中ドラッグで移動する枝と
   移動先の親・対象を取り除いた後の挿入位置を通知する。実際の移動は利用側が行う。

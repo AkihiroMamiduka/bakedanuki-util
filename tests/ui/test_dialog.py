@@ -27,8 +27,9 @@ def test_confirm_items_requires_explicit_yes(
     items = ("腕", "腕 / R", "腕 / L", "<空> & その他")
     dialogs = []
 
-    def inspect(dialog, position):
+    def inspect(dialog, position, *, track_child_messages):
         """実際のボタンとキー操作でダイアログの結果を確定する。"""
+        assert not track_child_messages
         assert position == anchor
         dialogs.append(dialog)
         dialog.show()
@@ -102,8 +103,9 @@ def test_confirm_items_limits_initial_height_and_scrolls(
     """長い文字列と多数の項目は両方向にスクロールでき、初期の高さに上限がある。"""
     heights = []
 
-    def inspect(dialog, position):
+    def inspect(dialog, position, *, track_child_messages):
         """余計な見出しや注意文を出さず、一覧を表示した状態で比較する。"""
+        assert not track_child_messages
         dialog.show()
         qt_application.processEvents()
         view = dialog.findChild(qt.QListWidget)
@@ -253,6 +255,24 @@ def test_dialog_restores_layout_constraint_after_fitting_a_small_screen(
         )
         assert available.contains(captured[0])
         assert layout.sizeConstraint() == original
+    finally:
+        dialog.deleteLater()
+        qt_application.processEvents()
+
+
+def test_dialog_placement_without_child_message_monitor(
+    qt_application,
+) -> None:
+    """単独の確認画面では、外枠の配置だけを準備して共有監視を作らない。"""
+    dialog = qt.QDialog()
+    try:
+        with place_dialog_near(
+            dialog, qt.QPoint(40, 40), track_child_messages=False
+        ):
+            assert dialog.findChildren(dialog_module._DialogPlacement)
+            assert not dialog.findChildren(
+                dialog_module._ChildMessageBoxPlacement
+            )
     finally:
         dialog.deleteLater()
         qt_application.processEvents()

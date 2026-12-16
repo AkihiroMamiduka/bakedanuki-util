@@ -76,6 +76,10 @@ class SampleWindow(QtWidgets.QDialog):
 
 
 assert_type(exec_dialog_near(SampleWindow(), qt.QPoint(100, 100)), int)
+assert_type(
+    exec_dialog_near(SampleWindow(), qt.QPoint(), track_child_messages=False),
+    int,
+)
 assert_type(PathLineEdit("C:/work").isReadOnly(), bool)
 assert_type(add_menu_section(qt.QMenu(), "操作"), QtWidgets.QWidgetAction)
 assert_type(

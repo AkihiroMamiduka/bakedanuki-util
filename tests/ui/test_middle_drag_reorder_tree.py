@@ -77,8 +77,8 @@ def _mouse(
     qt.QApplication.sendEvent(viewport, event)
 
 
-def _drag(tree: _Tree, item: qt.QTreeWidgetItem, dest: qt.QPoint) -> None:
-    """中ボタンで指定した行をドラッグし、表示を更新してから離す。"""
+def _start(tree: _Tree, item: qt.QTreeWidgetItem, dest: qt.QPoint) -> None:
+    """中ボタンで指定した行をドラッグし、表示を更新する。"""
     _mouse(
         tree,
         qt.QEvent.Type.MouseButtonPress,
@@ -86,7 +86,22 @@ def _drag(tree: _Tree, item: qt.QTreeWidgetItem, dest: qt.QPoint) -> None:
     )
     _mouse(tree, qt.QEvent.Type.MouseMove, dest)
     tree.viewport().repaint()
+
+
+def _drag(tree: _Tree, item: qt.QTreeWidgetItem, dest: qt.QPoint) -> None:
+    """行をドラッグし、待機せずに解放する。"""
+    _start(tree, item, dest)
     _mouse(tree, qt.QEvent.Type.MouseButtonRelease, dest)
+
+
+def _wait(milliseconds: int) -> None:
+    """指定時間だけQtのタイマーと描画を進める。"""
+    loop = qt.QtCore.QEventLoop()
+    timer = qt.QTimer()
+    timer.setSingleShot(True)
+    timer.timeout.connect(loop.quit)
+    timer.start(milliseconds)
+    loop.exec()
 
 
 def test_tree_order_selected_ancestor_and_collapsed_child(tree: _Tree) -> None:
@@ -245,3 +260,190 @@ def test_left_range_selection_and_shift_arrow(tree: _Tree) -> None:
         _mouse(tree, kind, arrow, left, qt.Qt.KeyboardModifier.ShiftModifier)
     assert closed.isExpanded() and closed.child(1).isExpanded()
     assert not tree.moves
+
+
+def test_drag_does_not_watch_unrelated_objects(
+    tree: _Tree, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """ドラッグ中もアプリケーション全体のイベント監視を追加しない。"""
+    watched: list[qt.QObject] = []
+
+    def record(app: qt.QApplication, obj: qt.QObject) -> None:
+        """全体へのイベント監視の登録を記録する。"""
+        watched.append(obj)
+
+    monkeypatch.setattr(qt.QApplication, "installEventFilter", record)
+    first = tree.topLevelItem(0)
+    dest = tree.visualItemRect(tree.topLevelItem(3)).center()
+    _drag(tree, first, dest)
+    assert len(tree.moves) == 1
+    assert not watched
+
+
+def test_expand_only_over_allowed_center_after_delay(tree: _Tree) -> None:
+    """待機前の解放、中央から外した場合、禁止時には自動展開しない。"""
+    first, closed = tree.topLevelItem(0), tree.topLevelItem(3)
+    rect = tree.visualItemRect(closed)
+    assert tree.autoExpandDelay() == -1
+    tree.setAutoExpandDelay(30)
+    _drag(tree, first, rect.center())
+    _wait(65)
+    assert not closed.isExpanded()
+    _start(tree, first, rect.center())
+    _mouse(tree, qt.QEvent.Type.MouseMove, rect.topLeft() + qt.QPoint(10, 1))
+    _wait(65)
+    assert not closed.isExpanded()
+    tree.allowed = False
+    _mouse(tree, qt.QEvent.Type.MouseMove, rect.center())
+    _wait(65)
+    assert not closed.isExpanded()
+    tree.cancel_reorder()
+    assert len(tree.moves) == 1
+
+    # 閉じた枝に留まれば、マウスを動かさずに展開する
+    tree.allowed = True
+    _start(tree, first, rect.center())
+    assert not closed.isExpanded()
+    _wait(65)
+    assert closed.isExpanded()
+    tree.cancel_reorder()
+    assert not closed.isExpanded()
+
+
+@pytest.mark.parametrize("cancel", [False, True])
+def test_restore_auto_expansion_before_and_after_notification(
+    tree: _Tree, cancel: bool
+) -> None:
+    """通知前に経路外の枝を戻し、確認を取り消した場合は経路の枝も閉じる。"""
+    first, opened, closed = (tree.topLevelItem(i) for i in (0, 2, 3))
+    nested = closed.child(1)
+    other = qt.QTreeWidgetItem(tree, ["other"])
+    qt.QTreeWidgetItem(other, ["unrelated"])
+    tree.setAutoExpandDelay(0)
+    during: list[tuple[bool, bool, bool]] = []
+
+    def on_drop(request: TreeReorderRequest) -> None:
+        """利用側で移動先と途中のグループを確認してから実行または中止する。"""
+        during.append(
+            (other.isExpanded(), closed.isExpanded(), nested.isExpanded())
+        )
+        if cancel:
+            tree.cancel_reorder()
+
+    tree.reorder_requested.connect(on_drop)
+    _start(tree, first, tree.visualItemRect(other).center())
+    qt.QApplication.processEvents()
+    assert other.isExpanded()
+    for branch in (closed, nested):
+        dest = tree.visualItemRect(branch).center()
+        _mouse(tree, qt.QEvent.Type.MouseMove, dest)
+        qt.QApplication.processEvents()
+        assert branch.isExpanded()
+
+    # 開いたばかりの子グループ内の先頭を指定する
+    dest = tree.visualItemRect(nested.child(0)).topLeft() + qt.QPoint(10, 1)
+    _mouse(tree, qt.QEvent.Type.MouseMove, dest)
+    _mouse(tree, qt.QEvent.Type.MouseButtonRelease, dest)
+    assert tree.moves == [TreeReorderRequest((first,), nested, 0)]
+    assert during == [(False, True, True)]
+    assert opened.isExpanded() and not other.isExpanded()
+    assert closed.isExpanded() == nested.isExpanded() == (not cancel)
+    assert tree.currentItem() is first and first.isSelected()
+
+
+@pytest.mark.parametrize("timing", ["collapse", "notify"])
+def test_rebuild_while_restoring_or_notifying(
+    tree: _Tree, timing: str
+) -> None:
+    """復元中の構成変更では通知せず、通知後は利用側の再構築を妨げない。"""
+    first, opened, closed = (tree.topLevelItem(i) for i in (0, 2, 3))
+    tree.setAutoExpandDelay(0)
+    _start(tree, first, tree.visualItemRect(closed).center())
+    qt.QApplication.processEvents()
+    assert closed.isExpanded()
+
+    def rebuild() -> None:
+        """移動先を含む全ての行を入れ替える。"""
+        tree.clear()
+        qt.QTreeWidgetItem(tree, ["new"])
+
+    if timing == "collapse":
+        tree.itemCollapsed.connect(rebuild)
+    else:
+        tree.reorder_requested.connect(rebuild)
+    dest = tree.visualItemRect(opened).center()
+    _mouse(tree, qt.QEvent.Type.MouseButtonRelease, dest)
+    assert tree.topLevelItemCount() == 1
+    assert tree.topLevelItem(0).text(0) == "new"
+    assert len(tree.moves) == int(timing == "notify")
+
+
+@pytest.mark.parametrize("end", ["outside", "invalid", "escape", "clear"])
+def test_aborted_drag_closes_temporary_branch(tree: _Tree, end: str) -> None:
+    """一時展開中に中断しても元の開閉を復元し、古い行を通知しない。"""
+    first, closed = tree.topLevelItem(0), tree.topLevelItem(3)
+    tree.setAutoExpandDelay(0)
+    dest = tree.visualItemRect(closed).center()
+    _start(tree, first, dest)
+    qt.QApplication.processEvents()
+    assert closed.isExpanded()
+    if end == "outside":
+        dest = qt.QPoint(-1, 20)
+    elif end == "invalid":
+        dest = tree.visualItemRect(first).center()
+    elif end == "escape":
+        event = qt.QtGui.QKeyEvent(
+            qt.QEvent.Type.KeyPress,
+            qt.Qt.Key.Key_Escape,
+            qt.Qt.KeyboardModifier.NoModifier,
+        )
+        qt.QApplication.sendEvent(tree, event)
+    else:
+        tree.clear()
+    _mouse(tree, qt.QEvent.Type.MouseButtonRelease, dest)
+    assert not tree.moves
+    if end != "clear":
+        assert not closed.isExpanded() and tree.topLevelItem(2).isExpanded()
+
+
+@pytest.mark.parametrize("end", ["drop", "cancel", "reject", "disabled"])
+def test_scroll_retargets_and_restores_on_cancel(
+    tree: _Tree, end: str
+) -> None:
+    """上下端で送り、現在の行へ移動するか、取消で元のスクロール位置へ戻す。"""
+    for i in range(70):
+        qt.QTreeWidgetItem(tree, [f"item{i}"])
+    source = tree.topLevelItem(35)
+    tree.scrollToItem(source, qt.QAbstractItemView.ScrollHint.PositionAtCenter)
+    qt.QApplication.processEvents()
+    scroll = tree.verticalScrollBar()
+    start = scroll.value()
+    tree.setAutoScroll(end != "disabled")
+    dest = qt.QPoint(40, tree.viewport().height() - 2)
+    _start(tree, source, dest)
+    _wait(175)
+    if end == "disabled":
+        assert scroll.value() == start
+        tree.cancel_reorder()
+        return
+    assert scroll.value() > start
+
+    if end == "cancel":
+        previous = scroll.value()
+        _mouse(tree, qt.QEvent.Type.MouseMove, qt.QPoint(40, 1))
+        _wait(100)
+        assert scroll.value() < previous
+        tree.cancel_reorder()
+    elif end == "reject":
+        tree.reorder_requested.connect(tree.cancel_reorder)
+    candidate = tree.checks[-1]
+    _mouse(tree, qt.QEvent.Type.MouseButtonRelease, dest)
+    stopped = scroll.value()
+    _wait(110)
+    assert scroll.value() == stopped
+    if end == "drop":
+        assert stopped > start
+        assert tree.moves == [candidate] and candidate != tree.checks[0]
+    else:
+        assert stopped == start
+        assert len(tree.moves) == int(end == "reject")

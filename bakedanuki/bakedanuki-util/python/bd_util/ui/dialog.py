@@ -183,50 +183,68 @@ class _ChildMessageBoxPlacement(qt.QObject):
 
 @contextmanager
 def place_dialog_near(
-    dialog: qt.QDialog, anchor: qt.QPoint
+    dialog: qt.QDialog,
+    anchor: qt.QPoint,
+    *,
+    track_child_messages: bool = True,
 ) -> Generator[None, None, None]:
     """外部APIで実行するQtダイアログも、所有期間だけ起点付近へ配置する。
 
     ネイティブのファイルダイアログは対象外です。表示済みの画面にも使用でき、
     外枠確定後に一度補正します。その後の利用者による移動は追跡しません。
-    配下に表示されるQt標準の確認にも、同じ起点を使用します。
+    既定では配下に表示されるQt標準の確認にも、同じ起点を使用します。
 
     Args:
         dialog: 呼出し元または外部APIが所有するダイアログ。
         anchor: 操作開始時に記録したグローバル座標。
+        track_child_messages: 子の確認画面が不要なら`False`を指定し、
+            アプリケーション全体のイベント監視を省きます。
 
     Yields:
         配置監視が有効な期間。ダイアログ自体は実行・削除しません。
     """
     placement = _DialogPlacement(dialog, anchor)
-    messages = _ChildMessageBoxPlacement(dialog, anchor)
+    messages = (
+        _ChildMessageBoxPlacement(dialog, anchor)
+        if track_child_messages
+        else None
+    )
     try:
         placement.prepare()
         if dialog.isVisible():
             placement.correct_after_show()
         yield
     finally:
-        if qt.isValid(messages):
+        if messages is not None and qt.isValid(messages):
             messages.dispose()
         if qt.isValid(placement):
             placement.dispose()
 
 
-def exec_dialog_near(dialog: qt.QDialog, anchor: qt.QPoint) -> int:
+def exec_dialog_near(
+    dialog: qt.QDialog,
+    anchor: qt.QPoint,
+    *,
+    track_child_messages: bool = True,
+) -> int:
     """`anchor`を中心に、外枠まで画面内へ収めてモーダル実行する。
 
     通常のQtダイアログ用です。ネイティブのファイルダイアログは対象外です。
-    実行中に`dialog`配下へ表示されるQt標準の確認も同じ起点へ配置します。
+    既定では実行中に`dialog`配下へ表示されるQt標準の確認も同じ起点へ配置します。
     表示直後に一度補正し、その後の利用者による移動は追跡しません。
 
     Args:
         dialog: 呼出し元が所有する未表示のダイアログ。
         anchor: 操作開始時に記録したグローバル座標。
+        track_child_messages: 子の確認画面が不要なら`False`を指定し、
+            アプリケーション全体のイベント監視を省きます。
 
     Returns:
         `QDialog.exec()`の結果。ダイアログ自体は削除しません。
     """
-    with place_dialog_near(dialog, anchor):
+    with place_dialog_near(
+        dialog, anchor, track_child_messages=track_child_messages
+    ):
         return int(dialog.exec())
 
 
@@ -311,7 +329,8 @@ def confirm_items_near(
         buttons.accepted.connect(dialog.accept)
         buttons.rejected.connect(dialog.reject)
         return (
-            exec_dialog_near(dialog, anchor) == qt.QDialog.DialogCode.Accepted
+            exec_dialog_near(dialog, anchor, track_child_messages=False)
+            == qt.QDialog.DialogCode.Accepted
         )
     finally:
         if qt.isValid(dialog):
