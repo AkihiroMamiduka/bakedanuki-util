@@ -12,6 +12,7 @@ from maya.api import OpenMaya as om
 
 from .._identity import ObjectIdentityIndex, PlugIdentitySet
 from ._attribute_lookup import attribute_path, find_attribute_plug
+from ._selection import node_selection as _node_selection
 
 ScalarAttributeKind: TypeAlias = Literal[
     "bool",
@@ -170,22 +171,6 @@ def selected_node_names(*, limit: int | None = None) -> tuple[str, ...]:
                 break
         iterator.next()
     return tuple(names)
-
-
-def _node_selection(node_name: object) -> om.MSelectionList:
-    """`node_name` に完全一致する既存ノードの選択リストを作る。"""
-    if not isinstance(node_name, str):
-        raise TypeError("node_nameにはstrを指定してください")
-    if not node_name or any(char in node_name for char in ".*?[]"):
-        raise ValueError("node_nameには単一の既存node名を指定してください")
-    selection = om.MSelectionList()
-    try:
-        selection.add(node_name)
-        if selection.length() != 1:
-            raise ValueError(f"nodeを一意に解決できません: {node_name}")
-    except RuntimeError as error:
-        raise ValueError(f"nodeを一意に解決できません: {node_name}") from error
-    return selection
 
 
 def node_display_name(node_name: str) -> str:

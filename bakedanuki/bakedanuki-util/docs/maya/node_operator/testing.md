@@ -590,6 +590,23 @@ version schemaとoverlayだけを切り分ける場合は、次を実行しま�
     tests\dev\maya\node\operator\node\test_version_schema.py
 ```
 
+### 個別のコントローラーシェイプの照会
+
+[`bd_util.maya.ctrl_shp`](../ctrl_shp.md) の工程3-1-1は、Maya 2025 / 2026 / 2027で
+次の対象を検証しました。プラグインを必須にして実行する場合の例です。
+
+```powershell
+.\scripts\test-pytest-maya2025.cmd -RequirePlugin tests\maya\ctrl_shp tests\maya\node\test_inspection.py
+```
+
+- `tests/maya/ctrl_shp` で配布プラグインの型一覧と形状定義を照合し、全形状の通常版と
+  変形版を実際に作成して判定します。補助シェイプだけの親や複数候補、管理対象外の子、
+  同名の親とインスタンス、相対名モードでの所属リグ、改名・削除・Undo後の再照会も対象です。
+- 選択、Undo 履歴、未実行の操作を維持し、照会のためにプラグインをロードしないことを確認します。
+  `tests/maya/node/test_inspection.py` は単一ノードの名前解決を共有する既存機能の回帰確認です。
+- `tests/typecheck/ctrl_shp_contract.py` は役割別の取得結果、型を絞った後の
+  `geoScaleX` と `showShape` などの補完を検証します。
+
 ### DAG traversal変更時の検証
 
 DAG traversalは共通の`DAG`基底実装と、公開APIのoverloadを同時に変更する可能性が

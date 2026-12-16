@@ -9,6 +9,9 @@
 
 ### Added
 
+- `bd_util.maya.ctrl_shp`を追加。個別形状32種類の通常版・変形版を照会し、
+  `shape_state()`と`shape_states()`で既存のコントローラー直下の本体と
+  FocusBoundingBoxを取得できる。既存コード・設定・シーンの移行は不要。
 - `bd_util.ui.GroupBox`を追加。タイトルだけをメニューの見出しと同じ不透明度で描画する。
   既存の画面で使う場合は`qt.QGroupBox`を`GroupBox`に置き換える。設定・シーンの移行は不要。
 - `MiddleDragReorderTreeWidget`の中ドラッグで、自動展開直前に移動先の枠を点滅できる。

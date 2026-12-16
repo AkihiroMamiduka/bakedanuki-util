@@ -281,9 +281,16 @@ multi.input[3].set((5.0, 6.0, 7.0))
 
 Windows 版 Maya 2025 / 2026 / 2027 向けの `bdUtilNodes.mll` に、線と面を切り替えられる Cube 2種を収録しています。
 
-既存のコントローラーに対するシェイプの判定・作成・置換をまとめる
-[`bd_util.maya.ctrl_shp` の開発計画](docs/maya/ctrl_shp.md)もあります。
-以下は現在利用できるノードと作成方法です。
+既存のコントローラーの形状は [`bd_util.maya.ctrl_shp`](docs/maya/ctrl_shp.md) で調べられます。
+通常版と変形版の両方を `Cube` と認識し、`deformable` で区別します。
+例えば `L_arm_ctrl` に本体が1つある場合は、次のように取得します。
+
+```python
+from bd_util.maya import ctrl_shp
+
+state = ctrl_shp.shape_state("L_arm_ctrl")
+print(state.shape_type, state.deformable, state.has_focus_bounding_box)
+```
 
 | ノード | 描画方式 | 変形入力 |
 | --- | --- | --- |

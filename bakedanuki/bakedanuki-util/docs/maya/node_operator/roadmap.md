@@ -1050,8 +1050,9 @@ nodeも指定できます。自分自身はchainの対象外なので`until=self
 既存の`Nodes`と`ModifierManager`を使い、[`bd_util.maya.ctrl_shp`](../ctrl_shp.md)で
 個別の`bdCtrlShp_`系ノードを扱います。工程番号は`bdCtrlShpEditor`の第3段階と共通です。
 
-- [ ] **3-1-1**　形状名と通常版・変形版の対応を定義し、既存の親から本体と
-  FocusBoundingBoxを判定する。編集対象にできない構成も識別する。
+- [x] **3-1-1**　個別形状32種類の通常版・変形版を定義。`shape_state()`と
+  `shape_states()`で親の直下を調べ、本体とFocusBoundingBoxの候補を役割ごとに取得できる。
+  同じ役割の候補が複数ある場合、単一取得は`ValueError`で親と候補を示す。
 - [ ] **3-2**　変更内容の事前確認、通常版Cubeの作成と命名、必要時のプラグインロード、
   全対象の検証と一括Undoに対応する。
 - [ ] **3-3**　通常版Cubeの名前・設定の取得、親を維持する削除と再作成時の復元に対応する。
