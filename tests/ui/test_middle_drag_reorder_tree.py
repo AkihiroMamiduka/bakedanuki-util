@@ -157,6 +157,83 @@ def test_group_edges_leaf_halves_and_root_end(tree: _Tree) -> None:
     ]
 
 
+def test_filtered_sibling_edges_share_one_insertion_index(tree: _Tree) -> None:
+    """上下どちらの行から指しても、隠れた兄弟を越えた次の表示行の前に置く。"""
+    first, empty, opened, closed = (tree.topLevelItem(i) for i in range(4))
+    empty.setHidden(True)
+    after = tree.visualItemRect(first).bottomLeft() + qt.QPoint(16, -1)
+    before = tree.visualItemRect(opened).topLeft() + qt.QPoint(16, 1)
+    _drag(tree, closed, after)
+    _drag(tree, closed, before)
+    assert tree.moves == [TreeReorderRequest((closed,), None, 2)] * 2
+
+    # 閉じた枝内の選択とは区別し、非表示の行とその子孫は単独で移動しない
+    empty.setSelected(True)
+    opened.child(0).setSelected(True)
+    opened.setHidden(True)
+    _drag(tree, first, tree.visualItemRect(closed).center())
+    assert tree.moves[-1] == TreeReorderRequest((first,), closed, 2)
+
+
+def test_filtered_root_end_uses_last_displayed_branch(tree: _Tree) -> None:
+    """下部空白も最後の表示枝の下端も、同じ位置に線を引き全行の末尾へ移す。"""
+    first, opened, closed = (tree.topLevelItem(i) for i in (0, 2, 3))
+    closed.setHidden(True)
+    leaf = tree.visualItemRect(opened.child(1).child(0))
+    strip = qt.QRect(20, leaf.bottom() - 1, 120, 6)
+    viewport = tree.viewport()
+    baseline = viewport.grab(strip).toImage()
+    dest = tree.visualItemRect(opened).bottomLeft() + qt.QPoint(16, -1)
+    _start(tree, first, dest)
+    line = viewport.grab(strip).toImage()
+    assert line != baseline
+    _mouse(tree, qt.QEvent.Type.MouseButtonRelease, dest)
+    blank = viewport.rect().bottomLeft() + qt.QPoint(20, -4)
+    _start(tree, first, blank)
+    assert viewport.grab(strip).toImage() == line
+    _mouse(tree, qt.QEvent.Type.MouseButtonRelease, blank)
+    assert tree.moves == [TreeReorderRequest((first,), None, 3)] * 2
+
+
+def test_filtered_no_op_ignores_hidden_gaps(tree: _Tree) -> None:
+    """単独でも複数でも、隠れた兄弟との前後関係だけが変わる移動は禁止する。"""
+    first, empty, opened, closed = (tree.topLevelItem(i) for i in range(4))
+    empty.setHidden(True)
+    closed.setHidden(True)
+    before = tree.visualItemRect(opened).topLeft() + qt.QPoint(16, 1)
+    end = tree.viewport().rect().bottomLeft() + qt.QPoint(20, -4)
+    _drag(tree, first, before)
+    _drag(tree, opened, end)
+    opened.setSelected(True)
+    _drag(tree, first, end)
+    assert not tree.checks and not tree.moves
+
+    # 間に表示された兄弟が残る場合は、複数行をまとめて末尾へ移せる
+    empty.setHidden(False)
+    _drag(tree, first, end)
+    assert tree.moves == [TreeReorderRequest((first, opened), None, 2)]
+
+
+def test_filtered_children_allow_append_without_expansion(tree: _Tree) -> None:
+    """非表示の子の後ろへ追加でき、子が全て非表示なら自動展開を始めない。"""
+    first, opened, closed = (tree.topLevelItem(i) for i in (0, 2, 3))
+    opened.child(1).setHidden(True)
+    edge = tree.visualItemRect(opened.child(0)).bottomLeft()
+    _drag(tree, first, edge + qt.QPoint(8, -1))
+    closed.child(0).setHidden(True)
+    closed.child(1).setHidden(True)
+    tree.setAutoExpandDelay(0)
+    dest = tree.visualItemRect(closed).center()
+    _start(tree, first, dest)
+    qt.QApplication.processEvents()
+    assert not closed.isExpanded()
+    _mouse(tree, qt.QEvent.Type.MouseButtonRelease, dest)
+    assert tree.moves == [
+        TreeReorderRequest((first,), opened, 2),
+        TreeReorderRequest((first,), closed, 2),
+    ]
+
+
 def test_no_cycle_no_op_disabled_and_minimum_distance(tree: _Tree) -> None:
     """禁止位置・無変更・無効行・微動を利用側の判定前に除外する。"""
     first, empty, opened, closed = (tree.topLevelItem(i) for i in range(4))

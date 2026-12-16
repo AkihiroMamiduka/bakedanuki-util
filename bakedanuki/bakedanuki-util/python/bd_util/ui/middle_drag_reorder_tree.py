@@ -15,9 +15,9 @@ class TreeReorderRequest:
     """移動する枝と、対象を取り除いた後の挿入位置を保持する。
 
     Attributes:
-        items: 選択中の親に含まれる子孫を除いた移動前のツリー順の項目。
+        items: 非表示の枝と選択中の親に含まれる子孫を除いた移動前のツリー順の項目。
         parent: 移動先の親。最上位では`None`。
-        index: `items`を外した後の移動先の直下での挿入位置。先頭は0。
+        index: `items`を外した後の移動先の直下で、非表示行も数えた挿入位置。先頭は0。
     """
 
     items: tuple[qt.QTreeWidgetItem, ...]
@@ -25,16 +25,24 @@ class TreeReorderRequest:
     index: int
 
 
+def _last_visible_child(
+    parent: qt.QTreeWidgetItem,
+) -> qt.QTreeWidgetItem | None:
+    """親の開閉を問わず、非表示にしていない最後の子を返す。"""
+    for index in reversed(range(parent.childCount())):
+        child = parent.child(index)
+        if not child.isHidden():
+            return child
+    return None
+
+
 def _last_visible(item: qt.QTreeWidgetItem) -> qt.QTreeWidgetItem:
     """展開された枝の直後に線を出すため、表示中の最後の子孫までたどる。"""
     while item.isExpanded():
-        for index in reversed(range(item.childCount())):
-            child = item.child(index)
-            if not child.isHidden():
-                item = child
-                break
-        else:
+        child = _last_visible_child(item)
+        if child is None:
             break
+        item = child
     return item
 
 
@@ -221,11 +229,13 @@ class MiddleDragReorderTreeWidget(TreeWidget):
         if not pressed.isSelected():
             return (pressed,)
 
-        # 折りたたまれた枝もたどり、選択した親の子孫は重ねて渡さない
+        # 折りたたまれた枝もたどり、非表示の枝と選択した親の子孫は除く
         items: list[qt.QTreeWidgetItem] = []
         stack = [self.invisibleRootItem()]
         while stack:
             branch = stack.pop()
+            if branch.isHidden():
+                continue
             if branch.isSelected() and not branch.isDisabled():
                 items.append(branch)
                 continue
@@ -392,8 +402,8 @@ class MiddleDragReorderTreeWidget(TreeWidget):
         if (
             delay >= 0
             and hover is not None
-            and hover.childCount()
             and not hover.isExpanded()
+            and _last_visible_child(hover) is not None
         ):
             self._hover = hover
             self._hover_clock.start()
@@ -471,9 +481,9 @@ class MiddleDragReorderTreeWidget(TreeWidget):
             # 下部の空白は、最終行が深い階層にあっても最上位の末尾
             parent = None
             before = self.topLevelItemCount()
-            if not before:
+            item = _last_visible_child(self.invisibleRootItem())
+            if item is None:
                 return None, None
-            item = self.topLevelItem(before - 1)
             after = True
         else:
             rect = self.visualItemRect(item)
@@ -509,16 +519,25 @@ class MiddleDragReorderTreeWidget(TreeWidget):
             ancestor = cast(qt.QTreeWidgetItem | None, ancestor.parent())
 
         owner = self.invisibleRootItem() if parent is None else parent
+        # 同じ挿入線を上下どちらから指しても、次の表示行の直前か末尾に揃える
+        while before < owner.childCount() and owner.child(before).isHidden():
+            before += 1
         rows = [
             owner.indexOfChild(item)
             for item in self._moving
             if item.parent() is parent
         ]
+        # 同じ親の中で非表示行との位置関係しか変わらない移動は通知しない
+        if rows and len(rows) == len(self._moving):
+            start = min(before, rows[0])
+            stop = max(before, rows[-1] + 1)
+            moving = set(rows)
+            if all(
+                row in moving or owner.child(row).isHidden()
+                for row in range(start, stop)
+            ):
+                return None
         index = before - sum(row < before for row in rows)
-        if len(rows) == len(self._moving) and rows == list(
-            range(index, index + len(rows))
-        ):
-            return None
         return TreeReorderRequest(self._moving, parent, index)
 
     def paintEvent(self, event: qt.QtGui.QPaintEvent) -> None:

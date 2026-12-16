@@ -79,6 +79,10 @@
 
 ### Changed
 
+- `MiddleDragReorderTreeWidget`の中ドラッグで、非表示の兄弟を挟む行間の挿入先を
+  次の表示行の直前に統一。最後の表示行の下は全行の末尾とし、同じ親の中で表示順が
+  変わらない移動は通知しない。非表示の枝は単独の移動対象から除き、子が全て非表示の
+  枝は自動展開しない。既存コード・設定・シーンの移行は不要。
 - `bd_util.ui.qt.QComboBox`を、画面内で可能な限り全候補を表示する共通サブクラスへ変更。
   `EnumComboBox`と`BoolComboBox`にも適用し、画面を超える候補はQt標準でスクロールする。
   利用側の`setMaxVisibleItems()`は優先する。`qt.QtWidgets.QComboBox`は元クラスを維持し、
