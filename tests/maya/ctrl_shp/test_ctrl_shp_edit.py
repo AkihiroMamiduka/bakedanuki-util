@@ -1,6 +1,8 @@
 # coding: utf-8
 """通常版 Cube の作成・削除の事前確認、一括 Undo と失敗時の復旧を検証する。"""
 
+import gc
+
 import pytest
 from maya import cmds
 
@@ -40,6 +42,8 @@ def test_preview_and_no_op_never_load_plugins(new_scene, monkeypatch):
 
 def test_load_native_plugin_only_when_creating(bd_util_nodes, monkeypatch):
     """未ロードからの初回失敗で親と原因を示し、再実行で自動ロードする。"""
+    # 先行テストが削除した本体を保持する変更履歴の循環参照を解放する
+    gc.collect()
     cmds.unloadPlugin(bd_util_nodes)
     parent = cmds.createNode("transform", name="arm")
     cmds.flushUndo()

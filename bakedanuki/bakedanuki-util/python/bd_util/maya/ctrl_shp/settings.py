@@ -38,6 +38,11 @@ _NAMES = tuple(
 class _ScalarPlug(Protocol):
     """対象の子プラグに共通する値の取得・予約操作。"""
 
+    @property
+    def plug(self) -> om.MPlug:
+        """ロックと入力の確認に使用する実際のプラグ。"""
+        ...
+
     def get(self) -> AttributeValue:
         """現在の設定値を読み取る。"""
         ...
@@ -47,13 +52,13 @@ class _ScalarPlug(Protocol):
         ...
 
 
-def _plug(shape: BdCtrlShpCube, name: str) -> _ScalarPlug:
+def cube_plug(shape: BdCtrlShpCube, name: str) -> _ScalarPlug:
     """色の子属性も含め、検証済みのロングネームからプラグを取得する。"""
     owner = shape.overrideColorRGB if name in RGB_COMPONENTS else shape
     return cast(_ScalarPlug, getattr(owner, name))
 
 
-def _validate_value(name: str, value: AttributeValue) -> None:
+def validate_cube_value(name: str, value: AttributeValue) -> None:
     """Cube 固有の設定と色に限り、実際の属性定義に合う値だけを受け付ける。"""
     attr = attribute_definition("Cube", name)
     if type(value) is not type(attr.default_value):
@@ -103,7 +108,7 @@ class CubeSettings:
                 raise TypeError("属性名は文字列で指定してください")
             if name in seen:
                 raise ValueError(f"設定値の重複があります: {name}")
-            _validate_value(name, value)
+            validate_cube_value(name, value)
             seen.add(name)
 
 
@@ -139,7 +144,7 @@ def attribute_values(shape: Shape, *names: str) -> dict[str, AttributeValue]:
         names = tuple(dict.fromkeys(names))
         for name in names:
             attribute_definition("Cube", name)
-    return {name: _plug(cube, name).get() for name in names or _NAMES}
+    return {name: cube_plug(cube, name).get() for name in names or _NAMES}
 
 
 def capture_cube_settings(shape: BdCtrlShpCube) -> CubeSettings:
@@ -158,7 +163,7 @@ def capture_cube_settings(shape: BdCtrlShpCube) -> CubeSettings:
     _checked_cube(shape)
     return CubeSettings(
         name=shape.name.rpartition(":")[2],
-        values=tuple((name, _plug(shape, name).get()) for name in _NAMES),
+        values=tuple((name, cube_plug(shape, name).get()) for name in _NAMES),
     )
 
 
@@ -169,4 +174,4 @@ def queue_cube_settings(shape: BdCtrlShpCube, settings: CubeSettings) -> None:
     の実行時にまとめて反映する。
     """
     for name, value in settings.values:
-        _plug(shape, name).set(value)
+        cube_plug(shape, name).set(value)

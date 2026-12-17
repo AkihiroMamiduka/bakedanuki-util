@@ -1,11 +1,11 @@
 # コントローラーシェイプの共通操作
 
-**工程4-1-1 実装済み**　`bd_util.maya.ctrl_shp` は既存の `transform` や `joint` の直下にある
+**工程4-1-2 実装済み**　`bd_util.maya.ctrl_shp` は既存の `transform` や `joint` の直下にある
 個別の `bdCtrlShp_` 系シェイプを調べます。Editor への登録や Qt の初期化は不要です。
 照会ではプラグインをロードせず、シーンの構成、選択、Undo 履歴を変更しません。
 [通常版 Cube の一括作成](#通常版-cube-の一括作成)と[削除・再作成](#通常版-cube-の削除と再作成)に対応しています。
 通常版 Cube の[属性グループ、型や初期値、現在値](#属性とグループの定義)も取得できます。
-既存の本体に対する一括編集は工程4-1-2で追加する予定です。
+既存の本体に対して[属性の一括編集と初期化](#一括編集と復旧)ができます。
 
 ## 既存のコントローラーを調べる
 
@@ -285,21 +285,72 @@ if isinstance(cube, bdu.node_types.BdCtrlShpCube):
 
 ### 一括編集と復旧
 
-**工程4-1-2以降の計画**　対象を可変長引数で受け取り、指定した属性だけを編集します。
-親のカラーは表示用に参照する場合も変更しません。インデックスと RGB は両方の値を保持します。
-絶対値の指定は同じ値を設定し、相対値の指定は各対象の現在値に同じ量を加減します。
-例えば `size` が 1 と 2 のとき、0.1 の加算なら 1.1 と 2.1、絶対値 3 の指定なら両方とも 3 です。
-属性やグループの初期化には各属性の既定値を使います。工程4-7では比率を保つ倍率編集を追加します。
+通常版 Cube を持つ親を可変長引数で指定します。`shape_state()` と同じく、ノード名、
+DAG パス、`MObject`、`NodeOperator` を使えます。同じ親は最初の指定だけを採用します。
+引数に親がなければ現在の選択を利用せず、何もしません。
 
-1. 実行時に各親の本体を確認します。本体がない場合、複数の本体、変形版、他の形状、
-   リファレンス内のノードは対象外です。FocusBoundingBox があっても通常版 Cube の属性は
-   編集でき、補助シェイプには触れません。[本体の削除条件](#通常版-cube-の削除と再作成)は維持します。
-2. 同名の属性ごとに型・単位・enum 定義の互換性を判定します。欠落や非互換、ロック、
-   入力接続がある箇所を除外し、理由を呼び出し側で報告できるようにします。
-   ロック解除、接続の切断、キーの追加は行いません。
-3. 編集できる全対象について変更後の値を事前検証します。1件でも範囲外なら全体を中止し、
-   書き込みの途中で失敗した場合は変更済みの値を戻します。複数ノード・複数属性への一括操作は
-   1回の Undo／Redo で扱い、全件が同値なら履歴を増やしません。
+```python
+from bd_util.maya import ctrl_shp
+
+controllers = ("L_arm_ctrl", "R_arm_ctrl")
+items = ctrl_shp.attribute_editability(*controllers, names=("size", "geoScaleX"))
+for item in items:
+    print(item.controller_path, item.name, item.editable, item.reason)
+
+# 両方の本体の X スケールと描画方法をまとめて指定
+result = ctrl_shp.set_attributes(
+    *controllers, values={"geoScaleX": 1.5, "drawStyle": 1}
+)
+for item in result.skipped:
+    print(item.controller_name, item.name, item.reason)
+
+# 各本体の現在値を基準に加算
+ctrl_shp.set_attributes(*controllers, values={"size": 0.1}, relative=True)
+
+# 軸のグループと X スケールだけを既定値に戻す
+ctrl_shp.reset_attributes(*controllers, groups="Axis", names="geoScaleX")
+```
+
+`attribute_editability()` は親ごとに `names` の順で `AttributeTarget` のタプルを返します。
+各項目から親の短名 `controller_name`、フルパス `controller_path`、末端属性名 `name`、
+編集可否 `editable`、除外理由 `reason` を参照できます。編集可能な項目の理由は `None` です。
+事前照会は任意です。編集と初期化でも毎回、対象の本体と属性を調べ直します。
+
+| 操作 | 指定方法 | 結果 |
+| --- | --- | --- |
+| 絶対値 | `set_attributes(*controllers, values={"size": 3})` | 1 と 2 を両方とも 3 に設定 |
+| 相対値 | `set_attributes(*controllers, values={"size": -0.1}, relative=True)` | 1 と 2 を 0.9 と 1.9 に変更 |
+| 初期化 | `reset_attributes(*controllers, groups=("Axis", "Draw"))` | 2区画の属性だけを各既定値へ変更 |
+
+- 距離は cm、角度は度です。小数を取る属性には整数も指定できます。`overrideColor` は
+  整数を受け取ります。bool は `True`／`False`、enum は整数の番号を絶対値で指定します。
+  親のカラーには触れず、インデックスと RGB は指定された項目だけを変更します。
+- 相対編集で端点に向かう際は、格納精度に由来するごく小さな範囲超過を端点に戻します。
+  例えば `transparency` を 0.7 に設定してから 0.7 を引くと 0 になります。
+  0 からさらに引く操作や範囲外の絶対値はエラーになります。
+- `names` と `groups` は文字列1つまたは名前の列です。初期化では個別の属性名に続いて、
+  指定した属性グループを表示順に展開し、重複を除きます。両方を省略した場合は変更しません。
+- 変更と初期化は `AttributeEditResult` を返します。`changed` は変更した項目、
+  `unchanged` は同値の項目、`skipped` は編集できなかった項目です。いずれも
+  `AttributeTarget` のタプルです。除外理由の表示は呼び出し側で行えます。
+
+**編集対象と履歴**
+
+1. 本体がない親、複数の本体、変形版、他の形状、リファレンス内の親や本体、ロックされた本体、
+   インスタンス共有の本体は除外します。FocusBoundingBox 付きの通常版 Cube は編集できます。
+   補助シェイプと[本体の削除条件](#通常版-cube-の削除と再作成)はそのままです。
+2. 実ノードで属性が欠落している場合や、型・単位・enum 定義が一致しない場合は該当項目を
+   除外します。複合親を含めたロックや入力接続も調べ、接続の切断やキーの追加はしません。
+   出力先だけがある属性は編集できます。
+3. 名前の解決や指定値の検証に失敗した場合は書き込みません。未定義の属性・グループや、
+   編集可能な項目の変更後の値が1件でも範囲外なら `ValueError`、値の型違いや bool・enum の
+   相対編集は `TypeError` です。全件が同値または除外なら履歴を増やしません。
+4. 変更時に [`bdUtilCommands.py`](mpx_command.md#bdutilcommands-のコントローラーシェイプ編集)
+   を必要に応じてロードします。旧版をロード済みの場合は作業を保存して Maya を再起動してください。
+   複数属性・複数本体を1回の Undo／Redo で戻せます。コマンド準備や実行の失敗は `RuntimeError`
+   になり、途中で反映された変更は取り消されます。
+
+倍率による編集は工程4-7で追加する予定です。
 
 ### 共通 UI と利用側の分担
 

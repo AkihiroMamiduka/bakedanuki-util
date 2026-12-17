@@ -1,0 +1,315 @@
+# coding: utf-8
+"""通常版 Cube の編集対象を解決し、属性ごとの変更を検証する。"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable, Iterator, Mapping
+from dataclasses import dataclass
+from math import isfinite
+from struct import pack, unpack
+from typing import TypeAlias, cast
+
+from maya.api import OpenMaya as om
+
+from ..attr.query import get_attribute_type_name_from_attr
+from ..node.nodes import Nodes
+from ..node.operator.node.dag.shape.bd_ctrl_shp_cube import BdCtrlShpCube
+from .attributes import (
+    AttributeDefinition,
+    AttributeValue,
+    attribute_definition,
+    attribute_groups,
+)
+from .inspection import ControllerInput, ShapeState, unique_controller_states
+from .settings import cube_plug, validate_cube_value
+
+__all__ = ["AttributeTarget", "AttributeEditResult", "attribute_editability"]
+
+# Maya コマンドには変更が必要な親と属性だけを、変更前後の値とともに渡す
+Edits: TypeAlias = dict[str, dict[str, tuple[AttributeValue, AttributeValue]]]
+
+
+@dataclass(frozen=True, slots=True)
+class AttributeTarget:
+    """親と末端属性の組、および編集できない場合の理由。
+
+    Attributes:
+        controller_name: ネームスペース付きの親の短名。
+        controller_path: 確認時の親の DAG フルパス。
+        name: 末端属性のロングネーム。
+        reason: 編集できない理由。編集可能な場合は `None`。
+    """
+
+    controller_name: str
+    controller_path: str
+    name: str
+    reason: str | None
+
+    @property
+    def editable(self) -> bool:
+        """本体と属性の両方が編集条件を満たすかを返す。"""
+        return self.reason is None
+
+
+@dataclass(frozen=True, slots=True)
+class AttributeEditResult:
+    """指定順を保って一括編集の結果を分類する。
+
+    Attributes:
+        changed: 変更した項目。
+        unchanged: 編集可能だが指定値と同じだった項目。
+        skipped: 編集できなかった項目。各 `reason` で理由を確認できる。
+    """
+
+    changed: tuple[AttributeTarget, ...]
+    unchanged: tuple[AttributeTarget, ...]
+    skipped: tuple[AttributeTarget, ...]
+
+
+def _names(items: Iterable[str]) -> tuple[str, ...]:
+    """単独の文字列を一項目として扱い、重複を最初の指定順にまとめる。"""
+    if isinstance(items, str):
+        return (items,)
+    return tuple(dict.fromkeys(items))
+
+
+def reset_values(
+    names: Iterable[str], groups: Iterable[str]
+) -> dict[str, AttributeValue]:
+    """個別の指定に、各グループの属性を表示順に追加して初期値を返す。"""
+    values = {
+        name: attribute_definition("Cube", name).default_value
+        for name in _names(names)
+    }
+    by_name = {g.name: g for g in attribute_groups("Cube")}
+    for name in _names(groups):
+        if name not in by_name:
+            raise ValueError(f"Cube に未定義の属性グループです: {name}")
+        for attr in by_name[name].attributes:
+            values[attr.name] = attr.default_value
+    return values
+
+
+def _editable_cube(
+    path: om.MDagPath, state: ShapeState
+) -> tuple[BdCtrlShpCube | None, str | None]:
+    """本体を一意に編集できない親を除外し、補助シェイプは判定に含めない。"""
+    if len(state.main_shapes) > 1:
+        return None, "本体が複数あります。"
+    cube = state.main_shape
+    if cube is None:
+        return None, "本体がありません。"
+    if not isinstance(cube, BdCtrlShpCube):
+        return None, f"{cube.NODE_TYPE} の属性編集は未対応です。"
+    if (
+        om.MFnDagNode(path).isFromReferencedFile
+        or cube.fn_node.isFromReferencedFile
+    ):
+        return None, "リファレンスされた親または本体です。"
+    if cube.fn_node.isLocked:
+        return None, "本体がロックされています。"
+    if cube.is_instanced:
+        return None, "複数の DAG パスを持つ本体です。"
+    return cube, None
+
+
+def _definition_error(
+    obj: om.MObject, attr: AttributeDefinition
+) -> str | None:
+    """配布プラグインの実際の型、単位、列挙番号と項目名を照合する。"""
+    if obj.isNull() or om.MFnAttribute(obj).name != attr.name:
+        return "属性がありません。"
+    if (
+        get_attribute_type_name_from_attr(obj) != attr.attr_type
+        or (
+            attr.unit == "deg"
+            and obj.apiType() != om.MFn.kDoubleAngleAttribute
+        )
+        or (
+            attr.unit == "cm"
+            and obj.apiType() != om.MFn.kDoubleLinearAttribute
+        )
+    ):
+        return "属性の型または単位が一致しません。"
+    if attr.enum_items:
+        field = om.MFnEnumAttribute(obj)
+        try:
+            matches = (
+                field.getMin() == attr.enum_items[0][0]
+                and field.getMax() == attr.enum_items[-1][0]
+                and all(field.fieldName(i) == s for i, s in attr.enum_items)
+            )
+        except RuntimeError:
+            # 最小・最大番号が同じでも、その間の項目が欠けた版は互換性がない
+            matches = False
+        if not matches:
+            return "enum の定義が一致しません。"
+    return None
+
+
+def _plug_error(plug: om.MPlug) -> str | None:
+    """子の入力だけでなく、複合親全体に対する入力やロックも確認する。"""
+    while True:
+        if plug.isLocked:
+            return "属性がロックされています。"
+        if plug.isDestination:
+            return "入力接続があります。"
+        if not plug.isChild:
+            return None
+        plug = plug.parent()
+
+
+def _targets(
+    controllers: tuple[ControllerInput, ...],
+    names: tuple[str, ...],
+) -> Iterator[tuple[AttributeTarget, BdCtrlShpCube | None]]:
+    """本体は親ごと、型の互換性は一度の操作で属性ごとに一度だけ調べる。"""
+    if not names:
+        return
+    attrs = tuple(attribute_definition("Cube", n) for n in names)
+    errors: dict[str, str | None] = {}
+    for path, state in unique_controller_states(controllers):
+        cube, error = _editable_cube(path, state)
+        if cube is not None and not errors:
+            node_class = om.MNodeClass("bdCtrlShp_Cube")
+            errors = {
+                a.name: _definition_error(node_class.attribute(a.name), a)
+                for a in attrs
+            }
+
+        for name in names:
+            reason = error
+            if cube is not None:
+                reason = errors[name] or _plug_error(
+                    cube_plug(cube, name).plug
+                )
+            target = AttributeTarget(
+                state.controller_name, state.controller_path, name, reason
+            )
+            yield target, cube
+
+
+def attribute_editability(
+    *controllers: ControllerInput, names: Iterable[str]
+) -> tuple[AttributeTarget, ...]:
+    """親と属性の指定順で編集可否を調べる。選択や変更履歴は変更しない。
+
+    Args:
+        *controllers: `shape_state` と同じ親の指定。省略時は対象なし。
+        names: 末端属性のロングネーム、またはその列。
+
+    Returns:
+        親の実体と属性名の重複を除いた結果。本体がなくても除外理由を返す。
+
+    Raises:
+        ValueError: 親を一意に解決できない、または属性が定義外の場合。
+        TypeError: 親が transform 系以外の場合。
+    """
+    return tuple(t for t, _ in _targets(controllers, _names(names)))
+
+
+def _relative_value(
+    attr: AttributeDefinition, current: AttributeValue, delta: AttributeValue
+) -> AttributeValue:
+    """端点へ向かう加減算で蓄積した格納誤差を浮動小数の精度内で補正する。"""
+    result = current + delta
+    limit = attr.min_value if delta < 0 else attr.max_value
+    if limit is None or not isinstance(result, float):
+        return result
+
+    # 範囲内の値と、端点からさらに外へ進む入力は補正しない
+    epsilon = 2.0**-23 if attr.attr_type == "float" else 2.0**-52
+    excess = limit - result if delta < 0 else result - limit
+    if abs(current - limit) > epsilon and 0 < excess <= epsilon:
+        return float(limit)
+    return result
+
+
+def _new_value(
+    attr: AttributeDefinition,
+    current: AttributeValue,
+    value: AttributeValue,
+    relative: bool,
+) -> AttributeValue:
+    """加減算後の値を検証し、Maya の格納精度で同じなら元の値を返す。"""
+    if relative and (attr.enum_items or attr.attr_type == "bool"):
+        raise TypeError(f"相対値を指定できない属性です: {attr.name}")
+    if type(value) is int and isinstance(attr.default_value, float):
+        value = float(value)
+    if type(value) is not type(attr.default_value):
+        raise TypeError(f"属性の値の型が一致しません: {attr.name}")
+    if relative:
+        value = _relative_value(attr, current, value)
+    validate_cube_value(attr.name, value)
+
+    # 同じ値を再指定したときは、単精度やラジアンへの変換差を変更と数えない
+    if attr.attr_type == "float":
+        value = cast(float, unpack("f", pack("f", value))[0])
+        if not isfinite(value):
+            raise ValueError(f"float の範囲外です: {attr.name}")
+    elif attr.unit == "deg":
+        radians = om.MAngle(value, om.MAngle.kDegrees).asRadians()
+        if om.MAngle(radians, om.MAngle.kRadians).asDegrees() == current:
+            return current
+    return value
+
+
+def prepare_edits(
+    controllers: tuple[ControllerInput, ...],
+    values: Mapping[str, AttributeValue],
+    relative: bool,
+) -> tuple[AttributeEditResult, Edits]:
+    """全対象を検証し、シーンを変更せずに実際に異なる値だけをまとめる。"""
+    changed: list[AttributeTarget] = []
+    unchanged: list[AttributeTarget] = []
+    skipped: list[AttributeTarget] = []
+    edits: Edits = {}
+    for target, cube in _targets(controllers, tuple(values)):
+        if cube is None or not target.editable:
+            skipped.append(target)
+            continue
+        name = target.name
+        current = cube_plug(cube, name).get()
+        attr = attribute_definition("Cube", name)
+        try:
+            value = _new_value(attr, current, values[name], relative)
+        except (ValueError, OverflowError) as error:
+            raise ValueError(
+                f"{target.controller_path} の {name} を変更できません。{error}"
+            ) from error
+        if value == current:
+            unchanged.append(target)
+        else:
+            changed.append(target)
+            edits.setdefault(target.controller_path, {})[name] = current, value
+    result = AttributeEditResult(
+        tuple(changed), tuple(unchanged), tuple(skipped)
+    )
+    return result, edits
+
+
+def apply_edits(bd_nodes: Nodes, edits: Edits) -> None:
+    """コマンド実行時も対象と変更前の値を再確認し、一括で変更を確定する。"""
+    queued = False
+    for path, state in unique_controller_states(
+        tuple(edits), bd_nodes=bd_nodes
+    ):
+        cube, error = _editable_cube(path, state)
+        if cube is None:
+            raise ValueError(f"{state.controller_path}  {error}")
+        for name, (before, after) in edits[state.controller_path].items():
+            attr = attribute_definition("Cube", name)
+            plug = cube_plug(cube, name)
+            reason = _plug_error(plug.plug)
+            if reason or before != plug.get():
+                raise ValueError(
+                    f"{state.controller_path} の {name} の状態が変わりました。"
+                )
+            value = _new_value(attr, before, after, False)
+            if value != before:
+                plug.set(value)
+                queued = True
+
+    # 予約を終えてから一度だけ実行し、空の履歴を作らない
+    if queued:
+        bd_nodes.modifier_manager.do_it_dg()

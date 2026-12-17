@@ -94,6 +94,42 @@ def check_attribute_queries() -> None:
         )
 
 
+def check_attribute_edit(bd_nodes: bdu.Nodes) -> None:
+    """属性単位の除外理由と編集結果を Python から辿れることを確認する。"""
+    joint = bd_nodes.existing.joint("joint")
+    items = assert_type(
+        ctrl_shp.attribute_editability(
+            joint, "ctrl", joint.m_obj, names=("size", "axis1")
+        ),
+        tuple[ctrl_shp.AttributeTarget, ...],
+    )
+    for item in items:
+        assert_type(item.controller_name, str)
+        assert_type(item.controller_path, str)
+        assert_type(item.name, str)
+        assert_type(item.reason, str | None)
+        assert_type(item.editable, bool)
+    result = assert_type(
+        ctrl_shp.set_attributes(
+            joint, "ctrl", values={"axisSwap": True, "axis1": 2, "size": 1.5}
+        ),
+        ctrl_shp.AttributeEditResult,
+    )
+    assert_type(result.changed, tuple[ctrl_shp.AttributeTarget, ...])
+    assert_type(result.unchanged, tuple[ctrl_shp.AttributeTarget, ...])
+    assert_type(result.skipped, tuple[ctrl_shp.AttributeTarget, ...])
+    assert_type(
+        ctrl_shp.set_attributes(
+            joint.m_obj, values={"size": 1}, relative=True
+        ),
+        ctrl_shp.AttributeEditResult,
+    )
+    assert_type(
+        ctrl_shp.reset_attributes(joint, names="size", groups=("Axis", "Fin")),
+        ctrl_shp.AttributeEditResult,
+    )
+
+
 def check_shape_edit(bd_nodes: bdu.Nodes) -> None:
     """照会と同じ指定方法で変更予定、エラー、実行結果の型を確認する。"""
     joint = bd_nodes.existing.joint("joint")

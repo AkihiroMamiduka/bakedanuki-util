@@ -9,6 +9,11 @@
 
 ### Added
 
+- `bd_util.maya.ctrl_shp` に通常版 Cube の編集可否を照会する `attribute_editability()`、
+  絶対値・相対値で一括編集する `set_attributes()`、属性やグループを既定値に戻す
+  `reset_attributes()` を追加。変更分は1回の Undo／Redo に対応する。
+  Maya 2025～2027 の `bdUtilCommands.py` にコマンドを追加したため、旧版をロード済みなら
+  作業を保存して Maya を再起動する。既存コード・設定・シーンの移行は不要。
 - `bd_util.maya.ctrl_shp` に通常版 Cube の属性グループと定義を調べる `attribute_groups()`、
   `attribute_definition()`、本体から現在値を取得する `attribute_values()` を追加。
   定義の参照にプラグインのロードは不要。`CubeSettings` の保持対象と順序は従来どおりで、

@@ -1065,8 +1065,9 @@ nodeも指定できます。自分自身はchainの対象外なので`until=self
 
 - [x] **4-1-1**　`attribute_groups()` と `attribute_definition()` で `CubeSettings` と共通の
   定義を参照し、`attribute_values()` で本体の現在値を取得。区切りと属性順を実ノードで照合。
-- [ ] **4-1-2**　絶対値・相対値の編集と初期化に対応し、属性単位の除外、全件の事前検証、
-  失敗時の復旧、一括 Undo／Redo を実装する。
+- [x] **4-1-2**　`attribute_editability()` で属性ごとに編集可否を照会。
+  [`set_attributes()` と `reset_attributes()`](../ctrl_shp.md#一括編集と復旧) で
+  絶対値・相対値の指定、初期化、全件の事前検証、失敗時の復旧、一括 Undo／Redo に対応。
 - [ ] **4-2-1**　折りたたみ可能なグループを共通 UI 部品として用意する。
 - [ ] **4-2-2**　既存の入力部品を活用し、`bdChannelBox` と共有できる属性行の配置や操作を切り出す。
 - [ ] **4-7**　倍率編集を追加する。操作方法と `bdChannelBox` への展開は実装時に検討する。

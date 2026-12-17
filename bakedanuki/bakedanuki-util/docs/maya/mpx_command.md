@@ -360,9 +360,10 @@ command単位package、共有plug-in loader、version別`plug-ins`へ同じ責�
 
 ## bdUtilCommands のコントローラーシェイプ編集
 
-Maya 2025／2026／2027 の `bdUtilCommands.py` に2つのコマンドを登録します。
-呼び出し側は [`ctrl_shp.set_shape()`](ctrl_shp.md#通常版-cube-の一括作成) を使います。
-どちらも明示された親のフルパスを全件再確認し、1つの `ModifierManager` に変更を記録します。
+Maya 2025／2026／2027 の `bdUtilCommands.py` に3つのコマンドを登録します。
+呼び出し側は [`ctrl_shp.set_shape()`](ctrl_shp.md#通常版-cube-の一括作成) と
+[`set_attributes()`、`reset_attributes()`](ctrl_shp.md#一括編集と復旧) を使います。
+明示された親のフルパスを全件再確認し、1つの `ModifierManager` に変更を記録します。
 コマンドが失敗した場合は `MPxCommandBase` が自身の変更だけを取り消します。
 
 - `bdCreateCtrlShpCubes` は通常版 Cube を作成します。再作成時は `-cs`／`-cubeSettings` に
@@ -371,6 +372,10 @@ Maya 2025／2026／2027 の `bdUtilCommands.py` に2つのコマンドを登録�
 - `bdDeleteCtrlShpCubes` は親を残して通常版 Cube だけを削除します。
   `deleteNode` の予約時点で本体が DAG から外れるため、1件ずつ `do_it_dag()` で確定し、
   途中の失敗時にそれまでの削除も取り消せるようにします。
+- `bdEditCtrlShpAttributes` は実際に変更する属性だけを扱います。親のパスと属性名ごとの
+  変更前後の値を JSON 文字列で受け取り、本体、ロック、入力接続、変更前の値を再確認します。
+  変更を予約してから `do_it_dg()` を1回だけ実行します。相対編集でも Redo 時に再加算せず、
+  最初に確定した値を復元します。
 
 ## bdUtilCommands の回転・移動値の丸め
 

@@ -36,6 +36,7 @@
 - `bdUtilCommands`
   - `bdCreateCtrlShpCubes` と `bdDeleteCtrlShpCubes` は既存の親を残したまま、
     通常版 Cube の一括作成・設定の復元・一括削除を行います。
+  - `bdEditCtrlShpAttributes` は通常版 Cube の複数属性をまとめて変更・初期化します。
   - 移動・回転属性のXYZ値を子の位置・姿勢を補償しながら丸める4つのMaya commandと、
     子を維持したまま目標XYZへ設定する4つのMaya commandです。
   - 複数ノードを一回のUndoで処理する型付きfacadeは
@@ -299,6 +300,15 @@ print(state.shape_type, state.deformable, state.has_focus_bounding_box)
 
 ```python
 ctrl_shp.set_shape("L_arm_ctrl", "R_arm_ctrl", shape_type="Cube")
+```
+
+通常版 Cube の[属性を一括編集](docs/maya/ctrl_shp.md#一括編集と復旧)するには、
+対象の親と末端属性のロングネームを指定します。
+
+```python
+result = ctrl_shp.set_attributes("L_arm_ctrl", "R_arm_ctrl", values={"size": 1.5})
+for item in result.skipped:
+    print(item.controller_path, item.name, item.reason)
 ```
 
 `shape_type=None` で通常版 Cube を削除できます。再作成時に名前、色、形状、描画設定を

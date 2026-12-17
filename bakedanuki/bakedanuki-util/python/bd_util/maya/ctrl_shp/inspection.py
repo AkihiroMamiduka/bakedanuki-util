@@ -140,23 +140,28 @@ def shape_state(controller: ControllerInput) -> ShapeState:
 
 def unique_controller_states(
     controllers: tuple[ControllerInput, ...],
+    *,
+    bd_nodes: Nodes | None = None,
 ) -> Iterator[tuple[om.MDagPath, ShapeState]]:
-    """編集対象を実体ごとにまとめ、最初に指定した経路と直下の状態を返す。"""
+    """親を実体でまとめ、`bd_nodes` があればコマンドの変更履歴を共有する。"""
     seen: set[om.MObjectHandle] = set()
     for controller in controllers:
         path = _controller_path(controller)
         handle = om.MObjectHandle(path.node())
         if handle not in seen:
             seen.add(handle)
-            yield path, _inspect(path, controller)
+            yield path, _inspect(path, controller, bd_nodes)
 
 
-def _inspect(path: om.MDagPath, controller: ControllerInput) -> ShapeState:
-    """解決済みの親の直下を調べ、指定元の変更履歴を引き継ぐ。"""
+def _inspect(
+    path: om.MDagPath,
+    controller: ControllerInput,
+    bd_nodes: Nodes | None = None,
+) -> ShapeState:
+    """解決済みの親の直下を調べ、コマンドまたは指定元の変更履歴を引き継ぐ。"""
     parent = om.MFnDagNode(path)
     mains: list[Shape] = []
     boxes: list[BdCtrlShpFocusBoundingBox] = []
-    bd_nodes = None
 
     # 他のプラグインの子が同居していても、管理対象の型だけを包む
     for index in range(parent.childCount()):

@@ -1,0 +1,297 @@
+# coding: utf-8
+"""通常版 Cube の一括編集・初期化と変更履歴を実ノードで検証する。"""
+
+import math
+
+import pytest
+from maya import cmds
+
+import bd_util as bdu
+from bd_util.maya import ctrl_shp
+
+pytestmark = pytest.mark.maya
+
+
+def _cube(parent, kind="transform"):
+    """親と、その名前から識別できる通常版 Cube を作成する。"""
+    cmds.createNode(kind, name=parent)
+    return cmds.createNode(
+        "bdCtrlShp_Cube", name=parent + "Body", parent=parent
+    )
+
+
+def test_all_attributes_and_group_defaults_in_another_namespace(bd_util_nodes):
+    """別リグの同名ノードを維持し、全区画を変更・初期化できる。"""
+    for ns in ("A", "B"):
+        cmds.namespace(add=ns)
+        _cube(ns + ":arm")
+    left = ctrl_shp.main_shape("A:arm")
+    right = ctrl_shp.main_shape("B:arm")
+    defaults = ctrl_shp.attribute_values(left)
+    groups = ctrl_shp.attribute_groups("Cube")
+    values = {}
+    for group in groups:
+        for attr in group.attributes:
+            value = attr.default_value
+            if attr.enum_items:
+                value = next(i for i, _ in attr.enum_items if i != value)
+            elif isinstance(value, bool):
+                value = not value
+            elif isinstance(value, int):
+                value += 1
+            elif attr.max_value is not None:
+                value = 0.25
+            else:
+                value += 0.5
+            values[attr.name] = value
+
+    cmds.namespace(set=":A")
+    try:
+        cmds.namespace(relativeNames=True)
+        cmds.flushUndo()
+        edit = ctrl_shp.set_attributes(":B:arm", values=values)
+        assert len(edit.changed) == 77
+        assert all(item.controller_name == "B:arm" for item in edit.changed)
+        assert ctrl_shp.attribute_values(right) == pytest.approx(values)
+        reset = ctrl_shp.reset_attributes(
+            ":B:arm", groups=(g.name for g in groups)
+        )
+        assert reset.changed == edit.changed
+        assert ctrl_shp.attribute_values(right) == defaults
+        assert ctrl_shp.attribute_values(left) == defaults
+        cmds.undo()
+        assert ctrl_shp.attribute_values(right) == pytest.approx(values)
+        cmds.undo()
+        assert ctrl_shp.attribute_values(right) == defaults
+        assert cmds.undoInfo(query=True, undoQueueEmpty=True)
+    finally:
+        cmds.namespace(relativeNames=False)
+        cmds.namespace(set=":")
+
+
+def test_batch_edits_preserve_order_selection_and_history(bd_util_nodes):
+    """同じ親を異なる方法で指定しても各値へ一度だけ加減し、一括で戻す。"""
+    arm = _cube("arm")
+    hand = _cube("hand", "joint")
+    cmds.setAttr(arm + ".size", 2.0)
+    cmds.setAttr(hand + ".geoScaleX", 0.75)
+    joint = bdu.Nodes().existing.joint("hand")
+    targets = (joint, "arm", joint.m_obj, "|arm")
+    cmds.select("arm", "hand", replace=True)
+    cmds.flushUndo()
+
+    # 事前照会では属性の指定順を保ち、選択や履歴に影響しない
+    items = ctrl_shp.attribute_editability(
+        *targets, names=("size", "geoScaleX", "size")
+    )
+    assert [(i.controller_path, i.name) for i in items] == [
+        ("|hand", "size"),
+        ("|hand", "geoScaleX"),
+        ("|arm", "size"),
+        ("|arm", "geoScaleX"),
+    ]
+    assert all(i.editable and i.reason is None for i in items)
+    assert cmds.undoInfo(query=True, undoQueueEmpty=True)
+
+    result = ctrl_shp.set_attributes(
+        *targets, values={"size": 0.25, "geoScaleX": -0.5}, relative=True
+    )
+    assert result.changed == items
+    assert not result.unchanged and not result.skipped
+    assert cmds.getAttr(hand + ".size") == 1.25
+    assert cmds.getAttr(arm + ".size") == 2.25
+    assert cmds.getAttr(hand + ".geoScaleX") == 0.25
+    assert cmds.getAttr(arm + ".geoScaleX") == 0.5
+    assert cmds.getAttr(arm + ".geoScaleY") == 1.0
+    assert cmds.ls(selection=True) == ["arm", "hand"]
+    cmds.undo()
+    assert cmds.getAttr(hand + ".size") == 1.0
+    assert cmds.getAttr(arm + ".size") == 2.0
+    assert cmds.getAttr(hand + ".geoScaleX") == 0.75
+    assert cmds.getAttr(arm + ".geoScaleX") == 1.0
+    assert cmds.undoInfo(query=True, undoQueueEmpty=True)
+    cmds.redo()
+    assert cmds.getAttr(arm + ".geoScaleX") == 0.5
+    assert cmds.getAttr(hand + ".geoScaleX") == 0.25
+    assert cmds.ls(selection=True) == ["arm", "hand"]
+
+    # 片方が既に指定値なら変更された親だけを履歴に含める
+    result = ctrl_shp.set_attributes(*targets, values={"size": 1.25})
+    assert [i.controller_name for i in result.changed] == ["arm"]
+    assert [i.controller_name for i in result.unchanged] == ["hand"]
+    assert cmds.getAttr(arm + ".size") == cmds.getAttr(hand + ".size") == 1.25
+    cmds.undo()
+    assert cmds.getAttr(arm + ".size") == 2.25
+    assert cmds.getAttr(hand + ".size") == 1.25
+
+
+def test_reset_selected_names_and_groups_once(bd_util_nodes):
+    """グループと重複する個別指定をまとめ、除外した項目は維持する。"""
+    shape = _cube("arm")
+    values = {
+        "axis1": 5,
+        "axis2": 0,
+        "axisSwap": True,
+        "drawStyle": 1,
+        "transparency": 1.0,
+        "size": 2.0,
+    }
+    ctrl_shp.set_attributes("arm", values=values)
+    cmds.setAttr(shape + ".axis2", lock=True)
+    cmds.flushUndo()
+
+    result = ctrl_shp.reset_attributes(
+        "arm", names=("axis1", "transparency"), groups="Axis"
+    )
+    assert sorted(i.name for i in result.changed) == [
+        "axis1",
+        "axisSwap",
+        "transparency",
+    ]
+    assert [i.name for i in result.skipped] == ["axis2"]
+    assert cmds.getAttr(shape + ".axis2", lock=True)
+    assert cmds.getAttr(shape + ".axis2") == 0
+    assert cmds.getAttr(shape + ".axis1") == 0
+    assert not cmds.getAttr(shape + ".axisSwap")
+    assert cmds.getAttr(shape + ".transparency") == 0.0
+    assert cmds.getAttr(shape + ".drawStyle") == 1
+    assert cmds.getAttr(shape + ".size") == 2.0
+    cmds.undo()
+    assert {k: cmds.getAttr(f"{shape}.{k}") for k in values} == values
+    assert cmds.undoInfo(query=True, undoQueueEmpty=True)
+
+
+def test_edit_rechecks_locks_and_inputs_but_keeps_outputs(bd_util_nodes):
+    """事前照会後のロックと入力だけを除外し、出力元の編集を許可する。"""
+    shape = _cube("arm")
+    driver = cmds.createNode("transform")
+    driven = cmds.createNode("transform")
+    names = ("overrideColorR", "overrideColorG", "overrideColorB")
+    assert all(
+        i.editable for i in ctrl_shp.attribute_editability("arm", names=names)
+    )
+    cmds.setAttr(shape + ".overrideColorR", lock=True)
+    cmds.setAttr(driver + ".overrideColorG", 0.25)
+    incoming = (driver + ".overrideColorG", shape + ".overrideColorG")
+    outgoing = (shape + ".overrideColorB", driven + ".overrideColorB")
+    cmds.connectAttr(*incoming)
+    cmds.connectAttr(*outgoing)
+    cmds.flushUndo()
+
+    result = ctrl_shp.set_attributes("arm", values=dict.fromkeys(names, 0.75))
+    assert [i.name for i in result.changed] == ["overrideColorB"]
+    assert [i.name for i in result.skipped] == [
+        "overrideColorR",
+        "overrideColorG",
+    ]
+    assert all(i.reason and not i.editable for i in result.skipped)
+    assert cmds.getAttr(shape + ".overrideColorR", lock=True)
+    assert cmds.getAttr(shape + ".overrideColorR") == 0.0
+    assert cmds.isConnected(*incoming)
+    assert cmds.getAttr(shape + ".overrideColorG") == 0.25
+    assert cmds.isConnected(*outgoing)
+    assert cmds.getAttr(driven + ".overrideColorB") == 0.75
+    cmds.undo()
+    assert cmds.getAttr(driven + ".overrideColorB") == 0.0
+    assert cmds.undoInfo(query=True, undoQueueEmpty=True)
+
+
+def test_compound_lock_and_connection_exclude_children(bd_util_nodes):
+    """複合親の制約を子で確認し、全件除外の操作を履歴に加えない。"""
+    shape = _cube("arm")
+    driver = cmds.createNode("transform")
+    incoming = (driver + ".overrideColorRGB", shape + ".overrideColorRGB")
+    cmds.connectAttr(*incoming)
+    cmds.setAttr(shape + ".geoRotate", lock=True)
+    cmds.flushUndo()
+    values = {"overrideColorR": 0.5, "geoRotateZ": 90.0}
+    items = ctrl_shp.attribute_editability("arm", names=tuple(values))
+    result = ctrl_shp.set_attributes("arm", values=values)
+    assert len(items) == 2 and all(not i.editable for i in items)
+    assert result.skipped == items and not result.changed
+    assert cmds.isConnected(*incoming)
+    assert cmds.getAttr(shape + ".geoRotate", lock=True)
+    assert cmds.undoInfo(query=True, undoQueueEmpty=True)
+
+
+def test_mixed_controllers_only_edit_cube_with_focus(bd_util_nodes, tmp_path):
+    """参照・本体なし・複数・別型を除外し、補助と同名の属性も本体だけ編集する。"""
+    path = str(tmp_path / "rig.ma")
+    _cube("arm")
+    cmds.select("arm", replace=True)
+    cmds.file(path, force=True, type="mayaAscii", exportSelected=True)
+    cmds.file(new=True, force=True)
+    cmds.file(path, reference=True, namespace="ref")
+    body = _cube("arm")
+    focus = cmds.createNode("bdCtrlShp_FocusBoundingBox", parent="arm")
+    cmds.createNode("transform", name="empty")
+    _cube("multiple")
+    cmds.createNode("bdCtrlShp_Cube", parent="multiple")
+    for kind in ("DeformableCube", "Sphere"):
+        parent = cmds.createNode("transform", name=kind)
+        cmds.createNode(f"bdCtrlShp_{kind}", parent=parent)
+    excluded = ("ref:arm", "empty", "multiple", "DeformableCube", "Sphere")
+    children = cmds.listRelatives("arm", children=True)
+    cmds.flushUndo()
+
+    result = ctrl_shp.set_attributes("arm", *excluded, values={"axis1": 4})
+    assert [i.controller_name for i in result.changed] == ["arm"]
+    assert tuple(i.controller_name for i in result.skipped) == excluded
+    assert all(i.name == "axis1" and i.reason for i in result.skipped)
+    assert cmds.getAttr(body + ".axis1") == 4
+    assert cmds.getAttr(focus + ".axis1") == 0
+    assert cmds.getAttr("ref:armBody.axis1") == 0
+    assert cmds.getAttr("multipleBody.axis1") == 0
+    assert cmds.listRelatives("arm", children=True) == children
+    assert not ctrl_shp.preview_shape("arm", shape_type=None).can_apply
+    cmds.undo()
+    assert cmds.getAttr(body + ".axis1") == 0
+    assert cmds.undoInfo(query=True, undoQueueEmpty=True)
+
+
+def test_distance_and_angle_edits_always_use_cm_and_degrees(bd_util_nodes):
+    """Maya の表示単位を変えても入力と加減量は cm と度で受け取る。"""
+    shape = _cube("arm")
+    linear = cmds.currentUnit(query=True, linear=True)
+    angle = cmds.currentUnit(query=True, angle=True)
+    try:
+        cmds.currentUnit(linear="mm", angle="rad")
+        ctrl_shp.set_attributes(
+            "arm", values={"geoOffsetX": 1.5, "geoRotateY": 30.0}
+        )
+        ctrl_shp.set_attributes(
+            "arm",
+            values={"geoOffsetX": -0.5, "geoRotateY": 15.0},
+            relative=True,
+        )
+        assert cmds.getAttr(shape + ".geoOffsetX") == pytest.approx(10.0)
+        assert cmds.getAttr(shape + ".geoRotateY") == pytest.approx(
+            math.pi / 4
+        )
+    finally:
+        cmds.currentUnit(linear=linear, angle=angle)
+
+
+def test_restore_edited_shape_and_both_color_modes(bd_util_nodes):
+    """親を変えず、本体の両方の色と形状を最新の編集値から再作成する。"""
+    shape = _cube("arm")
+    cmds.setAttr("arm.overrideEnabled", True)
+    cmds.setAttr("arm.overrideColor", 12)
+    values = {
+        "overrideEnabled": True,
+        "overrideRGBColors": True,
+        "overrideColor": 31,
+        "overrideColorR": 0.25,
+        "overrideColorA": 0.5,
+        "drawWidth": 3.0,
+        "geoScaleY": 1.5,
+    }
+    ctrl_shp.set_attributes("arm", values=values)
+    ctrl_shp.set_attributes("arm", values={"overrideRGBColors": False})
+    ctrl_shp.set_attributes("arm", values={"overrideRGBColors": True})
+    assert {k: cmds.getAttr(f"{shape}.{k}") for k in values} == values
+    saved = ctrl_shp.capture_cube_settings(ctrl_shp.main_shape("arm"))
+    ctrl_shp.set_shape("arm", shape_type=None)
+    ctrl_shp.set_shape("arm", shape_type="Cube", cube_settings={"|arm": saved})
+    assert {k: cmds.getAttr(f"{shape}.{k}") for k in values} == values
+    assert cmds.getAttr("arm.overrideColor") == 12

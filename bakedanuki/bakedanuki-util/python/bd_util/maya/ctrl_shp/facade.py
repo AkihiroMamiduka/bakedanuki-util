@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from typing import cast
 
 from maya import cmds
@@ -12,12 +12,18 @@ from maya import cmds
 from ..mpx_cmd.round_transform._plugin import (
     ensure_util_commands_plugin_loaded,
 )
+from .attribute_edit import AttributeEditResult, prepare_edits, reset_values
+from .attributes import AttributeValue
 from .inspection import ControllerInput
-from .mpx_command import CreateCtrlShpCubesCommand, DeleteCtrlShpCubesCommand
+from .mpx_command import (
+    CreateCtrlShpCubesCommand,
+    DeleteCtrlShpCubesCommand,
+    EditCtrlShpAttributesCommand,
+)
 from .operation import preview_shape
 from .settings import CubeSettings
 
-__all__ = ["set_shape"]
+__all__ = ["set_shape", "set_attributes", "reset_attributes"]
 
 
 def set_shape(
@@ -83,3 +89,71 @@ def set_shape(
             command(*paths, cubeSettings=json.dumps(records, allow_nan=False))
             return
     command(*paths)
+
+
+def set_attributes(
+    *controllers: ControllerInput,
+    values: Mapping[str, AttributeValue],
+    relative: bool = False,
+) -> AttributeEditResult:
+    """通常版 Cube の指定属性を、親ごとに一度ずつまとめて編集する。
+
+    ロックや入力接続はそのまま残し、編集できる対象の値をすべて検証して
+    から変更する。全件同値または除外なら履歴を追加しない。
+
+    Args:
+        *controllers: `shape_state` と同じ親の指定。省略時は対象なし。
+        values: 末端属性のロングネームと値の対応。距離は cm、角度は度。
+            enum は整数の番号、bool は `True` または `False` を指定する。
+        relative: `True` で数値を各本体の現在値に加算する。減算は負数で指定する。
+
+    Returns:
+        変更、同値、除外ごとの対象と除外理由。変更分は1回で Undo できる。
+
+    Raises:
+        ValueError: 親が不明、属性が定義外、または変更後の値が範囲外の場合。
+        TypeError: 親や値の型が不正、または bool や enum に相対値を指定した場合。
+        RuntimeError: コマンドの準備や編集に失敗した場合。
+    """
+    if type(relative) is not bool:
+        raise TypeError("relative には bool を指定してください")
+    result, edits = prepare_edits(controllers, values, relative)
+    if not edits:
+        return result
+
+    # 照会や同値の再指定ではコマンドをロードしない
+    try:
+        ensure_util_commands_plugin_loaded()
+        command = cast(
+            Callable[[str], object],
+            getattr(cmds, EditCtrlShpAttributesCommand.COMMAND_NAME),
+        )
+    except (RuntimeError, AttributeError) as error:
+        raise RuntimeError(
+            f"Cube の属性編集コマンドを準備できません。{error}"
+        ) from error
+    command(json.dumps(edits, allow_nan=False))
+    return result
+
+
+def reset_attributes(
+    *controllers: ControllerInput,
+    names: Iterable[str] = (),
+    groups: Iterable[str] = (),
+) -> AttributeEditResult:
+    """通常版 Cube の指定した属性とグループを既定値に戻す。
+
+    Args:
+        *controllers: `set_attributes` と同じ親の指定。
+        names: 末端属性のロングネーム、またはその列。
+        groups: `Axis` などの属性グループ名、またはその列。
+
+    Returns:
+        `set_attributes` と同じ結果。指定の重複を除き、両方が空なら何もしない。
+
+    Raises:
+        ValueError: 親、属性名、グループ名が不正な場合。
+        TypeError: 親が transform 系以外の場合。
+        RuntimeError: コマンドの準備や編集に失敗した場合。
+    """
+    return set_attributes(*controllers, values=reset_values(names, groups))

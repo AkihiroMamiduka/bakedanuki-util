@@ -1,5 +1,5 @@
 # coding: utf-8
-"""通常版 Cube の作成・設定の復元・削除を Maya の Undo 履歴に登録する。"""
+"""通常版 Cube の作成・設定の復元・削除・属性編集を Maya の Undo 履歴に登録する。"""
 
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ from typing import cast
 from maya.api import OpenMaya as om
 
 from ..mpx_cmd.base import MPxCommandBase
+from .attribute_edit import Edits, apply_edits
 from .operation import apply_create_cubes, apply_delete_cubes
 from .settings import CubeSettings
 
@@ -82,3 +83,24 @@ class DeleteCtrlShpCubesCommand(MPxCommandBase[tuple[str, ...]]):
     def execute(self, params: tuple[str, ...]) -> None:
         """削除と失敗時の復旧に同じ変更履歴を使う。"""
         apply_delete_cubes(self.nodes, params)
+
+
+class EditCtrlShpAttributesCommand(MPxCommandBase[Edits]):
+    """複数の親と属性の変更を一つの履歴にまとめる。"""
+
+    COMMAND_NAME = "bdEditCtrlShpAttributes"
+
+    @classmethod
+    def create_syntax(cls) -> om.MSyntax:
+        """変更前後の値を親パスと属性名ごとに受け取る。"""
+        syntax = om.MSyntax()
+        syntax.addArg(om.MSyntax.kString)
+        return syntax
+
+    def parse_arguments(self, arg_database: om.MArgDatabase) -> Edits:
+        """事前確認した項目だけを復元する。"""
+        return cast(Edits, json.loads(arg_database.commandArgumentString(0)))
+
+    def execute(self, params: Edits) -> None:
+        """コマンドが管理する変更履歴に編集をまとめる。"""
+        apply_edits(self.nodes, params)

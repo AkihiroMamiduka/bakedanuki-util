@@ -6,6 +6,7 @@ from maya.api import OpenMaya as om
 from bd_util.maya.ctrl_shp.mpx_command import (
     CreateCtrlShpCubesCommand,
     DeleteCtrlShpCubesCommand,
+    EditCtrlShpAttributesCommand,
 )
 from bd_util.maya.mpx_cmd import deregister_commands, register_commands
 from bd_util.maya.mpx_cmd.round_transform.mpx_command import (
@@ -36,6 +37,7 @@ COMMAND_TYPES = (
     SetJointOrientCompensateChildrenCommand,
     CreateCtrlShpCubesCommand,
     DeleteCtrlShpCubesCommand,
+    EditCtrlShpAttributesCommand,
 )
 
 
