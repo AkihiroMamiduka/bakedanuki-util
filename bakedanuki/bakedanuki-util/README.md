@@ -34,6 +34,7 @@
 - `MPxCommandBase`
   - 再利用可能なscene処理をMayaのcommandとundo queueへ接続するAPI 2.0基盤です。
 - `bdUtilCommands`
+  - `bdCreateCtrlShpCubes` は複数の親に通常版 Cube をまとめて追加します。
   - 移動・回転属性のXYZ値を子の位置・姿勢を補償しながら丸める4つのMaya commandと、
     子を維持したまま目標XYZへ設定する4つのMaya commandです。
   - 複数ノードを一回のUndoで処理する型付きfacadeは
@@ -290,6 +291,13 @@ from bd_util.maya import ctrl_shp
 
 state = ctrl_shp.shape_state("L_arm_ctrl")
 print(state.shape_type, state.deformable, state.has_focus_bounding_box)
+```
+
+既存の親に通常版 Cube を追加する場合は、[事前確認と一括作成](docs/maya/ctrl_shp.md#通常版-cube-の一括作成)を
+利用できます。既存の通常版 Cube は維持し、新規作成分だけを1回の Undo で取り消せます。
+
+```python
+ctrl_shp.set_shape("L_arm_ctrl", "R_arm_ctrl", shape_type="Cube")
 ```
 
 | ノード | 描画方式 | 変形入力 |

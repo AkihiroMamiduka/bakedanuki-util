@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import TypeAlias, TypeVar, cast
 
@@ -25,7 +26,7 @@ __all__ = [
     "focus_bounding_box",
 ]
 
-_Controller: TypeAlias = str | om.MObject | NodeOperator
+ControllerInput: TypeAlias = str | om.MObject | NodeOperator
 _Shape = TypeVar("_Shape", bound=Shape)
 
 
@@ -120,7 +121,7 @@ def _controller_path(controller: object) -> om.MDagPath:
     return om.MDagPath.getAPathTo(node)
 
 
-def shape_state(controller: _Controller) -> ShapeState:
+def shape_state(controller: ControllerInput) -> ShapeState:
     """既存の親の直下を一度だけ調べ、本体と補助シェイプの候補を返す。
 
     プラグインをロードせず、シーンや選択、Undo 履歴を変更しない。
@@ -134,7 +135,24 @@ def shape_state(controller: _Controller) -> ShapeState:
         TypeError: transform 系以外のノードや未対応の引数を指定した場合。
         ValueError: 名前が曖昧、未作成、削除済みなどで親を取得できない場合。
     """
-    path = _controller_path(controller)
+    return _inspect(_controller_path(controller), controller)
+
+
+def unique_controller_states(
+    controllers: tuple[ControllerInput, ...],
+) -> Iterator[tuple[om.MDagPath, ShapeState]]:
+    """編集対象を実体ごとにまとめ、最初に指定した経路と直下の状態を返す。"""
+    seen: set[om.MObjectHandle] = set()
+    for controller in controllers:
+        path = _controller_path(controller)
+        handle = om.MObjectHandle(path.node())
+        if handle not in seen:
+            seen.add(handle)
+            yield path, _inspect(path, controller)
+
+
+def _inspect(path: om.MDagPath, controller: ControllerInput) -> ShapeState:
+    """解決済みの親の直下を調べ、指定元の変更履歴を引き継ぐ。"""
     parent = om.MFnDagNode(path)
     mains: list[Shape] = []
     boxes: list[BdCtrlShpFocusBoundingBox] = []
@@ -175,18 +193,18 @@ def shape_state(controller: _Controller) -> ShapeState:
     )
 
 
-def shape_states(*controllers: _Controller) -> tuple[ShapeState, ...]:
+def shape_states(*controllers: ControllerInput) -> tuple[ShapeState, ...]:
     """指定順に各コントローラーの状態を返す。引数なしでは空のタプルを返す。"""
     return tuple(shape_state(controller) for controller in controllers)
 
 
-def main_shape(controller: _Controller) -> Shape | None:
+def main_shape(controller: ControllerInput) -> Shape | None:
     """直下の本体を返す。本体なしは `None`、複数は `ValueError` とする。"""
     return shape_state(controller).main_shape
 
 
 def focus_bounding_box(
-    controller: _Controller,
+    controller: ControllerInput,
 ) -> BdCtrlShpFocusBoundingBox | None:
     """直下のフォーカス範囲を返す。該当なしは `None`、複数は `ValueError` とする。"""
     return shape_state(controller).focus_bounding_box

@@ -9,6 +9,10 @@
 
 ### Added
 
+- `bd_util.maya.ctrl_shp` に `preview_shape()` と `set_shape()` を追加。通常版 Cube を
+  既存の親に一括作成し、Maya の Undo／Redo でまとめて戻せる。Maya 2025～2027 の
+  `bdUtilCommands.py` も更新し、旧版がロード済みの場合は作業を保存して Maya を再起動する。
+  既存コード・設定・シーンの移行は不要。
 - `bd_util.maya.ctrl_shp`を追加。個別形状32種類の通常版・変形版を照会し、
   `shape_state()`と`shape_states()`で既存のコントローラー直下の本体と
   FocusBoundingBoxを取得できる。既存コード・設定・シーンの移行は不要。

@@ -1,5 +1,5 @@
 # coding: utf-8
-"""個別のコントローラーシェイプの定義とシーン内の構成を調べる。"""
+"""コントローラーシェイプの定義と構成を調べ、既存の親に本体を作成する。"""
 
 from .definition import (
     ShapeDefinition,
@@ -7,6 +7,7 @@ from .definition import (
     shape_definition,
     shape_names,
 )
+from .facade import set_shape
 from .inspection import (
     ShapeState,
     focus_bounding_box,
@@ -14,6 +15,7 @@ from .inspection import (
     shape_state,
     shape_states,
 )
+from .operation import ShapeChange, ShapePreview, preview_shape
 
 __all__ = [
     "ShapeDefinition",
@@ -25,4 +27,8 @@ __all__ = [
     "main_shape",
     "shape_state",
     "shape_states",
+    "ShapeChange",
+    "ShapePreview",
+    "preview_shape",
+    "set_shape",
 ]

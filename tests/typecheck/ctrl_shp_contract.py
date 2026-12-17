@@ -1,7 +1,7 @@
 # coding: utf-8
-"""個別形状の定義、役割別の取得結果、変形状態の型を固定する。"""
+"""個別形状の定義、役割別の取得結果、変更の事前確認と実行の型を固定する。"""
 
-from typing import assert_type
+from typing import Literal, assert_type
 
 import bd_util as bdu
 from bd_util.maya import ctrl_shp
@@ -50,3 +50,28 @@ def check_ctrl_shp(bd_nodes: bdu.Nodes) -> None:
     )
     if focus is not None:
         assert_type(focus.showShape.get(), bool)
+
+
+def check_shape_edit(bd_nodes: bdu.Nodes) -> None:
+    """照会と同じ指定方法で変更予定、エラー、実行結果の型を確認する。"""
+    joint = bd_nodes.existing.joint("joint")
+    preview = assert_type(
+        ctrl_shp.preview_shape("ctrl", joint, joint.m_obj, shape_type="Cube"),
+        ctrl_shp.ShapePreview,
+    )
+    assert_type(preview.can_apply, bool)
+    assert_type(preview.would_change, bool)
+    assert_type(preview.changes, tuple[ctrl_shp.ShapeChange, ...])
+    assert_type(preview.errors, tuple[ctrl_shp.ShapeChange, ...])
+    for change in preview.changes:
+        assert_type(change.controller_name, str)
+        assert_type(change.controller_path, str)
+        assert_type(
+            change.action,
+            Literal["create", "replace", "delete", "unchanged"],
+        )
+        assert_type(change.reason, str | None)
+    assert_type(
+        ctrl_shp.set_shape("ctrl", joint, joint.m_obj, shape_type="Cube"),
+        None,
+    )

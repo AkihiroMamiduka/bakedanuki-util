@@ -358,6 +358,15 @@ facadeは`bdUtilSampleCommands.py`をファイル名でロードするため、M
 sampleは設計確認用です。実際の公開commandは、そのcommandを所有するpackageの
 command単位package、共有plug-in loader、version別`plug-ins`へ同じ責務で配置します。
 
+## bdUtilCommands のコントローラーシェイプ作成
+
+Maya 2025／2026／2027 の `bdUtilCommands.py` で `bdCreateCtrlShpCubes` を登録します。
+呼び出し側は [`ctrl_shp.set_shape()`](ctrl_shp.md#通常版-cube-の一括作成) を使います。
+作成が必要な場合に限り、ノードとコマンドのプラグインをロードして親のフルパスを渡します。
+`CreateCtrlShpCubesCommand` は現在の選択を使わず、`apply_create_cubes()` で全件を再確認し、
+共有の `ModifierManager` で DAG 操作をまとめて実行します。コマンドが失敗した場合は
+`MPxCommandBase` が自身の変更だけを取り消します。
+
 ## bdUtilCommands の回転・移動値の丸め
 
 正式なPython plug-in `bdUtilCommands.py`は、Maya 2025／2026／2027の

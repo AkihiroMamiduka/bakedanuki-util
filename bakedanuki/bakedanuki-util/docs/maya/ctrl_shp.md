@@ -1,9 +1,10 @@
 # コントローラーシェイプの共通操作
 
-**工程3-1-1 実装済み**　`bd_util.maya.ctrl_shp` は既存の `transform` や `joint` の直下にある
+**工程3-2 実装済み**　`bd_util.maya.ctrl_shp` は既存の `transform` や `joint` の直下にある
 個別の `bdCtrlShp_` 系シェイプを調べます。Editor への登録や Qt の初期化は不要です。
 照会ではプラグインをロードせず、シーンの構成、選択、Undo 履歴を変更しません。
-`ctrl_shp` による作成・置換・削除は[今後の計画](#今後の計画)です。
+[通常版 Cube の一括作成](#通常版-cube-の一括作成)に対応しました。置換・削除と設定の復元は
+[今後の計画](#今後の計画)です。
 
 ## 既存のコントローラーを調べる
 
@@ -93,11 +94,55 @@ assert ctrl_shp.definition_for_node_type("bdCtrlShp_DeformableCube") == cube
 | `bdCtrlShp_FocusBoundingBox` | フォーカス範囲を決める補助シェイプ。本体の数に含めない |
 | `bdCtrlShp_Gallery`、`nurbsCurve`、`locator` など | 管理対象外。どちらの候補にも含めない |
 
-## 今後の計画
+## 通常版 Cube の一括作成
 
 [開発工程](node_operator/roadmap.md#コントローラーシェイプの開発計画)は `bdCtrlShpEditor` と共有します。
-以下は今後の編集機能の設計です。既存の [Cube のノードと作成例](../../README.md#コントローラー用-cube)は
-パッケージの README にあります。
+同じ親の指定は最初の1件にまとめ、本体のない親だけに [通常版 Cube](../../README.md#コントローラー用-cube)
+を追加します。通常版 Cube がすでにある親の名前や設定、ほかの子は変更しません。
+
+```python
+from bd_util.maya import ctrl_shp
+
+ctrls = ("Rig:L_arm_ctrl", "Rig:R_arm_ctrl")
+preview = ctrl_shp.preview_shape(*ctrls, shape_type="Cube")
+for change in preview.changes:
+    print(change.controller_path, change.action, change.reason)
+
+if preview.would_change:
+    ctrl_shp.set_shape(*ctrls, shape_type="Cube")
+```
+
+`preview_shape()` と `set_shape()` の対象は `shape_state()` と同じ形式で指定します。
+引数なしでは選択から補わず、対象は空になります。キーワード引数 `shape_type` は必須です。
+形状名は `shape_names()` に含まれるものを指定します。未定義の形状名や曖昧な親の名前は
+`ValueError`、transform 系以外のノードは `TypeError` になります。
+
+### 事前確認と実行
+
+`preview_shape()` は読み取りだけを行い、`ShapePreview` を返します。
+
+| 項目 | 内容 |
+| --- | --- |
+| `changes` | 指定順の `ShapeChange` のタプル。各項目には `controller_name`、`controller_path`、`action`、`reason` がある |
+| `errors` | `reason` に実行できない理由がある項目。実行できる項目の `reason` は `None` |
+| `can_apply` | 実行できない項目がなければ `True` |
+| `would_change` | 全体を実行でき、変更が1件以上あれば `True` |
+
+`action` は `create`（作成）、`replace`（置換）、`delete`（削除）、`unchanged`（変更不要）です。
+別の形状の作成や既存の本体の置換、`shape_type=None` による削除が必要な場合は、操作と
+未対応の理由を返します。複数の本体がある場合も変更を止めます。ロック中、参照中、
+または複数の DAG パスを持つ親には新規作成できません。
+
+`set_shape()` は単独で呼べます。実行時に再確認し、問題があれば全件の変更を中止します。
+`preview.raise_for_errors()` と同様に該当する親と理由をまとめて `ValueError` で示します。
+変更不要ならプラグインをロードせず、Undo 履歴を増やしません。戻り値は `None` です。
+
+作成時だけ `bdUtilNodes.mll` と `bdUtilCommands.py` を必要に応じてロードします。
+ロードに失敗すると作成前に `RuntimeError` になります。旧版の `bdUtilCommands.py` が
+ロード済みなら、更新後に作業を保存して Maya を再起動してください。
+[Maya コマンド](mpx_command.md#bdutilcommands-のコントローラーシェイプ作成)が
+選択を維持し、作成したシェイプを1回の Undo／Redo でまとめて取り消し・再作成します。
+途中で失敗した場合は、この操作で加えた変更を巻き戻します。
 
 ### 呼び出し側との分担
 
@@ -112,54 +157,23 @@ assert ctrl_shp.definition_for_node_type("bdCtrlShp_DeformableCube") == cube
 将来、形状ごとのアイコンとファイルパスの取得機能も util にまとめます。
 アイコンを表示するウィジェットやユーザーの選択状態は利用側で扱います。
 
-本体は親ごとに最大1つです。別の個別形状や変形版も識別し、本体のない親にだけ新規作成します。
-複数の本体を検出したときは、どれを残すかを自動で決めず、変更を止めて理由を返します。
-
 ### 命名
 
 `ctrl_shp` から新規作成する場合は親と同じネームスペースに置きます。
-親の名前に役割ごとの接尾辞を付けます。スクリプトから任意の名前も指定できるようにします。
+親の名前に役割ごとの接尾辞を付けます。補助シェイプの作成と任意名の指定は今後の予定です。
 
 | 役割 | 接尾辞 | 親が `Rig:L_arm_ctrl` の場合 |
 | --- | --- | --- |
 | 本体 | `BDMainShape` | `Rig:L_arm_ctrlBDMainShape` |
 | FocusBoundingBox | `BDFocusBBShape` | `Rig:L_arm_ctrlBDFocusBBShape` |
 
-既存の名前は照会時に変更せず、置換ではその名前を引き継ぎます。`None` を経由した再作成では
-呼び出し側から渡された保存名を復元します。衝突時は既存ノードを維持し、新しい名前に
-`BDMainShape1`、`BDMainShape2` のように連番を付けます。FocusBoundingBox を最初の
-shape に移動しても、本体と補助シェイプの名前を付け替える必要はありません。
+同じ親の直下で既存の名前と衝突するときは、Maya が新しい名前に `BDMainShape1`、
+`BDMainShape2` のように連番を付けます。既存の子の名前や並びは維持します。
 
-### Python からの編集案
+## 今後の計画
 
-以下は実装前の呼び出し例です。関数名や戻り値の詳細は各工程で確定します。
-複数の対象は可変長位置引数で受け取り、`shape_type` は必須のキーワード引数にします。
-
-```python
-from bd_util.maya import ctrl_shp
-
-ctrls = ("Rig:L_arm_ctrl", "Rig:R_arm_ctrl")
-preview = ctrl_shp.preview_shape(*ctrls, shape_type="Cube")
-ctrl_shp.set_shape(*ctrls, shape_type="Cube")
-```
-
-### 変更の事前確認と実行
-
-1. 事前確認では、対象ごとに作成・置換・削除・変更不要・エラーと理由を返します。
-   シーン、選択、Undo 履歴を変更しません。
-2. 実行時に全対象の現在の構成と編集可否を確認します。ロックやリファレンスなどで
-   必要な変更ができない場合は名前と理由をまとめ、全体を中止します。
-3. 作成が必要になった時点で `bdUtilNodes.mll` を自動ロードします。失敗した場合は
-   シーンを変更せず、原因を呼び出し側へ返します。同じ型は再利用し、全件が変更不要なら
-   Undo 履歴も増やしません。
-4. [`Nodes` と `ModifierManager`](node_operator/modifier_manager.md) を共有し、
-   [Maya 標準の Undo への接続](mpx_command.md)を通じて一括操作を1回で Undo／Redo
-   できるようにします。途中失敗時は変更を巻き戻します。唯一の shape の削除でも、
-   親とその属性、管理対象外の子、操作前のコントローラー選択を保ちます。
-
-### 通常版 Cube から始める範囲
-
-最初は通常版 Cube の作成と `shape_type=None` による削除を扱います。再作成に備えて
+工程3-3では `shape_type=None` による削除と再作成を扱います。唯一のシェイプを削除する場合も
+親とその属性、管理対象外の子、選択を保ちます。再作成に備えて
 本体名、shape 側の `drawOverride` の色、形状・描画属性の値を取得し、同じ型へ適用できます。
 別の本体型、変形版、FocusBoundingBox や未対応の外部接続を失う変更は、復元に対応するまで
 事前検証で止めます。

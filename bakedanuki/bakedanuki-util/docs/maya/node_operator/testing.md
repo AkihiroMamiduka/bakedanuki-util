@@ -607,6 +607,15 @@ version schemaとoverlayだけを切り分ける場合は、次を実行しま�
 - `tests/typecheck/ctrl_shp_contract.py` は役割別の取得結果、型を絞った後の
   `geoScaleX` と `showShape` などの補完を検証します。
 
+### 通常版 Cube の一括作成
+
+工程3-2の `tests/maya/ctrl_shp/test_ctrl_shp_edit.py` では、作成時だけプラグインが
+ロードされること、相対名モードと入れ子の名前空間、親直下の名前の衝突、指定の重複、
+既存の本体・補助・管理対象外の子と選択の維持を確認します。実際に参照した親、ロック、
+複数経路の親、未対応の変更が混在した場合は編集を止め、対象と理由を確認します。
+一括 Undo／Redo に加え、ロード失敗と DAG 操作直後の例外でも元の操作履歴を保つことを検証します。
+`tests/typecheck/ctrl_shp_contract.py` で `ShapePreview` と各変更項目の型を検証します。
+
 ### DAG traversal変更時の検証
 
 DAG traversalは共通の`DAG`基底実装と、公開APIのoverloadを同時に変更する可能性が
