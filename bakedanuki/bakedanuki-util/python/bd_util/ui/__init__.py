@@ -95,6 +95,7 @@ from .binding import (
 )
 from .settings_path import SettingsPath
 from .group_box import GroupBox
+from .collapsible_group import CollapsibleGroup
 from .menu import add_menu_section
 from .path import PathLineEdit, add_path_actions
 from .json_clipboard import JsonClipboard
@@ -124,6 +125,7 @@ __all__ = [
     "apply_standard_control_style",
     "standard_control_height",
     "GroupBox",
+    "CollapsibleGroup",
     "PathLineEdit",
     "add_menu_section",
     "add_path_actions",

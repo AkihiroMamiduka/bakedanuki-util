@@ -35,6 +35,7 @@ from bd_util.maya.ui import (
     resolve_bool_plug,
 )
 from bd_util.ui import (
+    CollapsibleGroup,
     GroupBox,
     PathLineEdit,
     add_menu_section,
@@ -85,6 +86,16 @@ assert_type(PathLineEdit("C:/work").isReadOnly(), bool)
 assert_type(GroupBox(), GroupBox)
 assert_type(GroupBox(qt.QWidget()), GroupBox)
 assert_type(GroupBox("フィルター", qt.QWidget()).title(), str)
+group = CollapsibleGroup(
+    "Axis", qt.QWidget(), expanded=False, header_height=24
+)
+assert_type(group.content_widget, QtWidgets.QWidget)
+assert_type(group.toggle_action, QtGui.QAction)
+assert_type(group.is_expanded(), bool)
+assert_type(group.set_expanded(True), None)
+assert_type(group.expand_all(), None)
+assert_type(group.collapse_all(), None)
+assert_type(group.create_context_menu(), QtWidgets.QMenu)
 assert_type(add_menu_section(qt.QMenu(), "操作"), QtWidgets.QWidgetAction)
 assert_type(
     confirm_items_near(

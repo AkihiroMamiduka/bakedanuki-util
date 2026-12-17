@@ -355,8 +355,9 @@ ctrl_shp.reset_attributes(*controllers, groups="Axis", names="geoScaleX")
 ### 共通 UI と利用側の分担
 
 `ctrl_shp` は Qt に依存せず、スクリプトと UI で対象の判定、値の検証、書き込みを共有します。
-util の [共通ウィジェット](../ui/README.md#共通ウィジェットの方針)には折りたためるグループと
-属性行の共通部分を用意します。既存の数値・Step・Slider・bool・enum の部品と
+属性グループの開閉には [`bd_util.ui.CollapsibleGroup`](../ui/README.md#折りたたみ可能なグループ)
+を利用できます。タブごとに親を分け、一括操作の範囲を決めます。
+属性行の共通化では、既存の数値・Step・Slider・bool・enum の部品と
 [複数属性の Binding](../ui/plugs_binding.md)を活用し、連続したドラッグは1回の Undo にまとめます。
 
 `bdCtrlShpEditor` は登録先の解決、タブと属性行の配置、表示条件、色見本、個人設定を担当します。

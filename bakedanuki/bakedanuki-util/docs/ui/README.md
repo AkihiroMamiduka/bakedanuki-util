@@ -30,6 +30,48 @@ layout.addWidget(qt.QLineEdit(group))
 `bd_util/ui/_heading.py`の`_HEADING_TEXT_OPACITY = 0.70`を共有します。
 値を小さくすると文字色が背景色に近づき、`1.0`で元の文字色になります。
 
+### 折りたたみ可能なグループ
+
+`bd_util.ui.CollapsibleGroup`は、見出しをクリックするか、見出しにフォーカスを
+置いてSpaceを押すと開閉します。見出しは`GroupBox`と同じ不透明度で、既定では
+[1行入力の標準高](#1行入力ウィジェットの標準高)を使います。Mayaで高さを揃える場合は
+`header_height=maya_standard_control_height(parent)`を指定できます。
+
+`content_widget`に任意のレイアウトを設定します。開閉ではこの領域の表示だけを切り替え、
+入力値や、個々の部品に指定した非表示・無効状態を保ちます。
+
+```python
+from bd_util.ui import CollapsibleGroup, qt
+
+panel = qt.QWidget()
+layout = qt.QVBoxLayout(panel)
+axis = CollapsibleGroup("Axis", panel)
+offset = CollapsibleGroup("Offset", panel, expanded=False)
+for group in (axis, offset):
+    layout.addWidget(group)
+    rows = qt.QVBoxLayout(group.content_widget)
+    rows.addWidget(qt.QLineEdit())
+layout.addStretch()
+panel.show()
+```
+
+- `is_expanded()`で親の表示状態にかかわらず展開状態を照会し、`set_expanded(bool)`で変更します。
+- 見出しの右クリックから「全て展開」または「全て折りたたむ」を選ぶと、
+  `expand_all()`または`collapse_all()`を呼びます。すでに全て同じ状態なら該当項目は無効です。
+  一括操作は実行時点で同じ親ウィジェットの直下にある`CollapsibleGroup`が対象です。
+  親がない場合は自身だけを操作します。別タブや入れ子のグループの展開状態は変えません。
+- 見出しに操作を追加する場合は、派生クラスで`create_context_menu()`をオーバーライドし、
+  `super().create_context_menu()`の戻り値に項目を加えて返します。内容領域のメニューは独立しています。
+
+展開状態は`toggle_action`のチェック状態です。変更通知には`toggle_action.toggled`を使えます。
+個人設定に保存する場合は、呼び出し側で`UiStateManager`の復元前に固定キーで登録します。
+見出しの文言を変更しても同じキーで復元できます。
+
+```python
+manager.register_checkable_action("axis_expanded", axis.toggle_action)
+manager.register_checkable_action("offset_expanded", offset.toggle_action)
+```
+
 ## 1行入力ウィジェットの標準高
 
 `bd_util.ui.STANDARD_CONTROL_HEIGHT`は、100%表示におけるbakedanukiの1行入力の

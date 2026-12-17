@@ -9,6 +9,9 @@
 
 ### Added
 
+- `bd_util.ui.CollapsibleGroup` を追加。見出しから個別に開閉でき、右クリックで
+  同じ親の直下にあるグループをまとめて展開・折りたたみできる。
+  展開状態は既存の `UiStateManager` に登録可能。既存コード・設定・シーンの移行は不要。
 - `bd_util.maya.ctrl_shp` に通常版 Cube の編集可否を照会する `attribute_editability()`、
   絶対値・相対値で一括編集する `set_attributes()`、属性やグループを既定値に戻す
   `reset_attributes()` を追加。変更分は1回の Undo／Redo に対応する。
