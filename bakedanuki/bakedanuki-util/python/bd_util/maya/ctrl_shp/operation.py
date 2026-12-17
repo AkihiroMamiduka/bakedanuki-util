@@ -1,23 +1,27 @@
 # coding: utf-8
-"""コントローラーごとに必要な変更を判定し、実行できる場合だけ本体を作成する。"""
+"""コントローラーごとに必要な変更を判定し、通常版 Cube を作成・削除する。"""
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Literal
 
 from maya.api import OpenMaya as om
 
 from ..node.nodes import Nodes
+from ..node.operator.node.dag.shape.bd_ctrl_shp_cube import BdCtrlShpCube
 from ..node.operator.node.dag.transform._core import Transform
 from .definition import shape_definition
 from .inspection import ControllerInput, ShapeState, unique_controller_states
+from .settings import CubeSettings, queue_cube_settings
 
 __all__ = [
     "ShapeChange",
     "ShapePreview",
     "preview_shape",
     "apply_create_cubes",
+    "apply_delete_cubes",
 ]
 
 _Action = Literal["create", "replace", "delete", "unchanged"]
@@ -74,6 +78,46 @@ class ShapePreview:
             raise ValueError(f"シェイプを変更できません。\n{details}")
 
 
+def _parent_error(path: om.MDagPath) -> str | None:
+    """子を追加・削除できない親の理由を返す。"""
+    parent = om.MFnDagNode(path)
+    if parent.isFromReferencedFile:
+        return "リファレンスされた親は編集できません。"
+    if parent.isLocked:
+        return "親がロックされています。"
+    if path.isInstanced():
+        return "複数の DAG パスを持つ親は編集できません。"
+    return None
+
+
+def _delete_error(path: om.MDagPath, state: ShapeState) -> str | None:
+    """削除により復元できない本体や接続が失われる場合は理由を返す。"""
+    if state.has_focus_bounding_box:
+        return "FocusBoundingBox を含む構成の削除は未対応です。"
+    main = state.main_shape
+    if main is None:
+        return None
+    if not isinstance(main, BdCtrlShpCube):
+        return f"{main.NODE_TYPE} の削除は未対応です。"
+    parent_error = _parent_error(path)
+    if parent_error:
+        return parent_error
+
+    # 親がローカルでも、本体が参照やインスタンスの場合は他の構成に影響する
+    shape = om.MFnDagNode(main.m_obj)
+    if shape.isFromReferencedFile:
+        return "リファレンスされた本体は削除できません。"
+    if shape.isLocked:
+        return "本体がロックされています。"
+    if main.is_instanced:
+        return "複数の親で共有する本体は削除できません。"
+    connected = shape.getConnections()
+    if connected:
+        plugs = "、".join(plug.name() for plug in connected)
+        return f"本体の接続を復元できません。対象は {plugs} です。"
+    return None
+
+
 def _change(
     path: om.MDagPath, state: ShapeState, shape_type: str | None
 ) -> ShapeChange:
@@ -89,7 +133,9 @@ def _change(
     if shape_type is None:
         if not state.main_shapes and not state.has_focus_bounding_box:
             return ShapeChange(name, full_path, "unchanged")
-        return ShapeChange(name, full_path, "delete", "削除は未対応です。")
+        return ShapeChange(
+            name, full_path, "delete", _delete_error(path, state)
+        )
 
     # 同型の再指定では独自の名前、属性、接続をそのまま残す
     main = state.main_shape
@@ -103,16 +149,11 @@ def _change(
             f"{main.NODE_TYPE} の置換は未対応です。",
         )
 
-    parent = om.MFnDagNode(path)
-    reason = None
-    if shape_type != "Cube":
-        reason = f"{shape_type} の作成は未対応です。"
-    elif parent.isFromReferencedFile:
-        reason = "リファレンスされた親には追加できません。"
-    elif parent.isLocked:
-        reason = "親がロックされています。"
-    elif path.isInstanced():
-        reason = "複数の DAG パスを持つ親には追加できません。"
+    reason = (
+        _parent_error(path)
+        if shape_type == "Cube"
+        else f"{shape_type} の作成は未対応です。"
+    )
     return ShapeChange(name, full_path, "create", reason)
 
 
@@ -123,8 +164,8 @@ def preview_shape(
 
     Args:
         *controllers: `shape_state` と同じ親の指定。省略時は対象なし。
-        shape_type: 形状名。`None` は削除の事前確認。現在は通常版 Cube の
-            新規作成に対応し、置換や削除が必要な場合は理由を返す。
+        shape_type: 形状名。`None` は削除の事前確認。通常版 Cube の
+            作成・削除に対応し、未対応の変更には理由を返す。
 
     Returns:
         最初に指定された親の順序で、必要な操作と実行できない理由をまとめた結果。
@@ -143,24 +184,69 @@ def preview_shape(
     )
 
 
-def apply_create_cubes(bd_nodes: Nodes, paths: tuple[str, ...]) -> None:
-    """コマンド実行時に全件を再検証し、必要な Cube を1回の DAG 操作で作る。"""
-    preview = preview_shape(*paths, shape_type="Cube")
+def _checked_targets(
+    paths: tuple[str, ...], shape_type: str | None
+) -> tuple[tuple[om.MDagPath, ShapeState], ...]:
+    """実行直前に全件を検証し、変更が必要な親の経路と状態を返す。"""
+    targets = tuple(unique_controller_states(paths))
+    preview = ShapePreview(
+        tuple(_change(path, state, shape_type) for path, state in targets)
+    )
     preview.raise_for_errors()
-    if not preview.would_change:
+    return tuple(
+        target
+        for target, change in zip(targets, preview.changes, strict=True)
+        if change.action != "unchanged"
+    )
+
+
+def apply_create_cubes(
+    bd_nodes: Nodes,
+    paths: tuple[str, ...],
+    cube_settings: Mapping[str, CubeSettings] | None = None,
+) -> None:
+    """全件を再検証し、新規作成した Cube にだけ保存済みの設定を反映する。"""
+    targets = _checked_targets(paths, "Cube")
+    if not targets:
         return
 
-    # joint や派生型も共通の親として包み、既存ノードに属性を追加しない
-    for change in preview.changes:
-        if change.action != "create":
-            continue
+    # 親の改名を予約しないよう、joint や派生型も検証済みの実体で包む
+    restore: list[tuple[BdCtrlShpCube, CubeSettings]] = []
+    for path, state in targets:
         parent = Transform(
             bd_nodes.modifier_manager,
-            name=change.controller_path,
+            m_obj=path.node(),
             auto_add_attr=False,
         )
-        # 絶対名で親と同じ名前空間に置き、兄弟との衝突時は Maya に採番させる
-        bd_nodes.create.bdCtrlShp_Cube(
-            parent=parent, name=f":{change.controller_name}BDMainShape"
+        settings = (
+            cube_settings.get(state.controller_path) if cube_settings else None
         )
+        if settings is None:
+            name = f"{state.controller_name}BDMainShape"
+        else:
+            # 親の改名や名前空間の移動後も、本体の短名は保持する
+            namespace, separator, _ = state.controller_name.rpartition(":")
+            name = f"{namespace}{separator}{settings.name}"
+        cube = bd_nodes.create.bdCtrlShp_Cube(parent=parent, name=f":{name}")
+        if settings is not None:
+            restore.append((cube, settings))
     bd_nodes.modifier_manager.do_it_dag()
+
+    # 生成後にプラグを取得し、作成と同じ Undo 履歴に値の変更を積む
+    if restore:
+        for cube, settings in restore:
+            queue_cube_settings(cube, settings)
+        bd_nodes.modifier_manager.do_it_dg()
+
+
+def apply_delete_cubes(bd_nodes: Nodes, paths: tuple[str, ...]) -> None:
+    """全対象を検証してから、親を残して通常版 Cube だけを削除する。"""
+    targets = _checked_targets(paths, None)
+
+    # `deleteNode` の予約時点で DAG から外れるため、1件ずつ履歴に確定する
+    manager = bd_nodes.modifier_manager
+    for _, state in targets:
+        main = state.main_shape
+        if main is not None:
+            manager.dag_mod.deleteNode(main.m_obj, False)
+            manager.do_it_dag()

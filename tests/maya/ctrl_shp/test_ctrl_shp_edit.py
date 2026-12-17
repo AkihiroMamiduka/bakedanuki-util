@@ -1,5 +1,5 @@
 # coding: utf-8
-"""通常版 Cube の事前確認と一括作成、Undo と失敗時の復旧を検証する。"""
+"""通常版 Cube の作成・削除の事前確認、一括 Undo と失敗時の復旧を検証する。"""
 
 import pytest
 from maya import cmds
@@ -27,6 +27,7 @@ def test_preview_and_no_op_never_load_plugins(new_scene, monkeypatch):
     # 選択中でも引数を省略した操作は空のままにする
     assert ctrl_shp.preview_shape(shape_type="Cube").changes == ()
     ctrl_shp.set_shape(shape_type="Cube")
+    ctrl_shp.set_shape(parent, shape_type=None)
     preview = ctrl_shp.preview_shape(parent, shape_type="Cube")
     assert preview.can_apply and preview.would_change
     assert preview.changes[0].action == "create"
@@ -207,18 +208,257 @@ def test_preflight_reports_all_errors_and_aborts_batch(bd_util_nodes):
     assert cmds.undoInfo(query=True, undoQueueEmpty=True)
 
 
-def test_delete_is_unavailable_until_restoration_is_supported(bd_util_nodes):
-    """本体の削除予定と未対応の理由を示し、既存の Cube を維持する。"""
-    parent = cmds.createNode("transform", name="ctrl")
-    shape = cmds.createNode("bdCtrlShp_Cube", parent=parent)
+def test_delete_cubes_preserves_parents_and_siblings(bd_util_nodes):
+    """唯一の子も本体だけを削除し、ほかの子や選択順を保って一括で戻す。"""
+    arm = cmds.createNode("transform", name="arm")
+    wrist = cmds.createNode("joint", name="wrist")
+    mixed = cmds.createNode("transform", name="mixed")
+    empty = cmds.createNode("transform", name="empty")
+    cmds.setAttr("wrist.tx", 7.0)
+    cmds.createNode("locator", parent=mixed, name="before")
+    for parent in (arm, wrist, mixed):
+        cmds.createNode("bdCtrlShp_Cube", parent=parent, name=parent + "Body")
+    cmds.createNode("bdCtrlShp_Gallery", parent=mixed, name="after")
+    cmds.setAttr("armBody.geoScaleX", 2.5)
+    parents = [wrist, empty, mixed, arm]
+    parent_ids = cmds.ls(*parents, uuid=True)
+    cube_ids = cmds.ls("armBody", "wristBody", "mixedBody", uuid=True)
+    cmds.select(*parents, replace=True)
     cmds.flushUndo()
-    preview = ctrl_shp.preview_shape(parent, shape_type=None)
-    assert preview.changes[0].action == "delete"
-    assert preview.errors[0].reason
-    with pytest.raises(ValueError):
-        ctrl_shp.set_shape(parent, shape_type=None)
-    assert ctrl_shp.main_shape(parent).name == shape
+
+    # 同じ実体を二重に指定しても一度だけ削除する
+    targets = (arm, wrist, "|arm", empty, mixed)
+    preview = ctrl_shp.preview_shape(*targets, shape_type=None)
+    assert preview.can_apply and preview.would_change
+    assert [(c.controller_name, c.action) for c in preview.changes] == [
+        (arm, "delete"),
+        (wrist, "delete"),
+        (empty, "unchanged"),
+        (mixed, "delete"),
+    ]
+    assert cmds.ls("armBody", "wristBody", "mixedBody", uuid=True) == cube_ids
     assert cmds.undoInfo(query=True, undoQueueEmpty=True)
+    ctrl_shp.set_shape(*targets, shape_type=None)
+    assert not cmds.ls(type="bdCtrlShp_Cube")
+    assert cmds.ls(*parents, uuid=True) == parent_ids
+    assert cmds.getAttr("wrist.tx") == 7.0
+    assert cmds.listRelatives(mixed, children=True) == ["before", "after"]
+    assert cmds.ls(selection=True) == parents
+
+    # 空になった親の再指定は履歴に残さず、削除前の実体と並びを復元する
+    ctrl_shp.set_shape(*targets, shape_type=None)
+    cmds.undo()
+    assert cmds.ls("armBody", "wristBody", "mixedBody", uuid=True) == cube_ids
+    assert cmds.getAttr("armBody.geoScaleX") == 2.5
+    assert cmds.listRelatives(mixed, children=True) == [
+        "before",
+        "mixedBody",
+        "after",
+    ]
+    assert cmds.ls(selection=True) == parents
+    assert cmds.undoInfo(query=True, undoQueueEmpty=True)
+    cmds.redo()
+    assert not cmds.ls(type="bdCtrlShp_Cube")
+    assert cmds.ls(*parents, uuid=True) == parent_ids
+    assert cmds.listRelatives(mixed, children=True) == ["before", "after"]
+    assert cmds.ls(selection=True) == parents
+
+
+def test_delete_reports_all_unsupported_targets(bd_util_nodes):
+    """接続の両端、ロック、共有シェイプ、未対応の構成をまとめて拒否する。"""
+    targets = (
+        "editable",
+        "lockedParent",
+        "lockedShape",
+        "outgoing",
+        "incoming",
+        "sharedCtrl",
+        "focus",
+        "multiple",
+        "deformable",
+        "sphere",
+    )
+    for parent in targets:
+        cmds.createNode("transform", name=parent)
+        kind = {
+            "deformable": "bdCtrlShp_DeformableCube",
+            "sphere": "bdCtrlShp_Sphere",
+        }.get(parent, "bdCtrlShp_Cube")
+        cmds.createNode(kind, parent=parent, name=parent + "Body")
+    cmds.lockNode("lockedParent", "lockedShapeBody", lock=True)
+    cmds.connectAttr("outgoingBody.visibility", "incomingBody.visibility")
+    side = cmds.createNode("transform", name="otherParent")
+    cmds.parent("sharedCtrlBody", side, add=True, shape=True)
+    cmds.createNode("bdCtrlShp_FocusBoundingBox", parent="focus")
+    cmds.createNode("bdCtrlShp_Cube", parent="multiple")
+    before = cmds.ls(long=True)
+    cmds.flushUndo()
+
+    preview = ctrl_shp.preview_shape(*targets, shape_type=None)
+    assert not preview.can_apply and not preview.would_change
+    assert [c.controller_name for c in preview.errors] == list(targets[1:])
+    assert all(c.action == "delete" and c.reason for c in preview.errors)
+    with pytest.raises(ValueError) as error:
+        ctrl_shp.set_shape(*targets, shape_type=None)
+    assert all(name in str(error.value) for name in targets[1:])
+    assert cmds.ls(long=True) == before
+    assert cmds.isConnected(
+        "outgoingBody.visibility", "incomingBody.visibility"
+    )
+    assert cmds.undoInfo(query=True, undoQueueEmpty=True)
+
+
+def test_delete_rejects_reference_and_rechecks_lock(bd_util_nodes, tmp_path):
+    """参照中の本体と事前確認後にロックした本体を削除しない。"""
+    source = str(tmp_path / "cube.ma")
+    arm = cmds.createNode("transform", name="arm")
+    cmds.createNode("bdCtrlShp_Cube", parent=arm, name="armBody")
+    cmds.select(arm, replace=True)
+    cmds.file(source, force=True, type="mayaAscii", exportSelected=True)
+    cmds.file(new=True, force=True)
+    cmds.file(source, reference=True, namespace="ref")
+    local = cmds.createNode("transform", name="local")
+    cube = cmds.createNode("bdCtrlShp_Cube", parent=local)
+    targets = (local, "ref:arm")
+    preview = ctrl_shp.preview_shape(*targets, shape_type=None)
+    assert [c.controller_name for c in preview.errors] == ["ref:arm"]
+    cmds.lockNode(cube, lock=True)
+    cmds.flushUndo()
+    with pytest.raises(ValueError) as error:
+        ctrl_shp.set_shape(*targets, shape_type=None)
+    assert all(name in str(error.value) for name in targets)
+    assert all(s.shape_type == "Cube" for s in ctrl_shp.shape_states(*targets))
+    assert cmds.undoInfo(query=True, undoQueueEmpty=True)
+
+
+def test_second_delete_failure_rolls_back(bd_util_nodes, monkeypatch):
+    """2件目の削除直後に失敗しても本体を全て戻し、直前の Undo を保つ。"""
+    first = cmds.createNode("transform", name="first")
+    second = cmds.createNode("joint", name="second")
+    cmds.createNode("bdCtrlShp_Cube", parent=first, name="firstBody")
+    cmds.createNode("bdCtrlShp_Cube", parent=second, name="secondBody")
+    ids = cmds.ls("firstBody", "secondBody", uuid=True)
+    cmds.select(second, first, replace=True)
+    cmds.flushUndo()
+    cmds.setAttr("first.tx", 3.0)
+    remaining = []
+    do_it = bdu.ModifierManager.do_it_dag
+
+    def fail_after_second(manager):
+        """2つの本体が実際に消えた時点で例外を発生させる。"""
+        do_it(manager)
+        remaining.append(len(cmds.ls(type="bdCtrlShp_Cube")))
+        if not remaining[-1]:
+            raise RuntimeError("injected error")
+
+    monkeypatch.setattr(bdu.ModifierManager, "do_it_dag", fail_after_second)
+    with pytest.raises(RuntimeError):
+        ctrl_shp.set_shape(first, second, shape_type=None)
+    assert remaining == [1, 0]
+    assert cmds.ls("firstBody", "secondBody", uuid=True) == ids
+    assert cmds.ls(selection=True) == [second, first]
+    assert cmds.getAttr("first.tx") == 3.0
+    cmds.undo()
+    assert cmds.getAttr("first.tx") == 0.0
+
+
+def test_restore_preserves_existing_names_and_values(bd_util_nodes):
+    """保存名が使用中なら連番を許容し、既存の本体には設定を適用しない。"""
+    first = cmds.createNode("transform", name="arm")
+    other = cmds.createNode("joint", name="hand")
+    cmds.createNode("bdCtrlShp_Cube", parent=first, name="custom")
+    cmds.setAttr("custom.geoScaleX", 2.5)
+    state = ctrl_shp.shape_state(first)
+    saved = ctrl_shp.capture_cube_settings(state.main_shape)
+    ctrl_shp.set_shape(first, shape_type=None)
+
+    # 削除した本体の短名と同じ子を追加しておく
+    cmds.createNode("locator", parent=first, name="custom")
+    cmds.createNode("bdCtrlShp_Cube", parent=other, name="existing")
+    cmds.setAttr("existing.geoScaleX", 0.5)
+    records = {state.controller_path: saved, "|hand": saved}
+    cmds.flushUndo()
+    ctrl_shp.set_shape(first, other, shape_type="Cube", cube_settings=records)
+    assert cmds.nodeType("custom") == "locator"
+    assert ctrl_shp.main_shape(first).name == "custom1"
+    assert cmds.getAttr("custom1.geoScaleX") == 2.5
+    assert ctrl_shp.main_shape(other).name == "existing"
+    assert cmds.getAttr("existing.geoScaleX") == 0.5
+    cmds.undo()
+    assert cmds.listRelatives(first, children=True) == ["custom"]
+    assert cmds.undoInfo(query=True, undoQueueEmpty=True)
+    cmds.redo()
+    assert cmds.getAttr("custom1.geoScaleX") == 2.5
+
+
+def test_restore_nested_parent_from_another_namespace(bd_util_nodes):
+    """相対名モード中も親の改名を予約せず、別の名前空間から子だけを戻す。"""
+    cmds.namespace(add="Rig")
+    cmds.namespace(add="Sub", parent=":Rig")
+    cmds.namespace(add="Other")
+    arm = cmds.createNode("transform", name="Rig:Sub:arm")
+    hand = cmds.createNode("joint", parent=arm, name="Rig:Sub:hand")
+    body = cmds.createNode("bdCtrlShp_Cube", parent=hand, name="Rig:Sub:body")
+    cmds.setAttr(body + ".geoScaleX", 2.5)
+    ids = cmds.ls(arm, hand, uuid=True)
+    cmds.namespace(set=":Rig:Sub")
+    try:
+        cmds.namespace(relativeNames=True)
+        saved = ctrl_shp.capture_cube_settings(ctrl_shp.main_shape("hand"))
+        ctrl_shp.set_shape("hand", shape_type=None)
+
+        # 現在の名前空間を変更したら、復元用の親パスも取得し直す
+        cmds.namespace(set=":Other")
+        state = ctrl_shp.shape_state(":Rig:Sub:hand")
+        ctrl_shp.set_shape(
+            state.controller_path,
+            shape_type="Cube",
+            cube_settings={state.controller_path: saved},
+        )
+        assert cmds.namespace(query=True, relativeNames=True)
+    finally:
+        cmds.namespace(relativeNames=False)
+        cmds.namespace(set=":")
+
+    assert cmds.ls(arm, hand, uuid=True) == ids
+    assert cmds.listRelatives(hand, parent=True) == [arm]
+    assert cmds.listRelatives(hand, children=True) == [body]
+    assert cmds.getAttr(body + ".geoScaleX") == 2.5
+
+
+def test_restore_failure_rolls_back_creation(bd_util_nodes, monkeypatch):
+    """復元直後の失敗で新規作成分も取り消し、直前の Undo を保つ。"""
+    first = cmds.createNode("transform", name="first")
+    second = cmds.createNode("joint", name="second")
+    cmds.createNode("bdCtrlShp_Cube", parent=first, name="custom")
+    cmds.setAttr("custom.geoScaleX", 2.0)
+    state = ctrl_shp.shape_state(first)
+    saved = ctrl_shp.capture_cube_settings(state.main_shape)
+    ctrl_shp.set_shape(first, shape_type=None)
+    cmds.flushUndo()
+    cmds.setAttr("first.tx", 3.0)
+    restored = []
+    do_it = bdu.ModifierManager.do_it_dg
+
+    def fail_after_restore(manager):
+        """属性を復元できたことを記録してから例外を発生させる。"""
+        do_it(manager)
+        restored.append(cmds.getAttr("custom.geoScaleX"))
+        raise RuntimeError("injected error")
+
+    monkeypatch.setattr(bdu.ModifierManager, "do_it_dg", fail_after_restore)
+    with pytest.raises(RuntimeError):
+        ctrl_shp.set_shape(
+            first,
+            second,
+            shape_type="Cube",
+            cube_settings={state.controller_path: saved},
+        )
+    assert restored == [2.0]
+    assert not cmds.ls(type="bdCtrlShp_Cube")
+    assert cmds.getAttr("first.tx") == 3.0
+    cmds.undo()
+    assert cmds.getAttr("first.tx") == 0.0
 
 
 def test_reference_and_lock_rechecked_before_creation(new_scene, tmp_path):

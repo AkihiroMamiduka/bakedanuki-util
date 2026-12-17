@@ -44,6 +44,19 @@ def check_ctrl_shp(bd_nodes: bdu.Nodes) -> None:
     if isinstance(main, bdu.node_types.BdCtrlShpCube):
         assert_type(main.full_path, str)
         assert_type(main.geoScaleX.get(), float)
+        settings = assert_type(
+            ctrl_shp.capture_cube_settings(main), ctrl_shp.CubeSettings
+        )
+        assert_type(settings.name, str)
+        assert_type(ctrl_shp.set_shape(joint, shape_type=None), None)
+        assert_type(
+            ctrl_shp.set_shape(
+                joint,
+                shape_type="Cube",
+                cube_settings={joint.full_path: settings},
+            ),
+            None,
+        )
     focus = assert_type(
         ctrl_shp.focus_bounding_box(joint),
         bdu.node_types.BdCtrlShpFocusBoundingBox | None,

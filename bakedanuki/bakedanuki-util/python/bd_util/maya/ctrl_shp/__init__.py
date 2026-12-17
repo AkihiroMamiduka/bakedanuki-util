@@ -1,5 +1,5 @@
 # coding: utf-8
-"""コントローラーシェイプの定義と構成を調べ、既存の親に本体を作成する。"""
+"""コントローラーシェイプを照会し、通常版 Cube の作成・削除・復元を行う。"""
 
 from .definition import (
     ShapeDefinition,
@@ -16,6 +16,7 @@ from .inspection import (
     shape_states,
 )
 from .operation import ShapeChange, ShapePreview, preview_shape
+from .settings import CubeSettings, capture_cube_settings
 
 __all__ = [
     "ShapeDefinition",
@@ -31,4 +32,6 @@ __all__ = [
     "ShapePreview",
     "preview_shape",
     "set_shape",
+    "CubeSettings",
+    "capture_cube_settings",
 ]

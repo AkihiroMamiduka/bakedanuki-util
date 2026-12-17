@@ -616,6 +616,19 @@ version schemaとoverlayだけを切り分ける場合は、次を実行しま�
 一括 Undo／Redo に加え、ロード失敗と DAG 操作直後の例外でも元の操作履歴を保つことを検証します。
 `tests/typecheck/ctrl_shp_contract.py` で `ShapePreview` と各変更項目の型を検証します。
 
+### 通常版 Cube の削除と再作成
+
+工程3-3では Maya 2025 / 2026 / 2027 の `tests/maya/ctrl_shp` で各86件が通過しました。
+
+- `test_ctrl_shp_edit.py` で唯一のシェイプを削除しても親が残ること、他の子と親の選択順、
+  名前の衝突、既存の本体の維持、一括 Undo／Redo を確認します。参照、ロック、共有、接続、
+  未対応の構成を含む削除の中止と、削除や設定の復元直後の例外による全件の巻き戻しも検証します。
+  相対名モードで現在の名前空間を切り替えて再作成しても、入れ子の親の名前、階層、実体が
+  維持されることを確認します。
+- `test_cube_settings.py` で実ノードの属性と保持対象を照合し、表示単位を変えた後の値の復元、
+  型・範囲・重複・短名の検証を行います。
+- `tests/typecheck/ctrl_shp_contract.py` で `CubeSettings` の取得と再作成時の指定を検証します。
+
 ### DAG traversal変更時の検証
 
 DAG traversalは共通の`DAG`基底実装と、公開APIのoverloadを同時に変更する可能性が

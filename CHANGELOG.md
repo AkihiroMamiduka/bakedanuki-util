@@ -9,6 +9,12 @@
 
 ### Added
 
+- `bd_util.maya.ctrl_shp.set_shape()` の `shape_type=None` で通常版 Cube を削除できる。
+  `capture_cube_settings()` で取得した `CubeSettings` を再作成時に `cube_settings` へ渡すと、
+  名前、色、形状、描画設定をまとめて復元する。Maya 2025～2027 の `bdUtilCommands.py` を
+  更新したため、旧版をロード済みの場合は作業を保存して Maya を再起動する。
+  以前から `shape_type=None` を指定している場合は、削除の意図を確認する。
+  設定・シーンの移行は不要。
 - `bd_util.maya.ctrl_shp` に `preview_shape()` と `set_shape()` を追加。通常版 Cube を
   既存の親に一括作成し、Maya の Undo／Redo でまとめて戻せる。Maya 2025～2027 の
   `bdUtilCommands.py` も更新し、旧版がロード済みの場合は作業を保存して Maya を再起動する。

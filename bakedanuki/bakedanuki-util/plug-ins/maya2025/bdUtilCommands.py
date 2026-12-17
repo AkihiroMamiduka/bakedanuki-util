@@ -3,7 +3,10 @@ from __future__ import annotations
 
 from maya.api import OpenMaya as om
 
-from bd_util.maya.ctrl_shp.mpx_command import CreateCtrlShpCubesCommand
+from bd_util.maya.ctrl_shp.mpx_command import (
+    CreateCtrlShpCubesCommand,
+    DeleteCtrlShpCubesCommand,
+)
 from bd_util.maya.mpx_cmd import deregister_commands, register_commands
 from bd_util.maya.mpx_cmd.round_transform.mpx_command import (
     RoundJointOrientCommand,
@@ -32,6 +35,7 @@ COMMAND_TYPES = (
     SetRotateAxisCompensateChildrenCommand,
     SetJointOrientCompensateChildrenCommand,
     CreateCtrlShpCubesCommand,
+    DeleteCtrlShpCubesCommand,
 )
 
 
@@ -41,7 +45,7 @@ def maya_useNewAPI() -> None:
 
 
 def initializePlugin(plugin: om.MObject) -> None:
-    """変換の編集とコントローラーシェイプの作成コマンドを登録する。"""
+    """変換とコントローラーシェイプの編集コマンドを登録する。"""
     register_commands(plugin, COMMAND_TYPES)
 
 

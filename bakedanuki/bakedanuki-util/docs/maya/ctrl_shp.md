@@ -1,10 +1,9 @@
 # コントローラーシェイプの共通操作
 
-**工程3-2 実装済み**　`bd_util.maya.ctrl_shp` は既存の `transform` や `joint` の直下にある
+**工程3-3 実装済み**　`bd_util.maya.ctrl_shp` は既存の `transform` や `joint` の直下にある
 個別の `bdCtrlShp_` 系シェイプを調べます。Editor への登録や Qt の初期化は不要です。
 照会ではプラグインをロードせず、シーンの構成、選択、Undo 履歴を変更しません。
-[通常版 Cube の一括作成](#通常版-cube-の一括作成)に対応しました。置換・削除と設定の復元は
-[今後の計画](#今後の計画)です。
+[通常版 Cube の一括作成](#通常版-cube-の一括作成)と[削除・再作成](#通常版-cube-の削除と再作成)に対応しています。
 
 ## 既存のコントローラーを調べる
 
@@ -114,7 +113,7 @@ if preview.would_change:
 
 `preview_shape()` と `set_shape()` の対象は `shape_state()` と同じ形式で指定します。
 引数なしでは選択から補わず、対象は空になります。キーワード引数 `shape_type` は必須です。
-形状名は `shape_names()` に含まれるものを指定します。未定義の形状名や曖昧な親の名前は
+形状名は `shape_names()` に含まれるものを、削除には `None` を指定します。未定義の形状名や曖昧な親の名前は
 `ValueError`、transform 系以外のノードは `TypeError` になります。
 
 ### 事前確認と実行
@@ -129,7 +128,7 @@ if preview.would_change:
 | `would_change` | 全体を実行でき、変更が1件以上あれば `True` |
 
 `action` は `create`（作成）、`replace`（置換）、`delete`（削除）、`unchanged`（変更不要）です。
-別の形状の作成や既存の本体の置換、`shape_type=None` による削除が必要な場合は、操作と
+別の形状の作成や既存の本体の置換が必要な場合は、操作と
 未対応の理由を返します。複数の本体がある場合も変更を止めます。ロック中、参照中、
 または複数の DAG パスを持つ親には新規作成できません。
 
@@ -137,12 +136,48 @@ if preview.would_change:
 `preview.raise_for_errors()` と同様に該当する親と理由をまとめて `ValueError` で示します。
 変更不要ならプラグインをロードせず、Undo 履歴を増やしません。戻り値は `None` です。
 
-作成時だけ `bdUtilNodes.mll` と `bdUtilCommands.py` を必要に応じてロードします。
-ロードに失敗すると作成前に `RuntimeError` になります。旧版の `bdUtilCommands.py` が
-ロード済みなら、更新後に作業を保存して Maya を再起動してください。
-[Maya コマンド](mpx_command.md#bdutilcommands-のコントローラーシェイプ作成)が
-選択を維持し、作成したシェイプを1回の Undo／Redo でまとめて取り消し・再作成します。
-途中で失敗した場合は、この操作で加えた変更を巻き戻します。
+作成時に `bdUtilNodes.mll`、作成・削除時に `bdUtilCommands.py` を必要に応じてロードします。
+ロードに失敗すると変更前に `RuntimeError` になります。旧版の `bdUtilCommands.py` が
+ロード済みなら、作業を保存して Maya を再起動してください。
+[Maya コマンド](mpx_command.md#bdutilcommands-のコントローラーシェイプ編集)が
+一括操作ごとに1回の Undo／Redo で戻せるようにし、途中で失敗した場合は変更を巻き戻します。
+
+## 通常版 Cube の削除と再作成
+
+`shape_type=None` は確認なしで通常版 Cube を削除します。唯一の子でも親とその属性は残り、
+管理対象外の子や親の選択を維持します。削除されたシェイプ自体の選択は Undo 後も戻りません。
+本体も補助シェイプもない場合は `unchanged` です。
+
+本体が複数、通常版 Cube 以外、FocusBoundingBox がある、本体に入出力接続がある場合は
+削除を中止します。親または本体がロック中、参照中、複数の DAG パスを持つ場合も同様です。
+`preview_shape(*ctrls, shape_type=None)` で削除できない親と理由を事前に確認できます。
+
+削除後に設定を再利用するには、呼び出し側で `CubeSettings` を保持します。
+次の例は、既存の通常版 Cube の設定を取得し、削除と再作成を順に行います。
+
+```python
+from bd_util import node_types
+from bd_util.maya import ctrl_shp
+
+parent = "Rig:L_arm_ctrl"
+state = ctrl_shp.shape_state(parent)
+main = state.main_shape
+if isinstance(main, node_types.BdCtrlShpCube):
+    saved = ctrl_shp.capture_cube_settings(main)
+    ctrl_shp.set_shape(parent, shape_type=None)
+    ctrl_shp.set_shape(
+        parent, shape_type="Cube", cube_settings={state.controller_path: saved}
+    )
+```
+
+- `name` は名前空間を除いた本体の短名です。再作成時は親の現在の名前空間を使い、
+  既存の子と名前が衝突した場合は Maya が連番を付けます。
+- `values` は属性名と値の組のタプルです。Cube 固有の形状・描画設定70項目と
+  `overrideEnabled`、`overrideRGBColors`、`overrideColor`、`overrideColorR/G/B/A` の
+  7項目を保持します。距離は cm、角度は度です。ユーザー追加属性などは復元しません。
+- `cube_settings` は作成時点の親の `controller_path` をキーにします。親の名前や階層が
+  変わった場合はパスを取り直してください。指定のない親には既定値で作成し、
+  既存の本体には適用しません。作成と設定の復元は1回の Undo で取り消せます。
 
 ### 呼び出し側との分担
 
@@ -171,12 +206,6 @@ if preview.would_change:
 `BDMainShape2` のように連番を付けます。既存の子の名前や並びは維持します。
 
 ## 今後の計画
-
-工程3-3では `shape_type=None` による削除と再作成を扱います。唯一のシェイプを削除する場合も
-親とその属性、管理対象外の子、選択を保ちます。再作成に備えて
-本体名、shape 側の `drawOverride` の色、形状・描画属性の値を取得し、同じ型へ適用できます。
-別の本体型、変形版、FocusBoundingBox や未対応の外部接続を失う変更は、復元に対応するまで
-事前検証で止めます。
 
 後続工程では変形入力・接続、FocusBoundingBox の先頭配置と設定復元、異なる形状間での
 同名かつ互換性のある属性の引き継ぎを追加します。FocusBoundingBox 対応後は

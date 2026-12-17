@@ -358,14 +358,19 @@ facadeは`bdUtilSampleCommands.py`をファイル名でロードするため、M
 sampleは設計確認用です。実際の公開commandは、そのcommandを所有するpackageの
 command単位package、共有plug-in loader、version別`plug-ins`へ同じ責務で配置します。
 
-## bdUtilCommands のコントローラーシェイプ作成
+## bdUtilCommands のコントローラーシェイプ編集
 
-Maya 2025／2026／2027 の `bdUtilCommands.py` で `bdCreateCtrlShpCubes` を登録します。
+Maya 2025／2026／2027 の `bdUtilCommands.py` に2つのコマンドを登録します。
 呼び出し側は [`ctrl_shp.set_shape()`](ctrl_shp.md#通常版-cube-の一括作成) を使います。
-作成が必要な場合に限り、ノードとコマンドのプラグインをロードして親のフルパスを渡します。
-`CreateCtrlShpCubesCommand` は現在の選択を使わず、`apply_create_cubes()` で全件を再確認し、
-共有の `ModifierManager` で DAG 操作をまとめて実行します。コマンドが失敗した場合は
-`MPxCommandBase` が自身の変更だけを取り消します。
+どちらも明示された親のフルパスを全件再確認し、1つの `ModifierManager` に変更を記録します。
+コマンドが失敗した場合は `MPxCommandBase` が自身の変更だけを取り消します。
+
+- `bdCreateCtrlShpCubes` は通常版 Cube を作成します。再作成時は `-cs`／`-cubeSettings` に
+  親のパスごとの短名と属性値を JSON 文字列で渡し、作成と同じ Undo 履歴で復元します。
+  ファイルやシーンへの一時情報の保存は行いません。
+- `bdDeleteCtrlShpCubes` は親を残して通常版 Cube だけを削除します。
+  `deleteNode` の予約時点で本体が DAG から外れるため、1件ずつ `do_it_dag()` で確定し、
+  途中の失敗時にそれまでの削除も取り消せるようにします。
 
 ## bdUtilCommands の回転・移動値の丸め
 
