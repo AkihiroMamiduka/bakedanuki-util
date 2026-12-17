@@ -1,6 +1,13 @@
 # coding: utf-8
-"""コントローラーシェイプを照会し、通常版 Cube の作成・削除・復元を行う。"""
+"""コントローラーシェイプの照会、通常版 Cube の属性取得と作成・削除・復元。"""
 
+from .attributes import (
+    AttributeDefinition,
+    AttributeGroup,
+    AttributeValue,
+    attribute_definition,
+    attribute_groups,
+)
 from .definition import (
     ShapeDefinition,
     definition_for_node_type,
@@ -16,7 +23,7 @@ from .inspection import (
     shape_states,
 )
 from .operation import ShapeChange, ShapePreview, preview_shape
-from .settings import CubeSettings, capture_cube_settings
+from .settings import CubeSettings, attribute_values, capture_cube_settings
 
 __all__ = [
     "ShapeDefinition",
@@ -28,6 +35,12 @@ __all__ = [
     "main_shape",
     "shape_state",
     "shape_states",
+    "AttributeValue",
+    "AttributeDefinition",
+    "AttributeGroup",
+    "attribute_groups",
+    "attribute_definition",
+    "attribute_values",
     "ShapeChange",
     "ShapePreview",
     "preview_shape",

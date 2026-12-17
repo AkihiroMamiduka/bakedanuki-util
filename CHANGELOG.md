@@ -9,6 +9,10 @@
 
 ### Added
 
+- `bd_util.maya.ctrl_shp` に通常版 Cube の属性グループと定義を調べる `attribute_groups()`、
+  `attribute_definition()`、本体から現在値を取得する `attribute_values()` を追加。
+  定義の参照にプラグインのロードは不要。`CubeSettings` の保持対象と順序は従来どおりで、
+  既存コード・設定・シーンの移行は不要。
 - `bd_util.maya.ctrl_shp.set_shape()` の `shape_type=None` で通常版 Cube を削除できる。
   `capture_cube_settings()` で取得した `CubeSettings` を再作成時に `cube_settings` へ渡すと、
   名前、色、形状、描画設定をまとめて復元する。Maya 2025～2027 の `bdUtilCommands.py` を

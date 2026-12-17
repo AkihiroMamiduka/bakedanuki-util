@@ -6,7 +6,11 @@ from maya import cmds
 from maya.api import OpenMaya as om
 
 import bd_util as bdu
-from bd_util.maya.ctrl_shp import CubeSettings, capture_cube_settings
+from bd_util.maya.ctrl_shp import (
+    CubeSettings,
+    attribute_values,
+    capture_cube_settings,
+)
 from bd_util.maya.ctrl_shp.settings import queue_cube_settings
 
 pytestmark = pytest.mark.maya
@@ -82,6 +86,7 @@ def test_queue_settings_keeps_units_and_uses_shared_modifier(bd_util_nodes):
         settings = capture_cube_settings(original)
         saved = dict(settings.values)
         assert {key: saved[key] for key in values} == pytest.approx(values)
+        assert attribute_values(original, *values) == pytest.approx(values)
 
         # 予約だけでは実体を変更せず、実行・Undo・Redo を一括で行う
         before = capture_cube_settings(restored)

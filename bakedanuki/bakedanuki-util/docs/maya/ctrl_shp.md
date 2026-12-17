@@ -1,10 +1,11 @@
 # コントローラーシェイプの共通操作
 
-**工程3-3 実装済み**　`bd_util.maya.ctrl_shp` は既存の `transform` や `joint` の直下にある
+**工程4-1-1 実装済み**　`bd_util.maya.ctrl_shp` は既存の `transform` や `joint` の直下にある
 個別の `bdCtrlShp_` 系シェイプを調べます。Editor への登録や Qt の初期化は不要です。
 照会ではプラグインをロードせず、シーンの構成、選択、Undo 履歴を変更しません。
 [通常版 Cube の一括作成](#通常版-cube-の一括作成)と[削除・再作成](#通常版-cube-の削除と再作成)に対応しています。
-[第4段階の属性編集](#第4段階-属性編集の計画)は今後の実装計画です。
+通常版 Cube の[属性グループ、型や初期値、現在値](#属性とグループの定義)も取得できます。
+既存の本体に対する一括編集は工程4-1-2で追加する予定です。
 
 ## 既存のコントローラーを調べる
 
@@ -206,22 +207,40 @@ if isinstance(main, node_types.BdCtrlShpCube):
 同じ親の直下で既存の名前と衝突するときは、Maya が新しい名前に `BDMainShape1`、
 `BDMainShape2` のように連番を付けます。既存の子の名前や並びは維持します。
 
-## 第4段階 属性編集の計画
+## 第4段階 属性編集
 
-通常版 `bdCtrlShp_Cube` の既存の本体を対象に、UI を開かずに Python から属性を照会・編集できる
-共通操作を追加します。以下は [開発工程](node_operator/roadmap.md#コントローラーシェイプの開発計画)
-で共有する方針です。公開 API の名前や引数の詳細は各工程で決めます。
+通常版 `bdCtrlShp_Cube` の属性を、UI を開かず Python から照会できます。
+[開発工程](node_operator/roadmap.md#第4段階-属性編集)は `bdCtrlShpEditor` と共通です。
 
 ### 属性とグループの定義
 
-工程4-1-1では、`CubeSettings` の取得・復元と属性編集で、同じ属性定義と検証処理を使います。
-グループへの所属と順序、属性のロングネーム、型、単位、既定値、上下限、enum の値と項目名を
-参照できるようにします。現在値は指定した本体から読み取ります。設定の保持単位は距離が cm、
-角度が度です。照会だけでは Maya の選択、シーン、Undo 履歴を変更しません。
+`attribute_groups("Cube")` は `AttributeGroup` のタプルを返します。グループの `name` と
+区分の `category`、各グループに属する末端属性の `attributes` を順に参照できます。
+本体がまだないシーンや `bdUtilNodes.mll` のロード前でも、`CubeSettings` と共通の定義を
+利用できます。グループと属性の定義は読み取り専用で、シーンの参照を持ちません。
+
+```python
+from bd_util.maya import ctrl_shp
+
+for group in ctrl_shp.attribute_groups("Cube"):
+    print(group.category, group.name, [a.name for a in group.attributes])
+
+style = ctrl_shp.attribute_definition("Cube", "drawStyle")
+print(style.group_name, style.enum_items)  # Draw ((0, 'Line'), (1, 'Fill'))
+angle = ctrl_shp.attribute_definition("Cube", "geoRotateY")
+print(angle.attr_path, angle.unit)  # geoRotate.geoRotateY deg
+```
+
+`attribute_definition("Cube", name)` はグループ内の同じ `AttributeDefinition` を返します。
+`name` は末端属性のロングネームです。`attr_path` は親属性を含む相対パス、`attr_type` は
+Maya の属性型名、`unit` は距離が `"cm"`、角度が `"deg"`、それ以外は `None` です。
+`default_value` は初期値、`min_value` と `max_value` は数値の上下限で、制限のない側は
+`None` です。bool と enum の上下限も `None` で、enum の整数値と項目名は `enum_items` で
+調べます。enum 以外では `enum_items` は空のタプルです。
 
 Cube 固有の形状59項目と描画11項目は、Channel Box の区切りと登録順を保ちます。
-下表のグループ名は説明用です。区切り専用の enum は境界の判定に使い、値の編集や復元からは
-除外します。複合属性は子ごとに数えます。
+区切り専用の enum と複合属性の親は除外し、複合属性は子ごとに数えます。
+`category` は形状が `"shape"`、描画が `"draw"`、カラーが `"color"` です。
 
 | 区分 | グループ | 属性の並び | 項目数 |
 | --- | --- | --- | ---: |
@@ -231,20 +250,43 @@ Cube 固有の形状59項目と描画11項目は、Channel Box の区切りと�
 | 形状 | Fin | `fin`、`finType`、`finOffsetH`、`finScaleW` | 4 |
 | 形状 | Part | `part`、`partShape`、`partType`、`partOffset`、サイズ3項目、倍率3項目 | 10 |
 | 形状 | Wide | `wide`、`wideWidth` | 2 |
-| 形状 | Guide Line | `guideLine` | 1 |
-| 形状 | Offset Line | `offsetLine` | 1 |
+| 形状 | GuideLine | `guideLine` | 1 |
+| 形状 | OffsetLine | `offsetLine` | 1 |
 | 形状 | Transform | `rootSize`、`geo` 系、`axis` 系、`size`。各系は移動・回転・スケールの順 | 20 |
 | 描画 | Template | `bodyTmp`、`rateTmp`、`invertTmp`、`partTmp`、`finTmp`、`guideTmp`、`offsetTmp` | 7 |
 | 描画 | Draw | `drawOnTop`、`transparency`、`drawStyle`、`drawWidth` | 4 |
+| カラー | DrawOverride | `overrideEnabled`、`overrideRGBColors`、`overrideColor`、`overrideColorR`、`overrideColorG`、`overrideColorB`、`overrideColorA` | 7 |
 
-カラーは本体の `drawOverride` から `overrideEnabled`、`overrideRGBColors`、`overrideColor`、
-`overrideColorR`、`overrideColorG`、`overrideColorB`、`overrideColorA` の7項目を扱い、
-合計77項目です。親のカラーは表示用に参照する場合も変更しません。
-インデックスと RGB はモードを切り替えても両方の設定を保持します。
+### 本体の現在値
+
+`attribute_values(shape, *names)` は指定した項目を読み、ロングネームと現在値の辞書を返します。
+`L_arm_ctrl` の直下にある通常版 Cube を調べる例です。
+
+```python
+import bd_util as bdu
+from bd_util.maya import ctrl_shp
+
+cube = ctrl_shp.main_shape("L_arm_ctrl")
+if isinstance(cube, bdu.node_types.BdCtrlShpCube):
+    values = ctrl_shp.attribute_values(cube, "geoRotateY", "overrideColorR")
+    print(values["geoRotateY"], values["overrideColorR"])
+    all_values = ctrl_shp.attribute_values(cube)
+    print(len(all_values))  # 77
+```
+
+- 属性名を指定すると最初の指定順で重複を除き、該当する値だけを取得します。
+  省略時は `CubeSettings.values` と同じくカラー、形状、描画の順で全77項目を取得します。
+  表示順が必要なときは `attribute_groups()` を使います。
+- 値は `bool`、`int`、`float` のいずれかです。距離と角度は Maya の表示単位にかかわらず
+  cm と度で受け取ります。返された辞書を変更しても本体は変わりません。
+- 照会はロックされた属性でも可能です。未対応の形状名、区切り、複合属性の親、追加属性などの
+  対象外の名前や削除済みの本体は `ValueError`、通常版 Cube 以外を `shape` に渡すと
+  `TypeError` になります。
 
 ### 一括編集と復旧
 
-工程4-1-2では対象を可変長引数で受け取り、指定した属性だけを編集します。
+**工程4-1-2以降の計画**　対象を可変長引数で受け取り、指定した属性だけを編集します。
+親のカラーは表示用に参照する場合も変更しません。インデックスと RGB は両方の値を保持します。
 絶対値の指定は同じ値を設定し、相対値の指定は各対象の現在値に同じ量を加減します。
 例えば `size` が 1 と 2 のとき、0.1 の加算なら 1.1 と 2.1、絶対値 3 の指定なら両方とも 3 です。
 属性やグループの初期化には各属性の既定値を使います。工程4-7では比率を保つ倍率編集を追加します。

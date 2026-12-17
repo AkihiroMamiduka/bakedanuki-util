@@ -9,105 +9,53 @@ from typing import Protocol, cast
 
 from maya.api import OpenMaya as om
 
-from ..node.operator.attr.define.std.at.scalar.enum import EnumAttrOperator
+from ..node.operator.node.dag.shape._core import Shape
 from ..node.operator.node.dag.shape.bd_ctrl_shp_cube import BdCtrlShpCube
-
-__all__ = ["CubeSettings", "capture_cube_settings", "queue_cube_settings"]
-
-_Value = bool | int | float
-_RGB = ("overrideColorR", "overrideColorG", "overrideColorB")
-
-# 親の属性、locator 共通の属性、区切り用の enum、ユーザー追加属性は対象外
-_NAMES = (
-    "overrideEnabled",
-    "overrideRGBColors",
-    "overrideColor",
-    *_RGB,
-    "overrideColorA",
-    "axis1",
-    "axis2",
-    "axisSwap",
-    *(f"offset{i}{sign}" for i in "123" for sign in "PN"),
-    *(
-        f"scale{i}{sign}{j}"
-        for i in "123"
-        for sign in "PN"
-        for j in "123"
-        if i != j
-    ),
-    "fin",
-    "finType",
-    "finOffsetH",
-    "finScaleW",
-    "part",
-    "partShape",
-    "partType",
-    "partOffset",
-    "partSize",
-    "partMainSize",
-    "partSubSize",
-    "partScaleL",
-    "partScaleW",
-    "partScaleH",
-    "wide",
-    "wideWidth",
-    "guideLine",
-    "offsetLine",
-    "rootSize",
-    *(
-        f"{space}{kind}{axis}"
-        for space, axes in (("geo", "XYZ"), ("axis", "123"))
-        for kind in ("Offset", "Rotate", "Scale")
-        for axis in axes
-    ),
-    "size",
-    "bodyTmp",
-    "rateTmp",
-    "invertTmp",
-    "partTmp",
-    "finTmp",
-    "guideTmp",
-    "offsetTmp",
-    "drawOnTop",
-    "transparency",
-    "drawStyle",
-    "drawWidth",
+from .attributes import (
+    RGB_COMPONENTS,
+    AttributeValue,
+    attribute_definition,
+    attribute_groups,
 )
 
-# 生成済みの属性定義から型、範囲、enum 項目を参照し、プラグイン未ロードでも検証する
-_ATTRIBUTES = {
-    name: (
-        BdCtrlShpCube.overrideColorRGB[name]
-        if name in _RGB
-        else BdCtrlShpCube.get_attr_operator(name)
-    )
-    for name in _NAMES
-}
+__all__ = [
+    "CubeSettings",
+    "attribute_values",
+    "capture_cube_settings",
+    "queue_cube_settings",
+]
+
+# 既存の設定と同じ色、形状、描画の順で保持する
+_NAMES = tuple(
+    attr.name
+    for category in ("color", "shape", "draw")
+    for group in attribute_groups("Cube")
+    if group.category == category
+    for attr in group.attributes
+)
 
 
 class _ScalarPlug(Protocol):
     """対象の子プラグに共通する値の取得・予約操作。"""
 
-    def get(self) -> _Value:
+    def get(self) -> AttributeValue:
         """現在の設定値を読み取る。"""
         ...
 
-    def set(self, value: _Value) -> None:
+    def set(self, value: AttributeValue) -> None:
         """シェイプと同じ変更履歴に値の設定を予約する。"""
         ...
 
 
 def _plug(shape: BdCtrlShpCube, name: str) -> _ScalarPlug:
     """色の子属性も含め、検証済みのロングネームからプラグを取得する。"""
-    owner = shape.overrideColorRGB if name in _RGB else shape
+    owner = shape.overrideColorRGB if name in RGB_COMPONENTS else shape
     return cast(_ScalarPlug, getattr(owner, name))
 
 
-def _validate_value(name: str, value: _Value) -> None:
+def _validate_value(name: str, value: AttributeValue) -> None:
     """Cube 固有の設定と色に限り、実際の属性定義に合う値だけを受け付ける。"""
-    attr = _ATTRIBUTES.get(name)
-    if attr is None:
-        raise ValueError(f"Cube 設定の対象外の属性です: {name}")
+    attr = attribute_definition("Cube", name)
     if type(value) is not type(attr.default_value):
         raise TypeError(f"属性の値の型が一致しません: {name}")
     if (
@@ -115,9 +63,8 @@ def _validate_value(name: str, value: _Value) -> None:
         or (attr.min_value is not None and value < attr.min_value)
         or (attr.max_value is not None and value > attr.max_value)
         or (
-            isinstance(attr, EnumAttrOperator)
-            and attr.NAME_MAP is not None
-            and value not in attr.NAME_MAP
+            attr.enum_items
+            and all(value != index for index, _ in attr.enum_items)
         )
     ):
         raise ValueError(f"属性の値が範囲外です: {name} = {value}")
@@ -133,7 +80,7 @@ class CubeSettings:
     """
 
     name: str
-    values: tuple[tuple[str, _Value], ...]
+    values: tuple[tuple[str, AttributeValue], ...]
 
     def __post_init__(self) -> None:
         """復元先の親の名前空間に安全に配置できる名前と設定値を検証する。"""
@@ -160,6 +107,41 @@ class CubeSettings:
             seen.add(name)
 
 
+def _checked_cube(shape: Shape) -> BdCtrlShpCube:
+    """削除や置換で無効になった本体から値を取得しない。"""
+    if not isinstance(shape, BdCtrlShpCube):
+        raise TypeError("通常版 Cube の本体を指定してください")
+    if not om.MObjectHandle(shape.m_obj).isValid():
+        raise ValueError("シーン内の有効な本体を指定してください")
+    return shape
+
+
+def attribute_values(shape: Shape, *names: str) -> dict[str, AttributeValue]:
+    """指定した本体から、必要な末端属性の現在値だけを読み取る。
+
+    読み取り時にシーン、選択、Undo 履歴を変更しない。
+
+    Args:
+        shape: `main_shape()` などで取得した既存の通常版 Cube。
+        *names: 末端属性のロングネーム。省略すると `CubeSettings` と同じ
+            順序ですべての設定値を取得する。
+
+    Returns:
+        最初の指定順で重複を除いた属性名と値の辞書。距離は cm、角度は度。
+
+    Raises:
+        TypeError: 通常版 Cube 以外を指定した場合。
+        ValueError: 本体が無効、または対象外の属性を指定した場合。
+    """
+    cube = _checked_cube(shape)
+    if names:
+        # 任意のプラグを解決する前に対象を設定項目に限定する
+        names = tuple(dict.fromkeys(names))
+        for name in names:
+            attribute_definition("Cube", name)
+    return {name: _plug(cube, name).get() for name in names or _NAMES}
+
+
 def capture_cube_settings(shape: BdCtrlShpCube) -> CubeSettings:
     """通常版 Cube の名前と現在の設定値を読み取り、変更履歴に影響させない。
 
@@ -171,9 +153,9 @@ def capture_cube_settings(shape: BdCtrlShpCube) -> CubeSettings:
 
     Raises:
         TypeError: `shape` が通常版 Cube 以外の場合。
+        ValueError: `shape` が削除済みなどで無効な場合。
     """
-    if not isinstance(cast(object, shape), BdCtrlShpCube):
-        raise TypeError("通常版 Cube の本体を指定してください")
+    _checked_cube(shape)
     return CubeSettings(
         name=shape.name.rpartition(":")[2],
         values=tuple((name, _plug(shape, name).get()) for name in _NAMES),

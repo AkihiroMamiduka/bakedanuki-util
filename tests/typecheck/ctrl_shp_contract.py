@@ -65,6 +65,35 @@ def check_ctrl_shp(bd_nodes: bdu.Nodes) -> None:
         assert_type(focus.showShape.get(), bool)
 
 
+def check_attribute_queries() -> None:
+    """属性の所属と定義、実際の本体から得る末端の値の型を固定する。"""
+    groups = assert_type(
+        ctrl_shp.attribute_groups("Cube"), tuple[ctrl_shp.AttributeGroup, ...]
+    )
+    assert_type(groups[0].name, str)
+    assert_type(groups[0].category, Literal["shape", "draw", "color"])
+    assert_type(groups[0].attributes, tuple[ctrl_shp.AttributeDefinition, ...])
+    attr = assert_type(
+        ctrl_shp.attribute_definition("Cube", "axis1"),
+        ctrl_shp.AttributeDefinition,
+    )
+    assert_type(attr.name, str)
+    assert_type(attr.group_name, str)
+    assert_type(attr.attr_path, str)
+    assert_type(attr.attr_type, str)
+    assert_type(attr.unit, Literal["cm", "deg"] | None)
+    assert_type(attr.default_value, bool | int | float)
+    assert_type(attr.min_value, int | float | None)
+    assert_type(attr.max_value, int | float | None)
+    assert_type(attr.enum_items, tuple[tuple[int, str], ...])
+    main = ctrl_shp.main_shape("ctrl")
+    if main is not None:
+        assert_type(
+            ctrl_shp.attribute_values(main, "drawStyle", "size"),
+            dict[str, ctrl_shp.AttributeValue],
+        )
+
+
 def check_shape_edit(bd_nodes: bdu.Nodes) -> None:
     """照会と同じ指定方法で変更予定、エラー、実行結果の型を確認する。"""
     joint = bd_nodes.existing.joint("joint")

@@ -1,0 +1,204 @@
+# coding: utf-8
+"""通常版 Cube の属性グループと各属性の定義を配布ノードと照合する。"""
+
+from dataclasses import FrozenInstanceError
+
+import pytest
+from maya import cmds
+from maya.api import OpenMaya as om
+
+import bd_util as bdu
+from bd_util.maya import ctrl_shp
+
+pytestmark = pytest.mark.maya
+
+
+def test_definitions_are_shared_without_loading_plugins(monkeypatch):
+    """定義はプラグインを要求せず、呼び出し側から変更できない。"""
+
+    def reject_load(*args, **kwargs):
+        """定義の取得に伴うプラグインのロードを検出する。"""
+        pytest.fail("属性定義の照会で loadPlugin が呼び出されました")
+
+    monkeypatch.setattr(cmds, "loadPlugin", reject_load)
+    groups = ctrl_shp.attribute_groups("Cube")
+    assert groups is ctrl_shp.attribute_groups("Cube")
+    assert isinstance(groups, tuple)
+    style = ctrl_shp.attribute_definition("Cube", "drawStyle")
+    assert style.enum_items == ((0, "Line"), (1, "Fill"))
+    with pytest.raises(FrozenInstanceError):
+        setattr(style, "default_value", 1)
+    with pytest.raises(FrozenInstanceError):
+        setattr(groups[0], "name", "Other")
+
+    # 形状を認識できても属性編集に未対応の型は Cube に代替しない
+    for name in ("Sphere", "DeformableCube", "bdCtrlShp_Cube", "cube"):
+        with pytest.raises(ValueError):
+            ctrl_shp.attribute_groups(name)
+        with pytest.raises(ValueError):
+            ctrl_shp.attribute_definition(name, "size")
+
+
+def test_cube_groups_follow_channel_box_and_settings(bd_util_nodes):
+    """区切りごとの所属と順序を調べ、カラーを含めた保持範囲も確認する。"""
+    shape = cmds.createNode("bdCtrlShp_Cube")
+    cube = bdu.Nodes().existing.bdCtrlShp_Cube(shape)
+    groups = ctrl_shp.attribute_groups("Cube")
+    assert [(g.category, g.name, len(g.attributes)) for g in groups] == [
+        ("shape", "Axis", 3),
+        ("shape", "Offset", 6),
+        ("shape", "Scale", 12),
+        ("shape", "Fin", 4),
+        ("shape", "Part", 10),
+        ("shape", "Wide", 2),
+        ("shape", "GuideLine", 1),
+        ("shape", "OffsetLine", 1),
+        ("shape", "Transform", 20),
+        ("draw", "Template", 7),
+        ("draw", "Draw", 4),
+        ("color", "DrawOverride", 7),
+    ]
+
+    # 継承属性と複合親を除き、区切りの名前順に並べ替えず表示順に分ける
+    locator = om.MNodeClass("locator")
+    fn = om.MFnDependencyNode(cube.m_obj)
+    expected: list[list[str]] = [[]]
+    for name in cmds.listAttr(shape, channelBox=True):
+        if locator.hasAttribute(name):
+            continue
+        if not name.strip("_"):
+            expected.append([])
+        elif not fn.findPlug(name, False).isCompound:
+            expected[-1].append(name)
+    assert [[a.name for a in g.attributes] for g in groups[:-1]] == expected
+
+    # 親や区切りを重複して数えず、復元時と同じ末端属性を一度ずつ扱う
+    names = [a.name for g in groups for a in g.attributes]
+    settings = ctrl_shp.capture_cube_settings(cube)
+    assert len(names) == len(set(names)) == 77
+    colors = [a.name for a in groups[-1].attributes]
+    assert [n for n, _ in settings.values] == colors + names[: -len(colors)]
+    assert tuple(ctrl_shp.attribute_values(cube).items()) == settings.values
+
+
+def _scalar(value):
+    """Maya の表示単位によらず、距離は cm、角度は度に換算する。"""
+    if isinstance(value, om.MDistance):
+        return value.asCentimeters()
+    if isinstance(value, om.MAngle):
+        return value.asDegrees()
+    return value
+
+
+def test_cube_attribute_definitions_match_plugin(bd_util_nodes):
+    """全項目の型・単位・既定値・数値範囲・列挙項目を実ノードで確認する。"""
+    shape = cmds.createNode("bdCtrlShp_Cube")
+    node_class = om.MNodeClass("bdCtrlShp_Cube")
+    units = {"doubleLinear": "cm", "doubleAngle": "deg"}
+    for group in ctrl_shp.attribute_groups("Cube"):
+        for attr in group.attributes:
+            name = attr.name
+            assert ctrl_shp.attribute_definition("Cube", name) is attr
+            assert attr.group_name == group.name
+            assert cmds.objExists(f"{shape}.{attr.attr_path}"), name
+            kind = cmds.attributeQuery(name, node=shape, attributeType=True)
+            assert attr.attr_type == kind, name
+            assert attr.unit == units.get(kind), name
+
+            # bool と enum の暗黙の上下限は数値編集の範囲に含めない
+            obj = node_class.attribute(name)
+            items = ()
+            if kind == "enum":
+                field = om.MFnEnumAttribute(obj)
+                items = tuple(
+                    (i, field.fieldName(i))
+                    for i in range(field.getMin(), field.getMax() + 1)
+                )
+            elif kind in units:
+                field = om.MFnUnitAttribute(obj)
+            else:
+                field = om.MFnNumericAttribute(obj)
+            assert attr.enum_items == items, name
+            default = _scalar(field.default)
+            assert type(attr.default_value) is type(default), name
+            assert attr.default_value == pytest.approx(default), name
+            if kind in ("bool", "enum"):
+                assert attr.min_value is None and attr.max_value is None, name
+                continue
+            low = _scalar(field.getMin()) if field.hasMin() else None
+            high = _scalar(field.getMax()) if field.hasMax() else None
+            assert attr.min_value == low, name
+            assert attr.max_value == high, name
+
+
+def test_attribute_values_read_selected_leaves_without_side_effects(
+    bd_util_nodes,
+):
+    """複合属性の一部を指定順で読み、対象外のプラグや Maya の状態に触れない。"""
+    parent = cmds.createNode("joint")
+    shape = cmds.createNode("bdCtrlShp_Cube", parent=parent)
+    cmds.createNode("bdCtrlShp_FocusBoundingBox", parent=parent)
+    cube = ctrl_shp.main_shape(parent)
+    cmds.setAttr(shape + ".overrideColorR", 0.25)
+    cmds.setAttr(shape + ".scale1P2", -1.5)
+    cmds.setAttr(shape + ".drawStyle", 1)
+    cmds.setAttr(shape + ".size", lock=True)
+    cmds.select(parent, replace=True)
+    cmds.flushUndo()
+
+    values = ctrl_shp.attribute_values(
+        cube, "scale1P2", "overrideColorR", "scale1P2", "drawStyle", "size"
+    )
+    assert tuple(values.items()) == (
+        ("scale1P2", -1.5),
+        ("overrideColorR", 0.25),
+        ("drawStyle", 1),
+        ("size", 1.0),
+    )
+    assert cube.get_cached_plug("geoOffsetX") is None
+    assert cmds.getAttr(shape + ".size", lock=True)
+    assert cmds.ls(selection=True) == [parent]
+    assert cmds.undoInfo(query=True, undoQueueEmpty=True)
+
+    # 返却した辞書や前回の照会値を次の呼び出しへ持ち越さない
+    values["size"] = 2.0
+    cmds.setAttr(shape + ".scale1P2", 3.0)
+    assert ctrl_shp.attribute_values(cube, "size", "scale1P2") == {
+        "size": 1.0,
+        "scale1P2": 3.0,
+    }
+    cmds.undo()
+    assert ctrl_shp.attribute_values(cube, "scale1P2") == {"scale1P2": -1.5}
+    cmds.redo()
+    assert ctrl_shp.attribute_values(cube, "scale1P2") == {"scale1P2": 3.0}
+
+
+def test_attribute_values_reject_unknown_names_and_invalid_shapes(
+    bd_util_nodes,
+):
+    """設定の範囲外や削除済みの本体を、同名の別ノードで補わない。"""
+    shape = cmds.createNode("bdCtrlShp_Cube")
+    cmds.addAttr(shape, longName="extra", attributeType="double")
+    bd_nodes = bdu.Nodes()
+    cube = bd_nodes.existing.bdCtrlShp_Cube(shape)
+    for name in (
+        "",
+        "_",
+        "geoScale",
+        "visibility",
+        "extra",
+        "overrideColorRGB",
+    ):
+        with pytest.raises(ValueError):
+            ctrl_shp.attribute_definition("Cube", name)
+        with pytest.raises(ValueError):
+            ctrl_shp.attribute_values(cube, "size", name)
+    assert cube.get_cached_plug("size") is None
+
+    other = cmds.createNode("bdCtrlShp_DeformableCube")
+    with pytest.raises(TypeError):
+        ctrl_shp.attribute_values(bd_nodes.existing(other), "size")
+    cmds.delete(shape)
+    cmds.createNode("bdCtrlShp_Cube", name=shape)
+    with pytest.raises(ValueError):
+        ctrl_shp.attribute_values(cube, "size")
