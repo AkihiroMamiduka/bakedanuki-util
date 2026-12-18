@@ -9,6 +9,9 @@
 
 ### Added
 
+- `bd_util.ui.AttributeRowSelection` を追加。属性名のクリックとドラッグで、異なる
+  グループの行もまとめて選択できる。表示行の差し替え時は残った属性の選択を保つ。
+  既存コード・設定・シーンの移行は不要。
 - `bd_util.maya.ui.MayaAttributeRow` を追加。属性名、状態帯、値とStepまたはSliderなどの
   入力欄を並べ、`MayaAttributeEdit` で直接入力・増減・Slider操作をツールへ委譲できる。
   属性名欄と右クリックの伝達は `bd_util.ui.AttributeNameLabel` と `use_row_context_menu()`

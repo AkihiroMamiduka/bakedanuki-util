@@ -146,6 +146,29 @@ panel.show()
   入力欄の右クリックを行で扱う場合は`bd_util.ui.use_row_context_menu(row.editor)`を呼び、
   ツール側で行のメニューを用意します。
 
+### 属性名の複数選択
+
+`bd_util.ui.AttributeRowSelection`に表示中の`AttributeNameLabel`を上から順に渡すと、
+グループをまたいで選択できます。名前欄だけが選択色になり、値欄やStep欄の操作は保たれます。
+
+`rows`を属性の識別名と`MayaAttributeRow`の辞書、`page`を一覧の親とする例です。
+
+```python
+from bd_util.ui import AttributeRowSelection
+
+selection = AttributeRowSelection(page)
+selection.set_rows({name: row.name_label for name, row in rows.items()})
+selection.selection_changed.connect(lambda: print(selection.selected_names()))
+```
+
+- 左クリックで単独選択、Ctrlクリックで追加・解除、Shiftクリックで範囲選択、
+  Ctrl＋Shiftクリックで範囲を追加します。名前欄からの左ドラッグでも範囲を選べます。
+- 行のメニューを開く前に`select_for_menu(name)`を呼ぶと、選択済みの行では選択を保ち、
+  未選択の行ではその行だけを選びます。`selected_names()`は属性の識別名を表示順で返します。
+- グループの開閉や再構築の後は表示行だけで`set_rows()`を呼び直します。残った識別名の
+  選択を引き継ぎ、外れた名前欄の配色を戻します。選択対象や順番が変わると
+  `selection_changed`を送ります。編集対象を切り替える場合は`clear()`で選択を解除できます。
+
 ### 書き込み先の指定
 
 既定では行のBindingに書き込みます。`edit_handler`を設定した場合は、ユーザーの入力を

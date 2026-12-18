@@ -40,6 +40,7 @@ from bd_util.maya.ui import (
 )
 from bd_util.ui import (
     AttributeNameLabel,
+    AttributeRowSelection,
     use_row_context_menu,
     CollapsibleGroup,
     GroupBox,
@@ -95,6 +96,11 @@ def check_attribute_row(binding: MayaAttributeBinding) -> None:
     assert_type(row.set_edit_handler(None), None)
     assert_type(row.set_wheel_editing_without_focus(True), None)
     assert_type(use_row_context_menu(row.editor), None)
+    selection = AttributeRowSelection(row)
+    assert_type(selection.set_rows({"axis1": row.name_label}), None)
+    assert_type(selection.selected_names(), tuple[str, ...])
+    assert_type(selection.select_for_menu("axis1"), None)
+    assert_type(selection.clear(), None)
     for edit in edits:
         assert_type(edit.value, MayaScalarValue)
         assert_type(edit.display_value, MayaScalarValue)
