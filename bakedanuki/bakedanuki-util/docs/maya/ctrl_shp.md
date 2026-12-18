@@ -350,7 +350,49 @@ ctrl_shp.reset_attributes(*controllers, groups="Axis", names="geoScaleX")
    複数属性・複数本体を1回の Undo／Redo で戻せます。コマンド準備や実行の失敗は `RuntimeError`
    になり、途中で反映された変更は取り消されます。
 
-倍率による編集は工程4-7で追加する予定です。
+### 工程4-7 四則演算入力と倍率編集
+
+**合意済み・未実装**　工程4-7-1で `bd_util.maya.ctrl_shp` と `bdCtrlShpEditor` の
+`Editor` の操作名を揃えます。現行版では上の[照会](#本体の現在値)と[編集](#一括編集と復旧)の
+例を使ってください。移行時に両パッケージの呼び出し元も更新し、旧名の互換用関数は残しません。
+公開 API を切り替える工程で、両方の `CHANGELOG.md` に移行方法を記載します。
+
+| 現行の `ctrl_shp` | 工程4-7-1以降の予定 | 処理 |
+| --- | --- | --- |
+| `attribute_values(shape, *names)` | `get_values(shape, *names)` | 通常版 Cube 本体の現在値を取得 |
+| `set_attributes(*controllers, values=...)` | `set_values(*controllers, values=...)` | 絶対値を設定 |
+| `set_attributes(*controllers, values=..., relative=True)` | `add_values(*controllers, values=...)` | 本体ごとに加算。減算は負の加算量を指定 |
+| 新規 | `multiply_values(*controllers, values=...)` | 属性ごとの倍率を各本体の実値に掛ける |
+| 新規 | `negate_values(*controllers, names=...)` | 指定した数値属性の正負を反転 |
+| `reset_attributes(*controllers, names=..., groups=...)` | `reset_values(*controllers, names=..., groups=...)` | 属性名やグループで初期化 |
+
+`attribute_editability()` は名称を維持します。`get_values` にはシェイプ本体を渡し、
+編集には従来どおり親を可変長引数で渡します。以下は移行後の利用例です。
+
+```python
+from bd_util.maya import ctrl_shp
+
+controllers = ("L_arm_ctrl", "R_arm_ctrl")
+ctrl_shp.add_values(*controllers, values={"geoOffsetX": -2.0})
+ctrl_shp.multiply_values(*controllers, values={"size": 1.5, "drawWidth": 2.0})
+result = ctrl_shp.negate_values(*controllers, names=("geoOffsetX", "geoRotateY"))
+for item in result.skipped:
+    print(item.controller_path, item.name, item.reason)
+```
+
+**計算と検証**　加算と乗算の `values` は末端属性名と加算量または倍率の対応です。加算量は距離なら cm、角度なら度で
+指定します。倍率は単位を持たず、0倍と負の倍率も指定できます。除算はゼロ除算を拒否した上で
+逆数を倍率に使います。bool と enum は演算対象外です。整数の乗除算では結果を最も近い整数に丸め、
+ちょうど中間なら 0 から遠い方を取ります（2.5 → 3、−2.5 → −3）。
+
+編集可否の判定、`AttributeEditResult`、一括 Undo／Redo は[既存の編集処理](#一括編集と復旧)と
+共通です。通常の演算では、編集可能な対象の結果が1件でも許容範囲外なら全体を変更しません。
+`negate_values` では実値の正負を反転した結果が範囲外になる項目だけを `skipped` に入れます。
+例えば範囲が −5～10 なら 3 は −3 に変わり、8 はそのままです。回転も数値の符号だけを変えます。
+全件が同値または除外なら Undo 履歴を増やしません。
+
+[共通 UI の演算入力と倍率ドラッグ](../ui/README.md#四則演算入力と倍率編集)は利用側で有効にし、
+スクリプトからの編集には Qt を必要としません。
 
 ### 共通 UI と利用側の分担
 
