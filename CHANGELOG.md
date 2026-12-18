@@ -9,11 +9,22 @@
 
 ### Added
 
+- `bd_util.maya.ui.ColorIndexPalette` と `color_index_rgb()` を追加。Maya の
+  `overrideColor` の色番号を一覧から選択し、現在の色設定を照会できる。
+  既存コード・設定・シーンの移行は不要。
+- `IntSlider.set_delegate_input_enabled()` で、読み取り専用の代表値を維持しながら
+  他の対象へ連続入力を渡せます。既定はOFFで、表示元を付け替えるとOFFに戻ります。
+- `BoolComboBox` に入力元の付け替え、値の適用先の指定、未フォーカス時のホイール操作の
+  設定を追加しました。既存の呼び出しや設定の移行は不要です。
+
 - `bd_util.ui.FloatSlider.set_delegate_input_enabled()` を追加。読み取り専用の代表値を
   表示したまま他の対象への連続入力を委譲できる。既定は無効で、既存コード・設定・シーンの移行は不要。
 - `bd_util.ui.AttributeRowSelection` を追加。属性名のクリックとドラッグで、異なる
   グループの行もまとめて選択できる。表示行の差し替え時は残った属性の選択を保つ。
   既存コード・設定・シーンの移行は不要。
+- `bd_util.maya.ui.MayaAttributeRow` に `slider_range` と `bool_labels` を追加。
+  浮動小数属性の値欄の範囲を保ちながらSliderの範囲を指定でき、bool属性を任意の表示名で
+  プルダウンから選べる。既定の入力形式は変わらず、既存コード・設定・シーンの移行は不要。
 - `bd_util.maya.ui.MayaAttributeRow` を追加。属性名、状態帯、値とStepまたはSliderなどの
   入力欄を並べ、`MayaAttributeEdit` で直接入力・増減・Slider操作をツールへ委譲できる。
   属性名欄と右クリックの伝達は `bd_util.ui.AttributeNameLabel` と `use_row_context_menu()`

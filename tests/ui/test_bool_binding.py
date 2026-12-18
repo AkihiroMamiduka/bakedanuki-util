@@ -8,6 +8,7 @@ from typing import cast
 import pytest
 
 from bd_util.ui import (
+    BoolBinding,
     BoolCheckBox,
     BoolComboBox,
     BoolPushButton,
@@ -587,6 +588,190 @@ def test_combobox_keeps_display_text_separate_from_bool_data(
 
     combo_box.deleteLater()
     qt_application.processEvents()
+
+
+def test_combobox_replaces_source_without_writes(
+    qt_application: qt.QApplication,
+) -> None:
+    """旧候補を閉じ、元の表示名と委譲先を保って新しい値だけに追従する。"""
+    old = BoolViewModel(False)
+    store = _BoolStore(True, writable=False)
+    binding = BoolBinding(store)
+    combo = BoolComboBox(old, "非表示", "表示", wheel_requires_focus=True)
+    requests: list[bool] = []
+
+    def request(value: bool) -> bool:
+        """入力を記録して通常のCommandへ渡す。"""
+        requests.append(value)
+        return False
+
+    combo.setValueRequestHandler(request)
+    try:
+        combo.show()
+        combo.showPopup()
+        combo.set_source(binding)
+        assert not combo.view().isVisible()
+        assert combo.view_model is binding.view_model
+        assert combo.currentText() == "表示"
+        assert combo.wheel_requires_focus() and not combo.isEnabled()
+        assert not old.is_disposed
+        old.set_value_command.execute(True)
+        old.set_value_command.execute(False)
+        assert combo.currentText() == "表示"
+        assert requests == store.writes == []
+
+        store.writable = True
+        binding.refresh()
+        assert combo.isEnabled()
+        combo.setCurrentIndex(0)
+        assert requests == store.writes == [False]
+        assert combo.currentText() == "非表示"
+        old.dispose()
+        with pytest.raises(RuntimeError, match="終了"):
+            combo.set_source(old)
+        assert combo.view_model is binding.view_model
+    finally:
+        combo.deleteLater()
+        binding.dispose()
+        old.deleteLater()
+        qt_application.processEvents()
+
+
+def test_combobox_ignores_queued_destruction_after_rebinding(
+    qt_application: qt.QApplication,
+) -> None:
+    """旧表示元の破棄通知が届く前に切り替えても新しい入力先を維持する。"""
+    old = BoolViewModel(False)
+    new = BoolViewModel(True)
+    combo = BoolComboBox(old)
+    try:
+        old.deleteLater()
+        qt.QtCore.QCoreApplication.sendPostedEvents(
+            old, qt.QEvent.Type.DeferredDelete
+        )
+        assert not qt.isValid(old)
+        combo.set_source(new)
+        qt_application.processEvents()
+        assert combo.isEnabled() and combo.currentData() is True
+        combo.setCurrentIndex(0)
+        assert new.value.value is False
+    finally:
+        combo.deleteLater()
+        qt_application.processEvents()
+
+
+def test_combobox_delegates_once_per_selection(
+    qt_application: qt.QApplication,
+) -> None:
+    """変更時の二重入力を避け、明示的な再選択と外部同期を区別する。"""
+    model = BoolViewModel(False)
+    combo = BoolComboBox(model)
+    requests: list[bool] = []
+
+    def request(value: bool) -> bool:
+        """表示元へは書き込まず、要求した値を記録する。"""
+        requests.append(value)
+        return True
+
+    combo.setValueRequestHandler(request)
+    try:
+        combo.setCurrentIndex(1)
+        combo.activated.emit(1)
+        assert requests == [True]
+        assert combo.currentData() is model.value.value is False
+        qt_application.processEvents()
+        combo.activated.emit(0)
+        assert requests == [True, False]
+        model.set_value_command.execute(True)
+        assert combo.currentData() is True
+        combo.setValueRequestHandler(None)
+        combo.setCurrentIndex(0)
+        assert requests == [True, False]
+        assert model.value.value is False
+    finally:
+        combo.deleteLater()
+        qt_application.processEvents()
+
+
+def test_combobox_rebinding_inside_handler_cancels_old_request(
+    qt_application: qt.QApplication,
+) -> None:
+    """委譲中の切り替えで旧操作がどちらの表示元にも書き込まれない。"""
+    old = BoolViewModel(False)
+    new = BoolViewModel(False)
+    combo = BoolComboBox(old)
+
+    def switch(_value: bool) -> bool:
+        """処理中に表示先を交換して入力をCommandへ戻す。"""
+        combo.set_source(new)
+        return False
+
+    combo.setValueRequestHandler(switch)
+    try:
+        combo.setCurrentIndex(1)
+        combo.activated.emit(1)
+        assert combo.view_model is new
+        assert (
+            old.value.value is new.value.value is combo.currentData() is False
+        )
+    finally:
+        combo.deleteLater()
+        qt_application.processEvents()
+
+
+def test_combobox_wheel_focus_option(qt_application: qt.QApplication) -> None:
+    """設定を切り替えるとフォーカスのない場合のホイールだけを無視する。"""
+    model = BoolViewModel(True)
+    owner = qt.QWidget()
+    combo = BoolComboBox(model, parent=owner)
+    other = qt.QLineEdit(owner)
+    layout = qt.QVBoxLayout(owner)
+    layout.addWidget(combo)
+    layout.addWidget(other)
+    owner.show()
+    owner.activateWindow()
+    other.setFocus()
+    qt_application.processEvents()
+
+    def wheel() -> None:
+        """一段上の項目へのホイールイベントをコンボに送る。"""
+        event = qt.QtGui.QWheelEvent(
+            qt.QPointF(5, 5),
+            qt.QPointF(5, 5),
+            qt.QPoint(),
+            qt.QPoint(0, 120),
+            qt.Qt.MouseButton.NoButton,
+            qt.Qt.KeyboardModifier.NoModifier,
+            qt.Qt.ScrollPhase.NoScrollPhase,
+            False,
+        )
+        qt.QApplication.sendEvent(combo, event)
+
+    try:
+        assert not combo.wheel_requires_focus()
+        assert combo.focusPolicy() == qt.Qt.FocusPolicy.WheelFocus
+        wheel()
+        assert model.value.value is False
+        model.set_value_command.execute(True)
+        combo.set_wheel_requires_focus(True)
+        assert combo.focusPolicy() == qt.Qt.FocusPolicy.StrongFocus
+        other.setFocus()
+        qt_application.processEvents()
+        wheel()
+        assert model.value.value is True
+        combo.setFocus()
+        qt_application.processEvents()
+        wheel()
+        assert model.value.value is False
+        with pytest.raises(TypeError):
+            combo.set_wheel_requires_focus(1)
+        with pytest.raises(TypeError):
+            BoolComboBox(model, wheel_requires_focus=1)
+        with pytest.raises(TypeError):
+            combo.setValueRequestHandler(1)
+    finally:
+        owner.deleteLater()
+        qt_application.processEvents()
 
 
 def test_combobox_restores_actual_value_when_store_rejects_request(

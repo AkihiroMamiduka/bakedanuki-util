@@ -10,6 +10,7 @@ from typing import Literal, TypeAlias, cast
 from ...ui import (
     AttributeNameLabel,
     BoolCheckBox,
+    BoolComboBox,
     EnumComboBox,
     FloatSliderSpinBox,
     FloatStepMode,
@@ -46,6 +47,7 @@ MayaAttributeBinding: TypeAlias = (
 )
 _Editor: TypeAlias = (
     BoolCheckBox
+    | BoolComboBox
     | EnumComboBox
     | FloatSliderSpinBox
     | FloatValueStepSpinBox
@@ -179,6 +181,8 @@ class MayaAttributeRow(qt.QWidget):
         *,
         single_step: int | float | None = None,
         step_mode: FloatStepMode | None = None,
+        slider_range: tuple[float, float] | None = None,
+        bool_labels: tuple[str, str] | None = None,
         wheel_editing_without_focus: bool = False,
         edit_handler: Callable[[MayaAttributeEdit], None] | None = None,
     ) -> None:
@@ -192,10 +196,27 @@ class MayaAttributeRow(qt.QWidget):
             single_step: Step欄の初期値。表示単位で指定する。
             step_mode: Step欄の増減方式。既定では角度を加算、それ以外を
                 10倍方式にする。Slider付きの行はStep欄を持たない。
+            slider_range: 浮動小数属性のSliderの下限・上限を公開単位で指定する。
+                値欄の上下限は変えない。`None`なら属性の両端に異なる上下限が
+                ある場合だけ、その範囲でSliderを表示する。
+            bool_labels: bool属性の`False`と`True`の表示名を順に指定すると
+                プルダウンで選択できる。`None`ならチェックボックスを使う。
             wheel_editing_without_focus: 未フォーカス時のホイール編集を許可する。
             edit_handler: 指定時は書き込みを全て委譲する。未指定時は
                 Bindingへ書き込み、上下操作だけ各対象の現在値へ加算する。
+
+        Raises:
+            TypeError: `slider_range`や`bool_labels`の対象と属性の型が異なる場合。
+            ValueError: Sliderの範囲が有限でないか、下限が上限以上の場合。
         """
+        if slider_range is not None and not isinstance(
+            binding, MayaFloatPlugsBinding
+        ):
+            raise TypeError("slider_rangeは浮動小数属性に指定してください")
+        if bool_labels is not None and not isinstance(
+            binding, MayaBoolPlugsBinding
+        ):
+            raise TypeError("bool_labelsはbool属性に指定してください")
         if type(wheel_editing_without_focus) is not bool:
             raise TypeError(
                 "wheel_editing_without_focusにはboolを指定してください"
@@ -211,7 +232,11 @@ class MayaAttributeRow(qt.QWidget):
         self.name_label = AttributeNameLabel(label, self)
         self.input_indicator = _InputStateIndicator(self)
         self.editor = self._create_editor(
-            single_step, step_mode, wheel_editing_without_focus
+            single_step,
+            step_mode,
+            slider_range,
+            bool_labels,
+            wheel_editing_without_focus,
         )
         self._fit_editor()
         self.set_edit_handler(edit_handler)
@@ -247,7 +272,7 @@ class MayaAttributeRow(qt.QWidget):
             raise ValueError("指定されたBindingには属性行を再利用できません")
         connection = self._state_connection
         editor = self.editor
-        if isinstance(editor, BoolCheckBox) and isinstance(
+        if isinstance(editor, (BoolCheckBox, BoolComboBox)) and isinstance(
             binding, MayaBoolPlugsBinding
         ):
             editor.set_source(binding)
@@ -308,7 +333,9 @@ class MayaAttributeRow(qt.QWidget):
         height = maya_standard_control_height(self)
         editor = self.editor
         editor.setFixedWidth(_EDITOR_WIDTH)
-        if isinstance(editor, (BoolCheckBox, EnumComboBox, StringLineEdit)):
+        if isinstance(
+            editor, (BoolCheckBox, BoolComboBox, EnumComboBox, StringLineEdit)
+        ):
             apply_standard_control_style(editor, height=height)
             return
 
@@ -330,11 +357,22 @@ class MayaAttributeRow(qt.QWidget):
         self,
         single_step: int | float | None,
         step_mode: FloatStepMode | None,
+        slider_range: tuple[float, float] | None,
+        bool_labels: tuple[str, str] | None,
         wheel_editing_without_focus: bool,
     ) -> _Editor:
-        """属性の種類と両側のhard limitから入力Viewを選ぶ。"""
+        """属性の種類と上下限、行ごとの表示指定から入力Viewを選ぶ。"""
         binding = self._binding
         if isinstance(binding, MayaBoolPlugsBinding):
+            if bool_labels is not None:
+                false_text, true_text = bool_labels
+                return BoolComboBox(
+                    binding,
+                    false_text,
+                    true_text,
+                    parent=self,
+                    wheel_requires_focus=not wheel_editing_without_focus,
+                )
             # ラベルを重複させず、入力列の左端にチェックを表示する
             return BoolCheckBox(binding, parent=self)
         if isinstance(binding, MayaEnumPlugsBinding):
@@ -385,8 +423,17 @@ class MayaAttributeRow(qt.QWidget):
                 step_width=_AUXILIARY_FIELD_WIDTH,
             )
         presentation = binding.view_model.presentation
-        minimum, maximum = presentation.minimum, presentation.maximum
-        if minimum is not None and maximum is not None and minimum < maximum:
+        if slider_range is None:
+            minimum, maximum = presentation.minimum, presentation.maximum
+            if (
+                minimum is not None
+                and maximum is not None
+                and minimum < maximum
+            ):
+                slider_range = minimum, maximum
+        if slider_range is not None:
+            # Sliderだけに表示範囲を渡し、値欄では属性の範囲外入力を防ぐ
+            minimum, maximum = slider_range
             editor = FloatSliderSpinBox(
                 binding,
                 self,
@@ -425,12 +472,12 @@ class MayaAttributeRow(qt.QWidget):
         return value_editor
 
     def set_wheel_editing_without_focus(self, enabled: bool) -> None:
-        """値欄・Step欄・enumへ、未フォーカス時のホイール方針を反映する。"""
+        """値欄・Step欄・プルダウンへ未フォーカス時のホイール方針を反映する。"""
         if type(enabled) is not bool:
             raise TypeError("enabledにはboolを指定してください")
         requires_focus = not enabled
         editor = self.editor
-        if isinstance(editor, EnumComboBox):
+        if isinstance(editor, (BoolComboBox, EnumComboBox)):
             editor.set_wheel_requires_focus(requires_focus)
         elif isinstance(editor, (FloatValueStepSpinBox, IntValueStepSpinBox)):
             editor.spin_box.set_wheel_requires_focus(requires_focus)
@@ -459,7 +506,9 @@ class MayaAttributeRow(qt.QWidget):
         self._edit_handler = handler
         editor = self.editor
         request = self._request_value if handler is not None else None
-        if isinstance(editor, (BoolCheckBox, EnumComboBox, StringLineEdit)):
+        if isinstance(
+            editor, (BoolCheckBox, BoolComboBox, EnumComboBox, StringLineEdit)
+        ):
             editor.setValueRequestHandler(request)
             return
         editor.spin_box.setValueRequestHandler(request)

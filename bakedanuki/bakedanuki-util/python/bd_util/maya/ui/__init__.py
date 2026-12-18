@@ -86,6 +86,7 @@ from .attribute_row import (
     MayaAttributeRow,
 )
 from .callback import MayaCallbackRegistry
+from .color_index_palette import ColorIndexPalette, color_index_rgb
 from .compact_control import maya_standard_control_height
 from .dialog import (
     get_existing_directory_near,
@@ -128,6 +129,8 @@ from .ui_state import MayaUiStateTracker
 from .window import MayaWindowController
 
 __all__ = [
+    "ColorIndexPalette",
+    "color_index_rgb",
     "MayaAttributeBinding",
     "MayaAttributeEdit",
     "MayaAttributeRow",

@@ -72,6 +72,30 @@ manager.register_checkable_action("axis_expanded", axis.toggle_action)
 manager.register_checkable_action("offset_expanded", offset.toggle_action)
 ```
 
+## Mayaのインデックスカラー
+
+`bd_util.maya.ui.ColorIndexPalette`は、Draw Overrideの`overrideColor`に対応する
+色番号0～31を8列4行で表示します。0は色指定なしを表す斜線です。1～31はMayaの
+`colorIndex`から表示時に取得し、色を取得できない環境では番号を表示します。
+番号は各ボタンのツールチップでも確認できます。
+
+```python
+from bd_util.maya.ui import ColorIndexPalette, color_index_rgb
+
+palette = ColorIndexPalette(parent)
+palette.index_selected.connect(apply_index)
+palette.set_current_index(6)
+rgb = color_index_rgb(palette.current_index())
+```
+
+クリック、または矢印キーで移動してSpaceかEnterで決定すると、`index_selected(int)`を
+送ります。同じ番号を再び選んだ場合も通知します。編集の対象とUndoは呼び出し側で管理し、
+適用後の実値を`set_current_index(index)`へ渡してください。選択枠の同期では通知しません。
+`button(index)`で各色の`QToolButton`も取得できます。
+
+`color_index_rgb(index)`は3成分のタプルを返します。0と色を取得できない場合は`None`です。
+Mayaの色設定をパレットの表示中に変更した場合は`refresh_colors()`で配色を再取得できます。
+
 ## 1行入力ウィジェットの標準高
 
 `bd_util.ui.STANDARD_CONTROL_HEIGHT`は、100%表示におけるbakedanukiの1行入力の
@@ -139,8 +163,13 @@ panel.show()
   整数では属性に設定された範囲を使います。角度は15ずつの加算、それ以外は10倍方式が
   Step欄の既定です。`single_step`と`step_mode`で初期値と増減方式を指定できます。
   Step欄の変更は`step_changed`だけで通知します。
+- 浮動小数属性には`slider_range=(0.0, 1.0)`のように公開単位でSliderの操作範囲を指定できます。
+  例えば`overrideColorR`の値が1.5なら、値欄には1.5を表示してSliderのつまみだけを右端に置きます。
+  値欄の上下限は属性の設定に従い、Sliderは指定範囲と属性の範囲が重なる部分で操作できます。
 - boolはチェックボックス、enumはComboBox、stringはテキスト欄です。
-  `set_wheel_editing_without_focus(True)`で、未フォーカスの数値・Step・enum欄でも
+  boolには`bool_labels=("インデックスカラー", "RGBカラー")`のように`False`と`True`の
+  表示名を指定すると、`BoolComboBox`で選べます。入力時に`edit_handler`へ届く値はboolのままです。
+  `set_wheel_editing_without_focus(True)`で、未フォーカスの数値・Step・プルダウン欄でも
   ホイール入力を許可します。既定は無効です。
 - `bd_util.ui.AttributeNameLabel`は幅が足りないときに末尾を省略します。
   入力欄の右クリックを行で扱う場合は`bd_util.ui.use_row_context_menu(row.editor)`を呼び、
@@ -216,7 +245,8 @@ Qt破棄通知は、Viewと同じ寿命の受信先へ一度だけ遅延配送�
 View固有の入力設定と入力handlerは維持します。属性ごとに異なる設定やhandlerは
 利用側で更新してください。範囲は`slider.setFloatRange()`／`setIntRange()`で変更できます。
 複合Viewの`set_source()`は子Viewもまとめて付け替えます。
-Label・BoolComboBox・EnumRadioButtonGroup・Float3の複合Viewは今回の対象外です。
+`BoolComboBox`も`set_source()`による入力元の変更に対応します。
+Label・EnumRadioButtonGroup・Float3の複合Viewは今回の対象外です。
 
 Mayaの選択変更では、古いBindingを`dispose()`してcallbackと対象を終了し、
 現在の属性から新しくBindingを作って、保持したViewへ`set_source(new_binding)`を

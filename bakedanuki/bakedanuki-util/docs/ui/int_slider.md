@@ -24,6 +24,11 @@ slider = IntSlider(binding, minimum=-100, maximum=100)
 | `slider.editStarted` / `editFinished` | Viewの操作開始・終了通知 |
 | `slider.is_wheel_editing` | wheelの開始・値要求・終了通知中だけ`True`となる読取り専用の入力種別 |
 | `slider.setValueRequestHandler(handler)` | 公開整数を外側で処理したら`True`を返す入力先を指定 |
+| `slider.set_delegate_input_enabled(enabled)` | `True`なら読み取り専用の代表値を表示しつつ、他の対象への入力を委譲できる |
+
+委譲入力の許可は[FloatSlider](float_slider.md)と同様に初期状態でOFFです。
+入力先が未設定、操作範囲が空、または表示元が終了済みの場合は許可しても操作できません。
+`set_source()`で表示元を切り替えるたびにOFFに戻るため、選択に合わせて設定してください。
 
 `bd_util.ui`、`bd_util.ui.binding`、`bd_util.ui.binding.int`、
 `bd_util.ui.binding.int.view`からimportできます。

@@ -69,6 +69,11 @@ for observable_binding in (
     observable_binding.changed.disconnect(on_changed)
 
 # Storeの具体型を保った各Bindingと、生のViewModelを全Viewへ渡せる。
+combo = BoolComboBox(view_model, wheel_requires_focus=True)
+assert_type(combo.wheel_requires_focus(), bool)
+assert_type(combo.set_wheel_requires_focus(False), None)
+assert_type(combo.setValueRequestHandler(lambda value: value), None)
+assert_type(combo.setValueRequestHandler(None), None)
 for source in (
     view_model,
     binding,
@@ -78,6 +83,7 @@ for source in (
 ):
     assert_type(BoolCheckBox(source), BoolCheckBox)
     assert_type(BoolComboBox(source), BoolComboBox)
+    assert_type(combo.set_source(source), None)
     assert_type(BoolPushButton(source), BoolPushButton)
     assert_type(BoolRadioButtonGroup(source), BoolRadioButtonGroup)
     assert_type(BoolStatusLabel(source), BoolStatusLabel)

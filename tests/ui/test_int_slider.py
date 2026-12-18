@@ -255,8 +255,8 @@ def test_setter_correction_rejection_and_reentrant_confirmation(owner):
     assert binding.value == slider.value() == 6
 
 
-def test_readonly_and_disposed_models_disable_slider(owner):
-    """readonly・終了後の入力を止め、終了済み入力元を再利用しない。"""
+def _readonly_binding(owner):
+    """読み取り専用の整数値を表示するBindingを作る。"""
 
     class ReadOnly:
         """読み取り専用整数。"""
@@ -266,7 +266,48 @@ def test_readonly_and_disposed_models_disable_slider(owner):
             """固定整数を返す。"""
             return 4
 
-    binding = IntBinding.from_attribute(ReadOnly(), "value", parent=owner)
+    return IntBinding.from_attribute(ReadOnly(), "value", parent=owner)
+
+
+def test_delegate_input_on_readonly_slider(owner):
+    """代表の値を保って連続入力を渡し、委譲解除や入力元の変更で許可を外す。"""
+    binding = _readonly_binding(owner)
+    slider = IntSlider(binding, owner, minimum=0, maximum=31)
+    received = []
+
+    def accept(value):
+        """委譲先へ届いた番号だけを記録する。"""
+        received.append(value)
+        return True
+
+    with pytest.raises(TypeError):
+        slider.set_delegate_input_enabled(1)
+    slider.set_delegate_input_enabled(True)
+    assert not slider.isEnabled()
+    slider.setValueRequestHandler(accept)
+    assert slider.isEnabled()
+    slider.setSliderDown(True)
+    slider.setValue(13)
+    slider.setValue(31)
+    assert slider.isSliderDown() and received == [13, 31]
+    assert slider.value() == binding.value == 4
+    slider.set_delegate_input_enabled(False)
+    assert not slider.isSliderDown() and not slider.isEnabled()
+    slider.set_delegate_input_enabled(True)
+    slider.setValueRequestHandler(None)
+    assert not slider.isEnabled()
+    slider.setValueRequestHandler(accept)
+    replacement = _readonly_binding(owner)
+    slider.set_source(replacement)
+    assert not slider.isEnabled()
+    slider.set_delegate_input_enabled(True)
+    replacement.dispose()
+    assert not slider.isEnabled()
+
+
+def test_readonly_and_disposed_models_disable_slider(owner):
+    """readonly・終了後の入力を止め、終了済み入力元を再利用しない。"""
+    binding = _readonly_binding(owner)
     slider = IntSlider(binding, owner, minimum=0, maximum=10)
     assert not slider.isEnabled()
     slider.setValue(7)

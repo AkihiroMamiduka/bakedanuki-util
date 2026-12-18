@@ -25,10 +25,12 @@ from bd_util.maya.ui import (
     DockRestoreSpec,
     MayaCallbackRegistry,
     MayaBoolBinding,
+    MayaBoolPlugsBinding,
     MayaBoolPlugStore,
     MayaBoolPlugView,
     MayaDockableWindow,
     MayaDockableWindowController,
+    MayaFloatPlugsBinding,
     MayaUiStateTracker,
     MayaWindowController,
     create_ui_state_manager,
@@ -57,6 +59,7 @@ from bd_util.ui import (
     BoolValueStore,
     BoolViewModel,
     DialogAnchorTracker,
+    FloatSliderSpinBox,
     FloatStepProfile,
     FloatStepSetting,
     FloatUnitKind,
@@ -96,6 +99,14 @@ def check_attribute_row(binding: MayaAttributeBinding) -> None:
     assert_type(row.set_edit_handler(None), None)
     assert_type(row.set_wheel_editing_without_focus(True), None)
     assert_type(use_row_context_menu(row.editor), None)
+    if isinstance(binding, MayaBoolPlugsBinding):
+        mode = MayaAttributeRow("Mode", binding, bool_labels=("Index", "RGB"))
+        if isinstance(mode.editor, BoolComboBox):
+            assert_type(mode.editor.wheel_requires_focus(), bool)
+    if isinstance(binding, MayaFloatPlugsBinding):
+        color = MayaAttributeRow("R", binding, slider_range=(0.0, 1.0))
+        if isinstance(color.editor, FloatSliderSpinBox):
+            assert_type(color.editor.slider.floatRange(), tuple[float, float])
     selection = AttributeRowSelection(row)
     assert_type(selection.set_rows({"axis1": row.name_label}), None)
     assert_type(selection.selected_names(), tuple[str, ...])

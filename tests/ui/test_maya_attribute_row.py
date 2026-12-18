@@ -23,9 +23,11 @@ from bd_util.maya.ui import (
 )
 from bd_util.ui import (
     BoolCheckBox,
+    BoolComboBox,
     EnumComboBox,
     FloatSliderSpinBox,
     FloatValueStepSpinBox,
+    IntSliderSpinBox,
     IntValueStepSpinBox,
     StringLineEdit,
     qt,
@@ -101,6 +103,103 @@ def test_row_layout_and_scalar_requests(scene: tuple[qt.QWidget, str]) -> None:
     assert [edit.value for edit in edits] == [False, 5, "arm"]
     assert all(edit.kind == "value" and not edit.relative for edit in edits)
     assert cmds.undoInfo(query=True, undoQueueEmpty=True)
+
+
+def test_bool_labels_and_byte_index(scene: tuple[qt.QWidget, str]) -> None:
+    """色指定の方式をboolのまま委譲し、番号はbyte属性の上下限で表示する。"""
+    owner, node = scene
+    first, second = [
+        MayaBoolPlugsBinding(
+            [resolve_bool_plug(target, "drawOverride.overrideRGBColors")],
+            parent=owner,
+        )
+        for target in (node, cmds.createNode("transform"))
+    ]
+    assert second.set_value(True)
+    edits: list[MayaAttributeEdit] = []
+    cmds.flushUndo()
+    row = MayaAttributeRow(
+        "Color Mode",
+        first,
+        owner,
+        bool_labels=("インデックスカラー", "RGBカラー"),
+        edit_handler=edits.append,
+    )
+    combo = row.editor
+    assert isinstance(combo, BoolComboBox)
+    assert combo.currentText() == "インデックスカラー"
+    assert combo.wheel_requires_focus()
+    row.set_wheel_editing_without_focus(True)
+    row.set_binding(second)
+    assert combo.currentText() == "RGBカラー" and not edits
+    assert not combo.wheel_requires_focus()
+    combo.setCurrentIndex(0)
+    assert len(edits) == 1 and edits[0].value is False
+    assert combo.currentText() == "RGBカラー" and second.value is True
+    assert cmds.undoInfo(query=True, undoQueueEmpty=True)
+
+    index = MayaIntPlugsBinding(
+        [resolve_int_plug(node, "drawOverride.overrideColor")], parent=owner
+    )
+    editor = MayaAttributeRow("Index", index, owner).editor
+    assert isinstance(editor, IntSliderSpinBox)
+    assert (editor.slider.minimum(), editor.slider.maximum()) == (0, 31)
+    editor.spin_box.setValue(31)
+    assert cmds.getAttr(f"{node}.overrideColor") == 31
+
+
+def test_explicit_float_slider_range(scene: tuple[qt.QWidget, str]) -> None:
+    """Sliderだけに0～1を指定し、範囲外の実値を表示したまま再接続する。"""
+    owner, node = scene
+    bindings: list[MayaFloatPlugsBinding] = []
+    for name, value in (("overrideColorR", 1.5), ("overrideColorG", -0.25)):
+        path = f"drawOverride.overrideColorRGB.{name}"
+        binding = MayaFloatPlugsBinding(
+            [resolve_float_plug(node, path)], parent=owner
+        )
+        assert binding.set_value(value)
+        bindings.append(binding)
+    first, second = bindings
+    cmds.flushUndo()
+    row = MayaAttributeRow("R", first, owner, slider_range=(0.0, 1.0))
+    editor = row.editor
+    assert isinstance(editor, FloatSliderSpinBox)
+    assert editor.spin_box.value() == first.value == 1.5
+    assert editor.slider.value() == editor.slider.maximum()
+    row.set_binding(second)
+    assert editor.spin_box.value() == second.value == -0.25
+    assert editor.slider.value() == editor.slider.minimum()
+    assert cmds.undoInfo(query=True, undoQueueEmpty=True)
+
+    # 値欄の範囲を狭めず、Sliderは指定した範囲内の値だけを送る
+    editor.spin_box.setValue(2.0)
+    assert second.value == 2.0
+    editor.slider.setValue(editor.slider.maximum() // 2)
+    assert second.value == 0.5 and first.value == 1.5
+
+
+def test_slider_limits_and_options(scene: tuple[qt.QWidget, str]) -> None:
+    """片側の制限とSliderの共通範囲を使い、無効な表示指定を拒否する。"""
+    owner, node = scene
+    cmds.addAttr(node, longName="level", attributeType="double", minValue=0)
+    binding = MayaFloatPlugsBinding(
+        [resolve_float_plug(node, "level")], parent=owner
+    )
+    editor = MayaAttributeRow(
+        "Level", binding, owner, slider_range=(-1.0, 1.0)
+    ).editor
+    assert isinstance(editor, FloatSliderSpinBox)
+    assert editor.slider.effectiveFloatRange() == (0.0, 1.0)
+    assert editor.spin_box.minimum() == 0 and editor.spin_box.maximum() > 1
+    with pytest.raises(ValueError):
+        MayaAttributeRow("Level", binding, owner, slider_range=(2.0, 1.0))
+    with pytest.raises(TypeError):
+        MayaAttributeRow("Level", binding, owner, bool_labels=("A", "B"))
+    visible = MayaBoolPlugsBinding(
+        [resolve_bool_plug(node, "visibility")], parent=owner
+    )
+    with pytest.raises(TypeError):
+        MayaAttributeRow("Visible", visible, owner, slider_range=(0.0, 1.0))
 
 
 def test_delegated_distance_input(scene: tuple[qt.QWidget, str]) -> None:

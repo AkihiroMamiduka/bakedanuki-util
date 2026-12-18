@@ -90,6 +90,7 @@ class IntSlider(qt.QSlider):
         self._wheel_editing = False
         self._interrupted = False
         self._value_request_handler: Callable[[int], bool] | None = None
+        self._delegate_input_enabled = False
         self.setSingleStep(1)
         self.setTracking(True)
         self.setFocusPolicy(qt.Qt.FocusPolicy.StrongFocus)
@@ -130,6 +131,7 @@ class IntSlider(qt.QSlider):
         """旧ドラッグを終了し、新しい整数入力元へ無書込みで付け替える。
 
         操作範囲・分割数・入力handlerは維持し、旧Bindingは破棄しない。
+        読み取り専用時の委譲入力は、新しい編集対象に合わせて再設定する。
         終了済みの入力元は受け付けない。
         """
         view_model, binding = resolve_int_view_source(source)
@@ -152,6 +154,7 @@ class IntSlider(qt.QSlider):
         self.setSliderDown(False)
         self._binding = binding
         self._view_model = view_model
+        self._delegate_input_enabled = False
         self._connect_source()
         self._render()
 
@@ -194,6 +197,31 @@ class IntSlider(qt.QSlider):
             )
         self._finish_edit()
         self._value_request_handler = handler
+        if self._delegate_input_enabled:
+            self._update_enabled(
+                self._view_model.set_value_command.can_execute
+            )
+
+    def set_delegate_input_enabled(self, enabled: bool) -> None:
+        """表示元が読み取り専用でも、委譲先に整数の連続入力を渡せるようにする。
+
+        表示元の書き込み権限は変更しない。`set_source()`で入力元を
+        付け替えると既定の`False`に戻る。
+
+        Args:
+            enabled: `True`で操作範囲と`setValueRequestHandler()`の委譲先が
+                あるときに入力を許可する。`False`で表示元の編集可否に従う。
+
+        Raises:
+            TypeError: `enabled`がboolでない場合。
+        """
+        if type(enabled) is not bool:
+            raise TypeError("enabledにはboolを指定してください")
+        if self._delegate_input_enabled != enabled:
+            self._delegate_input_enabled = enabled
+            self._update_enabled(
+                self._view_model.set_value_command.can_execute
+            )
 
     def finish_edit(self) -> None:
         """外部から連続操作を確定終了し、残りの古い入力を停止する。"""
@@ -273,8 +301,16 @@ class IntSlider(qt.QSlider):
 
     @qt.Slot(bool)
     def _update_enabled(self, can_execute: bool) -> None:
-        """入力不可や操作可能範囲なしの場合に操作を終了する。"""
-        enabled = can_execute and self._effective_range is not None
+        """表示元と委譲先の両方が入力不可、または操作範囲が空なら終了する。"""
+        delegated = (
+            self._delegate_input_enabled
+            and self._value_request_handler is not None
+        )
+        enabled = (
+            not self._view_model.is_disposed
+            and self._effective_range is not None
+            and (can_execute or delegated)
+        )
         if not enabled:
             self._finish_edit()
         if qt.isValid(self):
