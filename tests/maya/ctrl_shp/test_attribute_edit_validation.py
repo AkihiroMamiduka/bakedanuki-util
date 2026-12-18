@@ -9,7 +9,7 @@ from maya.api import OpenMaya as om
 
 import bd_util as bdu
 from bd_util.maya import ctrl_shp
-from bd_util.maya.ctrl_shp import attribute_edit, facade
+from bd_util.maya.ctrl_shp import attribute_edit, attributes, facade
 
 pytestmark = pytest.mark.maya
 
@@ -23,35 +23,112 @@ def _create_pair():
 
 
 @pytest.mark.parametrize(
-    "name, value, relative, error",
+    "operation, name, value, error",
     [
-        ("transparency", 1.01, False, ValueError),
-        ("transparency", -1e-9, False, ValueError),
-        ("transparency", -1e-9, True, ValueError),
-        ("drawWidth", 1e100, False, ValueError),
-        ("geoScaleX", float("nan"), False, ValueError),
-        ("offset1P", float("inf"), True, ValueError),
-        ("drawStyle", 2, False, ValueError),
-        ("axis1", 1, True, TypeError),
-        ("axisSwap", True, True, TypeError),
-        ("axisSwap", 0, False, TypeError),
-        ("size", False, False, TypeError),
-        ("overrideColor", 3.5, False, TypeError),
-        ("geoScale", 1.0, False, ValueError),
-        ("visibility", False, False, ValueError),
+        (ctrl_shp.set_values, "transparency", 1.01, ValueError),
+        (ctrl_shp.set_values, "transparency", -1e-9, ValueError),
+        (ctrl_shp.set_values, "drawWidth", 1e100, ValueError),
+        (ctrl_shp.set_values, "geoScaleX", float("nan"), ValueError),
+        (ctrl_shp.set_values, "drawStyle", 2, ValueError),
+        (ctrl_shp.set_values, "axisSwap", 0, TypeError),
+        (ctrl_shp.set_values, "size", False, TypeError),
+        (ctrl_shp.set_values, "overrideColor", 3.5, TypeError),
+        (ctrl_shp.set_values, "geoScale", 1.0, ValueError),
+        (ctrl_shp.set_values, "visibility", False, ValueError),
+        (ctrl_shp.add_values, "transparency", -1e-9, ValueError),
+        (ctrl_shp.add_values, "offset1P", float("inf"), ValueError),
+        (ctrl_shp.add_values, "axis1", 1, TypeError),
+        (ctrl_shp.add_values, "axisSwap", True, TypeError),
+        (ctrl_shp.add_values, "overrideColor", 0.5, TypeError),
+        (ctrl_shp.multiply_values, "axis1", 2, TypeError),
+        (ctrl_shp.multiply_values, "axisSwap", 1, TypeError),
+        (ctrl_shp.multiply_values, "size", True, TypeError),
+        (ctrl_shp.multiply_values, "size", float("nan"), ValueError),
+        (ctrl_shp.multiply_values, "overrideColor", float("inf"), ValueError),
+        (ctrl_shp.multiply_values, "drawWidth", 1e100, ValueError),
     ],
 )
 def test_bad_value_does_not_write_earlier_attributes(
-    bd_util_nodes, name, value, relative, error
+    bd_util_nodes, operation, name, value, error
 ):
     """後の項目が不正なときに先の項目も書き込まれない。"""
     parents = _create_pair()
     with pytest.raises(error, match=name):
-        ctrl_shp.set_attributes(
-            *parents, values={"geoScaleZ": 2, name: value}, relative=relative
-        )
+        operation(*parents, values={"geoScaleZ": 2, name: value})
     assert all(ctrl_shp.main_shape(p).geoScaleZ.get() == 1 for p in parents)
     assert cmds.undoInfo(query=True, undoQueueEmpty=True)
+
+
+@pytest.mark.parametrize("name", ["axis1", "axisSwap"])
+def test_negate_rejects_non_numeric_attributes(bd_util_nodes, name):
+    """数値と一緒に列挙値や真偽値を指定すると全体を中止する。"""
+    parents = _create_pair()
+    with pytest.raises(TypeError, match=name):
+        ctrl_shp.negate_values(*parents, names=("geoScaleZ", name))
+    assert all(ctrl_shp.main_shape(p).geoScaleZ.get() == 1 for p in parents)
+    assert cmds.undoInfo(query=True, undoQueueEmpty=True)
+
+
+def test_multiply_checks_integer_range_after_rounding(bd_util_nodes):
+    """負の積も四捨五入してから整数属性の下限と比較する。"""
+    first, second = _create_pair()
+    ctrl_shp.set_values(second, values={"overrideColor": 1})
+    cmds.flushUndo()
+
+    # −0.5 は −1 となり、後の親だけが範囲外でも全体を中止する
+    with pytest.raises(ValueError, match=second):
+        ctrl_shp.multiply_values(
+            first, second, values={"geoScaleZ": 2, "overrideColor": -0.5}
+        )
+    assert ctrl_shp.main_shape(first).geoScaleZ.get() == 1
+    assert ctrl_shp.main_shape(second).overrideColor.get() == 1
+    assert cmds.undoInfo(query=True, undoQueueEmpty=True)
+
+    # −0.49 は 0 となるため、同じ負の倍率でも適用できる
+    ctrl_shp.multiply_values(second, values={"overrideColor": -0.49})
+    assert ctrl_shp.main_shape(second).overrideColor.get() == 0
+
+
+def test_negate_skips_only_out_of_range_results(bd_util_nodes, monkeypatch):
+    """正負反転では同じ属性でも親ごとの実値で可否を判断する。"""
+    first, second = _create_pair()
+    left, right = (ctrl_shp.main_shape(p) for p in (first, second))
+    ctrl_shp.set_values(first, values={"geoOffsetX": 3, "geoRotateY": 30})
+    ctrl_shp.set_values(second, values={"geoOffsetX": 8, "geoRotateY": -45})
+    cmds.flushUndo()
+
+    # 両符号を許す非対称な範囲を、実際の距離属性の定義に追加する
+    attr = ctrl_shp.attribute_definition("Cube", "geoOffsetX")
+    monkeypatch.setitem(
+        attributes._CUBE_ATTRIBUTES,
+        attr.name,
+        replace(attr, min_value=-5.0, max_value=10.0),
+    )
+    with pytest.raises(ValueError, match=second):
+        ctrl_shp.multiply_values(first, second, values={"geoOffsetX": -1})
+    assert left.geoOffsetX.get() == 3 and right.geoOffsetX.get() == 8
+    assert cmds.undoInfo(query=True, undoQueueEmpty=True)
+
+    names = ("geoOffsetX", "geoRotateY", "geoOffsetX")
+    result = ctrl_shp.negate_values(first, second, names=iter(names))
+    assert [(i.controller_name, i.name) for i in result.changed] == [
+        (first, "geoOffsetX"),
+        (first, "geoRotateY"),
+        (second, "geoRotateY"),
+    ]
+    (excluded,) = result.skipped
+    assert excluded.controller_name == second and excluded.name == "geoOffsetX"
+    assert not excluded.editable and excluded.reason
+    assert left.geoOffsetX.get() == -3 and right.geoOffsetX.get() == 8
+    assert left.geoRotateY.get() == pytest.approx(-30)
+    assert right.geoRotateY.get() == pytest.approx(45)
+    cmds.undo()
+    assert left.geoOffsetX.get() == 3 and right.geoOffsetX.get() == 8
+    assert left.geoRotateY.get() == pytest.approx(30)
+    assert right.geoRotateY.get() == pytest.approx(-45)
+    assert cmds.undoInfo(query=True, undoQueueEmpty=True)
+    cmds.redo()
+    assert left.geoOffsetX.get() == -3 and right.geoOffsetX.get() == 8
 
 
 def test_out_of_range_relative_aborts_whole_batch(bd_util_nodes):
@@ -63,16 +140,14 @@ def test_out_of_range_relative_aborts_whole_batch(bd_util_nodes):
     cmds.flushUndo()
     values = {"size": 1, "overrideColor": 1}
     with pytest.raises(ValueError, match=second):
-        ctrl_shp.set_attributes(first, second, values=values, relative=True)
+        ctrl_shp.add_values(first, second, values=values)
     assert left.size.get() == right.size.get() == 1.0
     assert left.overrideColor.get() == 0
     assert right.overrideColor.get() == 31
     assert cmds.undoInfo(query=True, undoQueueEmpty=True)
 
     cmds.setAttr(right.name + ".overrideColor", lock=True)
-    result = ctrl_shp.set_attributes(
-        first, second, values=values, relative=True
-    )
+    result = ctrl_shp.add_values(first, second, values=values)
     assert left.size.get() == right.size.get() == 2.0
     assert left.overrideColor.get() == 1
     assert right.overrideColor.get() == 31
@@ -94,13 +169,13 @@ def test_relative_step_reaches_limit_despite_storage_error(
 ):
     """反復した加減算で端点まで到達でき、そこから先の入力は拒否される。"""
     parent, _ = _create_pair()
-    ctrl_shp.set_attributes(parent, values={name: start})
+    ctrl_shp.set_values(parent, values={name: start})
     for _ in range(steps):
-        ctrl_shp.set_attributes(parent, values={name: delta}, relative=True)
+        ctrl_shp.add_values(parent, values={name: delta})
     with pytest.raises(ValueError, match=name):
-        ctrl_shp.set_attributes(parent, values={name: delta}, relative=True)
+        ctrl_shp.add_values(parent, values={name: delta})
     cube = ctrl_shp.main_shape(parent)
-    assert ctrl_shp.attribute_values(cube, name)[name] == expected
+    assert ctrl_shp.get_values(cube, name)[name] == expected
 
 
 def test_stored_precision_and_empty_edits_preserve_history(
@@ -109,7 +184,7 @@ def test_stored_precision_and_empty_edits_preserve_history(
     """float と度の再入力や空の指定ではコマンドを呼ばず、前の履歴を保つ。"""
     parents = _create_pair()
     values = {"drawWidth": 1.1, "geoRotateY": 30, "transparency": 0.8}
-    ctrl_shp.set_attributes(*parents, values=values)
+    ctrl_shp.set_values(*parents, values=values)
 
     def reject_command():
         """同値の再指定ではプラグインの準備にも進まない。"""
@@ -119,16 +194,24 @@ def test_stored_precision_and_empty_edits_preserve_history(
         patch.setattr(
             facade, "ensure_util_commands_plugin_loaded", reject_command
         )
-        result = ctrl_shp.set_attributes(*parents, values=values)
+        result = ctrl_shp.set_values(*parents, values=values)
         assert not result.changed and len(result.unchanged) == 6
-        assert not ctrl_shp.set_attributes(values=values).changed
-        assert not ctrl_shp.set_attributes(*parents, values={}).changed
-        assert not ctrl_shp.reset_attributes(*parents).changed
+        result = ctrl_shp.multiply_values(
+            *parents, values={"drawWidth": 1.000000001, "geoRotateY": 1}
+        )
+        assert not result.changed and len(result.unchanged) == 4
+        result = ctrl_shp.negate_values(
+            *parents, names=("geoOffsetX", "drawWidth")
+        )
+        assert not result.changed
+        assert [i.name for i in result.unchanged] == ["geoOffsetX"] * 2
+        assert [i.name for i in result.skipped] == ["drawWidth"] * 2
+        assert not ctrl_shp.set_values(values=values).changed
+        assert not ctrl_shp.set_values(*parents, values={}).changed
+        assert not ctrl_shp.reset_values(*parents).changed
         with pytest.raises(ValueError, match="unknown"):
-            ctrl_shp.reset_attributes(*parents, names="size", groups="unknown")
-    ctrl_shp.set_attributes(
-        *parents, values={"transparency": 0.2}, relative=True
-    )
+            ctrl_shp.reset_values(*parents, names="size", groups="unknown")
+    ctrl_shp.add_values(*parents, values={"transparency": 0.2})
     assert ctrl_shp.main_shape(parents[0]).transparency.get() == 1.0
     cmds.undo()
     cmds.undo()
@@ -164,7 +247,7 @@ def test_missing_or_incompatible_definitions_are_skipped(
         "drawStyle": 1,
         "fin": True,
     }
-    result = ctrl_shp.set_attributes(*parents, values=values)
+    result = ctrl_shp.set_values(*parents, values=values)
     assert [item.name for item in result.changed] == ["fin", "fin"]
     assert len(result.skipped) == 8
     for parent in parents:
@@ -182,7 +265,7 @@ def test_locked_and_instanced_bodies_are_excluded(bd_util_nodes):
     other = cmds.createNode("transform")
     cmds.parent(shared, other, shape=True, add=True)
     cmds.flushUndo()
-    result = ctrl_shp.set_attributes(first, second, other, values={"size": 2})
+    result = ctrl_shp.set_values(first, second, other, values={"size": 2})
     assert len(result.skipped) == 3
     assert all(item.reason for item in result.skipped)
     assert (
@@ -205,9 +288,7 @@ def test_command_rechecks_inputs_before_applying(bd_util_nodes, monkeypatch):
         facade, "ensure_util_commands_plugin_loaded", change_value
     )
     with pytest.raises(RuntimeError):
-        ctrl_shp.set_attributes(
-            first, second, values={"size": 2}, relative=True
-        )
+        ctrl_shp.add_values(first, second, values={"size": 2})
     assert left.size.get() == 1.0 and right.size.get() == 5.0
     cmds.undo()
     assert right.size.get() == 1.0
@@ -237,9 +318,7 @@ def test_failure_during_write_rolls_back_and_keeps_previous_undo(
 
     monkeypatch.setattr(bdu.ModifierManager, "do_it_dg", fail_after_writes)
     with pytest.raises(RuntimeError):
-        ctrl_shp.set_attributes(
-            first, second, values={"size": 3, "drawStyle": 1}
-        )
+        ctrl_shp.set_values(first, second, values={"size": 3, "drawStyle": 1})
     assert executed == [(3.0, 1), (3.0, 1)]
     assert all(c.size.get() == 1 and c.drawStyle.get() == 0 for c in cubes)
     assert cmds.getAttr(first + ".tx") == 5.0

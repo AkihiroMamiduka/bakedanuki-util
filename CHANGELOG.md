@@ -9,6 +9,9 @@
 
 ### Added
 
+- `bd_util.maya.ctrl_shp` に通常版 Cube の属性ごとに倍率を指定する `multiply_values()` と、
+  反転できる数値だけ正負を入れ替える `negate_values()` を追加。複数の本体と属性を
+  1回の Undo／Redo で戻せる。
 - `bd_util.maya.ui.ColorIndexPalette` と `color_index_rgb()` を追加。Maya の
   `overrideColor` の色番号を一覧から選択し、現在の色設定を照会できる。
   既存コード・設定・シーンの移行は不要。
@@ -126,6 +129,11 @@
 
 ### Changed
 
+- **破壊的変更**　`bd_util.maya.ctrl_shp` の[値操作 API](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#工程4-7-四則演算入力と倍率編集)を改名し、旧名を廃止。
+  `attribute_values()` は `get_values()`、`reset_attributes()` は `reset_values()` に置き換える。
+  `set_attributes()` は `relative` 引数を外し、省略時・`False` 時は `set_values()`、
+  `True` 時は `add_values()` を使う。`bdCtrlShpEditor` を使う場合は tools も同時に更新する。
+  設定・シーンの移行は不要。
 - `add_menu_section()`の見出しに`GroupBox`のタイトルと共通の不透明度（70%）を適用し、
   操作項目を見分けやすくした。既存コード・設定・シーンの移行は不要。
 - `MiddleDragReorderTreeWidget`の中ドラッグで、非表示の兄弟を挟む行間の挿入先を

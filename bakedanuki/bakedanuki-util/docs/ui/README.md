@@ -227,7 +227,8 @@ selection.selection_changed.connect(lambda: print(selection.selected_names()))
 
 ### 四則演算入力と倍率編集
 
-**工程4-7の合意仕様（未実装）**　共通部品では四則演算入力と倍率ドラッグを初期OFFとし、
+**工程4-7-2以降のUI仕様（実装予定）**　[通常版Cubeの値操作API](../maya/ctrl_shp.md#工程4-7-四則演算入力と倍率編集)は
+工程4-7-1で実装しました。共通部品では四則演算入力と倍率ドラッグを初期OFFとし、
 `bdCtrlShpEditor`と`bdChannelBox`が整数・小数の属性値欄で有効にします。
 Step欄は対象外です。通常の数値入力、上下操作、ホイール、Sliderの操作は維持します。
 

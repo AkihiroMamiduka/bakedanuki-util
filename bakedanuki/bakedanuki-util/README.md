@@ -306,7 +306,9 @@ ctrl_shp.set_shape("L_arm_ctrl", "R_arm_ctrl", shape_type="Cube")
 対象の親と末端属性のロングネームを指定します。
 
 ```python
-result = ctrl_shp.set_attributes("L_arm_ctrl", "R_arm_ctrl", values={"size": 1.5})
+controllers = ("L_arm_ctrl", "R_arm_ctrl")
+ctrl_shp.set_values(*controllers, values={"size": 1.5})
+result = ctrl_shp.multiply_values(*controllers, values={"geoScaleX": 2.0})
 for item in result.skipped:
     print(item.controller_path, item.name, item.reason)
 ```

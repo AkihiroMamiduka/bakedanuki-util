@@ -27,7 +27,7 @@ def test_all_attributes_and_group_defaults_in_another_namespace(bd_util_nodes):
         _cube(ns + ":arm")
     left = ctrl_shp.main_shape("A:arm")
     right = ctrl_shp.main_shape("B:arm")
-    defaults = ctrl_shp.attribute_values(left)
+    defaults = ctrl_shp.get_values(left)
     groups = ctrl_shp.attribute_groups("Cube")
     values = {}
     for group in groups:
@@ -49,20 +49,20 @@ def test_all_attributes_and_group_defaults_in_another_namespace(bd_util_nodes):
     try:
         cmds.namespace(relativeNames=True)
         cmds.flushUndo()
-        edit = ctrl_shp.set_attributes(":B:arm", values=values)
+        edit = ctrl_shp.set_values(":B:arm", values=values)
         assert len(edit.changed) == 77
         assert all(item.controller_name == "B:arm" for item in edit.changed)
-        assert ctrl_shp.attribute_values(right) == pytest.approx(values)
-        reset = ctrl_shp.reset_attributes(
+        assert ctrl_shp.get_values(right) == pytest.approx(values)
+        reset = ctrl_shp.reset_values(
             ":B:arm", groups=(g.name for g in groups)
         )
         assert reset.changed == edit.changed
-        assert ctrl_shp.attribute_values(right) == defaults
-        assert ctrl_shp.attribute_values(left) == defaults
+        assert ctrl_shp.get_values(right) == defaults
+        assert ctrl_shp.get_values(left) == defaults
         cmds.undo()
-        assert ctrl_shp.attribute_values(right) == pytest.approx(values)
+        assert ctrl_shp.get_values(right) == pytest.approx(values)
         cmds.undo()
-        assert ctrl_shp.attribute_values(right) == defaults
+        assert ctrl_shp.get_values(right) == defaults
         assert cmds.undoInfo(query=True, undoQueueEmpty=True)
     finally:
         cmds.namespace(relativeNames=False)
@@ -93,8 +93,8 @@ def test_batch_edits_preserve_order_selection_and_history(bd_util_nodes):
     assert all(i.editable and i.reason is None for i in items)
     assert cmds.undoInfo(query=True, undoQueueEmpty=True)
 
-    result = ctrl_shp.set_attributes(
-        *targets, values={"size": 0.25, "geoScaleX": -0.5}, relative=True
+    result = ctrl_shp.add_values(
+        *targets, values={"size": 0.25, "geoScaleX": -0.5}
     )
     assert result.changed == items
     assert not result.unchanged and not result.skipped
@@ -116,13 +116,75 @@ def test_batch_edits_preserve_order_selection_and_history(bd_util_nodes):
     assert cmds.ls(selection=True) == ["arm", "hand"]
 
     # 片方が既に指定値なら変更された親だけを履歴に含める
-    result = ctrl_shp.set_attributes(*targets, values={"size": 1.25})
+    result = ctrl_shp.set_values(*targets, values={"size": 1.25})
     assert [i.controller_name for i in result.changed] == ["arm"]
     assert [i.controller_name for i in result.unchanged] == ["hand"]
     assert cmds.getAttr(arm + ".size") == cmds.getAttr(hand + ".size") == 1.25
     cmds.undo()
     assert cmds.getAttr(arm + ".size") == 2.25
     assert cmds.getAttr(hand + ".size") == 1.25
+
+
+def test_multiply_uses_each_value_and_records_one_undo(bd_util_nodes):
+    """親ごとの実値に負・小数・ゼロの倍率を掛け、変更分を一度で戻す。"""
+    _cube("arm")
+    hand = _cube("hand", "joint")
+    arm_values = {
+        "geoScaleX": 2.0,
+        "drawWidth": 3.0,
+        "overrideColor": 5,
+        "transparency": 0.75,
+    }
+    hand_values = {
+        "geoScaleX": -3.0,
+        "drawWidth": 2.0,
+        "overrideColor": 3,
+        "transparency": 0.0,
+    }
+    ctrl_shp.set_values("arm", values=arm_values)
+    ctrl_shp.set_values("hand", values=hand_values)
+    cmds.setAttr(hand + ".drawWidth", lock=True)
+    cmds.flushUndo()
+
+    factors = {
+        "geoScaleX": -1.5,
+        "drawWidth": 1.5,
+        "overrideColor": 0.5,
+        "transparency": 0,
+    }
+    result = ctrl_shp.multiply_values("arm", "hand", "arm", values=factors)
+    assert len(result.changed) == 6
+    assert [(i.controller_name, i.name) for i in result.unchanged] == [
+        ("hand", "transparency")
+    ]
+    assert [(i.controller_name, i.name) for i in result.skipped] == [
+        ("hand", "drawWidth")
+    ]
+
+    # 整数の 2.5 と 1.5 はいずれも 0 から遠い方へ丸める
+    def read_values():
+        """親ごとに編集した属性だけを指定順で読み直す。"""
+        return [
+            ctrl_shp.get_values(ctrl_shp.main_shape(p), *factors)
+            for p in ("arm", "hand")
+        ]
+
+    expected = [
+        dict(
+            arm_values,
+            geoScaleX=-3,
+            drawWidth=4.5,
+            overrideColor=3,
+            transparency=0,
+        ),
+        dict(hand_values, geoScaleX=4.5, overrideColor=2),
+    ]
+    assert read_values() == expected
+    cmds.undo()
+    assert read_values() == [arm_values, hand_values]
+    assert cmds.undoInfo(query=True, undoQueueEmpty=True)
+    cmds.redo()
+    assert read_values() == expected
 
 
 def test_reset_selected_names_and_groups_once(bd_util_nodes):
@@ -136,11 +198,11 @@ def test_reset_selected_names_and_groups_once(bd_util_nodes):
         "transparency": 1.0,
         "size": 2.0,
     }
-    ctrl_shp.set_attributes("arm", values=values)
+    ctrl_shp.set_values("arm", values=values)
     cmds.setAttr(shape + ".axis2", lock=True)
     cmds.flushUndo()
 
-    result = ctrl_shp.reset_attributes(
+    result = ctrl_shp.reset_values(
         "arm", names=("axis1", "transparency"), groups="Axis"
     )
     assert sorted(i.name for i in result.changed) == [
@@ -178,7 +240,7 @@ def test_edit_rechecks_locks_and_inputs_but_keeps_outputs(bd_util_nodes):
     cmds.connectAttr(*outgoing)
     cmds.flushUndo()
 
-    result = ctrl_shp.set_attributes("arm", values=dict.fromkeys(names, 0.75))
+    result = ctrl_shp.set_values("arm", values=dict.fromkeys(names, 0.75))
     assert [i.name for i in result.changed] == ["overrideColorB"]
     assert [i.name for i in result.skipped] == [
         "overrideColorR",
@@ -206,7 +268,7 @@ def test_compound_lock_and_connection_exclude_children(bd_util_nodes):
     cmds.flushUndo()
     values = {"overrideColorR": 0.5, "geoRotateZ": 90.0}
     items = ctrl_shp.attribute_editability("arm", names=tuple(values))
-    result = ctrl_shp.set_attributes("arm", values=values)
+    result = ctrl_shp.set_values("arm", values=values)
     assert len(items) == 2 and all(not i.editable for i in items)
     assert result.skipped == items and not result.changed
     assert cmds.isConnected(*incoming)
@@ -234,7 +296,7 @@ def test_mixed_controllers_only_edit_cube_with_focus(bd_util_nodes, tmp_path):
     children = cmds.listRelatives("arm", children=True)
     cmds.flushUndo()
 
-    result = ctrl_shp.set_attributes("arm", *excluded, values={"axis1": 4})
+    result = ctrl_shp.set_values("arm", *excluded, values={"axis1": 4})
     assert [i.controller_name for i in result.changed] == ["arm"]
     assert tuple(i.controller_name for i in result.skipped) == excluded
     assert all(i.name == "axis1" and i.reason for i in result.skipped)
@@ -250,23 +312,28 @@ def test_mixed_controllers_only_edit_cube_with_focus(bd_util_nodes, tmp_path):
 
 
 def test_distance_and_angle_edits_always_use_cm_and_degrees(bd_util_nodes):
-    """Maya の表示単位を変えても入力と加減量は cm と度で受け取る。"""
+    """表示単位にかかわらず入力と加減量は cm と度、倍率は単位なしで扱う。"""
     shape = _cube("arm")
     linear = cmds.currentUnit(query=True, linear=True)
     angle = cmds.currentUnit(query=True, angle=True)
     try:
         cmds.currentUnit(linear="mm", angle="rad")
-        ctrl_shp.set_attributes(
+        ctrl_shp.set_values(
             "arm", values={"geoOffsetX": 1.5, "geoRotateY": 30.0}
         )
-        ctrl_shp.set_attributes(
-            "arm",
-            values={"geoOffsetX": -0.5, "geoRotateY": 15.0},
-            relative=True,
+        ctrl_shp.add_values(
+            "arm", values={"geoOffsetX": -0.5, "geoRotateY": 15.0}
         )
         assert cmds.getAttr(shape + ".geoOffsetX") == pytest.approx(10.0)
         assert cmds.getAttr(shape + ".geoRotateY") == pytest.approx(
             math.pi / 4
+        )
+        ctrl_shp.multiply_values(
+            "arm", values={"geoOffsetX": 0.5, "geoRotateY": -2}
+        )
+        assert cmds.getAttr(shape + ".geoOffsetX") == pytest.approx(5.0)
+        assert cmds.getAttr(shape + ".geoRotateY") == pytest.approx(
+            -math.pi / 2
         )
     finally:
         cmds.currentUnit(linear=linear, angle=angle)
@@ -286,9 +353,9 @@ def test_restore_edited_shape_and_both_color_modes(bd_util_nodes):
         "drawWidth": 3.0,
         "geoScaleY": 1.5,
     }
-    ctrl_shp.set_attributes("arm", values=values)
-    ctrl_shp.set_attributes("arm", values={"overrideRGBColors": False})
-    ctrl_shp.set_attributes("arm", values={"overrideRGBColors": True})
+    ctrl_shp.set_values("arm", values=values)
+    ctrl_shp.set_values("arm", values={"overrideRGBColors": False})
+    ctrl_shp.set_values("arm", values={"overrideRGBColors": True})
     assert {k: cmds.getAttr(f"{shape}.{k}") for k in values} == values
     saved = ctrl_shp.capture_cube_settings(ctrl_shp.main_shape("arm"))
     ctrl_shp.set_shape("arm", shape_type=None)

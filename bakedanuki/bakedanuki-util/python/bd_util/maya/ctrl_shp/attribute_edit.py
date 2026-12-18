@@ -4,16 +4,17 @@
 from __future__ import annotations
 
 from collections.abc import Iterable, Iterator, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from math import isfinite
 from struct import pack, unpack
-from typing import TypeAlias, cast
+from typing import Literal, TypeAlias, cast
 
 from maya.api import OpenMaya as om
 
 from ..attr.query import get_attribute_type_name_from_attr
 from ..node.nodes import Nodes
 from ..node.operator.node.dag.shape.bd_ctrl_shp_cube import BdCtrlShpCube
+from ..rounding import round_decimal_half_up
 from .attributes import (
     AttributeDefinition,
     AttributeValue,
@@ -21,9 +22,11 @@ from .attributes import (
     attribute_groups,
 )
 from .inspection import ControllerInput, ShapeState, unique_controller_states
-from .settings import cube_plug, validate_cube_value
+from .settings import cube_plug, in_range, validate_cube_value
 
 __all__ = ["AttributeTarget", "AttributeEditResult", "attribute_editability"]
+
+EditOperation: TypeAlias = Literal["set", "add", "multiply", "negate"]
 
 # Maya コマンドには変更が必要な親と属性だけを、変更前後の値とともに渡す
 Edits: TypeAlias = dict[str, dict[str, tuple[AttributeValue, AttributeValue]]]
@@ -66,23 +69,23 @@ class AttributeEditResult:
     skipped: tuple[AttributeTarget, ...]
 
 
-def _names(items: Iterable[str]) -> tuple[str, ...]:
+def unique_names(items: Iterable[str]) -> tuple[str, ...]:
     """単独の文字列を一項目として扱い、重複を最初の指定順にまとめる。"""
     if isinstance(items, str):
         return (items,)
     return tuple(dict.fromkeys(items))
 
 
-def reset_values(
+def default_values(
     names: Iterable[str], groups: Iterable[str]
 ) -> dict[str, AttributeValue]:
     """個別の指定に、各グループの属性を表示順に追加して初期値を返す。"""
     values = {
         name: attribute_definition("Cube", name).default_value
-        for name in _names(names)
+        for name in unique_names(names)
     }
     by_name = {g.name: g for g in attribute_groups("Cube")}
-    for name in _names(groups):
+    for name in unique_names(groups):
         if name not in by_name:
             raise ValueError(f"Cube に未定義の属性グループです: {name}")
         for attr in by_name[name].attributes:
@@ -205,7 +208,7 @@ def attribute_editability(
         ValueError: 親を一意に解決できない、または属性が定義外の場合。
         TypeError: 親が transform 系以外の場合。
     """
-    return tuple(t for t, _ in _targets(controllers, _names(names)))
+    return tuple(t for t, _ in _targets(controllers, unique_names(names)))
 
 
 def _relative_value(
@@ -225,21 +228,37 @@ def _relative_value(
     return result
 
 
-def _new_value(
+def _calculate_value(
     attr: AttributeDefinition,
     current: AttributeValue,
     value: AttributeValue,
-    relative: bool,
+    operation: EditOperation,
 ) -> AttributeValue:
-    """加減算後の値を検証し、Maya の格納精度で同じなら元の値を返す。"""
-    if relative and (attr.enum_items or attr.attr_type == "bool"):
-        raise TypeError(f"相対値を指定できない属性です: {attr.name}")
+    """各本体の実値から編集後の値を求め、整数属性の積だけを四捨五入する。"""
+    if operation != "set" and (attr.enum_items or attr.attr_type == "bool"):
+        raise TypeError(f"演算できない属性です: {attr.name}")
+    if operation in ("multiply", "negate"):
+        if type(value) not in (int, float):
+            raise TypeError(f"倍率は数値で指定してください: {attr.name}")
+        product = current * value
+        if type(attr.default_value) is int and isinstance(product, float):
+            return int(round_decimal_half_up(product, 0))
+        return product
+
+    # 絶対値と加算量は属性と同じ型で受け取る
     if type(value) is int and isinstance(attr.default_value, float):
         value = float(value)
     if type(value) is not type(attr.default_value):
         raise TypeError(f"属性の値の型が一致しません: {attr.name}")
-    if relative:
-        value = _relative_value(attr, current, value)
+    if operation == "add":
+        return _relative_value(attr, current, value)
+    return value
+
+
+def _stored_value(
+    attr: AttributeDefinition, current: AttributeValue, value: AttributeValue
+) -> AttributeValue:
+    """変更後の値を検証し、Maya の格納精度で同じなら元の値を返す。"""
     validate_cube_value(attr.name, value)
 
     # 同じ値を再指定したときは、単精度やラジアンへの変換差を変更と数えない
@@ -257,7 +276,7 @@ def _new_value(
 def prepare_edits(
     controllers: tuple[ControllerInput, ...],
     values: Mapping[str, AttributeValue],
-    relative: bool,
+    operation: EditOperation,
 ) -> tuple[AttributeEditResult, Edits]:
     """全対象を検証し、シーンを変更せずに実際に異なる値だけをまとめる。"""
     changed: list[AttributeTarget] = []
@@ -272,7 +291,14 @@ def prepare_edits(
         current = cube_plug(cube, name).get()
         attr = attribute_definition("Cube", name)
         try:
-            value = _new_value(attr, current, values[name], relative)
+            value = _calculate_value(attr, current, values[name], operation)
+            # 通常の乗算と違い、正負反転は反転できる属性だけに適用する
+            if operation == "negate" and not in_range(attr, value):
+                skipped.append(
+                    replace(target, reason="正負反転後の値が範囲外です。")
+                )
+                continue
+            value = _stored_value(attr, current, value)
         except (ValueError, OverflowError) as error:
             raise ValueError(
                 f"{target.controller_path} の {name} を変更できません。{error}"
@@ -305,7 +331,7 @@ def apply_edits(bd_nodes: Nodes, edits: Edits) -> None:
                 raise ValueError(
                     f"{state.controller_path} の {name} の状態が変わりました。"
                 )
-            value = _new_value(attr, before, after, False)
+            value = _stored_value(attr, before, after)
             if value != before:
                 plug.set(value)
                 queued = True

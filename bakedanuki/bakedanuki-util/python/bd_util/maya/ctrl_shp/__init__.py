@@ -19,7 +19,14 @@ from .definition import (
     shape_definition,
     shape_names,
 )
-from .facade import reset_attributes, set_attributes, set_shape
+from .facade import (
+    add_values,
+    multiply_values,
+    negate_values,
+    reset_values,
+    set_shape,
+    set_values,
+)
 from .inspection import (
     ShapeState,
     focus_bounding_box,
@@ -28,7 +35,7 @@ from .inspection import (
     shape_states,
 )
 from .operation import ShapeChange, ShapePreview, preview_shape
-from .settings import CubeSettings, attribute_values, capture_cube_settings
+from .settings import CubeSettings, capture_cube_settings, get_values
 
 __all__ = [
     "ShapeDefinition",
@@ -45,12 +52,15 @@ __all__ = [
     "AttributeGroup",
     "attribute_groups",
     "attribute_definition",
-    "attribute_values",
     "AttributeTarget",
     "AttributeEditResult",
     "attribute_editability",
-    "set_attributes",
-    "reset_attributes",
+    "get_values",
+    "set_values",
+    "add_values",
+    "multiply_values",
+    "negate_values",
+    "reset_values",
     "ShapeChange",
     "ShapePreview",
     "preview_shape",

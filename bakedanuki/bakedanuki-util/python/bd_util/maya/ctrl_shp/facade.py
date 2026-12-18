@@ -12,7 +12,13 @@ from maya import cmds
 from ..mpx_cmd.round_transform._plugin import (
     ensure_util_commands_plugin_loaded,
 )
-from .attribute_edit import AttributeEditResult, prepare_edits, reset_values
+from .attribute_edit import (
+    AttributeEditResult,
+    EditOperation,
+    default_values,
+    prepare_edits,
+    unique_names,
+)
 from .attributes import AttributeValue
 from .inspection import ControllerInput
 from .mpx_command import (
@@ -23,7 +29,14 @@ from .mpx_command import (
 from .operation import preview_shape
 from .settings import CubeSettings
 
-__all__ = ["set_shape", "set_attributes", "reset_attributes"]
+__all__ = [
+    "set_shape",
+    "set_values",
+    "add_values",
+    "multiply_values",
+    "negate_values",
+    "reset_values",
+]
 
 
 def set_shape(
@@ -91,12 +104,11 @@ def set_shape(
     command(*paths)
 
 
-def set_attributes(
+def set_values(
     *controllers: ControllerInput,
     values: Mapping[str, AttributeValue],
-    relative: bool = False,
 ) -> AttributeEditResult:
-    """通常版 Cube の指定属性を、親ごとに一度ずつまとめて編集する。
+    """通常版 Cube の指定属性に、親ごとに一度ずつ絶対値を設定する。
 
     ロックや入力接続はそのまま残し、編集できる対象の値をすべて検証して
     から変更する。全件同値または除外なら履歴を追加しない。
@@ -105,19 +117,91 @@ def set_attributes(
         *controllers: `shape_state` と同じ親の指定。省略時は対象なし。
         values: 末端属性のロングネームと値の対応。距離は cm、角度は度。
             enum は整数の番号、bool は `True` または `False` を指定する。
-        relative: `True` で数値を各本体の現在値に加算する。減算は負数で指定する。
 
     Returns:
         変更、同値、除外ごとの対象と除外理由。変更分は1回で Undo できる。
 
     Raises:
         ValueError: 親が不明、属性が定義外、または変更後の値が範囲外の場合。
-        TypeError: 親や値の型が不正、または bool や enum に相対値を指定した場合。
+        TypeError: 親や値の型が不正な場合。
         RuntimeError: コマンドの準備や編集に失敗した場合。
     """
-    if type(relative) is not bool:
-        raise TypeError("relative には bool を指定してください")
-    result, edits = prepare_edits(controllers, values, relative)
+    return _edit_values(controllers, values, "set")
+
+
+def add_values(
+    *controllers: ControllerInput,
+    values: Mapping[str, int | float],
+) -> AttributeEditResult:
+    """通常版 Cube の各本体の現在値に属性ごとの指定量を加算する。
+
+    Args:
+        *controllers: `set_values` と同じ親の指定。
+        values: 末端属性名と加算量の対応。距離は cm、角度は度、整数属性は
+            整数で指定する。減算する場合は負数を指定する。
+
+    Returns:
+        `set_values` と同じ結果。範囲外の結果があれば全件を変更しない。
+
+    Raises:
+        ValueError: 親や属性名が不正、または計算結果が範囲外の場合。
+        TypeError: 親や加算量の型が不正、または bool や enum を指定した場合。
+        RuntimeError: コマンドの準備や編集に失敗した場合。
+    """
+    return _edit_values(controllers, values, "add")
+
+
+def multiply_values(
+    *controllers: ControllerInput,
+    values: Mapping[str, int | float],
+) -> AttributeEditResult:
+    """通常版 Cube の各本体の現在値に属性ごとの倍率を掛ける。
+
+    Args:
+        *controllers: `set_values` と同じ親の指定。
+        values: 末端属性名と単位のない倍率の対応。0倍と負の倍率も指定できる。
+            整数属性では積を四捨五入し、ちょうど中間なら 0 から遠い方を取る。
+
+    Returns:
+        `set_values` と同じ結果。範囲外の結果があれば全件を変更しない。
+
+    Raises:
+        ValueError: 親や属性名が不正、または計算結果が範囲外の場合。
+        TypeError: 親や倍率の型が不正、または bool や enum を指定した場合。
+        RuntimeError: コマンドの準備や編集に失敗した場合。
+    """
+    return _edit_values(controllers, values, "multiply")
+
+
+def negate_values(
+    *controllers: ControllerInput, names: Iterable[str]
+) -> AttributeEditResult:
+    """通常版 Cube の数値の正負を反転し、範囲外になる項目だけを除外する。
+
+    Args:
+        *controllers: `set_values` と同じ親の指定。
+        names: 数値属性のロングネーム、またはその列。
+
+    Returns:
+        `set_values` と同じ結果。反転できない値の理由は `skipped` に含める。
+
+    Raises:
+        ValueError: 親や属性名が不正な場合。
+        TypeError: 親の型が不正、または bool や enum を指定した場合。
+        RuntimeError: コマンドの準備や編集に失敗した場合。
+    """
+    return _edit_values(
+        controllers, dict.fromkeys(unique_names(names), -1), "negate"
+    )
+
+
+def _edit_values(
+    controllers: tuple[ControllerInput, ...],
+    values: Mapping[str, AttributeValue],
+    operation: EditOperation,
+) -> AttributeEditResult:
+    """全件を検証してから、差分だけを1回の Undo にまとめて書き込む。"""
+    result, edits = prepare_edits(controllers, values, operation)
     if not edits:
         return result
 
@@ -136,7 +220,7 @@ def set_attributes(
     return result
 
 
-def reset_attributes(
+def reset_values(
     *controllers: ControllerInput,
     names: Iterable[str] = (),
     groups: Iterable[str] = (),
@@ -144,16 +228,16 @@ def reset_attributes(
     """通常版 Cube の指定した属性とグループを既定値に戻す。
 
     Args:
-        *controllers: `set_attributes` と同じ親の指定。
+        *controllers: `set_values` と同じ親の指定。
         names: 末端属性のロングネーム、またはその列。
         groups: `Axis` などの属性グループ名、またはその列。
 
     Returns:
-        `set_attributes` と同じ結果。指定の重複を除き、両方が空なら何もしない。
+        `set_values` と同じ結果。指定の重複を除き、両方が空なら何もしない。
 
     Raises:
         ValueError: 親、属性名、グループ名が不正な場合。
         TypeError: 親が transform 系以外の場合。
         RuntimeError: コマンドの準備や編集に失敗した場合。
     """
-    return set_attributes(*controllers, values=reset_values(names, groups))
+    return set_values(*controllers, values=default_values(names, groups))

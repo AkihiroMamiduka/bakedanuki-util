@@ -89,7 +89,7 @@ def check_attribute_queries() -> None:
     main = ctrl_shp.main_shape("ctrl")
     if main is not None:
         assert_type(
-            ctrl_shp.attribute_values(main, "drawStyle", "size"),
+            ctrl_shp.get_values(main, "drawStyle", "size"),
             dict[str, ctrl_shp.AttributeValue],
         )
 
@@ -110,7 +110,7 @@ def check_attribute_edit(bd_nodes: bdu.Nodes) -> None:
         assert_type(item.reason, str | None)
         assert_type(item.editable, bool)
     result = assert_type(
-        ctrl_shp.set_attributes(
+        ctrl_shp.set_values(
             joint, "ctrl", values={"axisSwap": True, "axis1": 2, "size": 1.5}
         ),
         ctrl_shp.AttributeEditResult,
@@ -119,13 +119,21 @@ def check_attribute_edit(bd_nodes: bdu.Nodes) -> None:
     assert_type(result.unchanged, tuple[ctrl_shp.AttributeTarget, ...])
     assert_type(result.skipped, tuple[ctrl_shp.AttributeTarget, ...])
     assert_type(
-        ctrl_shp.set_attributes(
-            joint.m_obj, values={"size": 1}, relative=True
+        ctrl_shp.add_values(joint.m_obj, values={"size": 1}),
+        ctrl_shp.AttributeEditResult,
+    )
+    assert_type(
+        ctrl_shp.multiply_values(
+            joint, "ctrl", values={"geoOffsetX": -2, "overrideColor": 0.5}
         ),
         ctrl_shp.AttributeEditResult,
     )
     assert_type(
-        ctrl_shp.reset_attributes(joint, names="size", groups=("Axis", "Fin")),
+        ctrl_shp.negate_values(joint, "ctrl", names=("geoRotateY", "size")),
+        ctrl_shp.AttributeEditResult,
+    )
+    assert_type(
+        ctrl_shp.reset_values(joint, names="size", groups=("Axis", "Fin")),
         ctrl_shp.AttributeEditResult,
     )
 

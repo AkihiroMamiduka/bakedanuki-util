@@ -78,7 +78,7 @@ def test_cube_groups_follow_channel_box_and_settings(bd_util_nodes):
     assert len(names) == len(set(names)) == 77
     colors = [a.name for a in groups[-1].attributes]
     assert [n for n, _ in settings.values] == colors + names[: -len(colors)]
-    assert tuple(ctrl_shp.attribute_values(cube).items()) == settings.values
+    assert tuple(ctrl_shp.get_values(cube).items()) == settings.values
 
 
 def _scalar(value):
@@ -131,7 +131,7 @@ def test_cube_attribute_definitions_match_plugin(bd_util_nodes):
             assert attr.max_value == high, name
 
 
-def test_attribute_values_read_selected_leaves_without_side_effects(
+def test_get_values_read_selected_leaves_without_side_effects(
     bd_util_nodes,
 ):
     """複合属性の一部を指定順で読み、対象外のプラグや Maya の状態に触れない。"""
@@ -146,7 +146,7 @@ def test_attribute_values_read_selected_leaves_without_side_effects(
     cmds.select(parent, replace=True)
     cmds.flushUndo()
 
-    values = ctrl_shp.attribute_values(
+    values = ctrl_shp.get_values(
         cube, "scale1P2", "overrideColorR", "scale1P2", "drawStyle", "size"
     )
     assert tuple(values.items()) == (
@@ -163,17 +163,17 @@ def test_attribute_values_read_selected_leaves_without_side_effects(
     # 返却した辞書や前回の照会値を次の呼び出しへ持ち越さない
     values["size"] = 2.0
     cmds.setAttr(shape + ".scale1P2", 3.0)
-    assert ctrl_shp.attribute_values(cube, "size", "scale1P2") == {
+    assert ctrl_shp.get_values(cube, "size", "scale1P2") == {
         "size": 1.0,
         "scale1P2": 3.0,
     }
     cmds.undo()
-    assert ctrl_shp.attribute_values(cube, "scale1P2") == {"scale1P2": -1.5}
+    assert ctrl_shp.get_values(cube, "scale1P2") == {"scale1P2": -1.5}
     cmds.redo()
-    assert ctrl_shp.attribute_values(cube, "scale1P2") == {"scale1P2": 3.0}
+    assert ctrl_shp.get_values(cube, "scale1P2") == {"scale1P2": 3.0}
 
 
-def test_attribute_values_reject_unknown_names_and_invalid_shapes(
+def test_get_values_reject_unknown_names_and_invalid_shapes(
     bd_util_nodes,
 ):
     """設定の範囲外や削除済みの本体を、同名の別ノードで補わない。"""
@@ -192,13 +192,13 @@ def test_attribute_values_reject_unknown_names_and_invalid_shapes(
         with pytest.raises(ValueError):
             ctrl_shp.attribute_definition("Cube", name)
         with pytest.raises(ValueError):
-            ctrl_shp.attribute_values(cube, "size", name)
+            ctrl_shp.get_values(cube, "size", name)
     assert cube.get_cached_plug("size") is None
 
     other = cmds.createNode("bdCtrlShp_DeformableCube")
     with pytest.raises(TypeError):
-        ctrl_shp.attribute_values(bd_nodes.existing(other), "size")
+        ctrl_shp.get_values(bd_nodes.existing(other), "size")
     cmds.delete(shape)
     cmds.createNode("bdCtrlShp_Cube", name=shape)
     with pytest.raises(ValueError):
-        ctrl_shp.attribute_values(cube, "size")
+        ctrl_shp.get_values(cube, "size")

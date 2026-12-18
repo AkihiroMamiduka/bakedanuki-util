@@ -259,7 +259,7 @@ Cube 固有の形状59項目と描画11項目は、Channel Box の区切りと�
 
 ### 本体の現在値
 
-`attribute_values(shape, *names)` は指定した項目を読み、ロングネームと現在値の辞書を返します。
+`get_values(shape, *names)` は指定した項目を読み、ロングネームと現在値の辞書を返します。
 `L_arm_ctrl` の直下にある通常版 Cube を調べる例です。
 
 ```python
@@ -268,9 +268,9 @@ from bd_util.maya import ctrl_shp
 
 cube = ctrl_shp.main_shape("L_arm_ctrl")
 if isinstance(cube, bdu.node_types.BdCtrlShpCube):
-    values = ctrl_shp.attribute_values(cube, "geoRotateY", "overrideColorR")
+    values = ctrl_shp.get_values(cube, "geoRotateY", "overrideColorR")
     print(values["geoRotateY"], values["overrideColorR"])
-    all_values = ctrl_shp.attribute_values(cube)
+    all_values = ctrl_shp.get_values(cube)
     print(len(all_values))  # 77
 ```
 
@@ -298,17 +298,17 @@ for item in items:
     print(item.controller_path, item.name, item.editable, item.reason)
 
 # 両方の本体の X スケールと描画方法をまとめて指定
-result = ctrl_shp.set_attributes(
+result = ctrl_shp.set_values(
     *controllers, values={"geoScaleX": 1.5, "drawStyle": 1}
 )
 for item in result.skipped:
     print(item.controller_name, item.name, item.reason)
 
 # 各本体の現在値を基準に加算
-ctrl_shp.set_attributes(*controllers, values={"size": 0.1}, relative=True)
+ctrl_shp.add_values(*controllers, values={"size": 0.1})
 
 # 軸のグループと X スケールだけを既定値に戻す
-ctrl_shp.reset_attributes(*controllers, groups="Axis", names="geoScaleX")
+ctrl_shp.reset_values(*controllers, groups="Axis", names="geoScaleX")
 ```
 
 `attribute_editability()` は親ごとに `names` の順で `AttributeTarget` のタプルを返します。
@@ -318,12 +318,15 @@ ctrl_shp.reset_attributes(*controllers, groups="Axis", names="geoScaleX")
 
 | 操作 | 指定方法 | 結果 |
 | --- | --- | --- |
-| 絶対値 | `set_attributes(*controllers, values={"size": 3})` | 1 と 2 を両方とも 3 に設定 |
-| 相対値 | `set_attributes(*controllers, values={"size": -0.1}, relative=True)` | 1 と 2 を 0.9 と 1.9 に変更 |
-| 初期化 | `reset_attributes(*controllers, groups=("Axis", "Draw"))` | 2区画の属性だけを各既定値へ変更 |
+| 絶対値 | `set_values(*controllers, values={"size": 3})` | 1 と 2 を両方とも 3 に設定 |
+| 加算 | `add_values(*controllers, values={"size": -0.1})` | 1 と 2 を 0.9 と 1.9 に変更 |
+| 乗算 | `multiply_values(*controllers, values={"size": 1.5})` | 1 と 2 を 1.5 と 3 に変更 |
+| 正負反転 | `negate_values(*controllers, names="geoOffsetX")` | 1 と −2 を −1 と 2 に変更 |
+| 初期化 | `reset_values(*controllers, groups=("Axis", "Draw"))` | 2区画の属性だけを各既定値へ変更 |
 
 - 距離は cm、角度は度です。小数を取る属性には整数も指定できます。`overrideColor` は
-  整数を受け取ります。bool は `True`／`False`、enum は整数の番号を絶対値で指定します。
+  設定値と加算量に整数を指定し、倍率には小数も使えます。bool は `True`／`False`、enum は
+  整数の番号を絶対値で指定します。
   親のカラーには触れず、インデックスと RGB は指定された項目だけを変更します。
 - 相対編集で端点に向かう際は、格納精度に由来するごく小さな範囲超過を端点に戻します。
   例えば `transparency` を 0.7 に設定してから 0.7 を引くと 0 になります。
@@ -343,8 +346,9 @@ ctrl_shp.reset_attributes(*controllers, groups="Axis", names="geoScaleX")
    除外します。複合親を含めたロックや入力接続も調べ、接続の切断やキーの追加はしません。
    出力先だけがある属性は編集できます。
 3. 名前の解決や指定値の検証に失敗した場合は書き込みません。未定義の属性・グループや、
-   編集可能な項目の変更後の値が1件でも範囲外なら `ValueError`、値の型違いや bool・enum の
-   相対編集は `TypeError` です。全件が同値または除外なら履歴を増やしません。
+   設定・加算・乗算で編集可能な項目の結果が1件でも範囲外なら `ValueError`、値の型違いや
+   bool・enum への加算・乗算・正負反転は `TypeError` です。[正負反転](#工程4-7-四則演算入力と倍率編集)では、
+   結果が範囲外になる数値だけを除外します。全件が同値または除外なら履歴を増やしません。
 4. 変更時に [`bdUtilCommands.py`](mpx_command.md#bdutilcommands-のコントローラーシェイプ編集)
    を必要に応じてロードします。旧版をロード済みの場合は作業を保存して Maya を再起動してください。
    複数属性・複数本体を1回の Undo／Redo で戻せます。コマンド準備や実行の失敗は `RuntimeError`
@@ -352,12 +356,10 @@ ctrl_shp.reset_attributes(*controllers, groups="Axis", names="geoScaleX")
 
 ### 工程4-7 四則演算入力と倍率編集
 
-**合意済み・未実装**　工程4-7-1で `bd_util.maya.ctrl_shp` と `bdCtrlShpEditor` の
-`Editor` の操作名を揃えます。現行版では上の[照会](#本体の現在値)と[編集](#一括編集と復旧)の
-例を使ってください。移行時に両パッケージの呼び出し元も更新し、旧名の互換用関数は残しません。
-公開 API を切り替える工程で、両方の `CHANGELOG.md` に移行方法を記載します。
+工程4-7-1で `bd_util.maya.ctrl_shp` と `bdCtrlShpEditor` の `Editor` の操作名を揃えました。
+旧名と `relative` 引数は廃止しました。両パッケージを同時に更新し、次のように移行してください。
 
-| 現行の `ctrl_shp` | 工程4-7-1以降の予定 | 処理 |
+| 旧 `ctrl_shp` | 現行の `ctrl_shp` | 処理 |
 | --- | --- | --- |
 | `attribute_values(shape, *names)` | `get_values(shape, *names)` | 通常版 Cube 本体の現在値を取得 |
 | `set_attributes(*controllers, values=...)` | `set_values(*controllers, values=...)` | 絶対値を設定 |
@@ -367,7 +369,7 @@ ctrl_shp.reset_attributes(*controllers, groups="Axis", names="geoScaleX")
 | `reset_attributes(*controllers, names=..., groups=...)` | `reset_values(*controllers, names=..., groups=...)` | 属性名やグループで初期化 |
 
 `attribute_editability()` は名称を維持します。`get_values` にはシェイプ本体を渡し、
-編集には従来どおり親を可変長引数で渡します。以下は移行後の利用例です。
+編集には従来どおり親を可変長引数で渡します。
 
 ```python
 from bd_util.maya import ctrl_shp
@@ -381,8 +383,8 @@ for item in result.skipped:
 ```
 
 **計算と検証**　加算と乗算の `values` は末端属性名と加算量または倍率の対応です。加算量は距離なら cm、角度なら度で
-指定します。倍率は単位を持たず、0倍と負の倍率も指定できます。除算はゼロ除算を拒否した上で
-逆数を倍率に使います。bool と enum は演算対象外です。整数の乗除算では結果を最も近い整数に丸め、
+指定します。倍率は単位を持たず、0倍と負の倍率も指定できます。除算には 0 以外の数の逆数を
+倍率に使います。bool と enum は演算対象外です。整数属性の乗算では結果を最も近い整数に丸め、
 ちょうど中間なら 0 から遠い方を取ります（2.5 → 3、−2.5 → −3）。
 
 編集可否の判定、`AttributeEditResult`、一括 Undo／Redo は[既存の編集処理](#一括編集と復旧)と
@@ -391,8 +393,8 @@ for item in result.skipped:
 例えば範囲が −5～10 なら 3 は −3 に変わり、8 はそのままです。回転も数値の符号だけを変えます。
 全件が同値または除外なら Undo 履歴を増やしません。
 
-[共通 UI の演算入力と倍率ドラッグ](../ui/README.md#四則演算入力と倍率編集)は利用側で有効にし、
-スクリプトからの編集には Qt を必要としません。
+[共通 UI の演算入力と倍率ドラッグ](../ui/README.md#四則演算入力と倍率編集)は工程4-7-2以降の予定です。
+スクリプトからの編集に Qt は不要です。
 
 ### 共通 UI と利用側の分担
 

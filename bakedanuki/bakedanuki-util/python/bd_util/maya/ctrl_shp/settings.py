@@ -13,6 +13,7 @@ from ..node.operator.node.dag.shape._core import Shape
 from ..node.operator.node.dag.shape.bd_ctrl_shp_cube import BdCtrlShpCube
 from .attributes import (
     RGB_COMPONENTS,
+    AttributeDefinition,
     AttributeValue,
     attribute_definition,
     attribute_groups,
@@ -20,7 +21,7 @@ from .attributes import (
 
 __all__ = [
     "CubeSettings",
-    "attribute_values",
+    "get_values",
     "capture_cube_settings",
     "queue_cube_settings",
 ]
@@ -58,6 +59,13 @@ def cube_plug(shape: BdCtrlShpCube, name: str) -> _ScalarPlug:
     return cast(_ScalarPlug, getattr(owner, name))
 
 
+def in_range(attr: AttributeDefinition, value: AttributeValue) -> bool:
+    """定義された数値範囲に両端を含めて収まるかを返す。"""
+    return (attr.min_value is None or value >= attr.min_value) and (
+        attr.max_value is None or value <= attr.max_value
+    )
+
+
 def validate_cube_value(name: str, value: AttributeValue) -> None:
     """Cube 固有の設定と色に限り、実際の属性定義に合う値だけを受け付ける。"""
     attr = attribute_definition("Cube", name)
@@ -65,8 +73,7 @@ def validate_cube_value(name: str, value: AttributeValue) -> None:
         raise TypeError(f"属性の値の型が一致しません: {name}")
     if (
         (isinstance(value, float) and not isfinite(value))
-        or (attr.min_value is not None and value < attr.min_value)
-        or (attr.max_value is not None and value > attr.max_value)
+        or not in_range(attr, value)
         or (
             attr.enum_items
             and all(value != index for index, _ in attr.enum_items)
@@ -121,7 +128,7 @@ def _checked_cube(shape: Shape) -> BdCtrlShpCube:
     return shape
 
 
-def attribute_values(shape: Shape, *names: str) -> dict[str, AttributeValue]:
+def get_values(shape: Shape, *names: str) -> dict[str, AttributeValue]:
     """指定した本体から、必要な末端属性の現在値だけを読み取る。
 
     読み取り時にシーン、選択、Undo 履歴を変更しない。

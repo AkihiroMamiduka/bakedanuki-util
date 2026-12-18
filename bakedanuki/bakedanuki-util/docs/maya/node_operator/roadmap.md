@@ -1064,16 +1064,16 @@ nodeも指定できます。自分自身はchainの対象外なので`until=self
 [通常版 Cube の属性編集](../ctrl_shp.md#第4段階-属性編集)で util が担当する工程です。
 
 - [x] **4-1-1**　`attribute_groups()` と `attribute_definition()` で `CubeSettings` と共通の
-  定義を参照し、`attribute_values()` で本体の現在値を取得。区切りと属性順を実ノードで照合。
+  定義を参照し、`get_values()` で本体の現在値を取得。区切りと属性順を実ノードで照合。
 - [x] **4-1-2**　`attribute_editability()` で属性ごとに編集可否を照会。
-  [`set_attributes()` と `reset_attributes()`](../ctrl_shp.md#一括編集と復旧) で
+  [`set_values()`、`add_values()`、`reset_values()`](../ctrl_shp.md#一括編集と復旧) で
   絶対値・相対値の指定、初期化、全件の事前検証、失敗時の復旧、一括 Undo／Redo に対応。
 - [x] **4-2-1**　[`bd_util.ui.CollapsibleGroup`](../../ui/README.md#折りたたみ可能なグループ)
   で個別の開閉、同じ親直下の一括展開・折りたたみ、展開状態の `UiStateManager` への登録に対応。
 - [x] **4-2-2**　[`MayaAttributeRow`](../../ui/README.md#mayaの属性編集行) に属性行の配置、
   値・増減・Slider入力の通知と Binding の付け替えをまとめ、`bdChannelBox` に採用。
 - [ ] **4-7　[四則演算入力と倍率編集](../ctrl_shp.md#工程4-7-四則演算入力と倍率編集)**
-  - [ ] **4-7-1**　tools と util の値操作 API を整理し、乗算と正負反転を追加する。
+  - [x] **4-7-1**　tools と util の値操作 API を統一し、`multiply_values()` と `negate_values()` を追加。
   - [ ] **4-7-2**　[共通 SpinBox](../../ui/README.md#四則演算入力と倍率編集)で演算子と入力値を通知する。
   - [ ] **4-7-3**　tools 側で `bdCtrlShpEditor` の値欄と「正負を反転する」を組み込む。
   - [ ] **4-7-4**　共通 UI に中ボタンドラッグによる倍率入力と、確定・キャンセルの通知を追加する。
