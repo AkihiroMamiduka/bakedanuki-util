@@ -83,6 +83,7 @@ class FloatSlider(qt.QSlider):
         self._wheel_editing = False
         self._interrupted = False
         self._value_request_handler: Callable[[float], bool] | None = None
+        self._delegate_input_enabled = False
         self.setRange(0, steps)
         self.setSingleStep(1)
         self.setPageStep(max(1, steps // 10))
@@ -125,6 +126,7 @@ class FloatSlider(qt.QSlider):
         """旧ドラッグを終了し、新しい入力元へ書き込まず付け替える。
 
         操作範囲・分割数・入力handlerは維持し、旧Bindingは破棄しない。
+        読み取り専用時の委譲入力は、新しい編集対象に合わせて再設定する。
         終了済みの入力元は受け付けない。
         """
         view_model, binding = resolve_float_view_source(source)
@@ -147,6 +149,7 @@ class FloatSlider(qt.QSlider):
         self.setSliderDown(False)
         self._binding = binding
         self._view_model = view_model
+        self._delegate_input_enabled = False
         self._connect_source()
         self._render()
 
@@ -206,6 +209,32 @@ class FloatSlider(qt.QSlider):
         if self._editing:
             self._finish_edit()
         self._value_request_handler = handler
+        if self._delegate_input_enabled:
+            self._update_enabled(
+                self._view_model.set_value_command.can_execute
+            )
+
+    def set_delegate_input_enabled(self, enabled: bool) -> None:
+        """表示値が読み取り専用でも、委譲先へのスライダー入力を許可する。
+
+        委譲先で他の編集対象へ値を渡す場合に使う。表示元の書き込み権限は
+        変えず、操作範囲が空の場合や表示元の終了後は入力を受け付けない。
+        `set_source()`で入力元を付け替えると既定の`False`に戻る。
+
+        Args:
+            enabled: `True`で`setValueRequestHandler()`の委譲先があるときに
+                入力を許可する。`False`で表示元の編集可否に従う。
+
+        Raises:
+            TypeError: `enabled`がboolでない場合。
+        """
+        if type(enabled) is not bool:
+            raise TypeError("enabledにはboolを指定してください")
+        if self._delegate_input_enabled != enabled:
+            self._delegate_input_enabled = enabled
+            self._update_enabled(
+                self._view_model.set_value_command.can_execute
+            )
 
     def finish_edit(self) -> None:
         """最後の確定値を維持して、外部処理から連続入力を終了する。
@@ -297,8 +326,16 @@ class FloatSlider(qt.QSlider):
 
     @qt.Slot(bool)
     def _update_enabled(self, can_execute: bool) -> None:
-        """書き込み不可または有効範囲なしの場合は操作を終了する。"""
-        enabled = can_execute and self._effective_range is not None
+        """表示元と委譲先の両方が入力不可、または操作範囲が空なら終了する。"""
+        delegated = (
+            self._delegate_input_enabled
+            and self._value_request_handler is not None
+        )
+        enabled = (
+            not self._view_model.is_disposed
+            and self._effective_range is not None
+            and (can_execute or delegated)
+        )
         if not enabled:
             self._finish_edit()
         if qt.isValid(self):

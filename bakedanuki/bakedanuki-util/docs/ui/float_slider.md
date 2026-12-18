@@ -39,6 +39,8 @@ SliderとSpinBoxを1つのWidgetとして配置する場合は[FloatSliderSpinBo
 | `slider.setFloatRange(minimum, maximum)` | 値を書き換えずに操作範囲を変更する |
 | `slider.floatRangeChanged(float, float)` | 設定した公開単位範囲が変わった後に通知する。実値やhard limitだけの変更では通知しない |
 | `slider.effectiveFloatRange()` | hard limitとの共通範囲。操作できる幅がなければ`None` |
+| `slider.setValueRequestHandler(handler)` | 公開値を受け取る関数を指定する。`True`を返すと入力を処理済みとする |
+| `slider.set_delegate_input_enabled(enabled)` | 表示元が読み取り専用でも委譲先への入力を許可する。初期値は`False` |
 | `slider.finish_edit()` | 外部の時刻変更などで連続入力を終了し、最後の確定値を維持する |
 | `slider.value()` / `setValue(position)` | Qt標準の**整数位置**を取得・設定する |
 | `binding.value` / `binding.set_value(value)` | 正本の浮動小数点値を取得・変更する |
@@ -60,6 +62,18 @@ Qtの`singleStep`は1位置、`pageStep`は分割数の約1/10です。これら
 今回のViewは線形スライダーです。soft limitの自動取得、対数目盛り、自動範囲拡張は追加していません。
 
 ユーザーが表示単位で両端を編集する場合は[FloatRangeSliderSpinBox](float_range_slider_spin_box.md)を使用できます。
+
+## 読み取り専用の代表値を表示しながら他の対象を編集する
+
+複数選択の代表がロックされていても他の対象を編集できるようにする場合は、
+`setValueRequestHandler(handler)`で入力先を指定し、`set_delegate_input_enabled(True)`を呼びます。
+委譲先が書き込める対象を選んで処理し、`True`を返してください。スライダーは引き続き
+代表の確定値を表示し、代表の書き込み権限は変わりません。連続入力をまとめる場合は、
+委譲先で`editStarted`と`editFinished`に合わせてUndoを管理します。
+
+`set_delegate_input_enabled(False)`を呼ぶか、`setValueRequestHandler(None)`で委譲先を
+外すと表示元の入力可否に従います。`set_source()`は委譲先を維持し、許可を`False`に戻します。
+入力元が終了済みの場合や操作範囲が空の場合は、委譲先にも入力できません。
 
 ## 連続編集とUndo
 

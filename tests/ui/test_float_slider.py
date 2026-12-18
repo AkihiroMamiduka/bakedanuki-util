@@ -168,13 +168,25 @@ def test_setter_correction_failure_and_reentrant_values(widgets):
     assert slider.value() == 600
 
 
-def test_readonly_and_disposed_sources_disable_input(widgets):
+def _readonly_binding(widgets):
+    """操作範囲を持つ読み取り専用の表示元を作る。"""
+
     class Readonly:
         @property
         def value(self):
+            """代表の値を返す。"""
             return 0.25
 
-    binding = FloatBinding.from_attribute(Readonly(), "value", parent=widgets)
+    return FloatBinding.from_attribute(
+        Readonly(),
+        "value",
+        parent=widgets,
+        presentation=FloatPresentation(minimum=0, maximum=1),
+    )
+
+
+def test_readonly_and_disposed_sources_disable_input(widgets):
+    binding = _readonly_binding(widgets)
     slider = FloatSlider(binding, widgets, minimum=0, maximum=1)
     assert not slider.isEnabled()
     slider.setValue(500)
@@ -189,6 +201,71 @@ def test_readonly_and_disposed_sources_disable_input(widgets):
         _ = active.view_model
     with pytest.raises(RuntimeError):
         FloatSlider(vm, widgets, minimum=0, maximum=1)
+
+
+def test_readonly_slider_delegates_one_drag_without_rewriting_source(widgets):
+    """代表が読み取り専用でも、委譲中は再描画をまたいで一度の操作を続ける。"""
+    binding = _readonly_binding(widgets)
+    slider = FloatSlider(binding, widgets, minimum=0, maximum=1)
+    events = []
+
+    def handle_value(value):
+        """操作の開始と終了に対する入力順序を記録する。"""
+        events.append(value)
+        return True
+
+    slider.editStarted.connect(lambda: events.append("start"))
+    slider.editFinished.connect(lambda: events.append("end"))
+    slider.setValueRequestHandler(handle_value)
+    assert not slider.isEnabled()
+    slider.set_delegate_input_enabled(True)
+    assert slider.isEnabled()
+    slider.setSliderDown(True)
+    slider.setValue(500)
+    slider.setValue(750)
+    assert slider.isSliderDown()
+    assert slider.value() == 250
+    assert binding.value == 0.25
+    assert not binding.view_model.set_value_command.can_execute
+    slider.setSliderDown(False)
+    assert events == ["start", 0.5, 0.75, "end"]
+
+    slider.setSliderDown(True)
+    slider.set_delegate_input_enabled(False)
+    assert not slider.isEnabled()
+    assert not slider.isSliderDown()
+    assert events[-2:] == ["start", "end"]
+
+
+def test_delegate_permission_requires_handler_source_and_range(widgets):
+    """委譲入力は有効な範囲と入力先を必要とし、新しい入力元には引き継がない。"""
+    binding = _readonly_binding(widgets)
+    slider = FloatSlider(binding, widgets, minimum=0, maximum=1)
+    with pytest.raises(TypeError):
+        slider.set_delegate_input_enabled(1)
+    slider.set_delegate_input_enabled(True)
+    assert not slider.isEnabled()
+    slider.setValueRequestHandler(lambda value: True)
+    assert slider.isEnabled()
+    slider.setFloatRange(2, 3)
+    assert not slider.isEnabled()
+    slider.setFloatRange(0, 1)
+    assert slider.isEnabled()
+    slider.setValueRequestHandler(None)
+    assert not slider.isEnabled()
+
+    slider.setValueRequestHandler(lambda value: True)
+    assert slider.isEnabled()
+    replacement = _readonly_binding(widgets)
+    slider.set_source(replacement)
+    assert not slider.isEnabled()
+    slider.set_delegate_input_enabled(True)
+    assert slider.isEnabled()
+    replacement.dispose()
+    assert not slider.isEnabled()
+    slider.set_delegate_input_enabled(False)
+    slider.set_delegate_input_enabled(True)
+    assert not slider.isEnabled()
 
 
 def test_edit_owner_lifetime_and_competing_views(widgets):

@@ -174,8 +174,10 @@ selection.selection_changed.connect(lambda: print(selection.selected_names()))
 既定では行のBindingに書き込みます。`edit_handler`を設定した場合は、ユーザーの入力を
 `MayaAttributeEdit`として関数へ渡し、書き込みを委ねます。戻り値にかかわらず、
 同じ入力をBindingへ重ねて送りません。`set_edit_handler(None)`で既定の動作に戻せます。
-入力可否は委譲中もBindingに従います。代表属性がロックされているときは、
-後続の対象に書き込み可能な属性があっても入力欄は無効です。
+既定の入力可否は委譲中もBindingに従います。代表属性がロックされていても
+他の対象にスライダーの入力を渡すには、`FloatSliderSpinBox`の行で
+[`row.editor.slider.set_delegate_input_enabled(True)`](float_slider.md#読み取り専用の代表値を表示しながら他の対象を編集する)
+を指定します。`row.set_binding()`の後は、新しい対象に応じて再設定してください。
 
 | `kind` | 操作 | `relative` | `value` と `display_value` |
 | --- | --- | --- | --- |
