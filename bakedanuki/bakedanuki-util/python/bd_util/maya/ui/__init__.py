@@ -80,6 +80,11 @@ from .binding import (
     MayaFloatBinding,
     resolve_float_plug,
 )
+from .attribute_row import (
+    MayaAttributeBinding,
+    MayaAttributeEdit,
+    MayaAttributeRow,
+)
 from .callback import MayaCallbackRegistry
 from .compact_control import maya_standard_control_height
 from .dialog import (
@@ -123,6 +128,9 @@ from .ui_state import MayaUiStateTracker
 from .window import MayaWindowController
 
 __all__ = [
+    "MayaAttributeBinding",
+    "MayaAttributeEdit",
+    "MayaAttributeRow",
     "shared_plugs_events",
     "get_existing_directory_near",
     "get_open_file_names_near",

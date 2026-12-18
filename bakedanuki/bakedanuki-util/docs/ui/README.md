@@ -97,6 +97,80 @@ for control in controls:
     apply_standard_control_style(control, height=height)
 ```
 
+## Mayaの属性編集行
+
+`bd_util.maya.ui.MayaAttributeRow`は[複数属性のBinding](plugs_binding.md)を受け取り、
+右揃えの属性名、接続・ロック状態の色帯、入力欄を並べます。次の例は、選択した
+transformのTranslate Xを表示します。`edit_handler=print`で入力内容だけを確認でき、
+シーンには書き込みません。
+
+```python
+from maya import cmds
+from bd_util.maya.ui import (
+    MayaAttributeRow,
+    MayaFloatPlugsBinding,
+    resolve_float_plug,
+)
+from bd_util.ui import CollapsibleGroup, qt
+
+node = cmds.ls(selection=True, long=True, transforms=True)[0]
+panel = CollapsibleGroup("Translate")
+panel.setAttribute(qt.Qt.WidgetAttribute.WA_DeleteOnClose)
+layout = qt.QVBoxLayout(panel.content_widget)
+binding = MayaFloatPlugsBinding(
+    [resolve_float_plug(node, "translateX")],
+    track_input_state=True,
+    parent=panel,
+)
+row = MayaAttributeRow(
+    "Translate X", binding, panel.content_widget,
+    single_step=0.1, edit_handler=print,
+)
+layout.addWidget(row)
+panel.show()
+```
+
+### 表示と入力の扱い
+
+- `MayaAttributeBinding`は`MayaFloatPlugsBinding`、`MayaIntPlugsBinding`、
+  `MayaBoolPlugsBinding`、`MayaEnumPlugsBinding`、`MayaStringPlugsBinding`のいずれかです。
+  `track_input_state=True`で、最初の有効な対象の接続状態を表示します。ロック色が優先です。
+- 数値は両側に異なる上下限があれば値とSlider、それ以外は値とStepを表示します。
+  整数では属性に設定された範囲を使います。角度は15ずつの加算、それ以外は10倍方式が
+  Step欄の既定です。`single_step`と`step_mode`で初期値と増減方式を指定できます。
+  Step欄の変更は`step_changed`だけで通知します。
+- boolはチェックボックス、enumはComboBox、stringはテキスト欄です。
+  `set_wheel_editing_without_focus(True)`で、未フォーカスの数値・Step・enum欄でも
+  ホイール入力を許可します。既定は無効です。
+- `bd_util.ui.AttributeNameLabel`は幅が足りないときに末尾を省略します。
+  入力欄の右クリックを行で扱う場合は`bd_util.ui.use_row_context_menu(row.editor)`を呼び、
+  ツール側で行のメニューを用意します。
+
+### 書き込み先の指定
+
+既定では行のBindingに書き込みます。`edit_handler`を設定した場合は、ユーザーの入力を
+`MayaAttributeEdit`として関数へ渡し、書き込みを委ねます。戻り値にかかわらず、
+同じ入力をBindingへ重ねて送りません。`set_edit_handler(None)`で既定の動作に戻せます。
+入力可否は委譲中もBindingに従います。代表属性がロックされているときは、
+後続の対象に書き込み可能な属性があっても入力欄は無効です。
+
+| `kind` | 操作 | `relative` | `value` と `display_value` |
+| --- | --- | --- | --- |
+| `"value"` | 値欄の確定、チェック、項目選択 | `False` | 指定値。enumでは項目に対応する整数値 |
+| `"step"` | 値欄の上下ボタン・キー・ホイール | `True` | 各対象の現在値に加える符号付きの差分 |
+| `"slider"` | Sliderの操作 | `False` | 指定値。委譲先で連続操作を扱う場合は`row.editor.slider.editStarted`と`editFinished`を利用 |
+
+`value`はBindingの公開単位（距離はcm、角度はdegree）、`display_value`は表示単位です。
+例えばm表示でStepが0.1のとき、値欄を2段上げると`value=20.0`、`display_value=0.2`です。
+表示の同期や未編集の確定は入力として通知しません。
+
+### 行の再利用
+
+`row.can_reuse_binding(next_binding)`で型・単位種別・範囲・精度を確認し、
+一致する場合は`row.set_binding(next_binding)`で入力元を付け替えます。未確定の入力を
+破棄して新しい値を表示し、確定したStepと委譲先は維持します。行を別の属性名に使うときは
+`row.name_label.setText()`で名前を更新してください。旧Bindingは呼び出し側で`dispose()`します。
+
 ## Viewの入力元の付け替え
 
 `FloatSpinBox`、`FloatSlider`、`FloatValueStepSpinBox`、`FloatSliderSpinBox`、

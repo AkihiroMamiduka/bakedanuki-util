@@ -1,6 +1,7 @@
 # coding: utf-8
 
 from . import qt
+from .attribute_row import AttributeNameLabel, use_row_context_menu
 from .compact_control import (
     STANDARD_CONTROL_HEIGHT,
     apply_standard_control_style,
@@ -121,6 +122,8 @@ from .window_state import (
 )
 
 __all__ = [
+    "AttributeNameLabel",
+    "use_row_context_menu",
     "STANDARD_CONTROL_HEIGHT",
     "apply_standard_control_style",
     "standard_control_height",

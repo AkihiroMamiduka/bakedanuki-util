@@ -1,0 +1,280 @@
+# coding: utf-8
+"""共通の属性行での入力、委譲、表示の再接続を実際のMaya属性で検証する。"""
+
+from collections.abc import Iterator
+
+import pytest
+from maya import cmds
+
+from bd_util.maya.ui import (
+    MayaAttributeEdit,
+    MayaAttributeRow,
+    MayaBoolPlugsBinding,
+    MayaEnumPlugsBinding,
+    MayaFloatPlugsBinding,
+    MayaIntPlugsBinding,
+    MayaStringPlugsBinding,
+    maya_standard_control_height,
+    resolve_bool_plug,
+    resolve_enum_plug,
+    resolve_float_plug,
+    resolve_int_plug,
+    resolve_string_plug,
+)
+from bd_util.ui import (
+    BoolCheckBox,
+    EnumComboBox,
+    FloatSliderSpinBox,
+    FloatValueStepSpinBox,
+    IntValueStepSpinBox,
+    StringLineEdit,
+    qt,
+)
+
+
+@pytest.fixture
+def scene(
+    qt_application: qt.QApplication, maya_standalone: None
+) -> Iterator[tuple[qt.QWidget, str]]:
+    """各行とBindingを同じ親に預け、テスト終了時に監視と表示単位を戻す。"""
+    cmds.file(newFile=True, force=True)
+    unit = cmds.currentUnit(query=True, linear=True)
+    owner = qt.QWidget()
+    try:
+        yield owner, cmds.createNode("joint")
+    finally:
+        owner.deleteLater()
+        qt_application.sendPostedEvents(None, qt.QEvent.Type.DeferredDelete)
+        cmds.currentUnit(linear=unit)
+
+
+def test_row_layout_and_scalar_requests(scene: tuple[qt.QWidget, str]) -> None:
+    """異なる種類の入力を同じ列に揃え、明示操作だけを実値で渡す。"""
+    owner, node = scene
+    cmds.addAttr(
+        node, longName="mode", attributeType="enum", enumName="Off=0:On=5"
+    )
+    visibility = MayaBoolPlugsBinding(
+        [resolve_bool_plug(node, "visibility")], parent=owner
+    )
+    mode = MayaEnumPlugsBinding(
+        [resolve_enum_plug(node, "mode")], parent=owner
+    )
+    label = MayaStringPlugsBinding(
+        [resolve_string_plug(node, "otherType")], parent=owner
+    )
+    cmds.flushUndo()
+    edits: list[MayaAttributeEdit] = []
+    layout = qt.QVBoxLayout(owner)
+    rows = [
+        MayaAttributeRow(name, binding, owner, edit_handler=edits.append)
+        for name, binding in (
+            ("Visible", visibility),
+            ("Mode", mode),
+            ("Long label" * 20, label),
+        )
+    ]
+    for row in rows:
+        layout.addWidget(row)
+    owner.show()
+    qt.QApplication.processEvents()
+    assert len({row.editor.x() for row in rows}) == 1
+    for row in rows:
+        assert row.name_label.alignment() & qt.Qt.AlignmentFlag.AlignRight
+        assert row.input_indicator.width() == 6
+        assert row.editor.height() == maya_standard_control_height(row)
+    check, combo, line = (row.editor for row in rows)
+    assert isinstance(check, BoolCheckBox)
+    assert isinstance(combo, EnumComboBox)
+    assert isinstance(line, StringLineEdit)
+    assert combo.wheel_requires_focus()
+    rows[1].set_wheel_editing_without_focus(True)
+    assert not combo.wheel_requires_focus()
+    assert not edits
+
+    # enumは表示のインデックスと異なる属性値を持つ
+    check.click()
+    combo.setCurrentIndex(1)
+    line.setText("arm")
+    line.textEdited.emit("arm")
+    line.editingFinished.emit()
+    assert [edit.value for edit in edits] == [False, 5, "arm"]
+    assert all(edit.kind == "value" and not edit.relative for edit in edits)
+    assert cmds.undoInfo(query=True, undoQueueEmpty=True)
+
+
+def test_delegated_distance_input(scene: tuple[qt.QWidget, str]) -> None:
+    """直接入力とStep差分をmとcmで通知し、Step設定を値入力に含めない。"""
+    owner, node = scene
+    cmds.currentUnit(linear="m")
+    binding = MayaFloatPlugsBinding(
+        [resolve_float_plug(node, "translateX")], parent=owner
+    )
+    edits: list[MayaAttributeEdit] = []
+    row = MayaAttributeRow(
+        "X", binding, owner, single_step=1.0, edit_handler=edits.append
+    )
+    editor = row.editor
+    assert isinstance(editor, FloatValueStepSpinBox)
+    assert editor.spin_box.wheel_requires_focus()
+    assert editor.step_spin_box.wheel_requires_focus()
+    row.set_wheel_editing_without_focus(True)
+    assert not editor.spin_box.wheel_requires_focus()
+    assert not editor.step_spin_box.wheel_requires_focus()
+
+    steps: list[float] = []
+    row.step_changed.connect(steps.append)
+    cmds.flushUndo()
+    editor.setSingleStep(0.1)
+    editor.spin_box.setValue(1.5)
+    editor.spin_box.stepBy(-2)
+    assert steps == [0.1]
+    direct, delta = edits
+    assert direct.kind == "value" and not direct.relative
+    assert (direct.display_value, direct.value) == (1.5, 150.0)
+    assert delta.kind == "step" and delta.relative
+    assert (delta.display_value, delta.value) == (-0.2, -20.0)
+    assert binding.value == editor.spin_box.value() == 0
+    assert cmds.undoInfo(query=True, undoQueueEmpty=True)
+
+
+def test_default_step_and_value(scene: tuple[qt.QWidget, str]) -> None:
+    """委譲がなければStepは各現在値から増減し、直接入力は同じ値に揃える。"""
+    owner, node = scene
+    names = ("first", "second")
+    for name, value in zip(names, (1, 5)):
+        cmds.addAttr(
+            node, longName=name, attributeType="long", defaultValue=value
+        )
+    binding = MayaIntPlugsBinding(
+        [resolve_int_plug(node, name) for name in names], parent=owner
+    )
+    row = MayaAttributeRow("Count", binding, owner, single_step=2)
+    editor = row.editor
+    assert isinstance(editor, IntValueStepSpinBox)
+    cmds.flushUndo()
+    editor.spin_box.stepBy(1)
+    assert [cmds.getAttr(f"{node}.{name}") for name in names] == [3, 7]
+    cmds.undo()
+    qt.QApplication.processEvents()
+    assert [cmds.getAttr(f"{node}.{name}") for name in names] == [1, 5]
+    assert cmds.undoInfo(query=True, undoQueueEmpty=True)
+    editor.spin_box.setValue(10)
+    assert [cmds.getAttr(f"{node}.{name}") for name in names] == [10, 10]
+
+
+def test_rebind_after_dispose(scene: tuple[qt.QWidget, str]) -> None:
+    """派生行を再利用し、旧Bindingの終了後もStepと新しい書込先を保つ。"""
+
+    class ToolRow(MayaAttributeRow):
+        """ツール固有の属性行として共通部品を継承する。"""
+
+    owner, node = scene
+    first, second, angle = [
+        MayaFloatPlugsBinding([resolve_float_plug(node, name)], parent=owner)
+        for name in ("translateX", "translateY", "rotateX")
+    ]
+    row = ToolRow("Distance", first, owner)
+    editor = row.editor
+    assert isinstance(editor, FloatValueStepSpinBox)
+    editor.setSingleStep(0.5)
+    cmds.flushUndo()
+    first.dispose()
+    first.deleteLater()
+    qt.QApplication.sendPostedEvents(None, qt.QEvent.Type.DeferredDelete)
+    assert not row.can_reuse_binding(angle)
+    row.set_binding(second)
+    assert not row.can_reuse_binding(first)
+    assert editor.singleStep() == 0.5
+    assert cmds.undoInfo(query=True, undoQueueEmpty=True)
+    editor.spin_box.stepBy(2)
+    assert cmds.getAttr(f"{node}.translateX") == 0
+    assert cmds.getAttr(f"{node}.translateY") == pytest.approx(1.0)
+
+
+def test_rebind_and_slider_requests(scene: tuple[qt.QWidget, str]) -> None:
+    """同範囲の属性へ付け替え、旧属性の通知や異なる範囲の混入を防ぐ。"""
+    owner, node = scene
+    bindings: list[MayaFloatPlugsBinding] = []
+    for name, maximum in (("first", 1), ("second", 1), ("wide", 2)):
+        cmds.addAttr(
+            node,
+            longName=name,
+            attributeType="double",
+            minValue=0,
+            maxValue=maximum,
+        )
+        bindings.append(
+            MayaFloatPlugsBinding(
+                [resolve_float_plug(node, name)],
+                track_input_state=True,
+                parent=owner,
+            )
+        )
+    first, second, wide = bindings
+    edits: list[MayaAttributeEdit] = []
+    row = MayaAttributeRow("Weight", first, owner, edit_handler=edits.append)
+    editor = row.editor
+    assert isinstance(editor, FloatSliderSpinBox)
+    cmds.setAttr(f"{node}.first", lock=True)
+    first.refresh()
+    assert row.input_indicator.input_state == "locked"
+    assert row.can_reuse_binding(second)
+    row.set_binding(second)
+    assert row.editor is editor and editor.slider.isEnabled()
+    assert row.input_indicator.input_state != "locked"
+    assert not row.can_reuse_binding(wide)
+    with pytest.raises(ValueError):
+        row.set_binding(wide)
+
+    # 旧Bindingを生かしたまま値を変えても、新しい入力欄には届かない
+    cmds.setAttr(f"{node}.first", lock=False)
+    first.refresh()
+    assert first.set_value(0.25)
+    qt.QApplication.processEvents()
+    assert editor.spin_box.value() == 0 and not edits
+    cmds.flushUndo()
+    editor.slider.setValue(editor.slider.maximum())
+    (request,) = edits
+    assert request.kind == "slider" and not request.relative
+    assert request.value == 1 and second.value == 0
+    assert cmds.undoInfo(query=True, undoQueueEmpty=True)
+
+
+def test_rebind_during_slider_finish(scene: tuple[qt.QWidget, str]) -> None:
+    """Sliderの終了通知で選び直した場合も、値欄と増減の対象を一致させる。"""
+    owner, node = scene
+    bindings: list[MayaFloatPlugsBinding] = []
+    for name in ("before", "middle", "latest"):
+        cmds.addAttr(
+            node,
+            longName=name,
+            attributeType="double",
+            minValue=0,
+            maxValue=10,
+        )
+        bindings.append(
+            MayaFloatPlugsBinding(
+                [resolve_float_plug(node, name)], parent=owner
+            )
+        )
+    before, middle, latest = bindings
+    row = MayaAttributeRow("Weight", before, owner)
+    editor = row.editor
+    assert isinstance(editor, FloatSliderSpinBox)
+
+    def choose_latest() -> None:
+        """終了通知から最後の入力先へ変更する。"""
+        row.set_binding(latest)
+
+    cmds.flushUndo()
+    editor.slider.sliderPressed.emit()
+    editor.slider.editFinished.connect(choose_latest)
+    row.set_binding(middle)
+    assert row.binding is latest
+    assert editor.spin_box.view_model is latest.view_model
+    assert editor.slider.view_model is latest.view_model
+    assert cmds.undoInfo(query=True, undoQueueEmpty=True)
+    editor.spin_box.stepUp()
+    assert before.value == middle.value == 0
+    assert latest.value == editor.spin_box.singleStep()

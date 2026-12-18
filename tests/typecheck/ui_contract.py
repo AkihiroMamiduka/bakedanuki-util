@@ -14,6 +14,10 @@ from bd_util._sample.maya.ui.bool_sample.bool_views import (
     VisibilityData,
 )
 from bd_util.maya.ui import (
+    MayaAttributeBinding,
+    MayaAttributeEdit,
+    MayaAttributeRow,
+    MayaScalarValue,
     get_existing_directory_near as get_maya_existing_directory_near,
     get_open_file_names_near as get_maya_open_file_names_near,
     get_save_file_name_near as get_maya_save_file_name_near,
@@ -35,6 +39,8 @@ from bd_util.maya.ui import (
     resolve_bool_plug,
 )
 from bd_util.ui import (
+    AttributeNameLabel,
+    use_row_context_menu,
     CollapsibleGroup,
     GroupBox,
     PathLineEdit,
@@ -75,6 +81,24 @@ from bd_util.ui import (
 
 class SampleWindow(QtWidgets.QDialog):
     pass
+
+
+def check_attribute_row(binding: MayaAttributeBinding) -> None:
+    """共通の属性行から表示部品と入力要求の型を辿れることを確認する。"""
+    edits: list[MayaAttributeEdit] = []
+    row = MayaAttributeRow("Axis", binding, edit_handler=edits.append)
+    assert_type(row.binding, MayaAttributeBinding)
+    assert_type(row.name_label, AttributeNameLabel)
+    assert_type(row.name_label.text(), str)
+    assert_type(row.can_reuse_binding(binding), bool)
+    assert_type(row.set_binding(binding), None)
+    assert_type(row.set_edit_handler(None), None)
+    assert_type(row.set_wheel_editing_without_focus(True), None)
+    assert_type(use_row_context_menu(row.editor), None)
+    for edit in edits:
+        assert_type(edit.value, MayaScalarValue)
+        assert_type(edit.display_value, MayaScalarValue)
+        assert_type(edit.relative, bool)
 
 
 assert_type(exec_dialog_near(SampleWindow(), qt.QPoint(100, 100)), int)

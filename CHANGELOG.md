@@ -9,6 +9,10 @@
 
 ### Added
 
+- `bd_util.maya.ui.MayaAttributeRow` を追加。属性名、状態帯、値とStepまたはSliderなどの
+  入力欄を並べ、`MayaAttributeEdit` で直接入力・増減・Slider操作をツールへ委譲できる。
+  属性名欄と右クリックの伝達は `bd_util.ui.AttributeNameLabel` と `use_row_context_menu()`
+  でも利用可能。既存コード・設定・シーンの移行は不要。
 - `bd_util.ui.CollapsibleGroup` を追加。見出しから個別に開閉でき、右クリックで
   同じ親の直下にあるグループをまとめて展開・折りたたみできる。
   展開状態は既存の `UiStateManager` に登録可能。既存コード・設定・シーンの移行は不要。
