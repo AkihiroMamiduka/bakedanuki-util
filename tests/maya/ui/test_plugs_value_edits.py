@@ -7,6 +7,7 @@ import pytest
 from maya import cmds
 
 from bd_util.maya.ui import (
+    MayaArithmeticEdit,
     MayaBoolPlugsBinding,
     MayaBoolValueEdit,
     MayaEnumPlugsBinding,
@@ -16,12 +17,14 @@ from bd_util.maya.ui import (
     MayaFloatOffsetEdit,
     MayaFloatRoundEdit,
     MayaFloatValueEdit,
+    MayaIntPlugsBinding,
     MayaStringPlugsBinding,
     MayaStringValueEdit,
     apply_plugs_values,
     resolve_bool_plug,
     resolve_enum_plug,
     resolve_float_plug,
+    resolve_int_plug,
     resolve_string_plug,
 )
 from bd_util.maya.ui.binding._float_edit import FloatEditUndo
@@ -163,6 +166,108 @@ def test_string_rows_share_undo_and_reject_nul_before_writing(scene):
     cmds.undo()
     assert values(nodes, "labelA") == [""] * 3
     assert cmds.undoInfo(q=True, undoQueueEmpty=True)
+
+
+def test_arithmetic_reads_each_plug_before_writing(scene):
+    """各実値から公開単位で四則演算し、全行を一度に戻して再適用する。"""
+    nodes, owner = scene
+    for node, count in zip(nodes, (5, -5, 9)):
+        cmds.addAttr(node, ln="count", at="long")
+        cmds.setAttr(node + ".count", count)
+        cmds.setAttr(node + ".tx", 100 * count)
+        cmds.setAttr(node + ".rx", 10 * count)
+        cmds.setAttr(node + ".sx", count + 0.125)
+    distance = float_binding(nodes, owner)
+    angle = float_binding(nodes, owner, "rx")
+    scale = float_binding(nodes, owner, "sx")
+    integer = MayaIntPlugsBinding(
+        [resolve_int_plug(node, "count") for node in nodes], parent=owner
+    )
+    cmds.currentUnit(linear="m", angle="rad")
+    cmds.setAttr(nodes[2] + ".count", lock=True)
+    flush()
+    cmds.flushUndo()
+
+    assert apply_plugs_values(
+        [
+            MayaArithmeticEdit(distance, "+=", 50),
+            MayaArithmeticEdit(angle, "-=", 10),
+            MayaArithmeticEdit(scale, "*=", -2),
+            MayaArithmeticEdit(integer, "/=", 2),
+        ]
+    )
+    assert values(nodes, "tx") == pytest.approx([5.5, -4.5, 9.5])
+    assert values(nodes, "rx") == pytest.approx(
+        [math.radians(v) for v in (40, -60, 80)]
+    )
+    assert values(nodes, "sx") == [-10.25, 9.75, -18.25]
+    assert values(nodes, "count") == [3, -3, 9]
+    cmds.undo()
+    flush()
+    assert values(nodes, "tx") == pytest.approx([5, -5, 9])
+    assert values(nodes, "count") == [5, -5, 9]
+    assert cmds.undoInfo(q=True, undoQueueEmpty=True)
+    cmds.redo()
+    flush()
+    assert values(nodes, "count") == [3, -3, 9]
+
+
+@pytest.mark.parametrize(
+    ("attr_type", "operator", "operand", "error"),
+    [
+        ("double", "/=", 0, ZeroDivisionError),
+        ("double", "*=", 1e308, ValueError),
+        ("float", "*=", 1e38, ValueError),
+        ("byte", "*=", 100, ValueError),
+        ("long", "-=", 0.5, TypeError),
+        ("double", "*=", False, TypeError),
+    ],
+)
+def test_invalid_arithmetic_aborts_all_rows(
+    scene, attr_type, operator, operand, error
+):
+    """後続ノードの型固有範囲や演算量が不正なら、先行行も変更しない。"""
+    nodes, owner = scene
+    for node, initial in zip(nodes, [1, 1, 4]):
+        cmds.addAttr(node, ln="number", at=attr_type)
+        cmds.setAttr(node + ".number", initial)
+    if attr_type in ("byte", "long"):
+        binding = MayaIntPlugsBinding(
+            [resolve_int_plug(node, "number") for node in nodes], parent=owner
+        )
+    else:
+        binding = float_binding(nodes, owner, "number")
+    scale = float_binding(nodes, owner, "sx")
+    cmds.flushUndo()
+    with pytest.raises(error):
+        apply_plugs_values(
+            [
+                MayaArithmeticEdit(scale, "*=", 0),
+                MayaArithmeticEdit(binding, operator, operand),
+            ]
+        )
+    assert values(nodes, "sx") == [1, 1, 1]
+    assert values(nodes, "number") == [1, 1, 4]
+    assert cmds.undoInfo(q=True, undoQueueEmpty=True)
+
+
+def test_arithmetic_rechecks_hard_limits_and_ignores_noop(scene):
+    """読み取り専用の後続属性は演算せず、同値の要求は履歴に残さない。"""
+    nodes, owner = scene
+    for node, initial in zip(nodes, [1, 2, 4]):
+        cmds.addAttr(node, ln="limited", at="double", min=0, max=5)
+        cmds.setAttr(node + ".limited", initial)
+    binding = float_binding(nodes, owner, "limited")
+    with pytest.raises(TypeError):
+        MayaArithmeticEdit(enum_binding(nodes, owner), "+=", 1)
+    cmds.flushUndo()
+    assert not apply_plugs_values([MayaArithmeticEdit(binding, "*=", 1)])
+    with pytest.raises(ValueError, match="上限"):
+        apply_plugs_values([MayaArithmeticEdit(binding, "*=", 2)])
+    assert cmds.undoInfo(q=True, undoQueueEmpty=True)
+    cmds.setAttr(nodes[2] + ".limited", lock=True)
+    assert apply_plugs_values([MayaArithmeticEdit(binding, "*=", 2)])
+    assert values(nodes, "limited") == [2, 4, 4]
 
 
 def test_float_offsets_preserve_each_target_difference_and_share_one_undo(

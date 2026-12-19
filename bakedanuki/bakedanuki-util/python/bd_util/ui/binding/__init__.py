@@ -1,5 +1,9 @@
 # coding: utf-8
-from ...py.arithmetic import ArithmeticOperator, calculate_arithmetic
+from ...py.arithmetic import (
+    ArithmeticOperator,
+    calculate_arithmetic,
+    parse_arithmetic,
+)
 from .enum import (
     EnumBinding,
     EnumComboBox,
@@ -93,6 +97,7 @@ from .float import (
 __all__ = [
     "ArithmeticOperator",
     "calculate_arithmetic",
+    "parse_arithmetic",
     "IntBinding",
     "IntLabel",
     "IntSlider",

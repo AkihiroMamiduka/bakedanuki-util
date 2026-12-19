@@ -80,6 +80,7 @@ from bd_util.ui import (
     WindowController,
     apply_standard_control_style,
     calculate_arithmetic,
+    parse_arithmetic,
     confirm_items_near,
     ensure_window_on_screen,
     exec_dialog_near,
@@ -117,6 +118,10 @@ def check_arithmetic_request(spin: FloatSpinBox | IntSpinBox) -> None:
     assert_type(spin.setArithmeticRequestHandler(None), None)
     assert_type(calculate_arithmetic(13, "*=", 1.5), int)
     assert_type(calculate_arithmetic(2.0, "/=", 2), float)
+    assert_type(
+        parse_arithmetic("*=1.5", integer=True),
+        tuple[ArithmeticOperator, int | float] | None,
+    )
 
 
 def check_attribute_row(binding: MayaAttributeBinding) -> None:

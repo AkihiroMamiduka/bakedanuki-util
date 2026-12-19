@@ -6,6 +6,7 @@ from maya import cmds
 from maya.api import OpenMaya as om
 
 from bd_util.maya.ui import (
+    MayaArithmeticEdit,
     MayaBoolPlugsBinding,
     MayaEditSession,
     MayaEnumPlugsBinding,
@@ -75,6 +76,54 @@ def add_layer(plug):
     cmds.setKeyframe(plug, animLayer=layer, time=10, value=3)
     cmds.currentTime(5)
     return layer
+
+
+@pytest.mark.parametrize("auto", [False, True])
+@pytest.mark.parametrize("kind", ["time", "layer", "sdk"])
+def test_arithmetic_uses_evaluated_value_and_native_undo(scene, auto, kind):
+    """評価済みの合成値から乗算し、通常の入力と同じキーと復元の規則を使う。"""
+    nodes, owner = scene
+    plug = nodes[0] + ".tx"
+    driver = nodes[2] + ".ty"
+    if kind == "sdk":
+        for value in (0, 10):
+            cmds.setDrivenKeyframe(
+                plug, currentDriver=driver, driverValue=value, value=value
+            )
+        cmds.setAttr(driver, 10)
+    else:
+        animate(plug)
+        if kind == "layer":
+            add_layer(plug)
+    initial = cmds.getAttr(plug)
+    cmds.setAttr(nodes[1] + ".tx", 3)
+    binding = bind(nodes[:2], owner)
+    cmds.autoKeyframe(state=auto)
+    cmds.flushUndo()
+
+    assert apply_plugs_values([MayaArithmeticEdit(binding, "*=", 2)])
+    flush()
+    assert binding.value == pytest.approx(initial * 2)
+    assert cmds.getAttr(nodes[1] + ".tx") == 6
+    cmds.undo()
+    flush()
+    assert binding.value == pytest.approx(initial)
+    assert cmds.getAttr(nodes[1] + ".tx") == 3
+    assert cmds.undoInfo(q=True, undoQueueEmpty=True)
+    cmds.redo()
+    flush()
+    assert binding.value == pytest.approx(initial * 2)
+
+    # 再評価で残るのは時間カーブかレイヤーでキーを作成した場合だけ
+    if kind == "sdk":
+        cmds.setAttr(driver, 0)
+        cmds.setAttr(driver, 10)
+    else:
+        cmds.currentTime(6)
+        cmds.currentTime(5)
+    flush()
+    keyed = auto and kind != "sdk"
+    assert binding.value == pytest.approx(initial * 2 if keyed else initial)
 
 
 @pytest.mark.parametrize("auto", [False, True])

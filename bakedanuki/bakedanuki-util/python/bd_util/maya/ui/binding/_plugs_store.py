@@ -302,20 +302,22 @@ class _PreparedPlugWrite(Generic[_ValueT]):
 def prepare_plug_values(
     store: PlugWriteValidator[_ValueT],
     targets: Sequence[PlugTarget[_ValueT]],
-    values: Sequence[_ValueT],
+    values: Sequence[_ValueT] | Callable[[_ValueT], _ValueT],
 ) -> list[PlugWrite]:
     """値型の検証・接続入力・復旧値の準備を表示用と一時入力で共有する。"""
-    if len(values) != len(targets):
+    if not callable(values) and len(values) != len(targets):
         raise ValueError("対象と入力値の数を揃えてください")
     plan: list[PlugWrite] = []
-    for target, value in zip(targets, values, strict=True):
+    for index, target in enumerate(targets):
         if not target.state().is_writable:
             continue
+        # 接続やアニメーションを含む評価済みの値を計算と復旧で共有する
+        before = target.codec.read()
         try:
+            value = values(before) if callable(values) else values[index]
             requested = target.codec.validate(value)
         except ValueError as error:
             raise ValueError(f"{target.name()}: {error}") from error
-        before = target.codec.read()
         if target.codec.to_ui(before) != requested:
             animated = None
             connected = None
@@ -605,8 +607,10 @@ class PlugsStore(qt.QObject, InitialSnapshotSource, Generic[_ValueT]):
         """編集可能な全対象を検証してから、変更対象と復旧値を返す。"""
         return self._prepare_values((value,) * len(self._targets))
 
-    def _prepare_values(self, values: Sequence[_ValueT]) -> list[PlugWrite]:
-        """対象ごとの公開値を検証し、変更対象と復旧値を返す。"""
+    def _prepare_values(
+        self, values: Sequence[_ValueT] | Callable[[_ValueT], _ValueT]
+    ) -> list[PlugWrite]:
+        """対象ごとの指定値または現在値からの計算結果を検証する。"""
         if self._write_depth:
             raise RuntimeError("一括書き込み中に別の入力は開始できません")
         if not self.is_writable:

@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from functools import partial
 from typing import Literal, TypeAlias
 
+from ....py.arithmetic import ArithmeticOperator
 from ._enum_validation import require_enum_validation
 from ._plugs_store import PlugWrite
 from ._plugs_value_transaction import PlugEditRequest, apply_edit_requests
@@ -21,6 +22,7 @@ from .plugs_binding import (
 )
 
 __all__ = [
+    "MayaArithmeticEdit",
     "MayaBoolValueEdit",
     "MayaFloatValueEdit",
     "MayaIntValueEdit",
@@ -34,10 +36,36 @@ __all__ = [
 ]
 
 
-def _require_binding(value: object, expected: type[object]) -> None:
+def _require_binding(value: object, *expected: type[object]) -> None:
     """動的呼出しから受け取ったBindingの型を確認する。"""
     if not isinstance(value, expected):
-        raise TypeError(f"bindingには{expected.__name__}を指定します")
+        names = "または".join(cls.__name__ for cls in expected)
+        raise TypeError(f"bindingには{names}を指定します")
+
+
+@dataclass(frozen=True)
+class MayaArithmeticEdit:
+    """各数値属性の評価済みの実値に同じ演算を適用する要求。
+
+    `apply_plugs_values` で全対象の結果を検証してから書き込む。
+    整数の乗除は最も近い整数に丸め、ちょうど中間は0から遠い方を選ぶ。
+
+    Attributes:
+        binding: 編集先の小数または整数の属性群。
+        operator: `+=`、`-=`、`*=`、`/=` のいずれか。
+        operand: 加減算では公開単位の増減量。整数属性の加減算は整数で
+            指定する。乗除算では単位を持たない倍率または0以外の除数。
+    """
+
+    binding: MayaFloatPlugsBinding | MayaIntPlugsBinding
+    operator: ArithmeticOperator
+    operand: int | float
+
+    def __post_init__(self) -> None:
+        """数値属性の `Binding` だけを受け付ける。"""
+        _require_binding(
+            self.binding, MayaFloatPlugsBinding, MayaIntPlugsBinding
+        )
 
 
 @dataclass(frozen=True)
@@ -162,7 +190,8 @@ class MayaStringValueEdit:
 
 
 MayaPlugsValueEdit: TypeAlias = (
-    MayaBoolValueEdit
+    MayaArithmeticEdit
+    | MayaBoolValueEdit
     | MayaIntValueEdit
     | MayaIntOffsetEdit
     | MayaFloatValueEdit
@@ -178,6 +207,7 @@ def _require_edit(value: object) -> MayaPlugsValueEdit:
     if not isinstance(
         value,
         (
+            MayaArithmeticEdit,
             MayaBoolValueEdit,
             MayaIntValueEdit,
             MayaIntOffsetEdit,
@@ -194,6 +224,10 @@ def _require_edit(value: object) -> MayaPlugsValueEdit:
 
 def _prepare_edit(edit: MayaPlugsValueEdit) -> list[PlugWrite]:
     """入力の型対応を保持したまま、既存Storeの事前検証を共用する。"""
+    if isinstance(edit, MayaArithmeticEdit):
+        return edit.binding.store.prepare_arithmetic(
+            edit.operator, edit.operand
+        )
     if isinstance(edit, MayaBoolValueEdit):
         return edit.binding.store.prepare_write(edit.value)
     if isinstance(edit, MayaIntValueEdit):
@@ -265,9 +299,10 @@ def apply_plugs_values(
         差分を適用した場合は`True`。空入力・全対象が同値なら`False`。
 
     Raises:
-        TypeError: 対応していない編集要求を渡した場合。
-        ValueError: 同じBindingまたは属性を複数回指定した場合。
-            または`enum_validation`が不正な場合。
+        TypeError: 対応していない編集要求や演算量の型を渡した場合。
+        ValueError: 同じBindingまたは属性を複数回指定した場合、値や演算結果が
+            属性の範囲外の場合、または`enum_validation`が不正な場合。
+        ZeroDivisionError: `MayaArithmeticEdit` で0による除算を指定した場合。
 
     """
     enum_validation = require_enum_validation(enum_validation)

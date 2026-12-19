@@ -12,6 +12,7 @@ from typing import Generic, Protocol, TypeVar, cast
 from maya import cmds
 from maya.api import OpenMaya as om
 
+from ....py.arithmetic import ArithmeticOperator, calculate_arithmetic
 from ....ui import (
     BoolBinding,
     BoolViewModel,
@@ -603,13 +604,15 @@ class _FloatPlugsStore(PlugsStore[float]):
     def prepare_offset(self, offset: float) -> list[PlugWrite]:
         """各対象の現在値へ公開単位の同じ増減量を加える計画を返す。"""
         offset = require_float(offset, "offset")
-        if not self.is_writable:
-            raise RuntimeError("代表属性は編集できません")
-        values = tuple(
-            target.codec.read() + offset if target.state().is_writable else 0.0
-            for target in self._targets
+        return self._prepare_values(lambda current: current + offset)
+
+    def prepare_arithmetic(
+        self, operator: ArithmeticOperator, operand: int | float
+    ) -> list[PlugWrite]:
+        """公開単位の実値を演算し、各属性の範囲と格納精度で検証する。"""
+        return self._prepare_values(
+            lambda current: calculate_arithmetic(current, operator, operand)
         )
-        return self._prepare_values(values)
 
     def prepare_round(self, decimals: int) -> list[PlugWrite]:
         """各対象の表示単位の現在値を個別に四捨五入する計画を返す。"""
@@ -720,15 +723,15 @@ class _IntPlugsStore(PlugsStore[int]):
         from ....ui.binding.int._validation import require_int
 
         offset = require_int(offset, "offset")
-        values = tuple(
-            (
-                require_int(target.codec.read() + offset)
-                if target.state().is_writable
-                else 0
-            )
-            for target in self._targets
+        return self._prepare_values(lambda current: current + offset)
+
+    def prepare_arithmetic(
+        self, operator: ArithmeticOperator, operand: int | float
+    ) -> list[PlugWrite]:
+        """各整数の現在値を演算し、乗除後の丸めも含めて検証する。"""
+        return self._prepare_values(
+            lambda current: calculate_arithmetic(current, operator, operand)
         )
-        return self._prepare_values(values)
 
 
 class _StringPlugsStore(PlugsStore[str]):

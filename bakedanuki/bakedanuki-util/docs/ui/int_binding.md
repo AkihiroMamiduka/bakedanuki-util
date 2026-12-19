@@ -85,9 +85,11 @@ byteは0～255、shortは-32768～32767、longはsigned 32-bitの範囲を使い
 複数属性では先頭を代表値とし、`is_mixed`と`target_states`で対象の状態を確認できます。
 `apply_representative_value()`は代表の実値を編集可能な後続対象へ適用します。
 異なる整数属性群を一操作で編集する場合は、
-`apply_plugs_values()`へ`MayaIntValueEdit(binding, value)`または
-`MayaIntOffsetEdit(binding, offset)`を渡します。後者は各対象の現在値へ差分を加えます。
-両者とも全対象の範囲を先に検証し、変更を一回のUndoにまとめます。
+`apply_plugs_values()`へ`MayaIntValueEdit(binding, value)`で絶対値を、
+`MayaIntOffsetEdit(binding, offset)`で整数の差分を渡します。
+各対象の現在値を使う[`MayaArithmeticEdit`](plugs_binding.md#異なる属性群を一操作で編集する)
+では乗除算に小数も指定でき、整数への丸めでちょうど中間なら0から遠い方を選びます。
+いずれも全対象の範囲を先に検証し、変更を一回のUndoにまとめます。
 
 ロック、入力接続、ノードや属性の削除に追従します。入力接続中は既定で読み取り専用です。
 `edit_connected=True`を指定すると、時間カーブはAuto Key OFFで一時値、ONで現在時刻の

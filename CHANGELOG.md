@@ -9,6 +9,11 @@
 
 ### Added
 
+- [`bd_util.ui.parse_arithmetic`](bakedanuki/bakedanuki-util/docs/ui/README.md#四則演算入力と倍率編集) を追加。
+  SpinBox と同じ規則で演算式を読み取り、独自の数値入力欄でも使えます。
+- [`bd_util.maya.ui.MayaArithmeticEdit`](bakedanuki/bakedanuki-util/docs/ui/plugs_binding.md#異なる属性群を一操作で編集する) を追加。
+  `apply_plugs_values` で各ノードの評価済みの値に四則演算を適用し、全対象の検証後に
+  差分を1回の Undo にまとめます。既存の入力方法、設定、シーンの移行は不要です。
 - [`bd_util.maya.ctrl_shp.ValueDragEdit`](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#段数移動と真偽値のプレビュー) を追加。
   通常版 Cube の数値・列挙・真偽値を各対象の開始値から仮反映し、確定時に差分をまとめて
   1回の Undo で戻せます。既存の `ValueScaleEdit` や設定、シーンの移行は不要です。

@@ -5,6 +5,7 @@ from collections.abc import Sequence
 from typing import assert_type
 
 from bd_util.maya.ui import (
+    MayaArithmeticEdit,
     MayaBoolPlugsBinding,
     MayaBoolValueEdit,
     MayaEnumPlugsBinding,
@@ -26,6 +27,7 @@ from bd_util.maya.ui import (
     resolve_int_plug,
     resolve_string_plug,
 )
+from bd_util.ui import ArithmeticOperator
 
 bool_edit = MayaBoolValueEdit(
     MayaBoolPlugsBinding([resolve_bool_plug("node", "visibility")]), False
@@ -36,6 +38,8 @@ float_edit = MayaFloatValueEdit(
 int_edit = MayaIntValueEdit(
     MayaIntPlugsBinding([resolve_int_plug("node", "count")]), 5
 )
+scale = MayaArithmeticEdit(int_edit.binding, "*=", 0.5)
+add = MayaArithmeticEdit(float_edit.binding, "+=", 1.0)
 enum_edit = MayaEnumValueEdit(
     MayaEnumPlugsBinding([resolve_enum_plug("node", "rotateOrder")]), 5
 )
@@ -68,7 +72,13 @@ def apply_edits(edits: Sequence[MayaPlugsValueEdit]) -> bool:
     """型の異なる入力列とbool戻り値を公開APIへ受け渡す。"""
     assert_type(apply_plugs_values(edits), bool)
     for edit in edits:
-        if isinstance(edit, MayaBoolValueEdit):
+        if isinstance(edit, MayaArithmeticEdit):
+            assert_type(
+                edit.binding, MayaFloatPlugsBinding | MayaIntPlugsBinding
+            )
+            assert_type(edit.operator, ArithmeticOperator)
+            assert_type(edit.operand, int | float)
+        elif isinstance(edit, MayaBoolValueEdit):
             assert_type(edit.binding, MayaBoolPlugsBinding)
             assert_type(edit.value, bool)
         elif isinstance(edit, MayaFloatValueEdit):
@@ -103,3 +113,4 @@ assert_type(
     apply_plugs_values((float_edit, float_offset, float_round, enum_edit)),
     bool,
 )
+assert_type(apply_plugs_values([scale, add]), bool)

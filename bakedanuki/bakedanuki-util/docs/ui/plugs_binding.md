@@ -346,6 +346,7 @@ Binding間では距離・角度・単位なしの数値、byte・short・long、
 
 ```python
 from bd_util.maya.ui import (
+    MayaArithmeticEdit,
     MayaEditSession,
     MayaFloatOffsetEdit,
     MayaFloatRoundEdit,
@@ -380,11 +381,20 @@ apply_plugs_values(
 apply_plugs_values(
     [MayaFloatRoundEdit(tx_binding, 2), MayaFloatRoundEdit(rx_binding, 2)]
 )
+
+# 各ノードの距離を2倍、角度を半分にする
+apply_plugs_values(
+    [
+        MayaArithmeticEdit(tx_binding, "*=", 2),
+        MayaArithmeticEdit(rx_binding, "/=", 2),
+    ]
+)
 ```
 
 `MayaBoolValueEdit(binding, bool)`、`MayaFloatValueEdit(binding, float)`、
 `MayaIntValueEdit(binding, int)`、`MayaIntOffsetEdit(binding, int)`、
 `MayaFloatOffsetEdit(binding, float)`、`MayaFloatRoundEdit(binding, int)`、
+`MayaArithmeticEdit(binding, operator, operand)`、
 `MayaEnumValueEdit(binding, int)`、
 `MayaStringValueEdit(binding, str)`を受け取り、
 union型は`MayaPlugsValueEdit`です。
@@ -398,6 +408,14 @@ union型は`MayaPlugsValueEdit`です。
 小数`decimals`桁で十進の四捨五入を行ってから公開単位へ戻します。
 0桁は整数へ丸め、端数がちょうど半分なら正負ともゼロから遠い方向へ進めます。
 小数桁数は0～323を受け付け、負のゼロは0へ正規化します。
+
+`MayaArithmeticEdit`は`MayaFloatPlugsBinding`・`MayaIntPlugsBinding`の各属性で
+評価済みの実値を読み、`calculate_arithmetic`で個別に計算します。加減算（`+=`・`-=`）では
+距離をcm、角度を度、整数の増減量を整数で渡します。乗除算（`*=`・`/=`）では
+単位のない整数または小数を使い、整数属性の結果は最も近い整数に丸めます。
+ちょうど中間は0から遠ざかる方向に丸めるため、5と−5に`*=0.5`を適用すると3と−3になります。
+0除算、非有限値、格納範囲やhard limitの超過がある場合は全行を変更しません。
+`edit_connected=True`では通常の値入力と同様、[時間カーブ・Animation Layer・SDKの入力規則](#maya標準に合わせた接続属性への入力)に従います。
 
 利用側は選択行と入力可能な行を決め、明示入力だけをこのAPIへ渡します。
 APIは全要求の型・範囲・enum定義・stringのNULを実書込み前に検証し、対象群をまたぐ差分を

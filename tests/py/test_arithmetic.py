@@ -5,7 +5,34 @@ import math
 
 import pytest
 
-from bd_util.py.arithmetic import ArithmeticOperator, calculate_arithmetic
+from bd_util.py.arithmetic import (
+    ArithmeticOperator,
+    calculate_arithmetic,
+    parse_arithmetic,
+)
+
+
+@pytest.mark.parametrize(
+    "text, integer, expected",
+    [
+        (" += -.5 ", False, ("+=", -0.5)),
+        ("-=+2", True, ("-=", 2)),
+        ("*=1.5", True, ("*=", 1.5)),
+        ("/=-2", False, ("/=", -2.0)),
+        ("-2", False, None),
+        ("+=0.5", True, None),
+        ("/=-0.0", False, None),
+        ("*=", False, None),
+        ("*=1+2", False, None),
+        ("*=inf", False, None),
+    ],
+)
+def test_parse_arithmetic(text, integer, expected):
+    """単独欄と一括入力欄で同じ演算式とオペランドの型を受け付ける。"""
+    result = parse_arithmetic(text, integer=integer)
+    assert result == expected
+    if result is not None:
+        assert type(result[1]) is type(expected[1])
 
 
 @pytest.mark.parametrize(

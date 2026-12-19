@@ -3,12 +3,10 @@
 
 from __future__ import annotations
 
-import re
 from collections.abc import Callable
-from math import isfinite
 from typing import TypeAlias
 
-from ...py.arithmetic import ArithmeticOperator, is_arithmetic_operator
+from ...py.arithmetic import ArithmeticOperator, parse_arithmetic
 from .. import qt
 
 __all__ = ["ArithmeticHandler", "ArithmeticInput"]
@@ -17,8 +15,6 @@ ArithmeticHandler: TypeAlias = Callable[
     [ArithmeticOperator, int | float], None
 ]
 _SpinBox: TypeAlias = qt.QSpinBox | qt.QDoubleSpinBox
-
-_NUMBER = re.compile(r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)")
 
 
 def _is_draft(text: str) -> bool:
@@ -30,24 +26,6 @@ def _is_draft(text: str) -> bool:
     return (
         any(c in text for c in "=*/()") or "+" in text[1:] or "-" in text[1:]
     )
-
-
-def _parse(
-    text: str, integer: bool
-) -> tuple[ArithmeticOperator, int | float] | None:
-    """演算子1つと有限の数値だけを採用し、整数欄でも小数の倍率を許す。"""
-    operator, number = text[:2], text[2:].strip()
-    if not is_arithmetic_operator(operator) or not _NUMBER.fullmatch(number):
-        return None
-    try:
-        if integer and operator in ("+=", "-="):
-            return operator, int(number)
-        operand = float(number)
-    except ValueError:
-        return None
-    if not isfinite(operand) or (operator == "/=" and operand == 0):
-        return None
-    return operator, operand
 
 
 class ArithmeticInput(qt.QObject):
@@ -141,7 +119,9 @@ class ArithmeticInput(qt.QObject):
             return True
         if box.isEnabled() and not box.isReadOnly():
             text = text.replace(box.locale().decimalPoint(), ".")
-            request = _parse(text, isinstance(box, qt.QSpinBox))
+            request = parse_arithmetic(
+                text, integer=isinstance(box, qt.QSpinBox)
+            )
             if request is not None:
                 handler = self._handler
                 if handler is None:

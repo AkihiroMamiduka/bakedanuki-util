@@ -260,13 +260,17 @@ Esc、不完全な入力、ゼロ除算では変更を送らず、元の表示�
 結果が範囲外や非有限値になるときは値を変更しません。計算結果は通常の値入力と同じ経路で
 ViewModelやBindingに反映し、`setValueRequestHandler()`で指定した処理も利用します。
 
-**スクリプトでの計算**　`bd_util.py.arithmetic`の`calculate_arithmetic(value, operator, operand)`は
-QtやMayaのAPIを使わずに計算し、`value`と同じ型で結果を返します。演算子の型
-`ArithmeticOperator`とこの関数は`bd_util.ui`からも読み込めます。
+**スクリプトでの計算**　`bd_util.py.arithmetic`の`parse_arithmetic(text, integer=False)`は、
+演算式を演算子と数値の組に分けます。絶対値、未完成の式、0除算などは`None`を返します。
+小数点は`.`を使用し、`integer=True`では加減算の値だけ整数に限定します。
+`calculate_arithmetic(value, operator, operand)`は`value`と同じ型で計算結果を返します。
+どちらもQtやMayaのAPIに依存せず、演算子の型`ArithmeticOperator`とともに`bd_util.ui`からも読み込めます。
 
 ```python
-from bd_util.py.arithmetic import calculate_arithmetic
+from bd_util.py.arithmetic import calculate_arithmetic, parse_arithmetic
 
+assert parse_arithmetic("*=-1.5", integer=True) == ("*=", -1.5)
+assert parse_arithmetic("/=0") is None
 assert calculate_arithmetic(13, "*=", 1.5) == 20
 assert calculate_arithmetic(13.0, "*=", 1.5) == 19.5
 assert calculate_arithmetic(-5, "/=", 2) == -3
@@ -297,6 +301,12 @@ assert calculate_arithmetic(-5, "/=", 2) == -3
 加減算は型・単位の一致する行に、乗除算は単位をまたいで数値行に適用します。
 `*=-1`の入力で計算結果が範囲外になるときは一括変更を中止し、属性行の右クリックメニューの
 「正負を反転する」では反転できない項目だけを除外します。
+
+**`bdChannelBox`への組み込み（4-7-8）**　一括入力欄では`parse_arithmetic()`を使い、
+単独の値欄と共通の演算を受け付けます。加減算は操作元と型・単位が一致する行に、
+乗除算は選択中の数値行に適用します。各ノードの評価値をもとに
+[`MayaArithmeticEdit`](plugs_binding.md#異なる属性群を一操作で編集する)で計算し、
+全行をまとめて検証してから1回のUndoで確定します。
 
 ### 中ボタンドラッグによる倍率編集
 
@@ -497,7 +507,7 @@ Float・Intだけを対象にします。
 値欄の文字選択、直接入力、ホイール、Step欄やSliderの操作は維持します。
 通常版Cubeへの反映と復元には、左ドラッグで[`ValueDragEdit`](../maya/ctrl_shp.md#段数移動と真偽値のプレビュー)、
 中ドラッグで[`ValueScaleEdit`](../maya/ctrl_shp.md#倍率編集のプレビュー)を使います。
-`bdChannelBox`には工程4-7-8で四則演算入力、4-7-9で属性名のドラッグ編集と正負反転を導入する予定です。
+`bdChannelBox`には工程4-7-8で四則演算入力を導入しました。4-7-9で属性名のドラッグ編集と正負反転を導入する予定です。
 
 ## Viewの入力元の付け替え
 

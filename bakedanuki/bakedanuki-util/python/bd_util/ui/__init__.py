@@ -23,6 +23,7 @@ from .dialog import (
 from .binding import (
     ArithmeticOperator,
     calculate_arithmetic,
+    parse_arithmetic,
     IntBinding,
     IntLabel,
     IntSlider,
@@ -129,6 +130,7 @@ from .window_state import (
 __all__ = [
     "ArithmeticOperator",
     "calculate_arithmetic",
+    "parse_arithmetic",
     "AttributeNameLabel",
     "AttributeRowSelection",
     "MultiplierDrag",

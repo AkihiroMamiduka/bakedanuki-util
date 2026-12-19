@@ -3,19 +3,48 @@
 
 from __future__ import annotations
 
+import re
 from fractions import Fraction
 from math import isfinite
 from typing import Literal, TypeAlias, TypeGuard, get_args, overload
 
-__all__ = ["ArithmeticOperator", "calculate_arithmetic"]
+__all__ = ["ArithmeticOperator", "calculate_arithmetic", "parse_arithmetic"]
 
 ArithmeticOperator: TypeAlias = Literal["+=", "-=", "*=", "/="]
 _OPERATORS = get_args(ArithmeticOperator)
+_NUMBER = re.compile(r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)")
 
 
 def is_arithmetic_operator(text: str) -> TypeGuard[ArithmeticOperator]:
     """入力の解析と計算で同じ演算子を受け付ける。"""
     return text in _OPERATORS
+
+
+def parse_arithmetic(
+    text: str, *, integer: bool = False
+) -> tuple[ArithmeticOperator, int | float] | None:
+    """値欄に入力した演算子1つと有限の数値を読み取る。
+
+    Args:
+        text: 小数点を `.` に揃え、表示用の接頭辞や単位を除いた文字列。
+        integer: 整数欄では加減算だけ整数に限定し、小数の倍率・除数を許す。
+
+    Returns:
+        演算子と数値の組。絶対値、未完成の式、非対応の表記、0除算は `None`。
+    """
+    text = text.strip()
+    operator, number = text[:2], text[2:].strip()
+    if not is_arithmetic_operator(operator) or not _NUMBER.fullmatch(number):
+        return None
+    try:
+        if integer and operator in ("+=", "-="):
+            return operator, int(number)
+        operand = float(number)
+    except ValueError:
+        return None
+    if not isfinite(operand) or (operator == "/=" and operand == 0):
+        return None
+    return operator, operand
 
 
 def _scale_integer(value: int, operand: int | float, divide: bool) -> int:

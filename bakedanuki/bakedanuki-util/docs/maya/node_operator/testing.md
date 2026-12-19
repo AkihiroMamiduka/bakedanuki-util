@@ -699,8 +699,11 @@ Maya 2025 / 2026 / 2027 で `tests/maya/ctrl_shp` の各91件が通過しまし�
   飛び番や定義の異なる Enum の移動、外部変更の保護、確定・取消と Undo／Redo を確認します。
   `bdCtrlShpEditor` では、選択済み行と未選択行、Step 欄のない数値行、属性名からだけ始まる
   ドラッグ編集と、値欄の文字選択・ホイール・Slider 操作の共存を検証します。
-- **4-7-8・4-7-9（予定）**　`bdChannelBox` の単独・一括入力に続いて、共通のドラッグ編集と
-  正負反転を検証します。キー、Animation Layer、SDK の編集経路と Undo／Redo も確認します。
+- **4-7-8**　`tests/maya/ui/test_plugs_value_edits.py` で [`MayaArithmeticEdit`](../../ui/plugs_binding.md#異なる属性群を一操作で編集する)
+  の各実値からの計算、整数の丸め、範囲超過・0除算時の全件中止を検証します。
+  `test_connected_plugs_binding.py` で Auto Key の ON／OFF、時間カーブ、Animation Layer、
+  SDK の編集経路と Undo／Redo を確認します。
+- **4-7-9（予定）**　`bdChannelBox` のドラッグ編集と正負反転でも同じ編集経路を確認します。
 
 工程4-8では次の総合確認を行います。
 

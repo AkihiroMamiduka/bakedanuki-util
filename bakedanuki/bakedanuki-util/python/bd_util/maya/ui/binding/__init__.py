@@ -51,6 +51,7 @@ from .plugs_state import MayaPlugTargetState
 from .plug_input_state import MayaPlugInputState, inspect_plug_input_state
 from .plug_value_edit import connected_plug_edit_reason
 from .plugs_value_edits import (
+    MayaArithmeticEdit,
     MayaBoolValueEdit,
     MayaFloatValueEdit,
     MayaIntValueEdit,
@@ -130,6 +131,7 @@ __all__ = [
     "MayaPlugInputState",
     "inspect_plug_input_state",
     "connected_plug_edit_reason",
+    "MayaArithmeticEdit",
     "MayaBoolValueEdit",
     "MayaFloatValueEdit",
     "MayaIntValueEdit",
