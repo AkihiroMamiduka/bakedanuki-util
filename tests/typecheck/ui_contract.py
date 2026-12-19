@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from typing import assert_type
+from typing import Literal, assert_type
 
 from PySide6 import QtGui, QtWidgets
 
@@ -41,6 +41,7 @@ from bd_util.maya.ui import (
     resolve_bool_plug,
 )
 from bd_util.ui import (
+    ArithmeticOperator,
     AttributeNameLabel,
     AttributeRowSelection,
     use_row_context_menu,
@@ -60,9 +61,13 @@ from bd_util.ui import (
     BoolViewModel,
     DialogAnchorTracker,
     FloatSliderSpinBox,
+    FloatSpinBox,
     FloatStepProfile,
     FloatStepSetting,
     FloatUnitKind,
+    FloatViewModel,
+    IntSpinBox,
+    IntViewModel,
     PythonBoolAttributeStore,
     SettingsPath,
     STANDARD_CONTROL_HEIGHT,
@@ -70,6 +75,7 @@ from bd_util.ui import (
     UiStateManager,
     WindowController,
     apply_standard_control_style,
+    calculate_arithmetic,
     confirm_items_near,
     ensure_window_on_screen,
     exec_dialog_near,
@@ -85,6 +91,28 @@ from bd_util.ui import (
 
 class SampleWindow(QtWidgets.QDialog):
     pass
+
+
+def check_arithmetic_request(spin: FloatSpinBox | IntSpinBox) -> None:
+    """整数・小数欄から四則演算を同じ型の関数で受け取れることを確認する。"""
+
+    def request(operator: ArithmeticOperator, operand: int | float) -> None:
+        """演算子の候補と小数の倍率を受け取る数値型を確認する。"""
+        assert_type(operator, Literal["+=", "-=", "*=", "/="])
+        assert_type(operand, int | float)
+
+    assert_type(
+        FloatSpinBox(FloatViewModel(), arithmetic_enabled=True), FloatSpinBox
+    )
+    assert_type(
+        IntSpinBox(IntViewModel(), arithmetic_enabled=True), IntSpinBox
+    )
+    assert_type(spin.isArithmeticEnabled(), bool)
+    assert_type(spin.setArithmeticEnabled(True), None)
+    assert_type(spin.setArithmeticRequestHandler(request), None)
+    assert_type(spin.setArithmeticRequestHandler(None), None)
+    assert_type(calculate_arithmetic(13, "*=", 1.5), int)
+    assert_type(calculate_arithmetic(2.0, "/=", 2), float)
 
 
 def check_attribute_row(binding: MayaAttributeBinding) -> None:

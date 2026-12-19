@@ -187,6 +187,14 @@ def test_multiply_uses_each_value_and_records_one_undo(bd_util_nodes):
     assert read_values() == expected
 
 
+def test_multiply_color_rounds_decimal_midpoint(bd_util_nodes):
+    """小数の倍率が二進表現で中間値を下回っても、共通入力欄と同じ色番号にする。"""
+    _cube("arm")
+    ctrl_shp.set_values("arm", values={"overrideColor": 25})
+    ctrl_shp.multiply_values("arm", values={"overrideColor": 0.58})
+    assert ctrl_shp.main_shape("arm").overrideColor.get() == 15
+
+
 def test_reset_selected_names_and_groups_once(bd_util_nodes):
     """グループと重複する個別指定をまとめ、除外した項目は維持する。"""
     shape = _cube("arm")

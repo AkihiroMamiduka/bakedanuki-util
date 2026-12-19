@@ -9,9 +9,15 @@
 
 ### Added
 
+- `bd_util.ui.FloatSpinBox` と `IntSpinBox` に[四則演算入力](bakedanuki/bakedanuki-util/docs/ui/README.md#四則演算入力と倍率編集)を追加。
+  `arithmetic_enabled=True` で計算結果を値に反映できます。独自の編集処理には
+  `setArithmeticRequestHandler()` で演算子と入力値を渡せます。スクリプトからの計算用に
+  `bd_util.py.arithmetic.calculate_arithmetic()` も追加しました。
+  初期状態は OFF で、既存コード・設定・シーンの移行は不要です。
 - `bd_util.maya.ctrl_shp` に通常版 Cube の属性ごとに倍率を指定する `multiply_values()` と、
   反転できる数値だけ正負を入れ替える `negate_values()` を追加。複数の本体と属性を
-  1回の Undo／Redo で戻せる。
+  1回の Undo／Redo で戻せる。整数の乗算には共通の計算関数を使い、色番号 25 の
+  0.58 倍など、十進でちょうど中間になる結果も 0 から遠い方へ四捨五入する。
 - `bd_util.maya.ui.ColorIndexPalette` と `color_index_rgb()` を追加。Maya の
   `overrideColor` の色番号を一覧から選択し、現在の色設定を照会できる。
   既存コード・設定・シーンの移行は不要。

@@ -19,6 +19,8 @@ from .dialog import (
     warning_near,
 )
 from .binding import (
+    ArithmeticOperator,
+    calculate_arithmetic,
     IntBinding,
     IntLabel,
     IntSlider,
@@ -123,6 +125,8 @@ from .window_state import (
 )
 
 __all__ = [
+    "ArithmeticOperator",
+    "calculate_arithmetic",
     "AttributeNameLabel",
     "AttributeRowSelection",
     "use_row_context_menu",

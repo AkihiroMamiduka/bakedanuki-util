@@ -11,10 +11,10 @@ from typing import Literal, TypeAlias, cast
 
 from maya.api import OpenMaya as om
 
+from ...py.arithmetic import calculate_arithmetic
 from ..attr.query import get_attribute_type_name_from_attr
 from ..node.nodes import Nodes
 from ..node.operator.node.dag.shape.bd_ctrl_shp_cube import BdCtrlShpCube
-from ..rounding import round_decimal_half_up
 from .attributes import (
     AttributeDefinition,
     AttributeValue,
@@ -240,10 +240,7 @@ def _calculate_value(
     if operation in ("multiply", "negate"):
         if type(value) not in (int, float):
             raise TypeError(f"倍率は数値で指定してください: {attr.name}")
-        product = current * value
-        if type(attr.default_value) is int and isinstance(product, float):
-            return int(round_decimal_half_up(product, 0))
-        return product
+        return calculate_arithmetic(current, "*=", value)
 
     # 絶対値と加算量は属性と同じ型で受け取る
     if type(value) is int and isinstance(attr.default_value, float):

@@ -3,7 +3,12 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
+from .....py.arithmetic import ArithmeticOperator, calculate_arithmetic
 from .... import qt
+from ..._spin_box_arithmetic import (
+    ArithmeticHandler,
+    ArithmeticValidator,
+)
 from ..._view_source import ViewSourceConnections
 from ..._spin_box_mouse_selection import SpinBoxMouseFocusSelection
 from .._connection import disconnect
@@ -25,14 +30,26 @@ class IntSpinBox(qt.QSpinBox):
         single_step: int = 1,
         wheel_requires_focus: bool = False,
         select_all_on_mouse_focus: bool = False,
+        arithmetic_enabled: bool = False,
     ) -> None:
-        """共有対象、刻み幅とホイール操作条件を指定する。"""
+        """共有対象と整数欄の操作設定を指定する。
+
+        Args:
+            view_model: 共有するViewModelまたはBinding。
+            parent: このViewを所有するWidget。
+            single_step: 上下操作の刻み幅。正の整数を指定する。
+            wheel_requires_focus: フォーカス中だけホイール操作を許すか。
+            select_all_on_mouse_focus: マウスフォーカス時に全文選択するか。
+            arithmetic_enabled: `True` で整数の加減算と小数を含む倍率の入力を許可する。
+        """
         view_model, binding = resolve_int_view_source(view_model)
         single_step = require_int(single_step, "single_step")
         if single_step <= 0:
             raise ValueError("single_stepには正の値を指定してください")
         if type(wheel_requires_focus) is not bool:
             raise TypeError("wheel_requires_focusにはboolを指定してください")
+        if type(arithmetic_enabled) is not bool:
+            raise TypeError("arithmetic_enabledにはboolを指定してください")
         if type(select_all_on_mouse_focus) is not bool:
             raise TypeError(
                 "select_all_on_mouse_focusにはboolを指定してください"
@@ -47,6 +64,7 @@ class IntSpinBox(qt.QSpinBox):
         self._wheel_requires_focus = wheel_requires_focus
         self._value_request_handler: Callable[[int], bool] | None = None
         self._step_request_handler: Callable[[int], bool] | None = None
+        self._arithmetic: ArithmeticValidator | None = None
         self.setSingleStep(single_step)
         self.setKeyboardTracking(False)
         self.setWrapping(False)
@@ -58,6 +76,8 @@ class IntSpinBox(qt.QSpinBox):
         )
         self._source_connections = ViewSourceConnections(self)
         self._connect_source()
+        if arithmetic_enabled:
+            self.setArithmeticEnabled(True)
 
     def _connect_source(self) -> None:
         """現在世代の整数値・範囲・入力可否だけを監視する。"""
@@ -147,6 +167,41 @@ class IntSpinBox(qt.QSpinBox):
             )
         self._value_request_handler = handler
 
+    def _arithmetic_validator(self) -> ArithmeticValidator:
+        """演算入力を利用する値欄だけに検証処理を用意する。"""
+        if self._arithmetic is None:
+            self._arithmetic = ArithmeticValidator(
+                self,
+                self._apply_arithmetic,
+                lambda: self.setValue(self.value()),
+            )
+        return self._arithmetic
+
+    def isArithmeticEnabled(self) -> bool:
+        """標準処理または委譲先で演算入力を受け付ける設定かを返す。"""
+        return self._arithmetic is not None and self._arithmetic.enabled
+
+    def setArithmeticEnabled(self, enabled: bool) -> None:
+        """四則演算入力を切り替える。無効にすると下書きを破棄する。
+
+        `True` では独自の委譲先を優先し、委譲先がなければ実値から計算して
+        通常の値入力と同じ経路で更新する。`False` でも委譲先の登録は維持する。
+        """
+        self._arithmetic_validator().set_enabled(enabled)
+
+    def setArithmeticRequestHandler(
+        self, handler: ArithmeticHandler | None
+    ) -> None:
+        """演算入力の委譲先を設定し、確定時に演算子と入力値を一度だけ渡す。
+
+        Args:
+            handler: `+=`・`-=`・`*=`・`/=` と数値を受け取る関数。
+                加減算は整数、乗除算は小数の倍率も受け付ける。
+                登録すると演算入力が有効になり、計算と更新は委譲先で行う。
+                `None` で解除すると標準入力の設定に戻る（既定は無効）。
+        """
+        self._arithmetic_validator().set_handler(handler)
+
     def setStepRequestHandler(
         self, handler: Callable[[int], bool] | None
     ) -> None:
@@ -159,6 +214,8 @@ class IntSpinBox(qt.QSpinBox):
 
     def stepBy(self, steps: int) -> None:
         """外側で処理済みの上下操作を重ねて適用しない。"""
+        if steps and self._arithmetic is not None and self._arithmetic.enabled:
+            self._arithmetic.discard()
         handler = self._step_request_handler
         if (
             handler is None
@@ -239,6 +296,25 @@ class IntSpinBox(qt.QSpinBox):
             and view_model is not None
             and view_model.set_value_command.can_execute
         )
+
+    def _apply_arithmetic(
+        self, operator: ArithmeticOperator, operand: int | float
+    ) -> None:
+        """乗除算の丸め後に範囲を調べ、正本に渡せる結果だけを反映する。"""
+        model = self._valid_view_model()
+        if model is None or not self._input_enabled:
+            return
+        current = model.value.value
+        result = calculate_arithmetic(current, operator, operand)
+        if result == current or not self.minimum() <= result <= self.maximum():
+            return
+        # 外部変更の表示用に広げられた範囲を編集には使わない
+        presentation = model.presentation
+        if presentation.minimum is not None and result < presentation.minimum:
+            return
+        if presentation.maximum is not None and result > presentation.maximum:
+            return
+        self._request_value(result)
 
     def _request_value(self, value: int) -> None:
         """入力をCommandへ渡して確定後の値へ表示を戻す。"""
