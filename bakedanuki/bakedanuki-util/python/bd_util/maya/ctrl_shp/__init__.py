@@ -38,6 +38,7 @@ from .inspection import (
 )
 from .operation import ShapeChange, ShapePreview, preview_shape
 from .settings import CubeSettings, capture_cube_settings, get_values
+from .value_drag_edit import ValueDragEdit
 from .value_scale_edit import ValueScaleEdit
 
 __all__ = [
@@ -57,6 +58,7 @@ __all__ = [
     "attribute_definition",
     "AttributeTarget",
     "AttributeEditResult",
+    "ValueDragEdit",
     "ValueScaleEdit",
     "attribute_editability",
     "can_negate_values",

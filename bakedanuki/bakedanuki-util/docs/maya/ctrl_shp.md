@@ -417,10 +417,36 @@ if ctrl_shp.can_negate_values(*controllers, names=names):
 スクリプトからの編集に Qt は不要です。
 
 工程4-7-6で[`ValueDrag` による属性名のドラッグ編集](../ui/README.md#valuedragによる属性名のドラッグ編集)
-を共通化しました。工程4-7-7で `bdCtrlShpEditor` に導入し、属性名の左ドラッグを範囲選択と値編集に分け、
-数値は各行の Step で加減算、Bool は左右で OFF／ON、Enum は各行の項目順で移動します。
-中ボタンによる数値の倍率編集も属性名から開始します。下記の `ValueScaleEdit` は
-数値の倍率編集用です。方向の判定やカーソル付近の表示は共通 UI 側で扱います。
+を共通化し、工程4-7-7で `bdCtrlShpEditor` に導入しました。属性名の左ドラッグは縦で範囲選択、
+横で `ValueDragEdit` による値編集、中ドラッグは `ValueScaleEdit` による数値の倍率編集です。
+方向の判定やカーソル付近の表示は共通 UI 側で扱います。
+
+### 段数移動と真偽値のプレビュー
+
+`ValueDragEdit` は開始時の本体と属性を固定し、一度の操作で数値・列挙・真偽値のいずれかを
+編集します。毎回、各本体の開始値から計算し直します。次の例では両方の本体の `geoOffsetX` に
+0.3 cm、`geoOffsetY` に 1.5 cm を加えた結果を確定します。
+
+```python
+increments = {"geoOffsetX": 0.1, "geoOffsetY": 0.5}
+edit = ctrl_shp.ValueDragEdit("arm", "hand", names=increments)
+try:
+    edit.preview_steps(1, increments=increments)
+    edit.preview_steps(3, increments=increments)
+    result = edit.commit()
+finally:
+    edit.cancel()
+```
+
+- 数値の `preview_steps(steps, increments=...)` では、属性のロングネームごとに正の刻み幅を
+  指定します。距離は cm、角度は度、整数属性は整数です。属性の上下限には各本体で個別に止まります。
+- 列挙の `preview_steps(steps)` では、各属性の表示順で移動します。項目番号が飛び番でも
+  隣の項目へ1段ずつ進み、先頭と末尾で止まります。数値・列挙とも `steps=0` で各開始値に戻ります。
+- `preview_bool(True)`・`preview_bool(False)` は真偽値を統一します。`preview_bool(None)` は
+  本体・属性ごとに元の値を復元し、開始時に ON と OFF が混在していた状態にも戻せます。
+- [倍率編集](#倍率編集のプレビュー)と同じ `has_targets`、`skipped`、`commit()`、`cancel()` が
+  使えます。仮反映でシーンを更新するため、必ず確定か取消で終了します。全項目が元の値に戻った
+  場合や取消では履歴を増やさず、変更があれば差分を1件の Undo にまとめます。
 
 ### 倍率編集のプレビュー
 

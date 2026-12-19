@@ -9,6 +9,9 @@
 
 ### Added
 
+- [`bd_util.maya.ctrl_shp.ValueDragEdit`](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#段数移動と真偽値のプレビュー) を追加。
+  通常版 Cube の数値・列挙・真偽値を各対象の開始値から仮反映し、確定時に差分をまとめて
+  1回の Undo で戻せます。既存の `ValueScaleEdit` や設定、シーンの移行は不要です。
 - [`bd_util.ui.ValueDrag`](bakedanuki/bakedanuki-util/docs/ui/README.md#valuedragによる属性名のドラッグ編集) を追加。
   属性名の左ドラッグを範囲選択と値編集に振り分け、数値・Enum の移動段数、Bool の切替と復元、
   中ドラッグの倍率を通知します。既存の `MultiplierDrag` は引き続き利用でき、移行は不要です。

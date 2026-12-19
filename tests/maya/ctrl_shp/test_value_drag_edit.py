@@ -1,0 +1,201 @@
+# coding: utf-8
+"""通常版 Cube の段数移動、真偽値の仮反映と確定・取消を検証する。"""
+
+from dataclasses import replace
+
+import pytest
+from maya import cmds
+
+from bd_util.maya import ctrl_shp
+from bd_util.maya.ctrl_shp.value_drag_edit import _move_enum
+
+pytestmark = pytest.mark.maya
+
+
+@pytest.fixture
+def cubes(bd_util_nodes):
+    """選択の異なる開始値を再現できる通常版 Cube を2つ用意する。"""
+    for name in ("arm", "hand"):
+        cmds.createNode("transform", name=name)
+    ctrl_shp.set_shape("arm", "hand", shape_type="Cube")
+    return ctrl_shp.main_shape("arm"), ctrl_shp.main_shape("hand")
+
+
+def test_steps_per_attribute_and_one_undo(cubes):
+    """異なる刻み幅を各本体の開始値に掛け直し、確定した変更だけを一括で戻す。"""
+    arm, hand = cubes
+    ctrl_shp.set_values("arm", values={"geoOffsetX": 1, "geoOffsetY": 2})
+    ctrl_shp.set_values("hand", values={"geoOffsetX": -3, "geoOffsetY": 5})
+    cmds.setAttr(hand.name + ".geoOffsetY", lock=True)
+    cmds.flushUndo()
+    increments = {"geoOffsetX": 0.1, "geoOffsetY": 0.5}
+    edit = ctrl_shp.ValueDragEdit("arm", "hand", "arm", names=increments)
+    assert edit.has_targets
+    (locked,) = edit.skipped
+    assert (locked.controller_name, locked.name) == ("hand", "geoOffsetY")
+    edit.preview_steps(-8, increments=increments)
+    edit.preview_steps(3, increments=increments)
+    assert arm.geoOffsetX.get() == pytest.approx(1.3)
+    assert arm.geoOffsetY.get() == 3.5
+    assert hand.geoOffsetX.get() == pytest.approx(-2.7)
+    assert hand.geoOffsetY.get() == 5
+    assert cmds.undoInfo(query=True, undoQueueEmpty=True)
+
+    result = edit.commit()
+    assert len(result.changed) == 3 and result.skipped == (locked,)
+    cmds.undo()
+    assert (arm.geoOffsetX.get(), arm.geoOffsetY.get()) == (1, 2)
+    assert (hand.geoOffsetX.get(), hand.geoOffsetY.get()) == (-3, 5)
+    assert cmds.undoInfo(query=True, undoQueueEmpty=True)
+    cmds.redo()
+    assert arm.geoOffsetX.get() == pytest.approx(1.3)
+    assert hand.geoOffsetX.get() == pytest.approx(-2.7)
+    with pytest.raises(RuntimeError):
+        edit.preview_steps(0, increments=increments)
+
+
+def test_numeric_limits_are_per_target(cubes):
+    """色番号と単精度の上下限に個別に止まり、範囲内へ戻れば開始値から再計算する。"""
+    arm, hand = cubes
+    ctrl_shp.set_values(
+        "arm", values={"overrideColor": 30, "transparency": 0.9}
+    )
+    ctrl_shp.set_values(
+        "hand", values={"overrideColor": 9, "transparency": 0.2}
+    )
+    increments = {"overrideColor": 2, "transparency": 0.1}
+    cmds.flushUndo()
+    edit = ctrl_shp.ValueDragEdit("arm", "hand", names=increments)
+    edit.preview_steps(3, increments=increments)
+    assert (arm.overrideColor.get(), arm.transparency.get()) == (31, 1)
+    assert (
+        hand.overrideColor.get(),
+        hand.transparency.get(),
+    ) == pytest.approx((15, 0.5))
+    edit.preview_steps(-6, increments=increments)
+    assert (arm.overrideColor.get(), arm.transparency.get()) == pytest.approx(
+        (18, 0.3)
+    )
+    assert (hand.overrideColor.get(), hand.transparency.get()) == (0, 0)
+    edit.cancel()
+    assert (arm.overrideColor.get(), hand.overrideColor.get()) == (30, 9)
+    assert cmds.undoInfo(query=True, undoQueueEmpty=True)
+
+
+def test_bool_restore_mixed_and_commit(cubes):
+    """方向を切り替えても中央で各開始値を復元し、最後の差分だけを確定する。"""
+    arm, hand = cubes
+    ctrl_shp.set_values("arm", values={"fin": True, "part": False})
+    ctrl_shp.set_values("hand", values={"fin": False, "part": True})
+    cmds.flushUndo()
+    edit = ctrl_shp.ValueDragEdit("arm", "hand", names=("fin", "part"))
+
+    def states():
+        """両方の本体から2項目ずつ、同じ順で真偽値を取得する。"""
+        return tuple((cube.fin.get(), cube.part.get()) for cube in (arm, hand))
+
+    original = states()
+    edit.preview_bool(False)
+    assert states() == ((False, False), (False, False))
+    edit.preview_bool(True)
+    assert states() == ((True, True), (True, True))
+    edit.preview_bool(None)
+    assert states() == original
+    edit.preview_bool(False)
+    assert cmds.undoInfo(query=True, undoQueueEmpty=True)
+    result = edit.commit()
+    assert len(result.changed) == len(result.unchanged) == 2
+    cmds.undo()
+    assert states() == original
+    assert cmds.undoInfo(query=True, undoQueueEmpty=True)
+    cmds.redo()
+    assert states() == ((False, False), (False, False))
+
+
+def test_enum_offsets_for_different_definitions(cubes):
+    """定義の異なる列挙行を各開始位置から移動し、両端で折り返さない。"""
+    arm, hand = cubes
+    ctrl_shp.set_values("arm", values={"axis1": 4, "drawStyle": 0})
+    ctrl_shp.set_values("hand", values={"axis1": 2, "drawStyle": 1})
+    cmds.flushUndo()
+    edit = ctrl_shp.ValueDragEdit("arm", "hand", names=("axis1", "drawStyle"))
+    edit.preview_steps(2)
+    assert (arm.axis1.get(), arm.drawStyle.get()) == (5, 1)
+    assert (hand.axis1.get(), hand.drawStyle.get()) == (4, 1)
+    edit.preview_steps(-3)
+    assert (arm.axis1.get(), arm.drawStyle.get()) == (1, 0)
+    assert (hand.axis1.get(), hand.drawStyle.get()) == (0, 0)
+    edit.preview_steps(0)
+    assert len(edit.commit().unchanged) == 4
+    assert (arm.axis1.get(), arm.drawStyle.get()) == (4, 0)
+    assert (hand.axis1.get(), hand.drawStyle.get()) == (2, 1)
+    assert cmds.undoInfo(query=True, undoQueueEmpty=True)
+
+
+def test_sparse_enum_moves_by_item():
+    """飛び番の項目では段数を足すのは表示位置だけとし、実際の番号を返す。"""
+    attr = replace(
+        ctrl_shp.attribute_definition("Cube", "axis1"),
+        enum_items=((0, "A"), (2, "B"), (5, "C"), (10, "D")),
+    )
+    assert _move_enum(attr, 2, 1) == 5
+    assert _move_enum(attr, 5, -1) == 2
+    assert _move_enum(attr, 2, -20) == 0
+    assert _move_enum(attr, 5, 20) == 10
+
+
+def test_return_to_angle_start_preserves_redo(cubes):
+    """元の角度へ戻した場合は換算誤差で履歴を作らず、既存の Redo を保つ。"""
+    arm, _ = cubes
+    ctrl_shp.set_values("arm", values={"geoRotateX": 17.123456789})
+    original = arm.geoRotateX.get()
+    cmds.flushUndo()
+    ctrl_shp.set_values("arm", values={"geoRotateX": 90})
+    cmds.undo()
+    edit = ctrl_shp.ValueDragEdit("arm", names="geoRotateX")
+    edit.preview_steps(15, increments={"geoRotateX": 0.25})
+    assert arm.geoRotateX.get() == pytest.approx(original + 3.75)
+    edit.preview_steps(0, increments={"geoRotateX": 0.25})
+    assert not edit.commit().changed
+    assert arm.geoRotateX.get() == original
+    cmds.redo()
+    assert arm.geoRotateX.get() == pytest.approx(90)
+
+
+def test_invalid_preview_is_atomic(cubes):
+    """不正な段数・刻み幅や異なる操作を拒否し、直前の仮反映を維持する。"""
+    arm, _ = cubes
+    cmds.flushUndo()
+    edit = ctrl_shp.ValueDragEdit("arm", names=("geoOffsetX", "overrideColor"))
+    increments = {"geoOffsetX": 0.5, "overrideColor": 1}
+    edit.preview_steps(2, increments=increments)
+    for invalid in (0, -1, True, 0.5, float("nan"), float("inf")):
+        with pytest.raises((TypeError, ValueError)):
+            edit.preview_steps(
+                3, increments=dict(increments, overrideColor=invalid)
+            )
+    with pytest.raises(TypeError):
+        edit.preview_steps(True, increments=increments)
+    with pytest.raises(TypeError):
+        edit.preview_steps(3)
+    with pytest.raises(TypeError):
+        edit.preview_bool(True)
+    with pytest.raises(ValueError):
+        edit.preview_steps(3, increments={"geoOffsetX": 1})
+    assert arm.geoOffsetX.get() == 1 and arm.overrideColor.get() == 2
+    edit.cancel()
+    assert cmds.undoInfo(query=True, undoQueueEmpty=True)
+
+
+def test_cancel_after_external_change(cubes):
+    """仮反映中の外部編集は上書きせず、残りの本体だけを復元する。"""
+    arm, hand = cubes
+    ctrl_shp.set_values("arm", "hand", values={"axis1": 1})
+    edit = ctrl_shp.ValueDragEdit("arm", "hand", names="axis1")
+    edit.preview_steps(1)
+    cmds.setAttr(arm.name + ".axis1", 4)
+    cmds.flushUndo()
+    with pytest.raises(RuntimeError):
+        edit.commit()
+    assert (arm.axis1.get(), hand.axis1.get()) == (4, 1)
+    assert cmds.undoInfo(query=True, undoQueueEmpty=True)

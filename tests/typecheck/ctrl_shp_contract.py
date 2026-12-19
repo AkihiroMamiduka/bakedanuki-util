@@ -150,6 +150,26 @@ def check_attribute_edit(bd_nodes: bdu.Nodes) -> None:
     )
 
 
+def check_value_drag_edit(bd_nodes: bdu.Nodes) -> None:
+    """段数移動と真偽値の仮反映でも共通の親指定と確定結果を使用する。"""
+    joint = bd_nodes.existing.joint("joint")
+    edit = assert_type(
+        ctrl_shp.ValueDragEdit("arm", joint, joint.m_obj, names="geoOffsetX"),
+        ctrl_shp.ValueDragEdit,
+    )
+    assert_type(edit.has_targets, bool)
+    assert_type(edit.skipped, tuple[ctrl_shp.AttributeTarget, ...])
+    assert_type(edit.preview_steps(3, increments={"geoOffsetX": 0.1}), None)
+    assert_type(edit.commit(), ctrl_shp.AttributeEditResult)
+    axis = ctrl_shp.ValueDragEdit("arm", names=("axis1", "axis2"))
+    assert_type(axis.preview_steps(-1), None)
+    assert_type(axis.cancel(), None)
+    flag = ctrl_shp.ValueDragEdit("arm", names="axisSwap")
+    assert_type(flag.preview_bool(True), None)
+    assert_type(flag.preview_bool(None), None)
+    assert_type(flag.cancel(), None)
+
+
 def check_value_scale_edit(bd_nodes: bdu.Nodes) -> None:
     """倍率の上下限、適用可能な対象、取消と確定の型を固定する。"""
     joint = bd_nodes.existing.joint("joint")
