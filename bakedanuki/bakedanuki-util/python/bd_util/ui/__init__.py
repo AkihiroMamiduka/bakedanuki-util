@@ -3,6 +3,7 @@
 from . import qt
 from .attribute_row import AttributeNameLabel, use_row_context_menu
 from .attribute_row_selection import AttributeRowSelection
+from .multiplier_drag import MultiplierDrag
 from .compact_control import (
     STANDARD_CONTROL_HEIGHT,
     apply_standard_control_style,
@@ -129,6 +130,7 @@ __all__ = [
     "calculate_arithmetic",
     "AttributeNameLabel",
     "AttributeRowSelection",
+    "MultiplierDrag",
     "use_row_context_menu",
     "STANDARD_CONTROL_HEIGHT",
     "apply_standard_control_style",

@@ -44,6 +44,7 @@ from bd_util.ui import (
     ArithmeticOperator,
     AttributeNameLabel,
     AttributeRowSelection,
+    MultiplierDrag,
     use_row_context_menu,
     CollapsibleGroup,
     GroupBox,
@@ -140,6 +141,16 @@ def check_attribute_row(binding: MayaAttributeBinding) -> None:
     assert_type(selection.selected_names(), tuple[str, ...])
     assert_type(selection.select_for_menu("axis1"), None)
     assert_type(selection.clear(), None)
+    drag = MultiplierDrag(row, pixels_per_doubling=120)
+    if isinstance(row.editor, FloatSliderSpinBox):
+        assert_type(
+            drag.set_rows({"size": (row.name_label, row.editor.spin_box)}),
+            None,
+        )
+    assert_type(drag.is_active, bool)
+    if drag.is_active:
+        assert_type(drag.set_factor_range(minimum=0.5, maximum=2.0), None)
+    assert_type(drag.cancel(), None)
     for edit in edits:
         assert_type(edit.value, MayaScalarValue)
         assert_type(edit.display_value, MayaScalarValue)

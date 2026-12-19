@@ -288,21 +288,70 @@ assert calculate_arithmetic(-5, "/=", 2) == -3
 - `setArithmeticEnabled(False)`は登録を保ったまま演算入力を停止します。`True`で再開できます。
 - `set_source()`で入力元を付け替えると、未確定の演算を破棄し、設定と通知先は維持します。
 
-**中ボタンドラッグ（4-7-4で追加予定）**　属性名または値欄から左右にドラッグし、カーソル付近に倍率を
-表示します。右を正とする水平移動量を`dx`、2倍になる距離を`d`とし、正の倍率
-`2 ** (dx / d)`を使います。`d`の初期案は通常150論理px、Shiftでの微調整時は1,500論理pxです。
-右へその距離だけ動かすと2倍、左へ動かすと0.5倍です。
-属性名の左ドラッグによる範囲選択と、Slider上の中ボタン操作はそのまま使えます。
-
-共通部品は開始・倍率の更新・確定・キャンセルを通知します。利用側は開始時の各実値に
-現在の倍率を掛け、全対象の許容範囲に収まる共通倍率でリアルタイムに反映します。
-中ボタンを離すと確定して1回のUndoで戻せます。Escで開始時の各値に戻します。
-
 **`bdCtrlShpEditor`への組み込み（4-7-3）**　形状・描画・カラーの値欄に`setArithmeticRequestHandler()`で
 各本体を編集する処理を登録します。選択中の行から始めると選択行、未選択の行からはその行だけが対象です。
 加減算は型・単位の一致する行に、乗除算は単位をまたいで数値行に適用します。
 `*=-1`の入力で計算結果が範囲外になるときは一括変更を中止し、属性行の右クリックメニューの
 「正負を反転する」では反転できない項目だけを除外します。
+
+### 中ボタンドラッグによる倍率編集
+
+工程4-7-4で追加した`MultiplierDrag`は、登録した行の属性名または値欄で中ボタンをドラッグすると、
+カーソル付近に`×1.250`のように倍率を表示します。次の例をMayaで実行し、「Size」から右へ
+150論理px動かすと、2が4になります。中ボタンを離すと確定し、ドラッグ中にEscを押すと2に戻ります。
+
+```python
+from bd_util.ui import MultiplierDrag, qt
+
+panel = qt.QWidget()
+layout = qt.QHBoxLayout(panel)
+label = qt.QLabel("Size", panel)
+spin = qt.QDoubleSpinBox(panel)
+spin.setRange(0.01, 100.0)
+spin.setValue(2.0)
+layout.addWidget(label)
+layout.addWidget(spin)
+
+drag = MultiplierDrag(panel)
+drag.set_rows({"size": (label, spin)})
+initial = {}
+
+
+def begin(name):
+    """開始値を控え、値欄の範囲に合わせて倍率を制限する。"""
+    value = spin.value()
+    initial[name] = value
+    drag.set_factor_range(
+        minimum=spin.minimum() / value, maximum=spin.maximum() / value
+    )
+
+
+drag.started.connect(begin)
+drag.factor_changed.connect(lambda f: spin.setValue(initial["size"] * f))
+drag.cancelled.connect(lambda: spin.setValue(initial["size"]))
+panel.show()
+```
+
+初期状態では対象がありません。`set_rows()`には行のキーを属性名と値欄の組に対応付けた辞書を渡します。
+属性名は`QWidget`、値欄は`QSpinBox`または`QDoubleSpinBox`です。内部の`QLineEdit`も自動で対象になります。
+属性名の左ドラッグや値欄の文字選択、別のStep欄やSliderの操作は維持します。`set_rows({})`で解除できます。
+
+| 通知 | タイミング | 利用側の処理 |
+| --- | --- | --- |
+| `started(key)` | 中ボタンを押したとき | 登録時のキー（文字列やタプルなど）から対象を決め、各実値を保存 |
+| `factor_changed(factor)` | 解放位置を含め、1.0から始まる倍率が変わったとき | 開始時の各実値に最新の倍率を掛けて反映 |
+| `finished()` | 中ボタンを離したとき | 変更があれば1回のUndoにまとめて確定 |
+| `cancelled()` | Escや`cancel()`、行の再登録などで中断したとき | 開始時の各実値に復元 |
+
+操作中は`is_active`が`True`になります。値の書き込みとUndoは利用側で行います。
+複数対象では、全対象の許容範囲に収まる倍率を求め、`started`で`set_factor_range(minimum=..., maximum=...)`
+を呼び出すと、表示と通知の倍率をまとめて制限できます。範囲は1.0を含む正の値を指定し、
+上下限はそれぞれ省略できます。制限はドラッグごとにリセットされます。
+
+右向きを正とする移動量を`dx`、2倍になる距離を`d`とし、倍率を`2 ** (dx / d)`で計算します。
+左へ`d`移動すれば0.5倍です。`MultiplierDrag`の引数`pixels_per_doubling`（通常150論理px）と
+`fine_pixels_per_doubling`（Shift中1,500論理px）で感度を変更できます。
+途中でShiftを押したり離したりしても、その後の移動にだけ新しい感度が適用されます。
 
 工程4-7-5で`bdCtrlShpEditor`に倍率ドラッグを追加し、工程4-7-6・4-7-7で
 `bdChannelBox`にも四則演算入力、倍率ドラッグ、正負反転を導入する予定です。
