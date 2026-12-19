@@ -36,7 +36,7 @@ _NAMES = tuple(
 )
 
 
-class _ScalarPlug(Protocol):
+class ScalarPlug(Protocol):
     """対象の子プラグに共通する値の取得・予約操作。"""
 
     @property
@@ -53,10 +53,10 @@ class _ScalarPlug(Protocol):
         ...
 
 
-def cube_plug(shape: BdCtrlShpCube, name: str) -> _ScalarPlug:
+def cube_plug(shape: BdCtrlShpCube, name: str) -> ScalarPlug:
     """色の子属性も含め、検証済みのロングネームからプラグを取得する。"""
     owner = shape.overrideColorRGB if name in RGB_COMPONENTS else shape
-    return cast(_ScalarPlug, getattr(owner, name))
+    return cast(ScalarPlug, getattr(owner, name))
 
 
 def in_range(attr: AttributeDefinition, value: AttributeValue) -> bool:

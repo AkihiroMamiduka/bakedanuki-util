@@ -1077,7 +1077,7 @@ nodeも指定できます。自分自身はchainの対象外なので`until=self
   - [x] **4-7-2**　[共通 SpinBox](../../ui/README.md#四則演算入力と倍率編集)に四則演算の標準処理と独自処理への委譲を追加し、`calculate_arithmetic()` を公開。
   - [x] **4-7-3**　`divide_values()` と `can_negate_values()` を公開。tools 側で `bdCtrlShpEditor` に値欄の四則演算入力と「正負を反転する」を追加。
   - [x] **4-7-4**　[`bd_util.ui.MultiplierDrag`](../../ui/README.md#中ボタンドラッグによる倍率編集) に中ボタンドラッグの倍率表示と、開始・倍率変更・確定・取消の通知を追加。
-  - [ ] **4-7-5**　tools 側で `bdCtrlShpEditor` に倍率ドラッグを組み込む。
+  - [x] **4-7-5**　`bdCtrlShpEditor` の形状・描画・カラーに倍率ドラッグを組み込み、即時反映、取消、1回の Undo／Redo に対応。
   - [ ] **4-7-6**　`bdChannelBox` の四則演算入力を既存の属性編集処理と連携させる。
   - [ ] **4-7-7**　`bdChannelBox` に倍率ドラッグと「正負を反転する」を組み込む。
 - [ ] **4-8**　[属性編集の検証計画](testing.md#通常版-cube-の属性編集の検証計画)に沿って、

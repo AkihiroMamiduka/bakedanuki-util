@@ -288,6 +288,10 @@ assert calculate_arithmetic(-5, "/=", 2) == -3
 - `setArithmeticEnabled(False)`は登録を保ったまま演算入力を停止します。`True`で再開できます。
 - `set_source()`で入力元を付け替えると、未確定の演算を破棄し、設定と通知先は維持します。
 
+四則演算を有効にしても、Qt が値欄に設定した検証器は差し替えません。
+`FloatSpinBox` と `IntSpinBox` の `validate()` で演算の下書きだけを保留し、
+通常入力と表示更新は各 SpinBox の標準処理に任せます。
+
 **`bdCtrlShpEditor`への組み込み（4-7-3）**　形状・描画・カラーの値欄に`setArithmeticRequestHandler()`で
 各本体を編集する処理を登録します。選択中の行から始めると選択行、未選択の行からはその行だけが対象です。
 加減算は型・単位の一致する行に、乗除算は単位をまたいで数値行に適用します。
@@ -353,8 +357,8 @@ panel.show()
 `fine_pixels_per_doubling`（Shift中1,500論理px）で感度を変更できます。
 途中でShiftを押したり離したりしても、その後の移動にだけ新しい感度が適用されます。
 
-工程4-7-5で`bdCtrlShpEditor`に倍率ドラッグを追加し、工程4-7-6・4-7-7で
-`bdChannelBox`にも四則演算入力、倍率ドラッグ、正負反転を導入する予定です。
+工程4-7-5で`bdCtrlShpEditor`の形状・描画・カラーに倍率ドラッグを組み込みました。
+工程4-7-6・4-7-7で`bdChannelBox`にも四則演算入力、倍率ドラッグ、正負反転を導入する予定です。
 
 ## Viewの入力元の付け替え
 

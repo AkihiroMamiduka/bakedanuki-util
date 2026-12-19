@@ -412,9 +412,33 @@ if ctrl_shp.can_negate_values(*controllers, names=names):
 工程4-7-2で[共通 SpinBox に四則演算入力](../ui/README.md#四則演算入力と倍率編集)を追加しました。
 工程4-7-3で `bdCtrlShpEditor` の形状・描画・カラーの値欄に四則演算入力を組み込み、
 属性行の右クリックに「正負を反転する」を追加しました。
-工程4-7-4で追加した[倍率ドラッグの共通部品](../ui/README.md#中ボタンドラッグによる倍率編集)は
-工程4-7-5で `bdCtrlShpEditor` に組み込む予定です。
+工程4-7-4で追加した[倍率ドラッグの共通部品](../ui/README.md#中ボタンドラッグによる倍率編集)を
+工程4-7-5で `bdCtrlShpEditor` の形状・描画・カラーに組み込みました。
 スクリプトからの編集に Qt は不要です。
+
+### 倍率編集のプレビュー
+
+`ValueScaleEdit` は複数の本体と数値属性の開始値を保持し、`preview()` のたびに
+その開始値に倍率を掛けます。UI を開かずに同じ操作をスクリプトから実行できます。
+
+```python
+edit = ctrl_shp.ValueScaleEdit("arm", "hand", names=("geoOffsetX", "size"))
+try:
+    edit.preview(1.5)
+    edit.preview(2.0)  # 開始値の2倍
+    result = edit.commit()
+finally:
+    edit.cancel()
+```
+
+- `has_targets` で編集可能な対象の有無、`skipped` でロック・入力接続などの除外理由を確認できます。
+- `minimum` と `maximum` は全対象に共通の正の倍率の下限と上限です。制限がない側は `None` です。
+  `preview()` は指定した倍率をこの範囲に収め、実際に使った倍率を返します。
+- 仮反映はシーンの値を変更します。必ず `commit()` か `cancel()` で終了します。
+  `commit()` は最終値だけを既存の編集コマンドで確定し、`AttributeEditResult` を返します。
+  `cancel()` は終了済みなら何もしません。開始値に戻った場合や取り消した場合は履歴を増やしません。
+- 操作中に本体を作り直した場合や値を外部から変更した場合は確定を中止します。
+  復元時も別の本体や、外部で値・ロック・入力接続が変わった属性には書き込みません。
 
 ### 共通 UI と利用側の分担
 

@@ -88,6 +88,29 @@ def test_arithmetic_is_opt_in(spin):
     assert not events
 
 
+def test_arithmetic_keeps_native_validator(spin, qt_application):
+    """演算の切替時も標準の検証器を使い、通常入力と外部更新を続けられる。"""
+    original = spin.lineEdit().validator()
+    assert original is not None
+    spin.setArithmeticRequestHandler(lambda *args: pytest.fail(str(args)))
+    qt_application.sendPostedEvents(None, qt.QEvent.Type.DeferredDelete)
+    assert spin.lineEdit().validator() is original
+
+    # 数値を直接入力し、フォーカス移動で確定してから表示を更新する
+    _type(spin, "2")
+    spin.clearFocus()
+    assert spin.value() == spin.view_model.value.value == 2
+    spin.view_model.set_value_command.execute(6)
+    assert spin.value() == 6
+    spin.stepUp()
+    assert spin.value() == pytest.approx(6 + spin.singleStep())
+
+    spin.setArithmeticRequestHandler(None)
+    spin.setArithmeticEnabled(True)
+    spin.setArithmeticEnabled(False)
+    assert spin.lineEdit().validator() is original
+
+
 def test_standard_float_uses_unrounded_binding_in_display_units(
     qt_application,
 ):

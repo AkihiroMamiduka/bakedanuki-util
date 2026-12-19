@@ -11,7 +11,7 @@ from typing import TypeAlias
 from ...py.arithmetic import ArithmeticOperator, is_arithmetic_operator
 from .. import qt
 
-__all__ = ["ArithmeticHandler", "ArithmeticValidator"]
+__all__ = ["ArithmeticHandler", "ArithmeticInput"]
 
 ArithmeticHandler: TypeAlias = Callable[
     [ArithmeticOperator, int | float], None
@@ -50,8 +50,8 @@ def _parse(
     return operator, operand
 
 
-class ArithmeticValidator(qt.QValidator):
-    """演算の下書きだけを保留し、通常の入力は元の数値検証へ渡す。"""
+class ArithmeticInput(qt.QObject):
+    """演算の下書きを判定し、確定と取消の操作を監視する。"""
 
     def __init__(
         self,
@@ -67,7 +67,6 @@ class ArithmeticValidator(qt.QValidator):
         self._standard_enabled = False
         self.enabled = False
         self._restore = restore
-        self._original = spin_box.lineEdit().validator()
 
     def set_enabled(self, enabled: bool) -> None:
         """標準入力を切り替え、委譲先を残したまま演算全体を停止・再開する。"""
@@ -94,11 +93,9 @@ class ArithmeticValidator(qt.QValidator):
         box = self._spin_box
         self.enabled = enabled
         if enabled:
-            box.lineEdit().setValidator(self)
             box.installEventFilter(self)
         else:
             box.removeEventFilter(self)
-            box.lineEdit().setValidator(self._original)
             self.discard()
 
     def discard(self) -> None:
@@ -106,13 +103,13 @@ class ArithmeticValidator(qt.QValidator):
         if _is_draft(self._spin_box.cleanText()):
             self._restore()
 
-    def validate(self, arg__1: str, arg__2: int) -> object:
-        """不正な式の一部だけが入力されないよう、確定まで全文を残す。"""
+    def is_draft(self, text: str) -> bool:
+        """接頭辞・単位を除き、確定まで全文を残す演算入力かを返す。"""
+        if not self.enabled:
+            return False
         box = self._spin_box
-        text = arg__1.removeprefix(box.prefix()).removesuffix(box.suffix())
-        if _is_draft(text.strip()):
-            return qt.QValidator.State.Intermediate, arg__1, arg__2
-        return self._original.validate(arg__1, arg__2)
+        text = text.removeprefix(box.prefix()).removesuffix(box.suffix())
+        return _is_draft(text.strip())
 
     def eventFilter(self, watched: qt.QObject, event: qt.QEvent) -> bool:
         """Enter・フォーカス移動で一度だけ通知し、Esc では入力を取り消す。"""

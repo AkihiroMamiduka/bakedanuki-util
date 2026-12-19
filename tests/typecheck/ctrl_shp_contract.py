@@ -150,6 +150,26 @@ def check_attribute_edit(bd_nodes: bdu.Nodes) -> None:
     )
 
 
+def check_value_scale_edit(bd_nodes: bdu.Nodes) -> None:
+    """倍率の上下限、適用可能な対象、取消と確定の型を固定する。"""
+    joint = bd_nodes.existing.joint("joint")
+    edit = assert_type(
+        ctrl_shp.ValueScaleEdit(
+            "arm", joint, joint.m_obj, names=("size", "geoRotateY")
+        ),
+        ctrl_shp.ValueScaleEdit,
+    )
+    assert_type(edit.has_targets, bool)
+    assert_type(edit.minimum, float | None)
+    assert_type(edit.maximum, float | None)
+    assert_type(edit.skipped, tuple[ctrl_shp.AttributeTarget, ...])
+    if edit.has_targets:
+        assert_type(edit.preview(1.5), float)
+        assert_type(edit.commit(), ctrl_shp.AttributeEditResult)
+    else:
+        assert_type(edit.cancel(), None)
+
+
 def check_shape_edit(bd_nodes: bdu.Nodes) -> None:
     """照会と同じ指定方法で変更予定、エラー、実行結果の型を確認する。"""
     joint = bd_nodes.existing.joint("joint")

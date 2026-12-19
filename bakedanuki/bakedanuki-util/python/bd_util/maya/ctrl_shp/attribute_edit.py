@@ -157,7 +157,7 @@ def _definition_error(
     return None
 
 
-def _plug_error(plug: om.MPlug) -> str | None:
+def plug_error(plug: om.MPlug) -> str | None:
     """子の入力だけでなく、複合親全体に対する入力やロックも確認する。"""
     while True:
         if plug.isLocked:
@@ -169,16 +169,20 @@ def _plug_error(plug: om.MPlug) -> str | None:
         plug = plug.parent()
 
 
-def _targets(
+def iter_targets(
     controllers: tuple[ControllerInput, ...],
     names: tuple[str, ...],
+    *,
+    bd_nodes: Nodes | None = None,
 ) -> Iterator[tuple[AttributeTarget, BdCtrlShpCube | None]]:
     """本体は親ごと、型の互換性は一度の操作で属性ごとに一度だけ調べる。"""
     if not names:
         return
     attrs = tuple(attribute_definition("Cube", n) for n in names)
     errors: dict[str, str | None] = {}
-    for path, state in unique_controller_states(controllers):
+    for path, state in unique_controller_states(
+        controllers, bd_nodes=bd_nodes
+    ):
         cube, error = _editable_cube(path, state)
         if cube is not None and not errors:
             node_class = om.MNodeClass("bdCtrlShp_Cube")
@@ -190,9 +194,7 @@ def _targets(
         for name in names:
             reason = error
             if cube is not None:
-                reason = errors[name] or _plug_error(
-                    cube_plug(cube, name).plug
-                )
+                reason = errors[name] or plug_error(cube_plug(cube, name).plug)
             target = AttributeTarget(
                 state.controller_name, state.controller_path, name, reason
             )
@@ -215,7 +217,7 @@ def attribute_editability(
         ValueError: 親を一意に解決できない、または属性が定義外の場合。
         TypeError: 親が transform 系以外の場合。
     """
-    return tuple(t for t, _ in _targets(controllers, unique_names(names)))
+    return tuple(t for t, _ in iter_targets(controllers, unique_names(names)))
 
 
 def can_negate_values(
@@ -236,7 +238,7 @@ def can_negate_values(
         TypeError: 親が transform 系以外の場合。
     """
     # メニューの表示時は、最初に変更可能な値が見つかった時点で照会を終える
-    for target, cube in _targets(controllers, unique_names(names)):
+    for target, cube in iter_targets(controllers, unique_names(names)):
         if cube is None or not target.editable:
             continue
         attr = attribute_definition("Cube", target.name)
@@ -292,7 +294,7 @@ def _calculate_value(
     return value
 
 
-def _stored_value(
+def stored_value(
     attr: AttributeDefinition, current: AttributeValue, value: AttributeValue
 ) -> AttributeValue:
     """変更後の値を検証し、Maya の格納精度で同じなら元の値を返す。"""
@@ -320,7 +322,7 @@ def prepare_edits(
     unchanged: list[AttributeTarget] = []
     skipped: list[AttributeTarget] = []
     edits: Edits = {}
-    for target, cube in _targets(controllers, tuple(values)):
+    for target, cube in iter_targets(controllers, tuple(values)):
         if cube is None or not target.editable:
             skipped.append(target)
             continue
@@ -335,7 +337,7 @@ def prepare_edits(
                     replace(target, reason="正負反転後の値が範囲外です。")
                 )
                 continue
-            value = _stored_value(attr, current, value)
+            value = stored_value(attr, current, value)
         except (ValueError, OverflowError) as error:
             raise ValueError(
                 f"{target.controller_path} の {name} を変更できません。{error}"
@@ -363,12 +365,12 @@ def apply_edits(bd_nodes: Nodes, edits: Edits) -> None:
         for name, (before, after) in edits[state.controller_path].items():
             attr = attribute_definition("Cube", name)
             plug = cube_plug(cube, name)
-            reason = _plug_error(plug.plug)
+            reason = plug_error(plug.plug)
             if reason or before != plug.get():
                 raise ValueError(
                     f"{state.controller_path} の {name} の状態が変わりました。"
                 )
-            value = _stored_value(attr, before, after)
+            value = stored_value(attr, before, after)
             if value != before:
                 plug.set(value)
                 queued = True

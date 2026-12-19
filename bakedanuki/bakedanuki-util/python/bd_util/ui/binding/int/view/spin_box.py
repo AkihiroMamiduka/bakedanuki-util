@@ -7,7 +7,7 @@ from .....py.arithmetic import ArithmeticOperator, calculate_arithmetic
 from .... import qt
 from ..._spin_box_arithmetic import (
     ArithmeticHandler,
-    ArithmeticValidator,
+    ArithmeticInput,
 )
 from ..._view_source import ViewSourceConnections
 from ..._spin_box_mouse_selection import SpinBoxMouseFocusSelection
@@ -64,7 +64,7 @@ class IntSpinBox(qt.QSpinBox):
         self._wheel_requires_focus = wheel_requires_focus
         self._value_request_handler: Callable[[int], bool] | None = None
         self._step_request_handler: Callable[[int], bool] | None = None
-        self._arithmetic: ArithmeticValidator | None = None
+        self._arithmetic: ArithmeticInput | None = None
         self.setSingleStep(single_step)
         self.setKeyboardTracking(False)
         self.setWrapping(False)
@@ -167,10 +167,16 @@ class IntSpinBox(qt.QSpinBox):
             )
         self._value_request_handler = handler
 
-    def _arithmetic_validator(self) -> ArithmeticValidator:
-        """演算入力を利用する値欄だけに検証処理を用意する。"""
+    def validate(self, input: str, pos: int) -> object:
+        """Qt の標準検証器を維持し、演算の下書きだけを保留する。"""
+        if self._arithmetic is not None and self._arithmetic.is_draft(input):
+            return qt.QValidator.State.Intermediate, input, pos
+        return super().validate(input, pos)
+
+    def _arithmetic_input(self) -> ArithmeticInput:
+        """演算入力を利用する値欄だけに操作の監視を用意する。"""
         if self._arithmetic is None:
-            self._arithmetic = ArithmeticValidator(
+            self._arithmetic = ArithmeticInput(
                 self,
                 self._apply_arithmetic,
                 lambda: self.setValue(self.value()),
@@ -187,7 +193,7 @@ class IntSpinBox(qt.QSpinBox):
         `True` では独自の委譲先を優先し、委譲先がなければ実値から計算して
         通常の値入力と同じ経路で更新する。`False` でも委譲先の登録は維持する。
         """
-        self._arithmetic_validator().set_enabled(enabled)
+        self._arithmetic_input().set_enabled(enabled)
 
     def setArithmeticRequestHandler(
         self, handler: ArithmeticHandler | None
@@ -200,7 +206,7 @@ class IntSpinBox(qt.QSpinBox):
                 登録すると演算入力が有効になり、計算と更新は委譲先で行う。
                 `None` で解除すると標準入力の設定に戻る（既定は無効）。
         """
-        self._arithmetic_validator().set_handler(handler)
+        self._arithmetic_input().set_handler(handler)
 
     def setStepRequestHandler(
         self, handler: Callable[[int], bool] | None

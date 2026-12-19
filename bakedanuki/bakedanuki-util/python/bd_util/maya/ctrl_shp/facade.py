@@ -15,6 +15,7 @@ from ..mpx_cmd.round_transform._plugin import (
 from .attribute_edit import (
     AttributeEditResult,
     EditOperation,
+    Edits,
     default_values,
     prepare_edits,
     unique_names,
@@ -226,8 +227,14 @@ def _edit_values(
 ) -> AttributeEditResult:
     """全件を検証してから、差分だけを1回の Undo にまとめて書き込む。"""
     result, edits = prepare_edits(controllers, values, operation)
+    commit_edits(edits)
+    return result
+
+
+def commit_edits(edits: Edits) -> None:
+    """検証済みの変更前後の値を1件の Maya コマンドで確定する。"""
     if not edits:
-        return result
+        return
 
     # 照会や同値の再指定ではコマンドをロードしない
     try:
@@ -241,7 +248,6 @@ def _edit_values(
             f"Cube の属性編集コマンドを準備できません。{error}"
         ) from error
     command(json.dumps(edits, allow_nan=False))
-    return result
 
 
 def reset_values(

@@ -9,6 +9,9 @@
 
 ### Added
 
+- [`bd_util.maya.ctrl_shp.ValueScaleEdit`](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#倍率編集のプレビュー) を追加。
+  通常版 Cube の複数の数値属性を共通の倍率で仮反映し、確定時だけ1件の Undo 履歴を作成します。
+  既存の設定やシーンの移行は不要です。
 - [`bd_util.ui.MultiplierDrag`](bakedanuki/bakedanuki-util/docs/ui/README.md#中ボタンドラッグによる倍率編集) を追加。
   登録した属性名と数値欄で中ボタンをドラッグすると、カーソル付近に倍率を表示し、開始・倍率変更・
   確定・取消を通知します。Shift で微調整できます。既存の UI や設定・シーンの移行は不要です。
@@ -123,6 +126,10 @@
 
 ### Fixed
 
+- `FloatSpinBox` と `IntSpinBox` の四則演算入力を有効にしたとき、通常入力・
+  フォーカス移動・ホイールや倍率ドラッグによる表示更新で、破棄済みの
+  `QValidator` を呼び出すことがある不具合を修正しました。
+  API・シーン・保存設定の移行は不要です。
 - 複数属性Bindingと`MayaChannelStateBinding`で、Undo / Redo中の途中状態の
   再読取りを、復元後のQt event loopで一度の同期へまとめた。
   通常の外部変更の即時同期、削除履歴の即時無効化、Undo / Redo履歴を維持する。
