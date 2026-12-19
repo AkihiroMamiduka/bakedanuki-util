@@ -195,6 +195,35 @@ def test_multiply_color_rounds_decimal_midpoint(bd_util_nodes):
     assert ctrl_shp.main_shape("arm").overrideColor.get() == 15
 
 
+def test_divide_rounds_each_quotient_and_records_one_undo(bd_util_nodes):
+    """親ごとの実値を割り、整数の商が中間値なら 0 から遠い方へ丸める。"""
+    _cube("arm")
+    _cube("hand", "joint")
+    ctrl_shp.set_values("arm", values={"geoOffsetX": 5, "overrideColor": 3})
+    ctrl_shp.set_values("hand", values={"geoOffsetX": -8, "overrideColor": 9})
+    arm = ctrl_shp.main_shape("arm")
+    hand = ctrl_shp.main_shape("hand")
+    cmds.flushUndo()
+
+    # 逆数の乗算では 3 ÷ 6 が 0.5 をわずかに下回る場合がある
+    result = ctrl_shp.divide_values(
+        "arm", "hand", values={"geoOffsetX": -2.0, "overrideColor": 6}
+    )
+    assert len(result.changed) == 4
+    assert not result.unchanged and not result.skipped
+    assert arm.geoOffsetX.get() == -2.5 and hand.geoOffsetX.get() == 4
+    assert arm.overrideColor.get() == 1 and hand.overrideColor.get() == 2
+
+    # 親や属性が複数でも一度に戻し、同じ商を再適用する
+    cmds.undo()
+    assert arm.geoOffsetX.get() == 5 and hand.geoOffsetX.get() == -8
+    assert arm.overrideColor.get() == 3 and hand.overrideColor.get() == 9
+    assert cmds.undoInfo(query=True, undoQueueEmpty=True)
+    cmds.redo()
+    assert arm.geoOffsetX.get() == -2.5 and hand.geoOffsetX.get() == 4
+    assert arm.overrideColor.get() == 1 and hand.overrideColor.get() == 2
+
+
 def test_reset_selected_names_and_groups_once(bd_util_nodes):
     """グループと重複する個別指定をまとめ、除外した項目は維持する。"""
     shape = _cube("arm")

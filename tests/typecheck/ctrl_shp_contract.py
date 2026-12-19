@@ -129,6 +129,18 @@ def check_attribute_edit(bd_nodes: bdu.Nodes) -> None:
         ctrl_shp.AttributeEditResult,
     )
     assert_type(
+        ctrl_shp.divide_values(
+            joint, "ctrl", values={"geoOffsetX": -2.0, "overrideColor": 6}
+        ),
+        ctrl_shp.AttributeEditResult,
+    )
+    assert_type(
+        ctrl_shp.can_negate_values(
+            joint.m_obj, "ctrl", names=("geoRotateY", "axisSwap")
+        ),
+        bool,
+    )
+    assert_type(
         ctrl_shp.negate_values(joint, "ctrl", names=("geoRotateY", "size")),
         ctrl_shp.AttributeEditResult,
     )

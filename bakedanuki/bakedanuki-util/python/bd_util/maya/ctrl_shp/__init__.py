@@ -5,6 +5,7 @@ from .attribute_edit import (
     AttributeEditResult,
     AttributeTarget,
     attribute_editability,
+    can_negate_values,
 )
 from .attributes import (
     AttributeDefinition,
@@ -21,6 +22,7 @@ from .definition import (
 )
 from .facade import (
     add_values,
+    divide_values,
     multiply_values,
     negate_values,
     reset_values,
@@ -55,10 +57,12 @@ __all__ = [
     "AttributeTarget",
     "AttributeEditResult",
     "attribute_editability",
+    "can_negate_values",
     "get_values",
     "set_values",
     "add_values",
     "multiply_values",
+    "divide_values",
     "negate_values",
     "reset_values",
     "ShapeChange",

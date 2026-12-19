@@ -34,6 +34,7 @@ __all__ = [
     "set_values",
     "add_values",
     "multiply_values",
+    "divide_values",
     "negate_values",
     "reset_values",
 ]
@@ -171,6 +172,29 @@ def multiply_values(
         RuntimeError: コマンドの準備や編集に失敗した場合。
     """
     return _edit_values(controllers, values, "multiply")
+
+
+def divide_values(
+    *controllers: ControllerInput,
+    values: Mapping[str, int | float],
+) -> AttributeEditResult:
+    """通常版 Cube の各本体の現在値を属性ごとの除数で割る。
+
+    Args:
+        *controllers: `set_values` と同じ親の指定。
+        values: 末端属性名と単位のない除数の対応。負の除数も指定できる。
+            整数属性では商を四捨五入し、ちょうど中間なら 0 から遠い方を取る。
+
+    Returns:
+        `set_values` と同じ結果。範囲外の結果があれば全件を変更しない。
+
+    Raises:
+        ValueError: 親や属性名が不正、または計算結果が範囲外の場合。
+        ZeroDivisionError: 編集可能な属性に 0 を除数として指定した場合。
+        TypeError: 親や除数の型が不正、または bool や enum を指定した場合。
+        RuntimeError: コマンドの準備や編集に失敗した場合。
+    """
+    return _edit_values(controllers, values, "divide")
 
 
 def negate_values(

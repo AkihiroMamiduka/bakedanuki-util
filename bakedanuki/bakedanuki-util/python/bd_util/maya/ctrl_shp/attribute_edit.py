@@ -24,9 +24,16 @@ from .attributes import (
 from .inspection import ControllerInput, ShapeState, unique_controller_states
 from .settings import cube_plug, in_range, validate_cube_value
 
-__all__ = ["AttributeTarget", "AttributeEditResult", "attribute_editability"]
+__all__ = [
+    "AttributeTarget",
+    "AttributeEditResult",
+    "attribute_editability",
+    "can_negate_values",
+]
 
-EditOperation: TypeAlias = Literal["set", "add", "multiply", "negate"]
+EditOperation: TypeAlias = Literal[
+    "set", "add", "multiply", "divide", "negate"
+]
 
 # Maya コマンドには変更が必要な親と属性だけを、変更前後の値とともに渡す
 Edits: TypeAlias = dict[str, dict[str, tuple[AttributeValue, AttributeValue]]]
@@ -211,6 +218,36 @@ def attribute_editability(
     return tuple(t for t, _ in _targets(controllers, unique_names(names)))
 
 
+def can_negate_values(
+    *controllers: ControllerInput, names: Iterable[str]
+) -> bool:
+    """正負の反転で値を変更できる項目が1つでもあるかを返す。
+
+    Args:
+        *controllers: `shape_state` と同じ親の指定。省略時は対象なし。
+        names: 末端属性のロングネーム、またはその列。
+
+    Returns:
+        編集可能で、反転結果が範囲内に収まる 0 以外の数値があれば `True`。
+        bool と enum は数値として扱わない。選択や変更履歴は変更しない。
+
+    Raises:
+        ValueError: 親を一意に解決できない、または属性が定義外の場合。
+        TypeError: 親が transform 系以外の場合。
+    """
+    # メニューの表示時は、最初に変更可能な値が見つかった時点で照会を終える
+    for target, cube in _targets(controllers, unique_names(names)):
+        if cube is None or not target.editable:
+            continue
+        attr = attribute_definition("Cube", target.name)
+        if attr.enum_items or attr.attr_type == "bool":
+            continue
+        value = cube_plug(cube, target.name).get()
+        if value != 0 and isfinite(value) and in_range(attr, -value):
+            return True
+    return False
+
+
 def _relative_value(
     attr: AttributeDefinition, current: AttributeValue, delta: AttributeValue
 ) -> AttributeValue:
@@ -234,13 +271,16 @@ def _calculate_value(
     value: AttributeValue,
     operation: EditOperation,
 ) -> AttributeValue:
-    """各本体の実値から編集後の値を求め、整数属性の積だけを四捨五入する。"""
+    """各本体の実値から編集後の値を求め、整数属性の積と商を四捨五入する。"""
     if operation != "set" and (attr.enum_items or attr.attr_type == "bool"):
         raise TypeError(f"演算できない属性です: {attr.name}")
-    if operation in ("multiply", "negate"):
+    if operation in ("multiply", "divide", "negate"):
         if type(value) not in (int, float):
-            raise TypeError(f"倍率は数値で指定してください: {attr.name}")
-        return calculate_arithmetic(current, "*=", value)
+            raise TypeError(f"倍率と除数は数値で指定してください: {attr.name}")
+        # 逆数の丸めで 3 ÷ 6 などの中間値がずれないよう、除数をそのまま渡す
+        return calculate_arithmetic(
+            current, "/=" if operation == "divide" else "*=", value
+        )
 
     # 絶対値と加算量は属性と同じ型で受け取る
     if type(value) is int and isinstance(attr.default_value, float):

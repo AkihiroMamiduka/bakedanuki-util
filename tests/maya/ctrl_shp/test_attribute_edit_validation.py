@@ -46,6 +46,10 @@ def _create_pair():
         (ctrl_shp.multiply_values, "size", float("nan"), ValueError),
         (ctrl_shp.multiply_values, "overrideColor", float("inf"), ValueError),
         (ctrl_shp.multiply_values, "drawWidth", 1e100, ValueError),
+        (ctrl_shp.divide_values, "axis1", 2, TypeError),
+        (ctrl_shp.divide_values, "axisSwap", 1, TypeError),
+        (ctrl_shp.divide_values, "size", True, TypeError),
+        (ctrl_shp.divide_values, "drawWidth", -2, ValueError),
     ],
 )
 def test_bad_value_does_not_write_earlier_attributes(
@@ -56,6 +60,55 @@ def test_bad_value_does_not_write_earlier_attributes(
     with pytest.raises(error, match=name):
         operation(*parents, values={"geoScaleZ": 2, name: value})
     assert all(ctrl_shp.main_shape(p).geoScaleZ.get() == 1 for p in parents)
+    assert cmds.undoInfo(query=True, undoQueueEmpty=True)
+
+
+def test_divide_by_zero_aborts_whole_batch(bd_util_nodes):
+    """後の属性の除数が 0 なら、どの親の値も変更せず履歴に残さない。"""
+    parents = _create_pair()
+    cubes = [ctrl_shp.main_shape(p) for p in parents]
+    before = [ctrl_shp.get_values(cube) for cube in cubes]
+    with pytest.raises(ZeroDivisionError):
+        ctrl_shp.divide_values(*parents, values={"geoScaleZ": 2, "size": 0})
+    assert [ctrl_shp.get_values(cube) for cube in cubes] == before
+    assert cmds.undoInfo(query=True, undoQueueEmpty=True)
+
+
+def test_can_negate_checks_each_value_without_editing(bd_util_nodes):
+    """編集可能で反転後に値が変わる対象だけを、選択や履歴を変えずに見つける。"""
+    first, second = _create_pair()
+    left, right = (ctrl_shp.main_shape(p) for p in (first, second))
+    ctrl_shp.set_values(
+        first, values={"geoOffsetX": 3, "axis1": 4, "axisSwap": True}
+    )
+    ctrl_shp.set_values(second, values={"geoOffsetY": -2})
+    cmds.setAttr(left.name + ".geoOffsetX", lock=True)
+    cmds.setAttr(first + ".overrideColorR", 0.5)
+    incoming = (first + ".overrideColorR", right.name + ".overrideColorR")
+    cmds.connectAttr(*incoming)
+    cmds.select(first, replace=True)
+    cmds.flushUndo()
+    before = [ctrl_shp.get_values(cube) for cube in (left, right)]
+
+    # ロック、入力接続、範囲外、列挙値、真偽値、0 は反転対象にならない
+    names = (
+        "geoOffsetX",
+        "overrideColorR",
+        "drawWidth",
+        "axis1",
+        "axisSwap",
+        "geoOffsetZ",
+    )
+    assert not ctrl_shp.can_negate_values(first, second, names=names)
+
+    # 片方の親だけが 0 以外の値を持つ属性を加える
+    mixed = (*names, "geoOffsetY")
+    assert not ctrl_shp.can_negate_values(first, names=mixed)
+    assert ctrl_shp.can_negate_values(first, second, names=iter(mixed))
+    assert [ctrl_shp.get_values(cube) for cube in (left, right)] == before
+    assert cmds.isConnected(*incoming)
+    assert cmds.getAttr(left.name + ".geoOffsetX", lock=True)
+    assert cmds.ls(selection=True) == [first]
     assert cmds.undoInfo(query=True, undoQueueEmpty=True)
 
 

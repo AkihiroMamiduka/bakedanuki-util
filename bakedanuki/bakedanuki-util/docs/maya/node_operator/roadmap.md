@@ -1075,7 +1075,7 @@ nodeも指定できます。自分自身はchainの対象外なので`until=self
 - [ ] **4-7　[四則演算入力と倍率編集](../ctrl_shp.md#工程4-7-四則演算入力と倍率編集)**
   - [x] **4-7-1**　tools と util の値操作 API を統一し、`multiply_values()` と `negate_values()` を追加。
   - [x] **4-7-2**　[共通 SpinBox](../../ui/README.md#四則演算入力と倍率編集)に四則演算の標準処理と独自処理への委譲を追加し、`calculate_arithmetic()` を公開。
-  - [ ] **4-7-3**　tools 側で `bdCtrlShpEditor` の値欄と「正負を反転する」を組み込む。
+  - [x] **4-7-3**　`divide_values()` と `can_negate_values()` を公開。tools 側で `bdCtrlShpEditor` に値欄の四則演算入力と「正負を反転する」を追加。
   - [ ] **4-7-4**　共通 UI に中ボタンドラッグによる倍率入力と、確定・キャンセルの通知を追加する。
   - [ ] **4-7-5**　tools 側で `bdCtrlShpEditor` に倍率ドラッグを組み込む。
   - [ ] **4-7-6**　`bdChannelBox` の四則演算入力を既存の属性編集処理と連携させる。

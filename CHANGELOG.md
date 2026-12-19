@@ -9,6 +9,10 @@
 
 ### Added
 
+- `bd_util.maya.ctrl_shp` に[除算と正負反転の事前確認](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#工程4-7-四則演算入力と倍率編集)を追加。
+  `divide_values()` は各本体の実値を指定した除数で割り、整数属性の 3 を 6 で割ると 1 に丸めます。
+  `can_negate_values()` は反転で値を変えられる項目があるときだけ `True` を返します。
+  既存コード・設定・シーンの移行は不要です。
 - `bd_util.ui.FloatSpinBox` と `IntSpinBox` に[四則演算入力](bakedanuki/bakedanuki-util/docs/ui/README.md#四則演算入力と倍率編集)を追加。
   `arithmetic_enabled=True` で計算結果を値に反映できます。独自の編集処理には
   `setArithmeticRequestHandler()` で演算子と入力値を渡せます。スクリプトからの計算用に

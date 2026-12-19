@@ -321,11 +321,13 @@ ctrl_shp.reset_values(*controllers, groups="Axis", names="geoScaleX")
 | 絶対値 | `set_values(*controllers, values={"size": 3})` | 1 と 2 を両方とも 3 に設定 |
 | 加算 | `add_values(*controllers, values={"size": -0.1})` | 1 と 2 を 0.9 と 1.9 に変更 |
 | 乗算 | `multiply_values(*controllers, values={"size": 1.5})` | 1 と 2 を 1.5 と 3 に変更 |
+| 除算 | `divide_values(*controllers, values={"size": 2})` | 1 と 2 を 0.5 と 1 に変更 |
+| 正負反転の事前確認 | `can_negate_values(*controllers, names="geoOffsetX")` | 反転で値が変わる項目があれば `True` |
 | 正負反転 | `negate_values(*controllers, names="geoOffsetX")` | 1 と −2 を −1 と 2 に変更 |
 | 初期化 | `reset_values(*controllers, groups=("Axis", "Draw"))` | 2区画の属性だけを各既定値へ変更 |
 
 - 距離は cm、角度は度です。小数を取る属性には整数も指定できます。`overrideColor` は
-  設定値と加算量に整数を指定し、倍率には小数も使えます。bool は `True`／`False`、enum は
+  設定値と加算量に整数を指定し、倍率と除数には小数も使えます。bool は `True`／`False`、enum は
   整数の番号を絶対値で指定します。
   親のカラーには触れず、インデックスと RGB は指定された項目だけを変更します。
 - 相対編集で端点に向かう際は、格納精度に由来するごく小さな範囲超過を端点に戻します。
@@ -346,8 +348,9 @@ ctrl_shp.reset_values(*controllers, groups="Axis", names="geoScaleX")
    除外します。複合親を含めたロックや入力接続も調べ、接続の切断やキーの追加はしません。
    出力先だけがある属性は編集できます。
 3. 名前の解決や指定値の検証に失敗した場合は書き込みません。未定義の属性・グループや、
-   設定・加算・乗算で編集可能な項目の結果が1件でも範囲外なら `ValueError`、値の型違いや
-   bool・enum への加算・乗算・正負反転は `TypeError` です。[正負反転](#工程4-7-四則演算入力と倍率編集)では、
+   設定・加算・乗除算で編集可能な項目の結果が1件でも範囲外なら `ValueError`、値の型違いや
+   bool・enum への加算・乗除算・正負反転は `TypeError` です。編集可能な属性に除数 0 を指定すると
+   `ZeroDivisionError` で全体を中止します。[正負反転](#工程4-7-四則演算入力と倍率編集)では、
    結果が範囲外になる数値だけを除外します。全件が同値または除外なら履歴を増やしません。
 4. 変更時に [`bdUtilCommands.py`](mpx_command.md#bdutilcommands-のコントローラーシェイプ編集)
    を必要に応じてロードします。旧版をロード済みの場合は作業を保存して Maya を再起動してください。
@@ -365,6 +368,8 @@ ctrl_shp.reset_values(*controllers, groups="Axis", names="geoScaleX")
 | `set_attributes(*controllers, values=...)` | `set_values(*controllers, values=...)` | 絶対値を設定 |
 | `set_attributes(*controllers, values=..., relative=True)` | `add_values(*controllers, values=...)` | 本体ごとに加算。減算は負の加算量を指定 |
 | 新規 | `multiply_values(*controllers, values=...)` | 属性ごとの倍率を各本体の実値に掛ける |
+| 工程4-7-3で追加 | `divide_values(*controllers, values=...)` | 各本体の実値を属性ごとの除数で割る |
+| 工程4-7-3で追加 | `can_negate_values(*controllers, names=...)` | 正負反転で実際に値が変わるかを照会 |
 | 新規 | `negate_values(*controllers, names=...)` | 指定した数値属性の正負を反転 |
 | `reset_attributes(*controllers, names=..., groups=...)` | `reset_values(*controllers, names=..., groups=...)` | 属性名やグループで初期化 |
 
@@ -377,17 +382,26 @@ from bd_util.maya import ctrl_shp
 controllers = ("L_arm_ctrl", "R_arm_ctrl")
 ctrl_shp.add_values(*controllers, values={"geoOffsetX": -2.0})
 ctrl_shp.multiply_values(*controllers, values={"size": 1.5, "drawWidth": 2.0})
-result = ctrl_shp.negate_values(*controllers, names=("geoOffsetX", "geoRotateY"))
-for item in result.skipped:
-    print(item.controller_path, item.name, item.reason)
+ctrl_shp.divide_values(*controllers, values={"overrideColor": 6})
+names = ("geoOffsetX", "geoRotateY")
+if ctrl_shp.can_negate_values(*controllers, names=names):
+    result = ctrl_shp.negate_values(*controllers, names=names)
+    for item in result.skipped:
+        print(item.controller_path, item.name, item.reason)
 ```
 
-**計算と検証**　加算と乗算の `values` は末端属性名と加算量または倍率の対応です。加算量は距離なら cm、角度なら度で
-指定します。倍率は単位を持たず、0倍と負の倍率も指定できます。除算には 0 以外の数の逆数を
-倍率に使います。bool と enum は演算対象外です。整数属性の乗算では結果を最も近い整数に丸め、
-ちょうど中間なら 0 から遠い方を取ります（2.5 → 3、−2.5 → −3）。
-乗算は[共通の計算関数](../ui/README.md#四則演算入力と倍率編集)を使うため、
-例えば色番号 25 に 0.58 を掛けた結果は、整数の値欄と同じ 15 になります。
+**計算と検証**　`values` には末端属性名ごとに加算量、倍率、除数を指定します。
+加算量は距離なら cm、角度なら度です。倍率と除数は単位を持たず、負の数も指定できます。
+0倍は有効です。除算には 0 以外の除数をそのまま渡します。bool と enum は演算対象外です。
+整数属性の乗除算は[共通の計算関数](../ui/README.md#四則演算入力と倍率編集)で結果を
+最も近い整数に丸め、ちょうど中間なら 0 から遠い方を取ります（2.5 → 3、−2.5 → −3）。
+例えば色番号 25 に 0.58 を掛けると 15、3 を 6 で割ると 1 になります。
+
+`can_negate_values()` は編集可能な 0 以外の数値で、反転しても許容範囲に収まる項目が
+1つでもあれば `True` を返します。bool・enum、ロック中、入力接続のある属性は除外し、
+値・選択・Undo 履歴は変更しません。
+`negate_values()` の実行時は bool や enum を指定すると `TypeError` になるため、
+照会と実行に同じ `names` を使う場合は、先に数値属性だけを選んでください。
 
 編集可否の判定、`AttributeEditResult`、一括 Undo／Redo は[既存の編集処理](#一括編集と復旧)と
 共通です。通常の演算では、編集可能な対象の結果が1件でも許容範囲外なら全体を変更しません。
@@ -396,7 +410,8 @@ for item in result.skipped:
 全件が同値または除外なら Undo 履歴を増やしません。
 
 工程4-7-2で[共通 SpinBox に四則演算入力](../ui/README.md#四則演算入力と倍率編集)を追加しました。
-`bdCtrlShpEditor` の値欄への組み込みは工程4-7-3、倍率ドラッグは工程4-7-4・4-7-5の予定です。
+工程4-7-3で `bdCtrlShpEditor` の形状・描画・カラーの値欄に四則演算入力を組み込み、
+属性行の右クリックに「正負を反転する」を追加しました。倍率ドラッグは工程4-7-4・4-7-5の予定です。
 スクリプトからの編集に Qt は不要です。
 
 ### 共通 UI と利用側の分担
