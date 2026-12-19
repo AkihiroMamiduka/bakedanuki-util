@@ -4,6 +4,7 @@ from . import qt
 from .attribute_row import AttributeNameLabel, use_row_context_menu
 from .attribute_row_selection import AttributeRowSelection
 from .multiplier_drag import MultiplierDrag
+from .value_drag import ValueDrag, ValueDragField, ValueDragMode
 from .compact_control import (
     STANDARD_CONTROL_HEIGHT,
     apply_standard_control_style,
@@ -131,6 +132,9 @@ __all__ = [
     "AttributeNameLabel",
     "AttributeRowSelection",
     "MultiplierDrag",
+    "ValueDrag",
+    "ValueDragField",
+    "ValueDragMode",
     "use_row_context_menu",
     "STANDARD_CONTROL_HEIGHT",
     "apply_standard_control_style",

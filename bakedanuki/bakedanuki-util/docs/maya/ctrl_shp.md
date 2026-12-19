@@ -416,8 +416,8 @@ if ctrl_shp.can_negate_values(*controllers, names=names):
 工程4-7-5で `bdCtrlShpEditor` の形状・描画・カラーに組み込みました。
 スクリプトからの編集に Qt は不要です。
 
-**工程4-7-6・4-7-7の予定**　[`ValueDrag` による属性名のドラッグ編集](../ui/README.md#valuedragによる属性名のドラッグ編集)
-を共通化し、`bdCtrlShpEditor` に導入します。属性名の左ドラッグを範囲選択と値編集に分け、
+工程4-7-6で[`ValueDrag` による属性名のドラッグ編集](../ui/README.md#valuedragによる属性名のドラッグ編集)
+を共通化しました。工程4-7-7で `bdCtrlShpEditor` に導入し、属性名の左ドラッグを範囲選択と値編集に分け、
 数値は各行の Step で加減算、Bool は左右で OFF／ON、Enum は各行の項目順で移動します。
 中ボタンによる数値の倍率編集も属性名から開始します。下記の `ValueScaleEdit` は
 数値の倍率編集用です。方向の判定やカーソル付近の表示は共通 UI 側で扱います。

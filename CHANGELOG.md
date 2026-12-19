@@ -9,6 +9,9 @@
 
 ### Added
 
+- [`bd_util.ui.ValueDrag`](bakedanuki/bakedanuki-util/docs/ui/README.md#valuedragによる属性名のドラッグ編集) を追加。
+  属性名の左ドラッグを範囲選択と値編集に振り分け、数値・Enum の移動段数、Bool の切替と復元、
+  中ドラッグの倍率を通知します。既存の `MultiplierDrag` は引き続き利用でき、移行は不要です。
 - [`bd_util.maya.ctrl_shp.ValueScaleEdit`](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#倍率編集のプレビュー) を追加。
   通常版 Cube の複数の数値属性を共通の倍率で仮反映し、確定時だけ1件の Undo 履歴を作成します。
   既存の設定やシーンの移行は不要です。

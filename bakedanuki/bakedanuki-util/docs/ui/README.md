@@ -358,14 +358,99 @@ panel.show()
 途中でShiftを押したり離したりしても、その後の移動にだけ新しい感度が適用されます。
 
 工程4-7-5で`bdCtrlShpEditor`の形状・描画・カラーに倍率ドラッグを組み込みました。
-現在は属性名と値欄の両方から倍率を編集できます。以下は後続工程の計画です。
+現在は属性名と値欄の両方から倍率を編集できます。
 
 ### ValueDragによる属性名のドラッグ編集
 
-**工程4-7-6で開発予定**　マウスでもホイールのないペンタブでも、属性名から行選択と値の編集が
-できるようにします。`MultiplierDrag`の倍率計算と表示を活用し、`bd_util.ui`の共通部品
-`ValueDrag`に方向判定、移動量の計算、操作中の表示、確定・取消の通知をまとめます。
-以下は操作の仕様です。公開APIの引数や通知名は実装時に決めます。
+工程4-7-6で追加した`bd_util.ui.ValueDrag`は、属性名での左ドラッグを選択と編集に振り分け、
+中ドラッグで倍率を通知します。マウスやペンタブのホイールを使わずに調整できます。
+値欄は型、編集可否、Enumの項目名を調べるために使い、入力の監視は名前欄にだけ取り付けます。
+
+次の例をMayaで実行すると、シーンを変更せずに3種類の値欄で操作を試せます。
+`Size`の文字から左ボタンで右へ10 px動かすと2が3に、中ボタンで右へ150 px動かすと3が6になります。
+`Enabled`は中央で開始値に戻り、`Style`は項目順に切り替わります。編集中のEscで取り消せます。
+この例では操作元の1行に値を反映します。
+
+```python
+from bd_util.ui import AttributeNameLabel, AttributeRowSelection, ValueDrag, qt
+
+panel = qt.QWidget()
+panel.setWindowTitle("ValueDrag")
+layout = qt.QtWidgets.QGridLayout(panel)
+size = qt.QDoubleSpinBox(panel)
+size.setRange(0.01, 100.0)
+size.setValue(2.0)
+enabled = qt.QCheckBox(panel)
+style = qt.QComboBox(panel)
+style.addItems(["Line", "Fill", "Both"])
+fields = {"Size": size, "Enabled": enabled, "Style": style}
+labels = {}
+for i, (name, field) in enumerate(fields.items()):
+    labels[name] = AttributeNameLabel(name, panel)
+    layout.addWidget(labels[name], i, 0)
+    layout.addWidget(field, i, 1)
+
+# 選択を先に登録し、左押下の方向判定を最後に取り付ける
+selection = AttributeRowSelection(panel)
+selection.set_rows(labels)
+drag = ValueDrag(panel)
+drag.set_rows({name: (labels[name], field) for name, field in fields.items()})
+initial = {}
+
+
+def begin(key, mode):
+    """表示中の値を控え、倍率の範囲を数値欄に合わせる。"""
+    initial["Size"] = size.value()
+    initial["Enabled"] = enabled.isChecked()
+    initial["Style"] = style.currentIndex()
+    if mode == "multiply":
+        drag.set_factor_range(
+            minimum=size.minimum() / size.value(),
+            maximum=size.maximum() / size.value(),
+        )
+
+
+def apply_steps(steps):
+    """開始値を基準に、数値は刻み幅、列挙は表示順で動かす。"""
+    if drag.mode == "enum":
+        index = initial["Style"] + steps
+        style.setCurrentIndex(max(0, min(index, style.count() - 1)))
+    else:
+        size.setValue(initial["Size"] + steps * size.singleStep())
+
+
+def restore():
+    """Escや操作中断時に開始値を復元する。"""
+    size.setValue(initial["Size"])
+    enabled.setChecked(initial["Enabled"])
+    style.setCurrentIndex(initial["Style"])
+
+
+drag.started.connect(begin)
+drag.steps_changed.connect(apply_steps)
+drag.bool_changed.connect(
+    lambda v: enabled.setChecked(initial["Enabled"] if v is None else v)
+)
+drag.factor_changed.connect(lambda f: size.setValue(initial["Size"] * f))
+drag.cancelled.connect(restore)
+panel.show()
+```
+
+`set_rows()`に渡す値欄（`ValueDragField`）は数値の`QSpinBox`・`QDoubleSpinBox`、
+真偽値の`QCheckBox`・`BoolComboBox`、列挙の`QComboBox`です。複合部品では値用の
+`spin_box`を渡します。値欄が無効・読み取り専用の場合や、現在の項目がないEnumでは、
+値編集を開始せず選択操作に渡します。`set_rows({})`で登録を解除できます。
+
+| 通知 | 内容 |
+| --- | --- |
+| `started(key, mode)` | 操作元のキーと`ValueDragMode`（`step`、`enum`、`bool`、`multiply`）。この時点で対象と開始値を控えます。 |
+| `steps_changed(steps)` | 数値・Enumの開始位置からの符号付き段数。Enumは代表行の表示だけを両端で止めます。 |
+| `bool_changed(value)` | 左は`False`、右は`True`、中央へ戻ったときは各開始値への復元を示す`None`。 |
+| `factor_changed(factor)` | 数値の開始値に掛ける正の倍率。`started`で`set_factor_range()`を指定できます。 |
+| `finished()`・`cancelled()` | 解放で確定、Escや行の再登録、`cancel()`などで取消。編集ごとに片方だけを通知します。 |
+
+編集開始から終了まで`is_active`が`True`になり、`mode`で操作を参照できます。
+方向の判定待ちや選択操作では`mode`が`None`で、編集通知も発生しません。
 
 **左ボタンを押してから操作が決まるまで**
 
@@ -382,11 +467,14 @@ panel.show()
 
 | 属性型・ボタン | 左へ移動 | 右へ移動 | 通常 | 編集中のShift | カーソル付近の表示例 |
 | --- | --- | --- | --- | --- | --- |
-| Float・Int / 左 | 減算 | 加算 | 10 pxで1段 | 100 pxで1段 | `＋3 Step` |
+| Float・Int / 左 | 減算 | 加算 | 10 pxで1段 | 100 pxで1段 | `+3 Step` |
 | Bool / 左 | OFF | ON | 左右10 pxで切替 | 変更なし | `OFF`、`ON` |
 | Enum / 左 | 前の項目 | 次の項目 | 10 pxで1項目 | 100 pxで1項目 | 代表属性の項目名（`Fill`など） |
 | Float・Int / 中 | 0.5倍 | 2倍 | 150 px | 1,500 px | `×1.500` |
 
+方向判定は`threshold`・`horizontal_ratio`、数値とEnumの感度は`pixels_per_step`・
+`fine_pixels_per_step`、Boolの切替距離は`bool_threshold`で設定できます。
+倍率には`MultiplierDrag`と同じ`pixels_per_doubling`・`fine_pixels_per_doubling`を使います。
 Shiftの押下・解放で現在の結果を変えず、その後の移動にだけ新しい感度を使います。
 Boolは常に同じ距離で切り替えます。Stringはドラッグで値を変更せず、中ボタンの倍率編集は
 Float・Intだけを対象にします。

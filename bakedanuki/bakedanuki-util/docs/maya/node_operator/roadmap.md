@@ -1078,7 +1078,7 @@ nodeも指定できます。自分自身はchainの対象外なので`until=self
   - [x] **4-7-3**　`divide_values()` と `can_negate_values()` を公開。tools 側で `bdCtrlShpEditor` に値欄の四則演算入力と「正負を反転する」を追加。
   - [x] **4-7-4**　[`bd_util.ui.MultiplierDrag`](../../ui/README.md#中ボタンドラッグによる倍率編集) に中ボタンドラッグの倍率表示と、開始・倍率変更・確定・取消の通知を追加。
   - [x] **4-7-5**　`bdCtrlShpEditor` の形状・描画・カラーに倍率ドラッグを組み込み、即時反映、取消、1回の Undo／Redo に対応。
-  - [ ] **4-7-6**　[`ValueDrag`](../../ui/README.md#valuedragによる属性名のドラッグ編集) に方向判定、Step 加減算、Bool・Enum の変更、倍率編集を共通化する。
+  - [x] **4-7-6**　[`ValueDrag`](../../ui/README.md#valuedragによる属性名のドラッグ編集) に方向判定と、数値・Enum の移動段数、Bool の切替・復元、倍率の通知を共通化。
   - [ ] **4-7-7**　`bdCtrlShpEditor` の形状・描画・カラーに共通操作を導入し、値編集のドラッグは属性名から開始する。
   - [ ] **4-7-8**　`bdChannelBox` の数値欄と一括入力欄の四則演算入力を既存の属性編集処理と連携させる。
   - [ ] **4-7-9**　`bdChannelBox` の値編集モードに属性名のドラッグ編集と「正負を反転する」を組み込む。

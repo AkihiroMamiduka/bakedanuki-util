@@ -45,6 +45,9 @@ from bd_util.ui import (
     AttributeNameLabel,
     AttributeRowSelection,
     MultiplierDrag,
+    ValueDrag,
+    ValueDragField,
+    ValueDragMode,
     use_row_context_menu,
     CollapsibleGroup,
     GroupBox,
@@ -151,6 +154,18 @@ def check_attribute_row(binding: MayaAttributeBinding) -> None:
     if drag.is_active:
         assert_type(drag.set_factor_range(minimum=0.5, maximum=2.0), None)
     assert_type(drag.cancel(), None)
+    value_drag = ValueDrag(row, threshold=6, horizontal_ratio=1.5)
+    fields: dict[str, tuple[qt.QWidget, ValueDragField]] = {
+        "number": (row.name_label, qt.QSpinBox(row)),
+        "enabled": (qt.QLabel(row), qt.QCheckBox(row)),
+        "style": (qt.QLabel(row), qt.QComboBox(row)),
+    }
+    assert_type(value_drag.set_rows(fields), None)
+    assert_type(value_drag.mode, ValueDragMode | None)
+    assert_type(value_drag.is_active, bool)
+    if value_drag.mode == "multiply":
+        assert_type(value_drag.set_factor_range(maximum=3.0), None)
+    assert_type(value_drag.cancel(), None)
     for edit in edits:
         assert_type(edit.value, MayaScalarValue)
         assert_type(edit.display_value, MayaScalarValue)
