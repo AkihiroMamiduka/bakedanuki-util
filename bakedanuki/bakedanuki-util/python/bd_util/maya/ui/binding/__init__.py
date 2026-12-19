@@ -50,6 +50,11 @@ from .plugs_binding import (
 from .plugs_state import MayaPlugTargetState
 from .plug_input_state import MayaPlugInputState, inspect_plug_input_state
 from .plug_value_edit import connected_plug_edit_reason
+from .plugs_drag_edit import (
+    MayaPlugsDragEdit,
+    can_negate_plugs_values,
+    negate_plugs_values,
+)
 from .plugs_value_edits import (
     MayaArithmeticEdit,
     MayaBoolValueEdit,
@@ -131,6 +136,9 @@ __all__ = [
     "MayaPlugInputState",
     "inspect_plug_input_state",
     "connected_plug_edit_reason",
+    "MayaPlugsDragEdit",
+    "can_negate_plugs_values",
+    "negate_plugs_values",
     "MayaArithmeticEdit",
     "MayaBoolValueEdit",
     "MayaFloatValueEdit",

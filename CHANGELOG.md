@@ -9,6 +9,10 @@
 
 ### Added
 
+- [`bd_util.maya.ui.MayaPlugsDragEdit`](bakedanuki/bakedanuki-util/docs/ui/plugs_binding.md#属性名のドラッグ編集と正負反転) を追加。
+  数値・真偽値・列挙を各属性の開始値から仮反映し、確定時の変更を1回の Undo にまとめます。
+  `can_negate_plugs_values` と `negate_plugs_values` で、許容範囲に収まる数値だけを
+  反転できます。設定・シーンの移行は不要です。
 - [`bd_util.ui.parse_arithmetic`](bakedanuki/bakedanuki-util/docs/ui/README.md#四則演算入力と倍率編集) を追加。
   SpinBox と同じ規則で演算式を読み取り、独自の数値入力欄でも使えます。
 - [`bd_util.maya.ui.MayaArithmeticEdit`](bakedanuki/bakedanuki-util/docs/ui/plugs_binding.md#異なる属性群を一操作で編集する) を追加。

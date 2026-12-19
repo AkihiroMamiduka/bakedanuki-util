@@ -466,6 +466,50 @@ enum定義不一致などで編集不可の場合は、他行も含めて例外�
 関数がTrueを返した入力は元のViewModelへ重ねて渡しません。Sliderの`editStarted`と
 `editFinished`を編集セッションの開始・終了へ接続できます。未設定時の既存入力は変わりません。
 
+## 属性名のドラッグ編集と正負反転
+
+[`ValueDrag`](README.md#valuedragによる属性名のドラッグ編集)が通知する段数・真偽値・倍率を、
+`MayaPlugsDragEdit`で各対象の開始値に適用できます。1回のドラッグにつき1つ作成し、
+解放時は`commit()`、Escや対象変更時は`cancel()`で必ず終了してください。
+
+```python
+from bd_util.maya.ui import (
+    MayaPlugsDragEdit,
+    can_negate_plugs_values,
+    negate_plugs_values,
+)
+
+rows = [tx_binding, rx_binding]
+drag = MayaPlugsDragEdit(rows, steps=[0.1, 5.0])
+try:
+    drag.preview_steps(1)  # X移動を0.1cm、X回転を5度増やす
+    drag.preview_steps(3)  # 開始値から0.3cm、15度増やす
+    changed = drag.commit()
+finally:
+    drag.cancel()  # 確定済みなら何もしない
+
+if can_negate_plugs_values(rows):
+    negate_plugs_values(rows)
+```
+
+- 数値の`steps`は各行の正の刻み幅です。距離はcm、角度は度、整数行は整数で渡します。
+  `preview_steps(n)`は各属性の上下限で止まります。
+- 倍率編集には`steps`を省略できます。`minimum`と`maximum`は全属性に共通の倍率範囲で、
+  制限がない側は`None`です。`preview_factor(factor)`は正の倍率をこの範囲に収め、
+  適用した倍率を返します。整数の丸めは数値欄への乗算入力と同じです。
+- 列挙の`preview_steps(n)`は各行の表示順で移動し、先頭・末尾で止まります。
+  定義にない開始値は維持します。真偽値の`preview_bool(None)`は混在していた開始値へ戻します。
+  数値・列挙・真偽値は操作ごとに種類を揃えてください。
+- `can_negate_plugs_values`は反転できる0以外の数値が1つでもあれば`True`を返します。
+  `negate_plugs_values`はロックなどで編集できない対象や反転結果が範囲外の数値を除き、
+  変更を1回のUndoにまとめます。
+
+仮反映ではMPlugに直接書き込み、接続属性では書き込み中だけAuto Keyを抑制します。
+確定時に各開始値へ戻してから[通常の一括入力](#異なる属性群を一操作で編集する)の処理で
+最終差分を検証します。通常キー・Animation Layer・SDKへの入力規則も共通です。
+取消時や最終値が開始値と同じ場合はUndo履歴を増やしません。
+外部で変更・削除・ロックされた値、時刻移動によって再評価された時間入力は上書きしません。
+
 ## Undo、失敗復旧、終了
 
 bool・enum・数値・stringの確定は対象群をまとめてUndo一回になります。

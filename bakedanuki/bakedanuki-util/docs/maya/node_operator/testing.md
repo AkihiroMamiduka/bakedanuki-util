@@ -703,7 +703,9 @@ Maya 2025 / 2026 / 2027 で `tests/maya/ctrl_shp` の各91件が通過しまし�
   の各実値からの計算、整数の丸め、範囲超過・0除算時の全件中止を検証します。
   `test_connected_plugs_binding.py` で Auto Key の ON／OFF、時間カーブ、Animation Layer、
   SDK の編集経路と Undo／Redo を確認します。
-- **4-7-9（予定）**　`bdChannelBox` のドラッグ編集と正負反転でも同じ編集経路を確認します。
+- **4-7-9**　[`MayaPlugsDragEdit`](../../ui/plugs_binding.md#属性名のドラッグ編集と正負反転) の段数・倍率・真偽値・列挙の
+  仮反映と取消、正負反転の個別除外、確定時の Undo／Redo を確認します。
+  `bdChannelBox` のアニメーション属性でも四則演算入力と同じ編集経路を検証します。
 
 工程4-8では次の総合確認を行います。
 

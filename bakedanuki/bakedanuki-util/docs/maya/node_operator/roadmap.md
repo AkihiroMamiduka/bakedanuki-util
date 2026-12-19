@@ -1081,7 +1081,7 @@ nodeも指定できます。自分自身はchainの対象外なので`until=self
   - [x] **4-7-6**　[`ValueDrag`](../../ui/README.md#valuedragによる属性名のドラッグ編集) に方向判定と、数値・Enum の移動段数、Bool の切替・復元、倍率の通知を共通化。
   - [x] **4-7-7**　`bdCtrlShpEditor` の形状・描画・カラーに属性名からのドラッグ操作を導入。[`ValueDragEdit`](../ctrl_shp.md#段数移動と真偽値のプレビュー) で段数移動と真偽値の仮反映・確定・取消に対応。
   - [x] **4-7-8**　`bdChannelBox` の数値欄と一括入力欄に四則演算を導入し、[`MayaArithmeticEdit`](../../ui/plugs_binding.md#異なる属性群を一操作で編集する) で各属性の評価値から計算。
-  - [ ] **4-7-9**　`bdChannelBox` の値編集モードに属性名のドラッグ編集と「正負を反転する」を組み込む。
+  - [x] **4-7-9**　[`MayaPlugsDragEdit`](../../ui/plugs_binding.md#属性名のドラッグ編集と正負反転) を追加し、`bdChannelBox` の値編集モードに属性名のドラッグ編集と「正負を反転する」を導入。
 - [ ] **4-8**　[属性編集の検証計画](testing.md#通常版-cube-の属性編集の検証計画)に沿って、
   値の復元、履歴、外部変更への同期、共通化前後の応答性を確認する。
 

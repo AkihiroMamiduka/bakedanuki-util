@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from functools import partial
 from typing import Literal, TypeAlias
@@ -245,11 +245,20 @@ def _prepare_edit(edit: MayaPlugsValueEdit) -> list[PlugWrite]:
     return edit.binding.store.prepare_write(edit.value)
 
 
-def _edit_request(edit: MayaPlugsValueEdit) -> PlugEditRequest:
-    """型付きのBinding入力を、共通の一括処理契約へ接続する。"""
-    store = edit.binding.store
+def binding_edit_request(
+    binding: (
+        MayaBoolPlugsBinding
+        | MayaIntPlugsBinding
+        | MayaFloatPlugsBinding
+        | MayaEnumPlugsBinding
+        | MayaStringPlugsBinding
+    ),
+    prepare: Callable[[], list[PlugWrite]],
+) -> PlugEditRequest:
+    """直接入力とプレビュー確定を、共通の一括処理契約へ接続する。"""
+    store = binding.store
     enum_store = (
-        edit.binding.store if isinstance(edit, MayaEnumValueEdit) else None
+        binding.store if isinstance(binding, MayaEnumPlugsBinding) else None
     )
 
     def notify_failure(message: str) -> None:
@@ -260,7 +269,7 @@ def _edit_request(edit: MayaPlugsValueEdit) -> PlugEditRequest:
     return PlugEditRequest(
         store_identity=store,
         target_plugs=store.target_plugs,
-        prepare=partial(_prepare_edit, edit),
+        prepare=prepare,
         write_guard=store.write_guard,
         refresh=store.refresh,
         notify_failure=notify_failure,
@@ -308,7 +317,10 @@ def apply_plugs_values(
     enum_validation = require_enum_validation(enum_validation)
     requests = tuple(_require_edit(edit) for edit in edits)
     return apply_edit_requests(
-        tuple(_edit_request(edit) for edit in requests),
+        tuple(
+            binding_edit_request(edit.binding, partial(_prepare_edit, edit))
+            for edit in requests
+        ),
         edit_session=edit_session,
         enum_validation=enum_validation,
     )

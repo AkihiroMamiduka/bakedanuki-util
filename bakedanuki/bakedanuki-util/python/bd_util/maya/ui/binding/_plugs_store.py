@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Generator, Sequence
+from collections.abc import Callable, Generator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from functools import partial
@@ -562,6 +562,11 @@ class PlugsStore(qt.QObject, InitialSnapshotSource, Generic[_ValueT]):
         return tuple(target.plug for target in self._targets)
 
     @property
+    def edit_targets(self) -> tuple[PlugTarget[_ValueT], ...]:
+        """操作開始時に対象別の実値と編集可否を取得する。"""
+        return self._targets
+
+    @property
     def is_mixed(self) -> bool:
         """利用可能な対象に代表値と異なる実値があるか返す。"""
         return bool(self._values) and any(
@@ -607,8 +612,18 @@ class PlugsStore(qt.QObject, InitialSnapshotSource, Generic[_ValueT]):
         """編集可能な全対象を検証してから、変更対象と復旧値を返す。"""
         return self._prepare_values((value,) * len(self._targets))
 
+    def prepare_indexed_values(
+        self, values: Mapping[int, _ValueT]
+    ) -> list[PlugWrite]:
+        """操作開始時に選別した対象だけに、対応する公開値を入力する。"""
+        return self._prepare_values(
+            tuple(values.values()), tuple(self._targets[i] for i in values)
+        )
+
     def _prepare_values(
-        self, values: Sequence[_ValueT] | Callable[[_ValueT], _ValueT]
+        self,
+        values: Sequence[_ValueT] | Callable[[_ValueT], _ValueT],
+        targets: Sequence[PlugTarget[_ValueT]] | None = None,
     ) -> list[PlugWrite]:
         """対象ごとの指定値または現在値からの計算結果を検証する。"""
         if self._write_depth:
@@ -616,7 +631,9 @@ class PlugsStore(qt.QObject, InitialSnapshotSource, Generic[_ValueT]):
         if not self.is_writable:
             raise RuntimeError("代表のMaya属性は編集できません")
         return self._protect_lifetime_writes(
-            prepare_plug_values(self, self._targets, values)
+            prepare_plug_values(
+                self, self._targets if targets is None else targets, values
+            )
         )
 
     @staticmethod

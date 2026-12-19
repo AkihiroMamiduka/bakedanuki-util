@@ -17,10 +17,13 @@ from bd_util.maya.ui import (
     MayaIntPlugsBinding,
     MayaIntValueEdit,
     MayaIntOffsetEdit,
+    MayaPlugsDragEdit,
     MayaPlugsValueEdit,
     MayaStringPlugsBinding,
     MayaStringValueEdit,
     apply_plugs_values,
+    can_negate_plugs_values,
+    negate_plugs_values,
     resolve_bool_plug,
     resolve_enum_plug,
     resolve_float_plug,
@@ -66,6 +69,18 @@ assert_type(enum_edit.binding, MayaEnumPlugsBinding)
 assert_type(enum_edit.value, int)
 assert_type(string_edit.binding, MayaStringPlugsBinding)
 assert_type(string_edit.value, str)
+
+numeric_bindings = (int_edit.binding, float_edit.binding)
+drag = MayaPlugsDragEdit(numeric_bindings, steps=(1, 0.5))
+assert_type(drag.preview_steps(2), None)
+assert_type(drag.minimum, float | None)
+assert_type(drag.maximum, float | None)
+assert_type(drag.preview_factor(1.5), float)
+assert_type(drag.commit(), bool)
+assert_type(MayaPlugsDragEdit([bool_edit.binding]).preview_bool(None), None)
+assert_type(MayaPlugsDragEdit([enum_edit.binding]).cancel(), None)
+assert_type(can_negate_plugs_values(numeric_bindings), bool)
+assert_type(negate_plugs_values(numeric_bindings), bool)
 
 
 def apply_edits(edits: Sequence[MayaPlugsValueEdit]) -> bool:
