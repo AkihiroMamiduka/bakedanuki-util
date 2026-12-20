@@ -133,13 +133,19 @@ class IntValueStepSpinBox(qt.QWidget):
         self._binding = binding
         self._view_model = view_model
         self.spin_box.set_source(view_model)
-        blocker = qt.QtCore.QSignalBlocker(self.step_spin_box)
-        try:
-            self.step_spin_box.setValue(self.singleStep())
-            self.step_spin_box.setEnabled(True)
-        finally:
-            del blocker
+        self._refresh_step()
+        self.step_spin_box.setEnabled(True)
         self._connect_source()
+
+    def discard_pending_input(self) -> None:
+        """接続と確定済みのStepを維持し、値とStepの下書きを破棄する。"""
+        self.spin_box.discard_pending_input()
+        self._refresh_step()
+
+    def _refresh_step(self) -> None:
+        """値欄に保持した刻み幅を設定変更として通知せずに表示する。"""
+        with qt.QtCore.QSignalBlocker(self.step_spin_box):
+            self.step_spin_box.setValue(self.singleStep())
 
     @property
     def view_model(self) -> IntViewModel:
@@ -158,11 +164,7 @@ class IntValueStepSpinBox(qt.QWidget):
         if self._view_model.is_disposed:
             raise RuntimeError("編集対象のIntViewModelは終了しています")
         self.spin_box.setSingleStep(single_step)
-        blocker = qt.QtCore.QSignalBlocker(self.step_spin_box)
-        try:
-            self.step_spin_box.setValue(single_step)
-        finally:
-            del blocker
+        self._refresh_step()
         if single_step != self._last_step:
             self._last_step = single_step
             self.settingsChanged.emit()

@@ -93,10 +93,6 @@ class StringLineEdit(qt.QLineEdit):
         self._source_connections.clear()
         self._view_model = view_model
         self._binding = binding
-        self._dirty = False
-        self._select_on_mouse_release = False
-        self._mouse_selection_dragged = False
-        self._pending_select_all = False
         self._source_connections.connect(
             view_model.value.changed, self._on_value_changed
         )
@@ -119,11 +115,18 @@ class StringLineEdit(qt.QLineEdit):
             queued=True,
             discard_args=True,
         )
-        # 別の正本へ入力欄自身のUndo履歴を持ち越さない
-        self.setText(view_model.value.value)
+        self.discard_pending_input()
+        self._update_enabled()
+
+    def discard_pending_input(self) -> None:
+        """接続を維持し、下書きと入力欄のUndo履歴を捨てて確定値に戻す。"""
+        self._dirty = False
+        self._select_on_mouse_release = False
+        self._mouse_selection_dragged = False
+        self._pending_select_all = False
+        self.setText(self.view_model.value.value)
         self.setModified(False)
         self._set_conflicted(False)
-        self._update_enabled()
 
     @property
     def view_model(self) -> StringViewModel:

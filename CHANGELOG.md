@@ -9,6 +9,10 @@
 
 ### Added
 
+- [属性行](bakedanuki/bakedanuki-util/docs/ui/README.md#行の再利用) の
+  `MayaAttributeRow.discard_pending_input()` を追加。同じ Binding で表示を続けながら、
+  選択変更前の未確定入力を取り消せます。数値欄、値とStepの複合欄、文字列欄でも使えます。
+  既存の `set_binding()` と `set_source()` の使い方は変わらず、移行は不要です。
 - [`bd_util.maya.ui.MayaPlugsDragEdit`](bakedanuki/bakedanuki-util/docs/ui/plugs_binding.md#属性名のドラッグ編集と正負反転) を追加。
   数値・真偽値・列挙を各属性の開始値から仮反映し、確定時の変更を1回の Undo にまとめます。
   `can_negate_plugs_values` と `negate_plugs_values` で、許容範囲に収まる数値だけを

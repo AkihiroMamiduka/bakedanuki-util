@@ -131,14 +131,18 @@ class FloatSpinBox(MouseFocusSelectAllDoubleSpinBox):
         self._source_connections.clear()
         self._binding = binding
         self._view_model = view_model
-        self._mouse_selection.reset()
         if self._input_connection is None:
             self._input_connection = self.valueChanged.connect(
                 self._request_value
             )
         self._connect_source()
-        self._render()
+        self.discard_pending_input()
         self._update_enabled()
+
+    def discard_pending_input(self) -> None:
+        """接続を維持し、通常入力と演算の下書きを捨てて確定値に戻す。"""
+        self._mouse_selection.reset()
+        self._render()
 
     @property
     def view_model(self) -> FloatViewModel:

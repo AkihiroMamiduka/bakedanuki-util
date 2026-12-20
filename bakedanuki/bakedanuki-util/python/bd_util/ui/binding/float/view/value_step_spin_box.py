@@ -169,6 +169,11 @@ class FloatValueStepSpinBox(qt.QWidget):
         self._refresh_step()
         self._connect_source()
 
+    def discard_pending_input(self) -> None:
+        """接続と確定済みのStepを維持し、値とStepの下書きを破棄する。"""
+        self.spin_box.discard_pending_input()
+        self._refresh_step()
+
     @property
     def view_model(self) -> FloatViewModel:
         """共有ViewModelを返し、終了・Qt破棄後のアクセスを拒否する。"""

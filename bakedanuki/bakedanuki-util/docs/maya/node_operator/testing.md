@@ -766,6 +766,15 @@ UI を開かない Python API でも、個別の照会・事前確認・編集�
 - Maya 本体では `--standalone` を外し、処理ごとの計時を加えずに操作全体を測ります。
   本体の結果は本体同士で比較します。条件と実測値の詳細は tools の `docs/testing.md` を参照してください。
 
+##### 工程4-9-2の同一 Binding での入力取り消し
+
+`tests/ui/test_maya_attribute_row.py` では数値欄で `set_source()` の呼び直しを検出し、
+通常入力・演算・Stepの下書きを破棄しても、書き込みやUndo履歴が増えず、同じ Binding の
+通知と委譲先が有効であることを確認します。文字列のフォーカス移動、Bool・Enumの候補を
+閉じる操作、Sliderの連続編集の終了とUndoも対象です。tools 側の `same_2` では
+`MayaAttributeRow.set_binding` と `PlugsStore._register_callbacks` がいずれも0回であること、
+`select_1` では別の代表の監視を開始することを確認します。
+
 ### DAG traversal変更時の検証
 
 DAG traversalは共通の`DAG`基底実装と、公開APIのoverloadを同時に変更する可能性が

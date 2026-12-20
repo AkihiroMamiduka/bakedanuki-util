@@ -225,6 +225,16 @@ selection.selection_changed.connect(lambda: print(selection.selected_names()))
 破棄して新しい値を表示し、確定したStepと委譲先は維持します。行を別の属性名に使うときは
 `row.name_label.setText()`で名前を更新してください。旧Bindingは呼び出し側で`dispose()`します。
 
+表示元が同じまま一括編集の対象だけが変わるときは、`row.discard_pending_input()`で
+値・演算・Step・文字列の下書きを破棄します。確定済みのStep、入力の委譲先、表示と
+Maya属性の監視を保ちます。候補のプルダウンは閉じ、Sliderの連続入力は最後に確定した
+値を保って終了通知を送ります。選択によって編集可否を変更する場合は、フォーカスが
+外れる前に下書きを破棄してから、新しい対象に合わせて可否を更新します。
+
+`FloatSpinBox`、`IntSpinBox`、`FloatValueStepSpinBox`、`IntValueStepSpinBox`、
+`StringLineEdit`でも`discard_pending_input()`を直接呼べます。入力元を替えるときは
+従来どおり`set_source()`を使います。
+
 ### 四則演算入力と倍率編集
 
 **値欄への入力（4-7-2）**　`FloatSpinBox`と`IntSpinBox`は`arithmetic_enabled=True`で

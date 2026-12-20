@@ -308,6 +308,27 @@ class MayaAttributeRow(qt.QWidget):
         self._binding = binding
         self._connect_state()
 
+    def discard_pending_input(self) -> None:
+        """同じ `Binding` を監視したまま、選択変更前の未確定入力を破棄する。
+
+        値と演算、Step、文字列の下書きを捨て、候補表示や押下中の操作を
+        終了する。Sliderの連続編集は最後の確定値を保って終了通知を送る。
+        入力の委譲先、確定済みのStepと入力可否は変更しない。
+        """
+        if self._binding.is_disposed:
+            return
+        editor = self.editor
+        if isinstance(editor, (BoolComboBox, EnumComboBox)):
+            with qt.QtCore.QSignalBlocker(editor):
+                editor.hidePopup()
+        elif isinstance(editor, BoolCheckBox):
+            editor.setDown(False)
+        elif isinstance(editor, (FloatSliderSpinBox, IntSliderSpinBox)):
+            editor.spin_box.discard_pending_input()
+            editor.slider.finish_edit()
+        else:
+            editor.discard_pending_input()
+
     def _connect_state(self) -> None:
         """Qtの型定義で戻り値が省かれる版でも接続を保持する。"""
         connect = cast(

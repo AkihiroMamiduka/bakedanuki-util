@@ -262,6 +262,141 @@ def test_default_step_and_value(scene: tuple[qt.QWidget, str]) -> None:
     assert [cmds.getAttr(f"{node}.{name}") for name in names] == [10, 10]
 
 
+@pytest.mark.parametrize("integer", [False, True])
+def test_discard_numeric_input(
+    scene: tuple[qt.QWidget, str],
+    monkeypatch: pytest.MonkeyPatch,
+    integer: bool,
+) -> None:
+    """接続を保ったまま、値・演算・Stepの下書きだけを破棄する。"""
+    owner, node = scene
+    cmds.addAttr(
+        node,
+        longName="amount",
+        attributeType="long" if integer else "double",
+        defaultValue=4,
+    )
+    binding = (
+        MayaIntPlugsBinding([resolve_int_plug(node, "amount")], parent=owner)
+        if integer
+        else MayaFloatPlugsBinding(
+            [resolve_float_plug(node, "amount")], parent=owner
+        )
+    )
+    edits: list[MayaAttributeEdit] = []
+    row = MayaAttributeRow("Amount", binding, owner, edit_handler=edits.append)
+    editor = row.editor
+    assert isinstance(editor, (IntValueStepSpinBox, FloatValueStepSpinBox))
+    editor.setSingleStep(2)
+    spin, step = editor.spin_box, editor.step_spin_box
+    spin.setArithmeticEnabled(True)
+    original = spin.text(), step.text()
+
+    def reject_rebind(*_args: object) -> None:
+        """同じ入力元への付け替えも検出する。"""
+        pytest.fail("下書きの破棄で入力元が再接続されました")
+
+    monkeypatch.setattr(type(editor), "set_source", reject_rebind)
+    monkeypatch.setattr(type(spin), "set_source", reject_rebind)
+    cmds.flushUndo()
+    for draft in ("99", "*=3"):
+        spin.lineEdit().setText(draft)
+        spin.lineEdit().setModified(True)
+        step.lineEdit().setText("77")
+        step.lineEdit().setModified(True)
+        row.discard_pending_input()
+        assert (spin.text(), step.text()) == original
+        spin.interpretText()
+        step.interpretText()
+        assert editor.singleStep() == 2
+        assert not edits and cmds.undoInfo(query=True, undoQueueEmpty=True)
+
+    # 表示は更新に追従し、次の操作を元の委譲先へ一度だけ渡す
+    assert row.binding is binding
+    assert binding.set_value(6)
+    assert spin.value() == 6
+    spin.stepBy(1)
+    (request,) = edits
+    assert request.kind == "step" and request.value == 2
+    assert binding.value == 6
+
+
+def test_discard_string_input(scene: tuple[qt.QWidget, str]) -> None:
+    """文字列の下書きがフォーカス移動で後から送信されない。"""
+    owner, node = scene
+    binding = MayaStringPlugsBinding(
+        [resolve_string_plug(node, "otherType")], parent=owner
+    )
+    edits: list[MayaAttributeEdit] = []
+    row = MayaAttributeRow("Label", binding, owner, edit_handler=edits.append)
+    line = row.editor
+    assert isinstance(line, StringLineEdit)
+    cmds.flushUndo()
+    line.setText("arm")
+    line.textEdited.emit("arm")
+    row.discard_pending_input()
+    assert line.text() == binding.value
+    line.editingFinished.emit()
+    assert not edits and cmds.undoInfo(query=True, undoQueueEmpty=True)
+
+
+def test_discard_slider_input(scene: tuple[qt.QWidget, str]) -> None:
+    """確定済みの値を残し、操作中のスライダーと値欄の下書きを終了する。"""
+    owner, node = scene
+    binding = MayaIntPlugsBinding(
+        [resolve_int_plug(node, "drawOverride.overrideColor")], parent=owner
+    )
+    row = MayaAttributeRow("Index", binding, owner)
+    editor = row.editor
+    assert isinstance(editor, IntSliderSpinBox)
+    cmds.flushUndo()
+    editor.slider.setSliderDown(True)
+    assert binding.view_model.is_editing
+    editor.slider.setValue(5)
+    editor.spin_box.lineEdit().setText("8")
+    row.discard_pending_input()
+    assert not binding.view_model.is_editing
+    assert not editor.slider.isSliderDown()
+    editor.spin_box.interpretText()
+    assert binding.value == editor.spin_box.value() == 5
+    cmds.undo()
+    qt.QApplication.processEvents()
+    assert editor.slider.value() == editor.spin_box.value() == 0
+    assert cmds.undoInfo(query=True, undoQueueEmpty=True)
+
+
+@pytest.mark.parametrize("boolean", [False, True])
+def test_discard_combo_popup(
+    scene: tuple[qt.QWidget, str], boolean: bool
+) -> None:
+    """候補を開いたまま編集対象を切り替えても、値を変えずに閉じる。"""
+    owner, node = scene
+    binding = (
+        MayaBoolPlugsBinding(
+            [resolve_bool_plug(node, "visibility")], parent=owner
+        )
+        if boolean
+        else MayaEnumPlugsBinding(
+            [resolve_enum_plug(node, "rotateOrder")], parent=owner
+        )
+    )
+    row = MayaAttributeRow(
+        "Mode", binding, owner, bool_labels=("Off", "On") if boolean else None
+    )
+    combo = row.editor
+    assert isinstance(combo, (EnumComboBox, BoolComboBox))
+    owner.show()
+    cmds.flushUndo()
+    index = combo.currentIndex()
+    combo.showPopup()
+    qt.QApplication.processEvents()
+    assert combo.view().isVisible()
+    row.discard_pending_input()
+    assert not combo.view().isVisible()
+    assert combo.currentIndex() == index
+    assert cmds.undoInfo(query=True, undoQueueEmpty=True)
+
+
 def test_rebind_after_dispose(scene: tuple[qt.QWidget, str]) -> None:
     """派生行を再利用し、旧Bindingの終了後もStepと新しい書込先を保つ。"""
 

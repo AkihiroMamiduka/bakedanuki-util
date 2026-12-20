@@ -52,6 +52,8 @@ def check_float_source(
         assert_type(view.set_source(binding), None)
         assert_type(view.set_source(maya_binding), None)
         assert_type(view.view_model, FloatViewModel)
+    assert_type(spin.discard_pending_input(), None)
+    assert_type(step.discard_pending_input(), None)
 
 
 def check_int_source(
@@ -70,6 +72,8 @@ def check_int_source(
         assert_type(view.set_source(binding), None)
         assert_type(view.set_source(maya_binding), None)
         assert_type(view.view_model, IntViewModel)
+    assert_type(spin.discard_pending_input(), None)
+    assert_type(step.discard_pending_input(), None)
 
 
 def check_other_sources(
@@ -93,3 +97,4 @@ def check_other_sources(
     assert_type(line_edit.set_source(string_source), None)
     assert_type(line_edit.set_source(string_binding), None)
     assert_type(line_edit.view_model, StringViewModel)
+    assert_type(line_edit.discard_pending_input(), None)
