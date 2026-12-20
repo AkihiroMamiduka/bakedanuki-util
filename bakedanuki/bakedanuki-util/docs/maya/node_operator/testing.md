@@ -745,6 +745,27 @@ Maya 2025／2026／2027 の各 mayapy で次の2件を確認しました。
 UI を開かない Python API でも、個別の照会・事前確認・編集が最新のシーンに対して働くことを確認します。
 繰り返し測っても効果が小さく、接続や状態管理が複雑になる案は見送ります。
 
+##### 工程4-9-1の計測と比較
+
+計測と比較は `bakedanuki-tools` のリポジトリ直下で行います。次は Maya 2025 の例です。
+2026・2027 でもバージョンを指定して実行できます。
+
+```powershell
+.\.venv-format\Scripts\python.exe scripts\measure_stage4_maya.py 2025 --standalone
+.\.venv-format\Scripts\python.exe scripts\compare_stage4.py BEFORE AFTER --parts
+```
+
+`BEFORE` と `AFTER` には変更前後の `result.json` を指定します。Maya のバージョン、
+実行環境などの計測条件を揃え、ほかの負荷の高い検証と時間を分けます。
+
+- standalone では tools が計測中だけ util の処理も計時します。`--parts` で時間と回数を
+  確認します。呼び出し元の時間には内側の処理も含まれるため、各項目の時間は重複します。
+- 登録数を10件と1,001件に変え、1件の選択切り替えを比較します。代表を固定した選択変更と
+  別の Cube への切り替えを区別します。1,001件登録時は1件・100件・1,000件の選択と入力、
+  外部変更の反映を確認し、属性名の左・中ボタンドラッグは開始・移動・確定に分けます。
+- Maya 本体では `--standalone` を外し、処理ごとの計時を加えずに操作全体を測ります。
+  本体の結果は本体同士で比較します。条件と実測値の詳細は tools の `docs/testing.md` を参照してください。
+
 ### DAG traversal変更時の検証
 
 DAG traversalは共通の`DAG`基底実装と、公開APIのoverloadを同時に変更する可能性が
