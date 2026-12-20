@@ -491,9 +491,7 @@ class PlugsStore(qt.QObject, InitialSnapshotSource, Generic[_ValueT]):
         self._time_callback_id: int | None = None
         self._input_node_callbacks: list[tuple[om.MObjectHandle, int]] = []
         self._input_lock_states: tuple[bool | None, ...] = ()
-        self._input_lock_timer = qt.QTimer(self)
-        self._input_lock_timer.setInterval(500)
-        self._input_lock_timer.timeout.connect(self._check_input_node_locks)
+        self._input_lock_timer: qt.QTimer | None = None
         self._edit_view_model = edit_view_model
         self._edit_undo = (
             None if edit_view_model is None else FloatEditUndo(edit_view_model)
@@ -900,11 +898,18 @@ class PlugsStore(qt.QObject, InitialSnapshotSource, Generic[_ValueT]):
                 self._input_node_callbacks.append((node, callback))
         # node自体のlock変更にはMayaの属性通知がないためフラグだけを比較する
         self._input_lock_states = self._read_input_node_locks()
+        timer = self._input_lock_timer
         if nodes:
-            if not self._input_lock_timer.isActive():
-                self._input_lock_timer.start()
-        else:
-            self._input_lock_timer.stop()
+            # 初めて監視対象ができたときだけ生成し、再接続時は再利用する
+            if timer is None:
+                timer = qt.QTimer(self)
+                timer.setInterval(500)
+                timer.timeout.connect(self._check_input_node_locks)
+                self._input_lock_timer = timer
+            if not timer.isActive():
+                timer.start()
+        elif timer is not None:
+            timer.stop()
 
     def _read_input_node_locks(self) -> tuple[bool | None, ...]:
         """DG値を再評価せず、対象と入力元のnodeロックだけを読む。"""
@@ -1142,8 +1147,9 @@ class PlugsStore(qt.QObject, InitialSnapshotSource, Generic[_ValueT]):
             if view_model is not None and not view_model.is_disposed:
                 view_model.end_edit()
                 self._refresh_view_model()
-            if qt.isValid(self._input_lock_timer):
-                self._input_lock_timer.stop()
+            timer = self._input_lock_timer
+            if timer is not None and qt.isValid(timer):
+                timer.stop()
             if self._edit_undo is not None:
                 self._edit_undo.dispose()
             if self._registry is not None and not (

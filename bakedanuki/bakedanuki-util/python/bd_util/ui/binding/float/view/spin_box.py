@@ -72,6 +72,7 @@ class FloatSpinBox(MouseFocusSelectAllDoubleSpinBox):
         self._view_model = view_model
         self._input_enabled = True
         self._unit_visible = False
+        self._display_range: tuple[float, float] | None = None
         self.set_wheel_requires_focus(wheel_requires_focus)
         self._value_request_handler: Callable[[float], bool] | None = None
         self._step_request_handler: Callable[[int], bool] | None = None
@@ -100,16 +101,20 @@ class FloatSpinBox(MouseFocusSelectAllDoubleSpinBox):
         """現在の入力元だけを監視し、旧世代の終了通知を受け付けない。"""
         connections = self._source_connections
         view_model = self._view_model
-        connections.connect(view_model.value.changed, self._update_value)
         connections.connect(
-            view_model.presentation_changed, self._update_presentation
+            view_model.value.changed, self._render, discard_args=True
+        )
+        connections.connect(
+            view_model.presentation_changed, self._render, discard_args=True
         )
         connections.connect(
             view_model.set_value_command.can_execute_changed,
             self._update_enabled,
             discard_args=True,
         )
-        connections.connect(view_model.disposed, self._disable_binding)
+        connections.connect(
+            view_model.disposed, self._disable_binding, discard_args=True
+        )
         connections.connect(
             view_model.destroyed,
             self._on_view_model_destroyed,
@@ -380,20 +385,21 @@ class FloatSpinBox(MouseFocusSelectAllDoubleSpinBox):
         # 表示の丸めや範囲更新によるvalueChangedを正本へ書き戻さない。
         blocker = qt.QtCore.QSignalBlocker(self)
         try:
-            self.setSuffix(presentation.suffix if self._unit_visible else "")
-            self.setRange(minimum, maximum)
+            suffix = presentation.suffix if self._unit_visible else ""
+            if self.suffix() != suffix:
+                self.setSuffix(suffix)
+            # Qtの上下限は表示桁で丸められるため、桁数変更に備え元の値も比べる
+            if (
+                self._display_range != (minimum, maximum)
+                or self.minimum() != minimum
+                or self.maximum() != maximum
+            ):
+                self.setRange(minimum, maximum)
+                self._display_range = (minimum, maximum)
+            # 同じ確定値への切り替えでも未確定のテキストは捨てる
             self.setValue(value)
         finally:
             del blocker
-
-    def _update_value(self, _value: float) -> None:
-        """値の変更通知を受け、ViewModelの最新の確定値を表示する。"""
-        self._render()
-
-    def _update_presentation(self, _presentation: object) -> None:
-        """表示情報の変更通知を受け、値・単位表記・範囲を更新する。"""
-        # 単位変更前の未確定テキストは破棄し、正本から再表示する。
-        self._render()
 
     def _valid_view_model(self) -> FloatViewModel | None:
         """C++ objectも生存しているViewModelだけを返す。"""

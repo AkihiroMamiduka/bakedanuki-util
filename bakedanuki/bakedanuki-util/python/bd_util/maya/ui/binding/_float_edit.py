@@ -13,13 +13,14 @@ from maya.api import OpenMayaAnim as oma
 from ....ui import FloatViewModel, IntViewModel, qt
 
 
-class FloatEditUndo:
+class FloatEditUndo(qt.QObject):
     """float・整数のMaya連続編集を共通の遅延開始Undoで管理する。"""
 
     _active: ClassVar[FloatEditUndo | None] = None
 
     def __init__(self, view_model: FloatViewModel | IntViewModel) -> None:
-        """Qt objectの破棄中でも終了できるPython状態を保持する。"""
+        """ViewModelの破棄中でもUndoを閉じられる独立した受信先を作る。"""
+        super().__init__()
         self._view_model = ref(view_model)
         self._chunk_name = (
             "IntSlider"
@@ -37,6 +38,7 @@ class FloatEditUndo:
             view_model.destroyed.connect(self.dispose),
         ]
 
+    @qt.Slot()
     def _begin_edit(self) -> None:
         """Maya連携の操作中だけ、開始時刻からの移動を監視する。"""
         if self._time_callback is None:
@@ -94,6 +96,7 @@ class FloatEditUndo:
             if self._finish_pending:
                 self.finish()
 
+    @qt.Slot()
     def finish(self) -> None:
         """開いたchunkだけを1回閉じ、無変更の操作では履歴を作らない。"""
         if self._write_depth:
@@ -123,6 +126,7 @@ class FloatEditUndo:
         if view_model is not None and not view_model.is_disposed:
             view_model.end_edit()
 
+    @qt.Slot()
     def dispose(self) -> None:
         """Maya endpointの終了時に、UndoとViewModelへの接続を解放する。"""
         self.finish()

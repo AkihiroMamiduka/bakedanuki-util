@@ -110,7 +110,9 @@ class IntValueStepSpinBox(qt.QWidget):
     def _connect_source(self) -> None:
         """現在の整数入力元の寿命だけを監視する。"""
         connections = self._source_connections
-        connections.connect(self._view_model.disposed, self._stop_editing)
+        connections.connect(
+            self._view_model.disposed, self._stop_editing, discard_args=True
+        )
         connections.connect(
             self._view_model.destroyed,
             self._stop_editing,

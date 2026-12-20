@@ -140,14 +140,34 @@ def test_replacement_ignores_old_disposal_and_queued_destruction(
     assert not new_data.writes
 
 
+def test_float_range_switch_before_increasing_decimals(owner):
+    """表示上の上下限が同じでも、桁数を増やしたときに旧範囲を復活させない。"""
+    old = FloatViewModel(
+        5.0,
+        owner,
+        presentation=FloatPresentation(minimum=0.004, maximum=9.996),
+    )
+    new = FloatViewModel(
+        5.0,
+        owner,
+        presentation=FloatPresentation(minimum=0.0, maximum=10.0),
+    )
+    field = FloatSpinBox(old, owner, decimals=2)
+    assert (field.minimum(), field.maximum()) == (0.0, 10.0)
+    field.set_source(new)
+    field.setDecimals(3)
+    assert (field.minimum(), field.maximum()) == (0.0, 10.0)
+
+
 @pytest.mark.parametrize("kind", ["float", "int"])
 @pytest.mark.parametrize("shape", ["spin", "step", "combo", "range"])
+@pytest.mark.parametrize("destination", [12, 34])
 def test_drafts_are_cancelled_and_old_changes_do_not_repaint(
-    owner, kind, shape
+    owner, kind, shape, destination
 ):
-    """値とStepの旧下書きを捨て、旧正本の後続変更を新表示へ反映しない。"""
+    """切替後の値が同じ場合も値とStepの下書きを捨て、旧正本の通知を無視する。"""
     old_data, old = bind(kind, 12, owner)
-    new_data, new = bind(kind, 34, owner)
+    new_data, new = bind(kind, destination, owner)
     editor = make_editor(kind, shape, old, owner)
     field = spin(editor)
     field.lineEdit().setText("99")
@@ -160,7 +180,7 @@ def test_drafts_are_cancelled_and_old_changes_do_not_repaint(
     old.dispose()
     flush()
     field.interpretText()
-    assert field.value() == 34
+    assert field.value() == destination
     if shape in ("step", "range"):
         editor.step_spin_box.interpretText()
         assert editor.step_spin_box.value() != 77
@@ -305,6 +325,7 @@ def test_source_connection_does_not_retain_destroyed_view(
     connections.connect(
         source.value.changed, widget.setEnabled if builtin else widget.receive
     )
+    connections.connect(source.value.changed, widget.update, discard_args=True)
     widget.deleteLater()
     flush()
     del widget

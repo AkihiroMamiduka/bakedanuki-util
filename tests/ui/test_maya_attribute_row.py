@@ -419,6 +419,8 @@ def test_rebind_after_dispose(scene: tuple[qt.QWidget, str]) -> None:
     assert not row.can_reuse_binding(angle)
     row.set_binding(second)
     assert not row.can_reuse_binding(first)
+    assert not row.try_set_binding(first)
+    assert row.binding is second
     assert editor.singleStep() == 0.5
     assert cmds.undoInfo(query=True, undoQueueEmpty=True)
     editor.spin_box.stepBy(2)
@@ -454,10 +456,12 @@ def test_rebind_and_slider_requests(scene: tuple[qt.QWidget, str]) -> None:
     first.refresh()
     assert row.input_indicator.input_state == "locked"
     assert row.can_reuse_binding(second)
-    row.set_binding(second)
+    assert row.try_set_binding(second)
     assert row.editor is editor and editor.slider.isEnabled()
     assert row.input_indicator.input_state != "locked"
     assert not row.can_reuse_binding(wide)
+    assert not row.try_set_binding(wide)
+    assert row.binding is second and row.editor is editor
     with pytest.raises(ValueError):
         row.set_binding(wide)
 

@@ -142,7 +142,9 @@ class FloatValueStepSpinBox(qt.QWidget):
             self._refresh_step,
             discard_args=True,
         )
-        connections.connect(self._view_model.disposed, self._stop_editing)
+        connections.connect(
+            self._view_model.disposed, self._stop_editing, discard_args=True
+        )
         connections.connect(
             self._view_model.destroyed,
             self._stop_editing,
@@ -212,11 +214,13 @@ class FloatValueStepSpinBox(qt.QWidget):
             return
         blocker = qt.QtCore.QSignalBlocker(self.step_spin_box)
         try:
-            self.step_spin_box.setSuffix(
+            suffix = (
                 self._view_model.presentation.suffix
                 if self._step_show_unit
                 else ""
             )
+            if self.step_spin_box.suffix() != suffix:
+                self.step_spin_box.setSuffix(suffix)
             self.step_spin_box.setValue(self.singleStep())
         finally:
             del blocker

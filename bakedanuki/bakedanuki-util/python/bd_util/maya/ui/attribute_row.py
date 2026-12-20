@@ -268,8 +268,18 @@ class MayaAttributeRow(qt.QWidget):
         Raises:
             ValueError: 入力形式が異なるか、新しいBindingが終了している場合。
         """
-        if not self.can_reuse_binding(binding):
+        if not self.try_set_binding(binding):
             raise ValueError("指定されたBindingには属性行を再利用できません")
+
+    def try_set_binding(self, binding: MayaAttributeBinding) -> bool:
+        """入力形式を一度だけ確認し、再利用できる行を付け替える。
+
+        形式が異なる場合や新しいBindingが終了済みの場合は、旧接続を保って
+        Falseを返す。終了通知への再入でさらに付け替えた場合もTrueを返し、
+        最後の接続を優先する。接続処理中の例外は呼び出し元へ伝える。
+        """
+        if not self.can_reuse_binding(binding):
+            return False
         connection = self._state_connection
         editor = self.editor
         if isinstance(editor, (BoolCheckBox, BoolComboBox)) and isinstance(
@@ -297,7 +307,7 @@ class MayaAttributeRow(qt.QWidget):
 
         # Sliderの終了通知でさらに付け替えた場合、最後の接続を優先する
         if self._state_connection is not connection or not qt.isValid(self):
-            return
+            return True
 
         # 派生行でもこの行が確保した接続だけを解除する
         disconnect = cast(
@@ -307,6 +317,7 @@ class MayaAttributeRow(qt.QWidget):
         disconnect(connection)
         self._binding = binding
         self._connect_state()
+        return True
 
     def discard_pending_input(self) -> None:
         """同じ `Binding` を監視したまま、選択変更前の未確定入力を破棄する。

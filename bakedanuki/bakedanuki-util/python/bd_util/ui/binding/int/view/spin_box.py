@@ -83,16 +83,20 @@ class IntSpinBox(qt.QSpinBox):
         """現在世代の整数値・範囲・入力可否だけを監視する。"""
         connections = self._source_connections
         view_model = self._view_model
-        connections.connect(view_model.value.changed, self._update_value)
         connections.connect(
-            view_model.presentation_changed, self._update_presentation
+            view_model.value.changed, self._render, discard_args=True
+        )
+        connections.connect(
+            view_model.presentation_changed, self._render, discard_args=True
         )
         connections.connect(
             view_model.set_value_command.can_execute_changed,
             self._update_enabled,
             discard_args=True,
         )
-        connections.connect(view_model.disposed, self._disable_binding)
+        connections.connect(
+            view_model.disposed, self._disable_binding, discard_args=True
+        )
         connections.connect(
             view_model.destroyed,
             self._disable_binding,
@@ -360,18 +364,12 @@ class IntSpinBox(qt.QSpinBox):
         upper = max(INT32_MAX if maximum is None else maximum, value)
         blocker = qt.QtCore.QSignalBlocker(self)
         try:
-            self.setRange(lower, upper)
+            if self.minimum() != lower or self.maximum() != upper:
+                self.setRange(lower, upper)
+            # 同じ確定値への切り替えでも未確定のテキストは捨てる
             self.setValue(value)
         finally:
             del blocker
-
-    def _update_value(self, _value: object) -> None:
-        """最新の確定値を表示する。"""
-        self._render()
-
-    def _update_presentation(self, _presentation: object) -> None:
-        """最新の入力範囲と確定値を表示する。"""
-        self._render()
 
     def _valid_view_model(self) -> IntViewModel | None:
         """明示終了とC++ object破棄を確認する。"""

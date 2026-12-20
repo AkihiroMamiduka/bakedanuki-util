@@ -132,6 +132,7 @@ def check_attribute_row(binding: MayaAttributeBinding) -> None:
     assert_type(row.name_label, AttributeNameLabel)
     assert_type(row.name_label.text(), str)
     assert_type(row.can_reuse_binding(binding), bool)
+    assert_type(row.try_set_binding(binding), bool)
     assert_type(row.set_binding(binding), None)
     assert_type(row.discard_pending_input(), None)
     assert_type(row.set_edit_handler(None), None)

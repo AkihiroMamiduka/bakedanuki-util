@@ -24,6 +24,20 @@ class _Signal(Protocol):
         raise NotImplementedError
 
 
+class _Notification(qt.QObject):
+    """引数を使わない通知を、接続ごとに定義済みのQtスロットで受ける。"""
+
+    def __init__(self, callback: Callable[[], None]) -> None:
+        """入力元の世代を含む転送先を接続中だけ保持する。"""
+        super().__init__()
+        self._callback = callback
+
+    @qt.Slot()
+    def receive(self) -> None:
+        """シグナルの引数をPythonへ変換せず、現在の表示を更新する。"""
+        self._callback()
+
+
 class _QueuedDelivery(qt.QObject):
     """所有Viewと同じ寿命のQt受信先で、MetaCallを一回だけ予約する。"""
 
@@ -49,7 +63,9 @@ class ViewSourceConnections:
         """入力元とは独立したViewの寿命と、最初の接続世代を記録する。"""
         self._owner = ref(owner)
         self._generation = 0
-        self._connections: list[qt.QtCore.QMetaObject.Connection] = []
+        self._connections: list[
+            tuple[qt.QtCore.QMetaObject.Connection, _Notification | None]
+        ] = []
         self._queued_delivery = _QueuedDelivery(owner)
         owner.destroyed.connect(self.clear)
 
@@ -120,12 +136,14 @@ class ViewSourceConnections:
                     partial(dispatch, *payload)
                 )
 
-        self._connections.append(
-            cast(_Signal, signal).connect(
-                enqueue if queued else dispatch,
-                qt.Qt.ConnectionType.AutoConnection,
-            )
+        # 引数不要の接続では、切り替えのたびにPython関数をQtへ登録しない
+        callback = enqueue if queued else dispatch
+        notification = _Notification(callback) if discard_args else None
+        connection = cast(_Signal, signal).connect(
+            callback if notification is None else notification.receive,
+            qt.Qt.ConnectionType.AutoConnection,
         )
+        self._connections.append((connection, notification))
 
     def clear(self, *_args: object) -> None:
         """予約済み通知を先に失効させ、現在世代の接続だけを解除する。"""
@@ -135,7 +153,7 @@ class ViewSourceConnections:
             Callable[[qt.QtCore.QMetaObject.Connection], bool],
             getattr(qt.QObject, "disconnect"),
         )
-        for connection in connections:
+        for connection, _notification in connections:
             try:
                 disconnect(connection)
             except (RuntimeError, TypeError):

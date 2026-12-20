@@ -368,6 +368,28 @@ def test_input_observers_refresh_autokey_and_dispose(scene):
     assert len(om.MMessage.nodeCallbacks(node)) == initial
 
 
+def test_input_lock_timer_follows_connections(scene):
+    """初回接続でロック監視を開始し、切断後の再接続で同じタイマーを使う。"""
+    nodes, owner = scene
+    plug = nodes[0] + ".tx"
+    binding = bind(nodes[:1], owner)
+    assert binding.store._input_lock_timer is None
+
+    curve = animate(plug)
+    flush()
+    timer = binding.store._input_lock_timer
+    assert timer is not None and timer.isActive()
+    cmds.disconnectAttr(curve + ".output", plug)
+    flush()
+    assert not timer.isActive()
+    cmds.connectAttr(curve + ".output", plug)
+    flush()
+    assert binding.store._input_lock_timer is timer
+    assert timer.isActive()
+    binding.dispose()
+    assert not timer.isActive()
+
+
 @pytest.mark.parametrize("lock_target", [False, True])
 def test_node_lock_poll_updates_cached_editability_without_reading_values(
     scene, monkeypatch, lock_target
@@ -400,7 +422,8 @@ def test_node_lock_poll_updates_cached_editability_without_reading_values(
     flush()
     assert not binding.view_model.set_value_command.can_execute
     binding.dispose()
-    assert not binding.store._input_lock_timer.isActive()
+    timer = binding.store._input_lock_timer
+    assert timer is not None and not timer.isActive()
 
 
 def test_edit_modes_are_opt_in_and_mutually_exclusive(scene):

@@ -43,7 +43,7 @@ def test_unmonitored_binding_validates_current_targets(new_scene, kind):
     binding = factory([resolver(n, "value") for n in nodes], monitor=False)
     try:
         assert binding.store._registry is None
-        assert not binding.store._input_lock_timer.isActive()
+        assert binding.store._input_lock_timer is None
         initial = binding.value
         if kind == "string":
             cmds.setAttr(nodes[0] + ".value", value, type="string")

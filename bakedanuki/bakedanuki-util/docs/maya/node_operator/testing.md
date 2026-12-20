@@ -775,6 +775,18 @@ UI を開かない Python API でも、個別の照会・事前確認・編集�
 `MayaAttributeRow.set_binding` と `PlugsStore._register_callbacks` がいずれも0回であること、
 `select_1` では別の代表の監視を開始することを確認します。
 
+##### 工程4-9-3の代表変更
+
+- `tests/ui/test_maya_attribute_row.py` で `try_set_binding()` の戻り値と書き込み先を確認します。
+  範囲の異なる行と終了済みの入力元では旧接続が残り、`set_binding()` は従来どおり例外を送出します。
+- `tests/ui/test_numeric_view_source.py` で同値・異値の切り替え、未確定入力の取り消し、
+  旧入力元の遅延通知、Viewの破棄を確認します。連続編集の終了時に再入する場合も対象です。
+- `tests/maya/ui/test_connected_plugs_binding.py` で初回接続時のタイマー生成、切断・再接続・
+  破棄を確認します。監視しない一括処理では生成されないことも `test_bulk_plugs.py` で確認します。
+- tools の `select_1` では、59行の `can_reuse_binding` が118回から59回に減り、
+  新しい Binding の生成・監視登録は各59回のままかを確認します。従来の `set_binding` と
+  今回の `try_set_binding` はそれぞれ適合判定を含みます。`same_2` ではどちらも0回です。
+
 ### DAG traversal変更時の検証
 
 DAG traversalは共通の`DAG`基底実装と、公開APIのoverloadを同時に変更する可能性が

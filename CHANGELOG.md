@@ -9,6 +9,9 @@
 
 ### Added
 
+- [属性行](bakedanuki/bakedanuki-util/docs/ui/README.md#行の再利用) に
+  `MayaAttributeRow.try_set_binding()` を追加。行を再利用できるかの確認と入力元の切り替えを
+  1回の呼び出しで行えます。既存の `set_binding()` は引き続き使用でき、移行は不要です。
 - [属性行](bakedanuki/bakedanuki-util/docs/ui/README.md#行の再利用) の
   `MayaAttributeRow.discard_pending_input()` を追加。同じ Binding で表示を続けながら、
   選択変更前の未確定入力を取り消せます。数値欄、値とStepの複合欄、文字列欄でも使えます。
