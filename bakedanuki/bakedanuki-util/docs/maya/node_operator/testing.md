@@ -827,8 +827,10 @@ tools の `tests/maya/test_bd_ctrl_shp_editor.py` で、閉じた行の Binding 
 [追加計画](../ctrl_shp.md#工程4-9-7の追加計画)の各段階で、tools 側から次の操作を確認します。
 接続を作った回数と、操作後に監視を続けている属性数は分けて記録します。
 
-- **4-9-7-1**　Fin・Part・Wide の切り替えで詳細行の監視を外しても、各本体の設定を保持すること、
-  非表示中の変更やグループ初期化と Undo／Redo の結果を再表示時に取得できることを確認します。
+- **4-9-7-1**　Fin・Part・Wide の OFF 時に詳細行を隠し、`partType` 以外の詳細の監視を外します。
+  通常版 Cube の形状を全展開して3つとも OFF にすると、表示は46行、監視は47行です。
+  tools のテストで各本体の値の保持、再表示時の外部変更の反映、未表示の属性を含む
+  グループ初期化と Undo／Redo を確認します。util の属性定義と Binding の仕様は変わりません。
 - **4-9-7-2**　Part と Draw Override を閉じた場合と、Part を展開したまま OFF にした場合を試します。
   Draw と Template は開閉の全4通りで `drawStyle` の監視を確認します。Draw だけを閉じて
   外部から Line／Fill を変更すると、Template の `rateTmp` と `invertTmp` が追従することを確認します。
