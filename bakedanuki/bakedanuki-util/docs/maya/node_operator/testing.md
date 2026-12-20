@@ -995,6 +995,33 @@ bdChannelBox は従来どおり固定イベントだけを共有します。
 
 時間の比較と再現手順は tools の `docs/testing.md`「工程4-10-4の属性行の再接続」に記録しています。
 
+#### 工程4-10-5の大量選択とシェイプ照会
+
+tools `6db4639`、util `24b4abd0` の配布コードを使い、Maya 2025 本体と standalone で
+通常版 Cube を2,000件登録しました。tools の `measure_stage4_maya.py` に `--editor-query normal`
+または `--editor-query detail` を指定し、選択の追加・解除・入れ替えを含む9条件を各15回測りました。
+
+選択後の件数を N とすると、`ShapeQuery` の生成は各操作1回、`inspection._controller_path` と
+`inspection._inspect` はそれぞれ N 回です。形状欄では現在の Cube を除き、None への変更を
+同じ `ShapeQuery` で1回確認します。`operation._delete_error` は N 回で、親直下の再調査はありません。
+1,000件中999件を維持しても、選択の重複がなくても、この回数は変わりません。
+
+以下は1,000件中999件と代表を維持して1件だけ入れ替えた場合の詳細計測です。
+各欄は1操作あたりの累計時間の中央値（ms）です。内側の呼び出しも計時に含みます。
+
+| 処理 | Maya本体① | Maya本体② | standalone | 回数 |
+| --- | ---: | ---: | ---: | ---: |
+| 親直下の調査と本体の取得 `inspection._inspect` | 26.57 | 27.32 | 24.91 | 1,000 |
+| `Nodes.__init__` | 2.88 | 2.90 | 2.76 | 1,000 |
+| `_ExistingNodeAccessor.__call__` | 16.46 | 16.75 | 15.20 | 1,000 |
+| 削除の制約確認 `operation._delete_error` | 7.34 | 7.51 | 5.84 | 1,000 |
+
+代表が変わる場合、`Nodes` の生成と既存ノードの取得が属性行の接続用に各1回増えます。
+工程4-10-6では[形状照会の方針](../ctrl_shp.md#工程4-10-属性編集の追加調査と高速化)に沿い、
+表示に必要な情報を取得するコストと、実行時の再検証を区別します。
+Maya本体の4プロセスは照合・保存後に終了待ちが60秒を超え、standaloneの2件は正常終了しました。
+全条件と終了状態は tools の `docs/testing.md`「工程4-10-5の大量選択とシェイプ照会」に記録しています。
+
 ### DAG traversal変更時の検証
 
 DAG traversalは共通の`DAG`基底実装と、公開APIのoverloadを同時に変更する可能性が
