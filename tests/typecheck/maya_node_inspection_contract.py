@@ -2,12 +2,16 @@
 
 from typing import assert_type
 
+from maya.api import OpenMaya as om
+
 from bd_util.maya.node.inspection import (
+    NodeSelection,
     ScalarAttributeDisplayFilter,
     ScalarAttributeInfo,
     ScalarAttributeKind,
     ScalarAttributeTypeInfo,
     filter_scalar_attribute_paths,
+    inspect_node_selection,
     inspect_scalar_attributes,
     inspect_scalar_attributes_by_type,
     inspect_scalar_attribute_types,
@@ -18,6 +22,11 @@ from bd_util.maya.node.inspection import (
 
 assert_type(selected_node_names(), tuple[str, ...])
 assert_type(selected_node_names(limit=50), tuple[str, ...])
+assert_type(inspect_node_selection(), NodeSelection)
+selection = assert_type(inspect_node_selection(limit=50), NodeSelection)
+assert_type(selection.names, tuple[str, ...])
+assert_type(selection.handles, tuple[om.MObjectHandle, ...])
+assert_type(selection.dag_paths, tuple[om.MDagPath | None, ...])
 assert_type(node_display_name("|parent|node"), str)
 attributes = inspect_scalar_attributes("transform1")
 assert_type(

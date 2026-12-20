@@ -37,6 +37,8 @@ __all__ = [
     "ScalarAttributeTypeInfo",
     "matches_scalar_attribute_display_filter",
     "filter_scalar_attribute_paths",
+    "NodeSelection",
+    "inspect_node_selection",
     "selected_node_names",
     "node_display_name",
     "inspect_scalar_attributes",
@@ -131,6 +133,47 @@ def filter_scalar_attribute_paths(
     )
 
 
+@dataclass(frozen=True, slots=True)
+class NodeSelection:
+    """同じ位置に同じ実体の情報を持つ、選択順のタプル。
+
+    Attributes:
+        names: 取得時点のDAGフルパスまたはDGノード名。
+        handles: 選択した実体。利用時は有効性と生存を確認する。
+        dag_paths: 最初に選択されたインスタンスの経路。非DAGでは `None`。
+    """
+
+    names: tuple[str, ...]
+    handles: tuple[om.MObjectHandle, ...]
+    dag_paths: tuple[om.MDagPath | None, ...]
+
+
+def inspect_node_selection(*, limit: int | None = None) -> NodeSelection:
+    """選択リストから名前、実体のハンドル、DAGパスを一度に取得する。
+
+    選択順と除外規則は `selected_node_names()` と同じ。改名後も `names` は
+    取得時の値を保持する。選択やシーン、Undo履歴は変更しない。
+
+    Args:
+        limit: 取得するノードの上限。`None`なら選択全体を調べる。
+
+    Returns:
+        重複する実体を最初の選択にまとめたノード情報。
+
+    Raises:
+        ValueError: `limit`が1未満の場合。
+    """
+    # 大量選択でもノードごとに中間オブジェクトを保持しない
+    names: list[str] = []
+    handles: list[om.MObjectHandle] = []
+    paths: list[om.MDagPath | None] = []
+    for name, node, path in _iter_selected_nodes(limit):
+        names.append(name)
+        handles.append(om.MObjectHandle(node))
+        paths.append(path)
+    return NodeSelection(tuple(names), tuple(handles), tuple(paths))
+
+
 def selected_node_names(*, limit: int | None = None) -> tuple[str, ...]:
     """選択順で重複のないノード名を返す。コンポーネントとプラグは除く。
 
@@ -142,14 +185,21 @@ def selected_node_names(*, limit: int | None = None) -> tuple[str, ...]:
     Raises:
         ValueError: `limit`が1未満の場合。
     """
+    return tuple(name for name, _, _ in _iter_selected_nodes(limit))
+
+
+def _iter_selected_nodes(
+    limit: int | None,
+) -> Iterator[tuple[str, om.MObject, om.MDagPath | None]]:
+    """選択を一度だけ走査し、名前だけの利用では保持用ハンドルを作らない。"""
     if limit is not None and limit < 1:
         raise ValueError("limitには1以上を指定してください")
     selection = om.MGlobal.getActiveSelectionList()
     iterator = om.MItSelectionList(selection)
-    names: list[str] = []
+    count = 0
     nodes = ObjectIdentityIndex()
 
-    # DAG インスタンスは同じノードとして扱い、最初の選択パスを残す。
+    # DAGインスタンスは同じノードとして扱い、最初の選択パスを残す
     while not iterator.isDone():
         item_type = iterator.itemType()
         if item_type == om.MItSelectionList.kDagSelectionItem:
@@ -160,17 +210,18 @@ def selected_node_names(*, limit: int | None = None) -> tuple[str, ...]:
             node = dag_path.node()
             name = cast(str, dag_path.fullPathName())
         elif item_type == om.MItSelectionList.kDNselectionItem:
+            dag_path = None
             node = iterator.getDependNode()
             name = cast(str, om.MFnDependencyNode(node).name())
         else:
             iterator.next()
             continue
-        if nodes.index(node) == len(names):
-            names.append(name)
-            if limit is not None and len(names) == limit:
+        if nodes.index(node) == count:
+            yield name, node, dag_path
+            count += 1
+            if limit is not None and count == limit:
                 break
         iterator.next()
-    return tuple(names)
 
 
 def node_display_name(node_name: str) -> str:

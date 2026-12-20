@@ -25,6 +25,21 @@ DAGはフルpath、DGはnode名を返し、componentとplugの選択は除外し
 見つけた時点で走査を終えます。componentとplugは数えず、DAG instanceは同じnodeとして
 まとめます。省略時は選択全体を返します。
 
+名前に加えて実体の追跡も必要な場合は、`inspect_node_selection()` で選択を1回走査します。
+戻り値 `NodeSelection` の3つのタプルは、同じ位置が同じノードに対応します。
+選択順、除外、重複の扱いと `limit` は `selected_node_names()` と共通です。
+
+| フィールド | 取得内容 |
+| --- | --- |
+| `names` | 取得時点の名前。後の改名は反映しない |
+| `handles` | 選択した実体を指す `MObjectHandle` |
+| `dag_paths` | 同じ実体の中で最初に選択された `MDagPath`。非DAGノードの位置は `None` |
+
+後から実体を使う場合は `handle.isValid()` と `handle.isAlive()` を確認します。
+インスタンスの経路も必要な場合は、経路が有効で同じ実体を指しているか確認してください。
+改名・削除後に元の名前を別のノードが使うことがあるため、名前の一致だけでは判定できません。
+名前だけを使う場合は、保持用のハンドルを作らない `selected_node_names()` を使います。
+
 `node_display_name(node_name)`は一意に解決できる既存ノードのUI表示名を返します。
 DAGでは名前とパスが一意ならnamespaceを含む短名、同名ノードがある場合と
 インスタンスで複数パスを持つ場合は指定したフルパスを返します。DGではノード名を

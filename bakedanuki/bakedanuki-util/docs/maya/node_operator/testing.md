@@ -930,6 +930,23 @@ Maya 2025 本体で tools の `measure_stage4_maya.py` に `--channel-selection`
 次に改善する場合は、選択順・インスタンス・同名再作成の判別を保ち、1回の同期内で解決を共有する効果を調べます。
 操作順ごとの結果と終了状態は tools の `docs/testing.md`「工程4-10-1の選択変更調査」に記録しています。
 
+#### 工程4-10-2の選択同期
+
+[`inspect_node_selection()`](inspection.md) は名前、ハンドル、経路を選択順のタプルにまとめます。
+`tests/maya/node/test_inspection.py` で DAG と非DAG の混在、コンポーネント・プラグの除外、
+同じ実体の複数経路、上限、改名と旧名の再利用、シーン・選択・Undo 履歴が変わらないことを確認します。
+`tests/typecheck/maya_node_inspection_contract.py` では戻り値と各フィールドの型を固定しています。
+
+Maya 2025 本体の1,000件選択では、bdChannelBox が同期ごとに名前から実体や経路を
+解決し直していた3,001回の呼び出しを省きました。詳細計測15回の同期時間の中央値は
+36.0 → 24.4ms、属性行の接続と監視登録は変更前後とも各10回です。
+イベント処理中の Python の GC は、ノード単位で情報を包む試作では計46回、
+採用した方式では変更前と同じ計30回でした。GC の設定は変更していません。
+
+名前だけを使う bdCtrlShpEditor は `selected_node_names()` を継続利用します。
+両ツールで1件・100件・1,000件の選択、入力、外部変更を確認しました。
+比較条件、試作の結果と計測プロセスの終了状態は tools の `docs/testing.md`「工程4-10-2の選択同期」に記録しています。
+
 ### DAG traversal変更時の検証
 
 DAG traversalは共通の`DAG`基底実装と、公開APIのoverloadを同時に変更する可能性が

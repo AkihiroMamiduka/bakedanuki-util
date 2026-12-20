@@ -12,6 +12,7 @@ from maya.api import OpenMaya as om
 from bd_util.maya.node.inspection import (
     ScalarAttributeDisplayFilter,
     filter_scalar_attribute_paths,
+    inspect_node_selection,
     inspect_scalar_attributes,
     inspect_scalar_attributes_by_type,
     inspect_scalar_attribute_types,
@@ -246,6 +247,7 @@ def test_inspection_and_selection_do_not_change_scene_or_undo(
     before_selection = cmds.ls(selection=True, long=True)
     inspect_scalar_attributes(node)
     assert selected_node_names() == ("|" + node,)
+    assert inspect_node_selection().names == ("|" + node,)
     assert cmds.ls(long=True) == before_nodes
     assert cmds.ls(selection=True, long=True) == before_selection
     assert not cmds.file(query=True, modified=True)
@@ -269,6 +271,14 @@ def test_selection_preserves_object_order_and_omits_components_and_plugs(
     assert selected_node_names() == ("|" + first, last)
     assert selected_node_names(limit=1) == ("|" + first,)
     assert selected_node_names(limit=2) == ("|" + first, last)
+    result = inspect_node_selection()
+    assert result.names == selected_node_names()
+    dag, dg = result.handles
+    path, no_path = result.dag_paths
+    assert path is not None and path.fullPathName() == result.names[0]
+    assert dag.object() == selection.getDependNode(0)
+    assert no_path is None
+    assert om.MFnDependencyNode(dg.object()).name() == last
     assert cmds.selectPref(query=True, trackSelectionOrder=True) == tracking
 
 
@@ -284,6 +294,37 @@ def test_selection_deduplicates_dag_instances_by_node(new_scene) -> None:
     ]
     cmds.select([original_shape, instance_shape], replace=True)
     assert selected_node_names() == (original_shape,)
+
+    # 逆順では元の経路に解決し直さず、選択したインスタンスの経路を残す
+    cmds.select(instance_shape, original_shape, replace=True)
+    result = inspect_node_selection()
+    assert result.names == (instance_shape,)
+    (path,) = result.dag_paths
+    (handle,) = result.handles
+    assert path is not None and path.fullPathName() == instance_shape
+    assert path.node() == handle.object()
+
+
+def test_selected_node_keeps_identity_after_rename(new_scene: None) -> None:
+    """取得時の名前を保ち、改名後もハンドルと経路で元の実体を辿れる。"""
+    del new_scene
+    original = cmds.createNode("transform", name="selectedOriginal")
+    cmds.select(original, replace=True)
+    first = inspect_node_selection()
+    renamed = cmds.rename(original, "renamedTarget")
+    cmds.createNode("transform", name=original)
+    cmds.select(original, replace=True)
+    replacement = inspect_node_selection()
+
+    assert first.names == replacement.names == ("|" + original,)
+    (handle,) = first.handles
+    assert handle.isValid() and handle.isAlive()
+    assert handle.object() != replacement.handles[0].object()
+    (path,) = first.dag_paths
+    assert path is not None and path.fullPathName() == "|" + renamed
+    assert path.node() == handle.object()
+    with pytest.raises(FrozenInstanceError):
+        setattr(first, "names", (renamed,))
 
 
 def test_node_display_name_uses_short_name_only_for_unique_path(
@@ -345,8 +386,13 @@ def test_selection_limit_counts_unique_objects(new_scene) -> None:
 
     assert selected_node_names(limit=2) == (original_shape, second)
     assert selected_node_names() == (original_shape, second, third)
+    result = inspect_node_selection(limit=2)
+    assert result.names == (original_shape, second)
+    assert len(result.handles) == len(result.dag_paths) == 2
     with pytest.raises(ValueError, match="1以上"):
         selected_node_names(limit=0)
+    with pytest.raises(ValueError, match="1以上"):
+        inspect_node_selection(limit=0)
 
 
 def test_resolvers_accept_long_short_and_full_compound_paths(

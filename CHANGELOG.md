@@ -9,6 +9,9 @@
 
 ### Added
 
+- [`bd_util.maya.node.inspection.inspect_node_selection()`](bakedanuki/bakedanuki-util/docs/maya/node_operator/inspection.md)
+  を追加。選択順に名前、実体のハンドル、DAGパスをまとめて取得できます。
+  名前だけが必要な場合は従来の `selected_node_names()` を引き続き使えます。移行は不要です。
 - [`bd_util.maya.ctrl_shp.ShapeQuery`](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#形状表示と複数候補の事前確認)
   を追加。1回の画面更新で親直下の調査を一度にまとめ、表示と各候補の変更可否に使えます。
   既存の `shape_states()`、`preview_shape()`、`set_shape()` はそのまま利用でき、移行は不要です。
