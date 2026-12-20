@@ -199,3 +199,73 @@ def test_cancel_after_external_change(cubes):
         edit.commit()
     assert (arm.axis1.get(), hand.axis1.get()) == (4, 1)
     assert cmds.undoInfo(query=True, undoQueueEmpty=True)
+
+
+@pytest.mark.parametrize("lock", [True, False])
+def test_drag_rechecks_compound_with_unchanged_value(cubes, lock):
+    """仮反映と同値でも複合親のロックや接続を守り、残りだけを復元する。"""
+    arm, hand = cubes
+    ctrl_shp.set_values("arm", "hand", values={"overrideColorR": 0.25})
+    increments = {"overrideColorR": 0.25}
+    edit = ctrl_shp.ValueDragEdit("arm", "hand", names=increments)
+    edit.preview_steps(1, increments=increments)
+
+    # 2件目の成分値は変えずに編集条件だけを変える
+    compound = hand.name + ".overrideColorRGB"
+    driver = cmds.createNode("transform")
+    source = driver + ".overrideColorRGB"
+    if lock:
+        cmds.setAttr(compound, lock=True)
+    else:
+        cmds.setAttr(driver + ".overrideColorR", 0.5)
+        cmds.connectAttr(source, compound)
+    cmds.flushUndo()
+    with pytest.raises(RuntimeError):
+        edit.preview_steps(2, increments=increments)
+    left = arm.overrideColorRGB.overrideColorR
+    right = hand.overrideColorRGB.overrideColorR
+    assert left.get() == right.get() == 0.5
+    edit.cancel()
+    assert left.get() == 0.25
+    assert right.get() == 0.5
+    if lock:
+        assert cmds.getAttr(compound, lock=True)
+    else:
+        assert cmds.isConnected(source, compound)
+    assert cmds.undoInfo(query=True, undoQueueEmpty=True)
+
+
+def test_drag_rejects_changed_parent_path(cubes):
+    """本体とプラグが有効でも、親の階層が変わったら仮反映を中止する。"""
+    arm, hand = cubes
+    edit = ctrl_shp.ValueScaleEdit("arm", "hand", names="size")
+    cmds.parent("hand", "arm")
+    cmds.flushUndo()
+    with pytest.raises(RuntimeError):
+        edit.preview(2)
+    edit.cancel()
+    assert arm.size.get() == hand.size.get() == 1
+    assert cmds.undoInfo(query=True, undoQueueEmpty=True)
+
+
+def test_indirect_instance_is_excluded_during_drag_and_batch(cubes):
+    """親の共有で本体のパスが増えた場合も、開始済みの操作と次の編集で検出する。"""
+    arm, hand = cubes
+    edit = ctrl_shp.ValueScaleEdit("arm", "hand", names="size")
+    cmds.parent("hand", "arm", add=True)
+    cmds.flushUndo()
+    with pytest.raises(RuntimeError):
+        edit.preview(2)
+    edit.cancel()
+    assert arm.size.get() == hand.size.get() == 1
+
+    # 共有されている本体は重複を除いて1件だけ報告し、変更可能な親は残す
+    result = ctrl_shp.set_values(
+        "|hand", "|arm|hand", "arm", values={"size": 2}
+    )
+    (skipped,) = result.skipped
+    assert skipped.controller_path == "|hand" and "DAG" in skipped.reason
+    assert arm.size.get() == 2 and hand.size.get() == 1
+    cmds.undo()
+    assert arm.size.get() == 1
+    assert cmds.undoInfo(query=True, undoQueueEmpty=True)

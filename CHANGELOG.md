@@ -174,6 +174,9 @@
 
 ### Changed
 
+- `bd_util.maya.ctrl_shp` の[一括入力とドラッグ](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#一括編集と復旧)で
+  通常版 Cube の本体と属性の取得を絞り、確認済みのプラグを読み書きに再利用します。
+  確定時の再検証と一括 Undo／Redo は維持し、公開 API、設定、シーンの移行は不要です。
 - **破壊的変更**　`bd_util.maya.ctrl_shp` の[値操作 API](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#工程4-7-四則演算入力と倍率編集)を改名し、旧名を廃止。
   `attribute_values()` は `get_values()`、`reset_attributes()` は `reset_values()` に置き換える。
   `set_attributes()` は `relative` 引数を外し、省略時・`False` 時は `set_values()`、

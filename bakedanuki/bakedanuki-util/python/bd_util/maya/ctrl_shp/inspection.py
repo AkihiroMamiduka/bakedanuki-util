@@ -138,41 +138,53 @@ def shape_state(controller: ControllerInput) -> ShapeState:
     return _inspect(_controller_path(controller), controller)
 
 
-def unique_controller_states(
+def unique_controller_paths(
     controllers: tuple[ControllerInput, ...],
-    *,
-    bd_nodes: Nodes | None = None,
-) -> Iterator[tuple[om.MDagPath, ShapeState]]:
-    """親を実体でまとめ、`bd_nodes` があればコマンドの変更履歴を共有する。"""
+) -> Iterator[tuple[om.MDagPath, ControllerInput]]:
+    """形状照会と属性編集で親を実体ごとにまとめ、最初の指定とパスを保つ。"""
     seen: set[om.MObjectHandle] = set()
     for controller in controllers:
         path = _controller_path(controller)
         handle = om.MObjectHandle(path.node())
         if handle not in seen:
             seen.add(handle)
-            yield path, _inspect(path, controller, bd_nodes)
+            yield path, controller
 
 
-def _inspect(
-    path: om.MDagPath,
-    controller: ControllerInput,
-    bd_nodes: Nodes | None = None,
-) -> ShapeState:
-    """解決済みの親の直下を調べ、コマンドまたは指定元の変更履歴を引き継ぐ。"""
-    parent = om.MFnDagNode(path)
-    mains: list[Shape] = []
-    boxes: list[BdCtrlShpFocusBoundingBox] = []
+def unique_controller_states(
+    controllers: tuple[ControllerInput, ...],
+) -> Iterator[tuple[om.MDagPath, ShapeState]]:
+    """親の重複を取り除き、指定順に形状を調べる。"""
+    for path, controller in unique_controller_paths(controllers):
+        yield path, _inspect(path, controller)
 
-    # 他のプラグインの子が同居していても、管理対象の型だけを包む
+
+def controller_shapes(
+    parent: om.MFnDagNode, *, include_focus: bool
+) -> Iterator[tuple[om.MObject, str]]:
+    """直下の個別形状を子の順に返し、形状照会時だけ補助シェイプも含める。"""
     for index in range(parent.childCount()):
         child = parent.child(index)
         if not child.hasFn(om.MFn.kShape):
             continue
         node_type = om.MFnDependencyNode(child).typeName
-        is_focus = node_type == BdCtrlShpFocusBoundingBox.NODE_TYPE
-        if not is_focus and definition_for_node_type(node_type) is None:
-            continue
+        if definition_for_node_type(node_type) is not None or (
+            include_focus and node_type == BdCtrlShpFocusBoundingBox.NODE_TYPE
+        ):
+            yield child, node_type
 
+
+def _inspect(
+    path: om.MDagPath,
+    controller: ControllerInput,
+) -> ShapeState:
+    """解決済みの親の直下を調べ、指定元の変更履歴を引き継ぐ。"""
+    parent = om.MFnDagNode(path)
+    bd_nodes = None
+    mains: list[Shape] = []
+    boxes: list[BdCtrlShpFocusBoundingBox] = []
+
+    for child, node_type in controller_shapes(parent, include_focus=True):
         # 本体も補助シェイプもない親には変更履歴を作らない
         if bd_nodes is None:
             manager = (
@@ -181,7 +193,7 @@ def _inspect(
                 else None
             )
             bd_nodes = Nodes(modifier_manager=manager)
-        if is_focus:
+        if node_type == BdCtrlShpFocusBoundingBox.NODE_TYPE:
             boxes.append(bd_nodes.existing.bdCtrlShp_FocusBoundingBox(child))
         else:
             main = bd_nodes.existing(child)

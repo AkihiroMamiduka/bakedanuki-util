@@ -66,11 +66,12 @@ def in_range(attr: AttributeDefinition, value: AttributeValue) -> bool:
     )
 
 
-def validate_cube_value(name: str, value: AttributeValue) -> None:
-    """Cube 固有の設定と色に限り、実際の属性定義に合う値だけを受け付ける。"""
-    attr = attribute_definition("Cube", name)
+def validate_cube_value(
+    attr: AttributeDefinition, value: AttributeValue
+) -> None:
+    """取得済みの Cube の属性定義に照らし、値の型と範囲を確認する。"""
     if type(value) is not type(attr.default_value):
-        raise TypeError(f"属性の値の型が一致しません: {name}")
+        raise TypeError(f"属性の値の型が一致しません: {attr.name}")
     if (
         (isinstance(value, float) and not isfinite(value))
         or not in_range(attr, value)
@@ -79,7 +80,7 @@ def validate_cube_value(name: str, value: AttributeValue) -> None:
             and all(value != index for index, _ in attr.enum_items)
         )
     ):
-        raise ValueError(f"属性の値が範囲外です: {name} = {value}")
+        raise ValueError(f"属性の値が範囲外です: {attr.name} = {value}")
 
 
 @dataclass(frozen=True, slots=True)
@@ -115,7 +116,7 @@ class CubeSettings:
                 raise TypeError("属性名は文字列で指定してください")
             if name in seen:
                 raise ValueError(f"設定値の重複があります: {name}")
-            validate_cube_value(name, value)
+            validate_cube_value(attribute_definition("Cube", name), value)
             seen.add(name)
 
 

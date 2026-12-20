@@ -348,6 +348,28 @@ def test_command_rechecks_inputs_before_applying(bd_util_nodes, monkeypatch):
     assert cmds.undoInfo(query=True, undoQueueEmpty=True)
 
 
+def test_command_rechecks_other_main_shapes(bd_util_nodes, monkeypatch):
+    """事前確認後に別型の本体が追加されたら、通常版 Cube が先頭でも全件を中止する。"""
+    first, second = _create_pair()
+    left = ctrl_shp.main_shape(first)
+    right = ctrl_shp.main_shape(second)
+
+    def add_sphere():
+        """コマンド準備時に2件目だけ本体を複数にする。"""
+        cmds.createNode("bdCtrlShp_Sphere", parent=second, skipSelect=True)
+
+    monkeypatch.setattr(
+        facade, "ensure_util_commands_plugin_loaded", add_sphere
+    )
+    with pytest.raises(RuntimeError):
+        ctrl_shp.set_values(first, second, values={"size": 3})
+    assert left.size.get() == right.size.get() == 1
+    assert len(ctrl_shp.shape_state(second).main_shapes) == 2
+    cmds.undo()
+    assert ctrl_shp.main_shape(second).name == right.name
+    assert cmds.undoInfo(query=True, undoQueueEmpty=True)
+
+
 def test_failure_during_write_rolls_back_and_keeps_previous_undo(
     bd_util_nodes, monkeypatch
 ):

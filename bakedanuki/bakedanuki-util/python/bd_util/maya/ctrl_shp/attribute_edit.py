@@ -15,14 +15,19 @@ from ...py.arithmetic import calculate_arithmetic
 from ..attr.query import get_attribute_type_name_from_attr
 from ..node.nodes import Nodes
 from ..node.operator.node.dag.shape.bd_ctrl_shp_cube import BdCtrlShpCube
+from ._edit_plug import queue_value, read_value
 from .attributes import (
     AttributeDefinition,
     AttributeValue,
     attribute_definition,
     attribute_groups,
 )
-from .inspection import ControllerInput, ShapeState, unique_controller_states
-from .settings import cube_plug, in_range, validate_cube_value
+from .inspection import (
+    ControllerInput,
+    controller_shapes,
+    unique_controller_paths,
+)
+from .settings import in_range, validate_cube_value
 
 __all__ = [
     "AttributeTarget",
@@ -100,25 +105,25 @@ def default_values(
     return values
 
 
-def _editable_cube(
-    path: om.MDagPath, state: ShapeState
-) -> tuple[BdCtrlShpCube | None, str | None]:
-    """本体を一意に編集できない親を除外し、補助シェイプは判定に含めない。"""
-    if len(state.main_shapes) > 1:
-        return None, "本体が複数あります。"
-    cube = state.main_shape
-    if cube is None:
+def _resolve_cube(
+    parent: om.MFnDagNode,
+) -> tuple[om.MFnDagNode | None, str | None]:
+    """編集に必要な本体だけを解決し、プラグ取得にも同じ関数セットを使う。"""
+    shapes = controller_shapes(parent, include_focus=False)
+    main = next(shapes, None)
+    if main is None:
         return None, "本体がありません。"
-    if not isinstance(cube, BdCtrlShpCube):
-        return None, f"{cube.NODE_TYPE} の属性編集は未対応です。"
-    if (
-        om.MFnDagNode(path).isFromReferencedFile
-        or cube.fn_node.isFromReferencedFile
-    ):
+    if next(shapes, None) is not None:
+        return None, "本体が複数あります。"
+    node, node_type = main
+    if node_type != BdCtrlShpCube.NODE_TYPE:
+        return None, f"{node_type} の属性編集は未対応です。"
+    cube = om.MFnDagNode(node)
+    if parent.isFromReferencedFile or cube.isFromReferencedFile:
         return None, "リファレンスされた親または本体です。"
-    if cube.fn_node.isLocked:
+    if cube.isLocked:
         return None, "本体がロックされています。"
-    if cube.is_instanced:
+    if cube.isInstanced(True):
         return None, "複数の DAG パスを持つ本体です。"
     return cube, None
 
@@ -172,18 +177,17 @@ def plug_error(plug: om.MPlug) -> str | None:
 def iter_targets(
     controllers: tuple[ControllerInput, ...],
     names: tuple[str, ...],
-    *,
-    bd_nodes: Nodes | None = None,
-) -> Iterator[tuple[AttributeTarget, BdCtrlShpCube | None]]:
-    """本体は親ごと、型の互換性は一度の操作で属性ごとに一度だけ調べる。"""
+) -> Iterator[tuple[AttributeTarget, om.MPlug | None]]:
+    """親ごとに本体を調べ、編集できる属性は検証に使ったプラグをそのまま返す。"""
     if not names:
         return
     attrs = tuple(attribute_definition("Cube", n) for n in names)
     errors: dict[str, str | None] = {}
-    for path, state in unique_controller_states(
-        controllers, bd_nodes=bd_nodes
-    ):
-        cube, error = _editable_cube(path, state)
+    for path, _ in unique_controller_paths(controllers):
+        parent = om.MFnDagNode(path)
+        controller_name = parent.absoluteName().removeprefix(":")
+        controller_path = path.fullPathName()
+        cube, error = _resolve_cube(parent)
         if cube is not None and not errors:
             node_class = om.MNodeClass("bdCtrlShp_Cube")
             errors = {
@@ -192,13 +196,15 @@ def iter_targets(
             }
 
         for name in names:
-            reason = error
-            if cube is not None:
-                reason = errors[name] or plug_error(cube_plug(cube, name).plug)
+            plug = None
+            reason = error if cube is None else errors[name]
+            if cube is not None and reason is None:
+                plug = cube.findPlug(name, False)
+                reason = plug_error(plug)
             target = AttributeTarget(
-                state.controller_name, state.controller_path, name, reason
+                controller_name, controller_path, name, reason
             )
-            yield target, cube
+            yield target, plug if reason is None else None
 
 
 def attribute_editability(
@@ -238,13 +244,13 @@ def can_negate_values(
         TypeError: 親が transform 系以外の場合。
     """
     # メニューの表示時は、最初に変更可能な値が見つかった時点で照会を終える
-    for target, cube in iter_targets(controllers, unique_names(names)):
-        if cube is None or not target.editable:
+    for target, plug in iter_targets(controllers, unique_names(names)):
+        if plug is None:
             continue
         attr = attribute_definition("Cube", target.name)
         if attr.enum_items or attr.attr_type == "bool":
             continue
-        value = cube_plug(cube, target.name).get()
+        value = read_value(plug, attr.attr_type)
         if value != 0 and isfinite(value) and in_range(attr, -value):
             return True
     return False
@@ -298,7 +304,7 @@ def stored_value(
     attr: AttributeDefinition, current: AttributeValue, value: AttributeValue
 ) -> AttributeValue:
     """変更後の値を検証し、Maya の格納精度で同じなら元の値を返す。"""
-    validate_cube_value(attr.name, value)
+    validate_cube_value(attr, value)
 
     # 同じ値を再指定したときは、単精度やラジアンへの変換差を変更と数えない
     if attr.attr_type == "float":
@@ -322,13 +328,13 @@ def prepare_edits(
     unchanged: list[AttributeTarget] = []
     skipped: list[AttributeTarget] = []
     edits: Edits = {}
-    for target, cube in iter_targets(controllers, tuple(values)):
-        if cube is None or not target.editable:
+    for target, plug in iter_targets(controllers, tuple(values)):
+        if plug is None:
             skipped.append(target)
             continue
         name = target.name
-        current = cube_plug(cube, name).get()
         attr = attribute_definition("Cube", name)
+        current = read_value(plug, attr.attr_type)
         try:
             value = _calculate_value(attr, current, values[name], operation)
             # 通常の乗算と違い、正負反転は反転できる属性だけに適用する
@@ -356,23 +362,22 @@ def prepare_edits(
 def apply_edits(bd_nodes: Nodes, edits: Edits) -> None:
     """コマンド実行時も対象と変更前の値を再確認し、一括で変更を確定する。"""
     queued = False
-    for path, state in unique_controller_states(
-        tuple(edits), bd_nodes=bd_nodes
-    ):
-        cube, error = _editable_cube(path, state)
+    modifier = bd_nodes.modifier_manager.dg_mod
+    for path, _ in unique_controller_paths(tuple(edits)):
+        controller_path = path.fullPathName()
+        cube, error = _resolve_cube(om.MFnDagNode(path))
         if cube is None:
-            raise ValueError(f"{state.controller_path}  {error}")
-        for name, (before, after) in edits[state.controller_path].items():
+            raise ValueError(f"{controller_path}  {error}")
+        for name, (before, after) in edits[controller_path].items():
             attr = attribute_definition("Cube", name)
-            plug = cube_plug(cube, name)
-            reason = plug_error(plug.plug)
-            if reason or before != plug.get():
+            plug = cube.findPlug(name, False)
+            if plug_error(plug) or before != read_value(plug, attr.attr_type):
                 raise ValueError(
-                    f"{state.controller_path} の {name} の状態が変わりました。"
+                    f"{controller_path} の {name} の状態が変わりました。"
                 )
             value = stored_value(attr, before, after)
             if value != before:
-                plug.set(value)
+                queue_value(modifier, plug, attr.attr_type, value)
                 queued = True
 
     # 予約を終えてから一度だけ実行し、空の履歴を作らない

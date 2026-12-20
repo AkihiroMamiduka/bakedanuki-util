@@ -8,8 +8,8 @@ from dataclasses import dataclass
 
 from maya.api import OpenMaya as om
 
-from ..node.nodes import Nodes
-from ..node.operator.node.dag.shape.bd_ctrl_shp_cube import BdCtrlShpCube
+from ..node.modifier import ModifierManager
+from ._edit_plug import queue_value, read_value
 from .attribute_edit import (
     AttributeEditResult,
     AttributeTarget,
@@ -26,7 +26,7 @@ from .attributes import (
 )
 from .facade import commit_edits
 from .inspection import ControllerInput
-from .settings import ScalarPlug, cube_plug, validate_cube_value
+from .settings import validate_cube_value
 
 __all__ = ["ValueEdit"]
 
@@ -37,9 +37,9 @@ class _Value:
 
     target: AttributeTarget
     attr: AttributeDefinition
-    shape: BdCtrlShpCube
+    shape: om.MFnDagNode
     handle: om.MObjectHandle
-    plug: ScalarPlug
+    plug: om.MPlug
     original: AttributeValue
     angle: om.MAngle | None
     current: AttributeValue
@@ -49,18 +49,18 @@ class _Value:
         """削除された本体や、直前の仮反映から状態が変わった値を除く。"""
         return (
             self.handle.isValid()
-            and not self.shape.fn_node.isLocked
-            and plug_error(self.plug.plug) is None
-            and self.plug.get() == self.current
+            and not self.shape.isLocked
+            and plug_error(self.plug) is None
+            and read_value(self.plug, self.attr.attr_type) == self.current
         )
 
     def check(self) -> None:
         """本体や入力状態が変わったら、別の対象に操作を引き継がない。"""
         if (
             not self.available()
-            or self.shape.is_instanced
+            or self.shape.isInstanced(True)
             or (
-                self.shape.full_path.rpartition("|")[0]
+                self.shape.fullPathName().rpartition("|")[0]
                 != self.target.controller_path
             )
         ):
@@ -69,14 +69,12 @@ class _Value:
                 f"{self.target.controller_name}.{self.target.name}"
             )
 
-    def queue(self, bd_nodes: Nodes, value: AttributeValue) -> None:
+    def queue(self, modifier: om.MDGModifier, value: AttributeValue) -> None:
         """角度を開始値に戻す場合は、度への換算を挟まず元の精度で復元する。"""
         if self.angle is not None and value == self.original:
-            bd_nodes.modifier_manager.dg_mod.newPlugValueMAngle(
-                self.plug.plug, self.angle
-            )
+            modifier.newPlugValueMAngle(self.plug, self.angle)
         else:
-            self.plug.set(value)
+            queue_value(modifier, self.plug, self.attr.attr_type, value)
 
 
 class ValueEdit:
@@ -95,28 +93,26 @@ class ValueEdit:
             ValueError: 親や属性名が不正、または開始値が範囲外の場合。
             TypeError: 親が transform 系以外の場合。
         """
-        self._nodes = Nodes()
+        self._manager = ModifierManager()
         self._values: list[_Value] = []
         self._closed = False
         skipped: list[AttributeTarget] = []
         keys = unique_names(names)
-        for target, cube in iter_targets(
-            controllers, keys, bd_nodes=self._nodes
-        ):
-            if cube is None or not target.editable:
+        for target, plug in iter_targets(controllers, keys):
+            if plug is None:
                 skipped.append(target)
                 continue
             attr = attribute_definition("Cube", target.name)
-            plug = cube_plug(cube, target.name)
-            value = plug.get()
-            validate_cube_value(attr.name, value)
-            angle = plug.plug.asMAngle() if attr.unit == "deg" else None
+            value = read_value(plug, attr.attr_type)
+            validate_cube_value(attr, value)
+            angle = plug.asMAngle() if attr.unit == "deg" else None
+            node = plug.node()
             self._values.append(
                 _Value(
                     target,
                     attr,
-                    cube,
-                    om.MObjectHandle(cube.m_obj),
+                    om.MFnDagNode(node),
+                    om.MObjectHandle(node),
                     plug,
                     value,
                     angle,
@@ -160,16 +156,21 @@ class ValueEdit:
 
     def _write(self, changes: list[tuple[_Value, AttributeValue]]) -> None:
         """この操作専用の変更予約を一括適用し、フレームごとの履歴を残さない。"""
-        manager = self._nodes.modifier_manager
+        manager = self._manager
+        modifier = manager.dg_mod
         try:
             for item, value in changes:
-                item.queue(self._nodes, value)
+                item.queue(modifier, value)
             manager.do_it_dg()
         finally:
             manager.clear()
         for item, value in changes:
             item.requested = value
-            item.current = item.plug.get() if item.angle is not None else value
+            item.current = (
+                item.plug.asMAngle().asDegrees()
+                if item.angle is not None
+                else value
+            )
 
     def cancel(self) -> None:
         """仮反映中の値を復元する。終了済みなら何もしない。
