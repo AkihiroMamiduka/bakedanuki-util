@@ -75,7 +75,7 @@ for binding in bindings:
 ```
 
 対象は`PlugsStore`を使用する上記5種類の複数属性Bindingと、
-`MayaIntPlugBinding`のうち`monitor=True`のものです。共有する通知は次の7種類だけです。
+`MayaIntPlugBinding`のうち`monitor=True`のものです。既定で共有する固定通知は次の7種類です。
 
 | 通知 | 購読するBinding |
 | --- | --- |
@@ -85,8 +85,26 @@ for binding in bindings:
 同じ生成範囲では、必要な通知を種類ごとに一度だけ登録します。
 入れ子の生成範囲は独立し、内側を抜けると外側の共有へ戻ります。
 `monitor=False`、`MayaChannelStateBinding`などの状態編集Binding、範囲外で作ったBindingの
-監視は変更しません。nodeごとの属性変更・dirty・削除、動的な時刻変更・カーブ編集、
-RegistryごとのMaya終了通知も集約しません。
+監視は変更しません。動的な時刻変更・カーブ編集、RegistryごとのMaya終了通知は個別に受信します。
+
+同じノードの属性を一行ずつ表示する場合、`share_node_callbacks=True` を指定すると
+属性変更・dirty・削除前の3本も同じ生成範囲の同一ノードにつき一組にまとめます。
+
+```python
+with shared_plugs_events(share_node_callbacks=True):
+    bindings = [
+        MayaFloatPlugsBinding(
+            [resolve_float_plug("pCube1", name)], parent=owner
+        )
+        for name in ("tx", "ty", "tz")
+    ]
+```
+
+この指定の対象は、1属性を監視し、`edit_connected=False`、`monitor_lifetime=False` の
+Bindingです。複数対象・接続編集・書込み中の削除監視を使う場合は個別のノード監視を維持します。
+対象の属性とその祖先の変更を各行で照合し、削除されたノードをUndoで復元しても、
+以前の購読と新しい購読を混ぜません。後で別の範囲で追加した行は別の監視を使います。
+
 値・状態の読取り、入力検証、書込み、Undo・失敗復旧は引き続き各Bindingが担当します。
 一つの購読の通知処理が失敗しても、残る購読へ配信してから例外を報告します。
 

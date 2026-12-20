@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 from .... import qt
-from ..._view_source import ViewSourceConnections
 from .._validation import require_step
 from ..binding import IntBinding
 from ..store import IntValueStore
@@ -27,6 +26,20 @@ class IntValueStepSpinBox(qt.QWidget):
     """整数値とView固有のStepを横に並べ、Stepを正本へ書かないView。"""
 
     settingsChanged = qt.Signal()
+
+    class _ValueField(IntSpinBox):
+        """値欄が受信した現在の入力元の通知を、隣のStep欄にも反映する。"""
+
+        def _disable_binding(self) -> None:
+            """終了処理中に別の入力元へ替わった場合は新しいStep欄を止めない。"""
+            source = self._view_model
+            super()._disable_binding()
+            editor = self.parentWidget() if qt.isValid(self) else None
+            if (
+                isinstance(editor, IntValueStepSpinBox)
+                and editor._view_model is source
+            ):
+                editor._stop_editing()
 
     def __init__(
         self,
@@ -70,7 +83,7 @@ class IntValueStepSpinBox(qt.QWidget):
         self._view_model = view_model
         self._last_step = single_step
         try:
-            self.spin_box = IntSpinBox(
+            self.spin_box: IntSpinBox = self._ValueField(
                 view_model,
                 self,
                 single_step=single_step,
@@ -100,25 +113,10 @@ class IntValueStepSpinBox(qt.QWidget):
                 layout.addStretch(1)
             self.setFocusProxy(self.spin_box)
             self.step_spin_box.valueChanged.connect(self._request_step)
-            self._source_connections = ViewSourceConnections(self)
-            self._connect_source()
         except Exception:
             self.setParent(None)
             self.deleteLater()
             raise
-
-    def _connect_source(self) -> None:
-        """現在の整数入力元の寿命だけを監視する。"""
-        connections = self._source_connections
-        connections.connect(
-            self._view_model.disposed, self._stop_editing, discard_args=True
-        )
-        connections.connect(
-            self._view_model.destroyed,
-            self._stop_editing,
-            queued=True,
-            discard_args=True,
-        )
 
     def set_source(
         self, source: IntViewModel | IntBinding[IntValueStore]
@@ -131,13 +129,11 @@ class IntValueStepSpinBox(qt.QWidget):
         view_model, binding = resolve_int_view_source(source)
         if view_model.is_disposed or not qt.isValid(self):
             raise RuntimeError("生存中のViewとIntViewModelが必要です")
-        self._source_connections.clear()
         self._binding = binding
         self._view_model = view_model
         self.spin_box.set_source(view_model)
         self._refresh_step()
         self.step_spin_box.setEnabled(True)
-        self._connect_source()
 
     def discard_pending_input(self) -> None:
         """接続と確定済みのStepを維持し、値とStepの下書きを破棄する。"""

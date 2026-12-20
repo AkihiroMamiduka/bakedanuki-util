@@ -83,6 +83,49 @@ class ViewSourceConnections:
         discard_args: bool = False,
     ) -> None:
         """現在世代とViewの生存を確認してから、通知を転送する。"""
+        # 数値欄などの表示更新では、接続ごとのWeakMethodと転送関数を省く
+        if (
+            discard_args
+            and isinstance(slot, MethodType)
+            and slot.__self__ is self._owner()
+        ):
+            callback = partial(
+                self._notify_owner, self._generation, slot.__func__, queued
+            )
+        else:
+            callback = self._callback(slot, queued, discard_args)
+
+        # 引数不要の接続では、切り替えのたびにPython関数をQtへ登録しない
+        notification = _Notification(callback) if discard_args else None
+        connection = cast(_Signal, signal).connect(
+            callback if notification is None else notification.receive,
+            qt.Qt.ConnectionType.AutoConnection,
+        )
+        self._connections.append((connection, notification))
+
+    def _notify_owner(
+        self,
+        generation: int,
+        method: Callable[[qt.QObject], None],
+        queued: bool,
+    ) -> None:
+        """引数不要のメソッドは接続群の弱参照から生存中のViewを取得する。"""
+        if generation != self._generation:
+            return
+        if queued:
+            if qt.isValid(self._queued_delivery):
+                self._queued_delivery.requested.emit(
+                    partial(self._notify_owner, generation, method, False)
+                )
+            return
+        owner = self._owner()
+        if owner is not None and qt.isValid(owner):
+            method(owner)
+
+    def _callback(
+        self, slot: Callable[..., None], queued: bool, discard_args: bool
+    ) -> Callable[..., None]:
+        """引数やView以外の受信先が必要な通知の転送先を作る。"""
         generation = self._generation
         weak_slot = WeakMethod(slot) if isinstance(slot, MethodType) else None
         receiver = getattr(slot, "__self__", None)
@@ -136,14 +179,7 @@ class ViewSourceConnections:
                     partial(dispatch, *payload)
                 )
 
-        # 引数不要の接続では、切り替えのたびにPython関数をQtへ登録しない
-        callback = enqueue if queued else dispatch
-        notification = _Notification(callback) if discard_args else None
-        connection = cast(_Signal, signal).connect(
-            callback if notification is None else notification.receive,
-            qt.Qt.ConnectionType.AutoConnection,
-        )
-        self._connections.append((connection, notification))
+        return enqueue if queued else dispatch
 
     def clear(self, *_args: object) -> None:
         """予約済み通知を先に失効させ、現在世代の接続だけを解除する。"""

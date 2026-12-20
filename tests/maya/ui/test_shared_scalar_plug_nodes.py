@@ -91,6 +91,55 @@ def test_scope_does_not_follow_a_recreated_node_with_the_same_name(new_scene):
         assert second.plug.asDouble() == 7.0
 
 
+@pytest.mark.parametrize("change", ["rename", "move", "delete"])
+def test_repeated_full_path_checks_the_current_dag_target(new_scene, change):
+    """同じフルパスを指定しても改名・親変更・同名再作成を見逃さない。"""
+    ancestor = cmds.createNode("transform", name="ancestor")
+    cmds.createNode("transform", name="target", parent=ancestor)
+    path = "|ancestor|target"
+    with shared_scalar_plug_nodes():
+        original = resolve_float_plug(path, "tx")
+        assert resolve_bool_plug(path, "visibility").node is original.node
+        if change == "rename":
+            cmds.rename(path, "previous")
+        elif change == "move":
+            cmds.parent(path, world=True)
+        else:
+            cmds.delete(path)
+        cmds.createNode("transform", name="target", parent=ancestor)
+        replacement = _assert_fresh_dag_target(path, "ty", 12.0)
+        assert replacement.node is not original.node
+        assert cmds.getAttr(path + ".ty") == 12.0
+
+
+def test_repeated_full_path_rechecks_attribute_type(new_scene):
+    """連続する同じフルパスでも追加属性の削除と再定義を反映する。"""
+    node = "|" + cmds.createNode("transform", name="fullPath")
+    cmds.addAttr(node, longName="weight", attributeType="double")
+    with shared_scalar_plug_nodes():
+        original = resolve_float_plug(node, "weight")
+        cmds.deleteAttr(node + ".weight")
+        cmds.addAttr(node, longName="weight", attributeType="long")
+        with pytest.raises(TypeError):
+            resolve_float_plug(node, "weight")
+        assert resolve_int_plug(node, "weight").node is original.node
+
+
+def test_full_path_follows_replaced_ancestor(new_scene):
+    """親だけが入れ替わった同じフルパスも、新しい階層から取得する。"""
+    parent = cmds.createNode("transform", name="parentA")
+    cmds.createNode("transform", name="child", parent=parent)
+    path = "|parentA|child"
+    with shared_scalar_plug_nodes():
+        first = resolve_float_plug(path, "tx")
+        cmds.rename(parent, "parentB")
+        new_parent = cmds.createNode("transform", name="parentA")
+        cmds.createNode("transform", name="child", parent=new_parent)
+        second = _assert_fresh_dag_target(path, "ty", 3.0)
+        assert second.node.m_obj != first.node.m_obj
+        assert cmds.getAttr("|parentB|child.ty") == 0.0
+
+
 def _assert_fresh_dag_target(node_name, attribute, value):
     """通常resolverと名前・実体・書込み先が一致することを確認する。"""
     shared = resolve_float_plug(node_name, attribute)

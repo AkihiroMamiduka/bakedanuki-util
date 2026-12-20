@@ -52,6 +52,8 @@ def lifetime_monitor_contract(enabled: bool) -> None:
         assert_type(nodes_scope, None)
     with shared_plugs_events() as events_scope:
         assert_type(events_scope, None)
+    with shared_plugs_events(share_node_callbacks=enabled) as node_scope:
+        assert_type(node_scope, None)
     assert_type(
         MayaBoolPlugsBinding(
             [resolve_bool_plug("node", "visibility")],

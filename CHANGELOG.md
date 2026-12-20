@@ -129,7 +129,10 @@
   `monitor=True`のscalar属性群Bindingは、単位変更・Undo・Redoと接続編集用の
   Auto Key・Layerの固定7通知を共有できる。範囲を抜けても同期を維持し、各Bindingの
   `dispose()`とQt owner破棄で自分の購読を即解除する。最後の購読で共有監視も解放する。
-  node固有通知、動的な時刻・カーブ監視、Registry終了通知、状態編集Bindingは集約しない。
+  [`share_node_callbacks=True`](bakedanuki/bakedanuki-util/docs/ui/plugs_binding.md#同時に作るbindingの共通イベント監視)
+  を指定すると、接続編集・書込み中の削除監視を使わない単一属性の行で
+  ノードごとの属性変更・dirty・削除前通知も共有する。既定は`False`。
+  動的な時刻・カーブ監視、Registry終了通知、状態編集Bindingは集約しない。
   既存利用は変更不要。共有する構築箇所を`with shared_plugs_events():`で囲み、
   reload前には古いWindowと全Bindingを終了する。scene・保存設定の移行は不要。
 - BoolCheckBox・EnumComboBox・StringLineEditと、float／intのSpinBox・Slider・
@@ -177,6 +180,9 @@
 
 ### Changed
 
+- `FloatValueStepSpinBox` と `IntValueStepSpinBox` は、入力元の終了を値欄で受信して
+  Step欄にも反映します。小数の表示単位の変更も同じ経路で受信します。
+  再接続には従来どおり複合Viewの `set_source()` を使えます。設定の移行は不要です。
 - `bd_util.maya.ctrl_shp` の[一括入力とドラッグ](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#一括編集と復旧)で
   通常版 Cube の本体と属性の取得を絞り、確認済みのプラグを読み書きに再利用します。
   確定時の再検証と一括 Undo／Redo は維持し、公開 API、設定、シーンの移行は不要です。
@@ -303,7 +309,8 @@
   削除監視・Undo・失敗復旧を維持する。公開API・scene・設定・clipboardの移行は不要。
 - `bd_util.maya.ui.shared_scalar_plug_nodes()`を追加。明示した同期的な構築範囲内で、
   scalar resolverが同一実体の`NodeOperator`と`ModifierManager`を共有する。
-  名前とDAG経路は毎回解決し、経路変更時は以後のwrapperを作り直す。
+  同じフルパスの連続指定では、直前の実体の現在の名前とDAG経路を照合し、
+  一致した場合だけ名前の再検索を省く。経路変更時は以後のwrapperを作り直す。
   属性path・型は毎回照合し、値・監視・検証・Undoの境界は維持する。
   入れ子は独立し、例外時も索引を解放する。既存呼出し・scene・設定の移行は不要。
 - scalar値Pasteの対象ごとに重複していたenum定義・値の検証を、直後の共通書込み処理へ

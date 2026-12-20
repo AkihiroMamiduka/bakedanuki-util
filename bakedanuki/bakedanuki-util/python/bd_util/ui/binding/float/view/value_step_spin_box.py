@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 from .... import qt
-from ..._view_source import ViewSourceConnections
 from .._validation import require_decimals
 from ..binding import FloatBinding
 from ..store import FloatValueStore
@@ -34,6 +33,31 @@ class FloatValueStepSpinBox(qt.QWidget):
     """値と表示単位での刻み幅を横に並べ、刻み幅を正本へ書かないView。"""
 
     settingsChanged = qt.Signal()
+
+    class _ValueField(FloatSpinBox):
+        """値欄が受信した現在の入力元の通知を、隣のStep欄にも反映する。"""
+
+        def _disable_binding(self) -> None:
+            """終了処理中に別の入力元へ替わった場合は新しいStep欄を止めない。"""
+            source = self._view_model
+            super()._disable_binding()
+            editor = self.parentWidget() if qt.isValid(self) else None
+            if (
+                isinstance(editor, FloatValueStepSpinBox)
+                and editor._view_model is source
+            ):
+                editor._stop_editing()
+
+        def _on_presentation_changed(self) -> None:
+            """値だけの変更ではStepの下書きを残し、単位や範囲の変更時に更新する。"""
+            source = self._view_model
+            super()._on_presentation_changed()
+            editor = self.parentWidget() if qt.isValid(self) else None
+            if (
+                isinstance(editor, FloatValueStepSpinBox)
+                and editor._view_model is source
+            ):
+                editor._refresh_step()
 
     def __init__(
         self,
@@ -91,7 +115,7 @@ class FloatValueStepSpinBox(qt.QWidget):
 
         # 値の編集は既存Viewへ委譲し、stepだけをView内で連動させる
         try:
-            self.spin_box = FloatSpinBox(
+            self.spin_box: FloatSpinBox = self._ValueField(
                 view_model,
                 self,
                 decimals=decimals,
@@ -126,31 +150,11 @@ class FloatValueStepSpinBox(qt.QWidget):
             self.setFocusProxy(self.spin_box)
             self._refresh_step()
             self.step_spin_box.valueChanged.connect(self._request_step)
-            self._source_connections = ViewSourceConnections(self)
-            self._connect_source()
         except Exception:
             # 部分生成したViewだけを破棄し、共有Bindingの寿命は変更しない
             self.setParent(None)
             self.deleteLater()
             raise
-
-    def _connect_source(self) -> None:
-        """現在世代の表示単位と寿命だけをStep欄へ反映する。"""
-        connections = self._source_connections
-        connections.connect(
-            self._view_model.presentation_changed,
-            self._refresh_step,
-            discard_args=True,
-        )
-        connections.connect(
-            self._view_model.disposed, self._stop_editing, discard_args=True
-        )
-        connections.connect(
-            self._view_model.destroyed,
-            self._stop_editing,
-            queued=True,
-            discard_args=True,
-        )
 
     def set_source(
         self, source: FloatViewModel | FloatBinding[FloatValueStore]
@@ -163,13 +167,11 @@ class FloatValueStepSpinBox(qt.QWidget):
         view_model, binding = resolve_float_view_source(source)
         if view_model.is_disposed or not qt.isValid(self):
             raise RuntimeError("生存中のViewとFloatViewModelが必要です")
-        self._source_connections.clear()
         self._binding = binding
         self._view_model = view_model
         self.spin_box.set_source(view_model)
         self.step_spin_box.setEnabled(True)
         self._refresh_step()
-        self._connect_source()
 
     def discard_pending_input(self) -> None:
         """接続と確定済みのStepを維持し、値とStepの下書きを破棄する。"""

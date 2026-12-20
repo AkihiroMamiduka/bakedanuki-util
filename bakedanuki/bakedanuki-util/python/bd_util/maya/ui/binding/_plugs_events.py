@@ -1,5 +1,5 @@
 # coding: utf-8
-"""同時に構築する属性群の固定Maya通知だけを、明示範囲内で共有する。"""
+"""同時に構築する属性群のMaya通知を、明示範囲内で共有する。"""
 
 from __future__ import annotations
 
@@ -12,6 +12,7 @@ from weakref import WeakMethod
 from maya.api import OpenMaya as om
 
 from ....ui import qt
+from ..._identity import ObjectIdentityIndex
 from ..callback import MayaCallbackRegistry
 
 __all__ = ["shared_plugs_events"]
@@ -34,6 +35,82 @@ class _EventReceivers:
     )
 
 
+_NodeNotification = Callable[[om.MPlug | None, int | None], None]
+
+
+class _NodeReceivers:
+    """同じノードの通知を一度だけ受け、変更された属性とその子に振り分ける。"""
+
+    def __init__(
+        self, node: om.MObject, registry: MayaCallbackRegistry
+    ) -> None:
+        """三つの監視をまとめて登録し、失敗時は今回の登録だけを取り消す。"""
+        self.callbacks: dict[
+            int, tuple[tuple[int, ...], WeakMethod[_NodeNotification]]
+        ] = {}
+        self.callback_ids: list[int] = []
+        self.retired = False
+        try:
+            for add, callback in (
+                (om.MNodeMessage.addAttributeChangedCallback, self._changed),
+                (om.MNodeMessage.addNodeDirtyPlugCallback, self._dirty),
+                (om.MNodeMessage.addNodePreRemovalCallback, self._removed),
+            ):
+                identifier = int(add(node, callback))
+                try:
+                    self.callback_ids.append(registry.register(identifier))
+                except Exception:
+                    om.MMessage.removeCallback(identifier)
+                    raise
+        except Exception:
+            registry.remove_many(self.callback_ids)
+            raise
+
+    def _changed(
+        self, message: int, plug: om.MPlug, _other: om.MPlug, _data: object
+    ) -> None:
+        """値・接続・削除の種別を保持して配信する。"""
+        self._notify(plug, message)
+
+    def _dirty(self, _node: om.MObject, plug: om.MPlug, _data: object) -> None:
+        """dirtyは値を評価せず遅延同期へ渡す。"""
+        self._notify(plug, None)
+
+    def _removed(self, _node: om.MObject, _data: object) -> None:
+        """Undo後の新規購読を混ぜず、現世代だけを無効にする。"""
+        self.retired = True
+        self._notify(None, None)
+
+    def _notify(self, plug: om.MPlug | None, message: int | None) -> None:
+        """属性のhashは候補の絞り込みに使い、Storeで実体を照合する。"""
+        if plug is not None and plug.isNull:
+            return
+        # 削除中の属性は実体が無効になるため、hashで絞らず各行で照合する
+        key = None
+        if plug is not None and not (
+            message is not None and message & om.MNodeMessage.kAttributeRemoved
+        ):
+            handle = om.MObjectHandle(plug.attribute())
+            if handle.isValid():
+                key = handle.hashCode()
+        failures: list[Exception] = []
+        for identity, entry in tuple(self.callbacks.items()):
+            keys, reference = entry
+            if key is not None and key not in keys:
+                continue
+            callback = reference()
+            if callback is None or self.callbacks.get(identity) is not entry:
+                continue
+            try:
+                callback(plug, message)
+            except Exception as error:
+                failures.append(error)
+        if failures:
+            raise ExceptionGroup(
+                "共有ノード通知の配信に失敗しました", failures
+            )
+
+
 class PlugsEventsSubscription:
     """共有受信の購読だけを所有し、旧Storeや別行の寿命を延ばさない。"""
 
@@ -46,10 +123,21 @@ class PlugsEventsSubscription:
         """Storeのbound methodを弱参照で保持し、消失時も購読を解除する。"""
         self._pool: _EventsPool | None = pool
         self._events = events
+        self.node: _NodeReceivers | None = None
         self._closed = False
         self._callback: WeakMethod[Callable[..., None]] | None = WeakMethod(
             callback, self._on_callback_lost
         )
+
+    def watch_node(
+        self, watched: list[om.MPlug], callback: _NodeNotification
+    ) -> bool:
+        """共有を指定した範囲内だけで、対象と祖先の属性通知を登録する。"""
+        if self._pool is None:
+            return False
+        if self.node is not None:
+            raise RuntimeError("ノード監視は既に登録されています")
+        return self._pool.watch_node(self, watched, callback)
 
     def notify(self) -> None:
         """既に解除された行を拒否し、既存の同期予約だけを呼び出す。"""
@@ -77,15 +165,17 @@ class PlugsEventsSubscription:
 
 
 class _EventsPool:
-    """構築範囲の外でも既存購読だけを維持する、固定通知の共有受信。"""
+    """構築範囲を抜けた後も、固定通知とノード通知の既存購読を維持する。"""
 
-    def __init__(self) -> None:
+    def __init__(self, share_node_callbacks: bool = False) -> None:
         """各Storeとは独立したownerを用意し、Maya終了時にも解除する。"""
         self._owner = qt.QObject()
         self._registry = MayaCallbackRegistry(
             self._owner, on_maya_exiting=self._close
         )
         self._receivers: dict[str, _EventReceivers] = {}
+        self._indices = ObjectIdentityIndex() if share_node_callbacks else None
+        self._nodes: dict[int, _NodeReceivers] = {}
         self._accepting = True
         self._closed = False
 
@@ -108,6 +198,29 @@ class _EventsPool:
             subscription.close()
             raise
         return subscription
+
+    def watch_node(
+        self,
+        subscription: PlugsEventsSubscription,
+        watched: list[om.MPlug],
+        callback: _NodeNotification,
+    ) -> bool:
+        """同じ実体の監視に参加し、行の寿命は引き延ばさない。"""
+        if self._indices is None:
+            return False
+        keys = tuple(
+            om.MObjectHandle(plug.attribute()).hashCode() for plug in watched
+        )
+        reference = WeakMethod(callback)
+        node = watched[0].node()
+        index = self._indices.index(node)
+        receiver = self._nodes.get(index)
+        if receiver is None or receiver.retired:
+            receiver = _NodeReceivers(node, self._registry)
+            self._nodes[index] = receiver
+        receiver.callbacks[id(subscription)] = (keys, reference)
+        subscription.node = receiver
+        return True
 
     def _add_event(self, event: str) -> int:
         """同じ通知を一度だけ登録し、ID管理へ失敗した場合も解除する。"""
@@ -157,6 +270,20 @@ class _EventsPool:
         self, subscription: PlugsEventsSubscription, events: tuple[str, ...]
     ) -> None:
         """最後の購読が去った通知を外し、封鎖済みの空poolを即解放する。"""
+        try:
+            node, subscription.node = subscription.node, None
+            if node is not None:
+                node.callbacks.pop(id(subscription), None)
+                if not node.callbacks:
+                    node.retired = True
+                    self._registry.remove_many(node.callback_ids)
+        finally:
+            self._release_events(subscription, events)
+
+    def _release_events(
+        self, subscription: PlugsEventsSubscription, events: tuple[str, ...]
+    ) -> None:
+        """ノード監視の解除に失敗しても固定通知の購読を外す。"""
         if self._closed:
             return
         for event in events:
@@ -173,6 +300,8 @@ class _EventsPool:
     def seal(self) -> None:
         """構築後の追加だけを禁止し、既存Bindingの購読は維持する。"""
         self._accepting = False
+        self._indices = None
+        self._nodes.clear()
         if not self._receivers:
             self._close()
 
@@ -203,16 +332,28 @@ _CURRENT_POOL: ContextVar[_EventsPool | None] = ContextVar(
 
 
 @contextmanager
-def shared_plugs_events() -> Generator[None, None, None]:
-    """範囲内で作る値Bindingの、固定Maya通知だけを共有する。
+def shared_plugs_events(
+    *, share_node_callbacks: bool = False
+) -> Generator[None, None, None]:
+    """範囲内で作る値BindingのMaya通知を共有する。
 
     `monitor=True`のscalar属性群Bindingが対象。単位変更・Undo・Redoと、
-    接続編集用のAuto Key・Layer通知を各一度だけ受信する。属性・dirty・削除、
+    接続編集用のAuto Key・Layer通知を各一度だけ受信する。
     動的な時刻・カーブ監視、書込み・検証・復旧は共有しない。
     範囲を抜けても購読は続き、各Bindingの`dispose()`で即解除する。
     入れ子の範囲は独立し、状態編集Bindingと範囲外の監視は変更しない。
+
+    Args:
+        share_node_callbacks: `True`なら対象が1属性で`edit_connected`と
+            `monitor_lifetime`が無効の行の、属性・dirty・削除前の通知も
+            ノードごとに共有する。既定値は`False`。
+
+    Raises:
+        TypeError: `share_node_callbacks`が`bool`以外の場合。
     """
-    pool = _EventsPool()
+    if type(share_node_callbacks) is not bool:
+        raise TypeError("share_node_callbacksにはboolを指定してください")
+    pool = _EventsPool(share_node_callbacks)
     current_pool = _CURRENT_POOL
     token = current_pool.set(pool)
     try:

@@ -105,7 +105,9 @@ class FloatSpinBox(MouseFocusSelectAllDoubleSpinBox):
             view_model.value.changed, self._render, discard_args=True
         )
         connections.connect(
-            view_model.presentation_changed, self._render, discard_args=True
+            view_model.presentation_changed,
+            self._on_presentation_changed,
+            discard_args=True,
         )
         connections.connect(
             view_model.set_value_command.can_execute_changed,
@@ -121,6 +123,10 @@ class FloatSpinBox(MouseFocusSelectAllDoubleSpinBox):
             queued=True,
             discard_args=True,
         )
+
+    def _on_presentation_changed(self) -> None:
+        """単位や範囲の変更を、値だけが変わった場合と区別して表示に反映する。"""
+        self._render()
 
     def set_source(
         self, source: FloatViewModel | FloatBinding[FloatValueStore]

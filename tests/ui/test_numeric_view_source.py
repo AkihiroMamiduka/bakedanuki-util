@@ -159,6 +159,59 @@ def test_float_range_switch_before_increasing_decimals(owner):
     assert (field.minimum(), field.maximum()) == (0.0, 10.0)
 
 
+def test_only_current_presentation_refreshes_step_after_switch(owner):
+    """再接続後の値変更では下書きを維持し、現在の表示単位の変更で捨てる。"""
+    _, old = bind("float", 12, owner)
+    _, new = bind("float", 34, owner)
+    editor = FloatValueStepSpinBox(
+        old, owner, single_step=2, step_show_unit=True
+    )
+    editor.set_source(new)
+    step = editor.step_spin_box
+    step.lineEdit().setText("77")
+    old.view_model.set_presentation_adapter(
+        lambda p: FloatPresentation(suffix=" a")
+    )
+    new.set_value(35)
+    assert step.text() == "77"
+    new.view_model.set_presentation_adapter(
+        lambda p: FloatPresentation(suffix=" b")
+    )
+    assert step.suffix() == " b"
+    assert "77" not in step.text()
+    assert step.value() == editor.singleStep() == 2
+
+
+@pytest.mark.parametrize("kind", ["float", "int"])
+def test_value_step_switch_during_disable_keeps_new_step(owner, kind):
+    """終了で値欄を無効化した瞬間に再接続しても、最新の両欄を維持する。"""
+    _, old = bind(kind, 12, owner)
+    _, new = bind(kind, 34, owner)
+    editor = make_editor(kind, "step", old, owner)
+
+    class Switch(qt.QObject):
+        """値欄の状態変化に合わせて入力元を一度だけ替える。"""
+
+        def eventFilter(self, watched, event):
+            """終了時に発生するEnabledChangeへ同期的に再入する。"""
+            if event.type() == qt.QEvent.Type.EnabledChange:
+                watched.removeEventFilter(self)
+                editor.set_source(new)
+            return False
+
+    switch = Switch(owner)
+    editor.spin_box.installEventFilter(switch)
+    old.dispose()
+    flush()
+    assert editor.view_model is new.view_model
+    assert editor.spin_box.value() == 34
+    assert editor.spin_box.isEnabled() and editor.step_spin_box.isEnabled()
+    new.dispose()
+    flush()
+    assert not editor.spin_box.isEnabled()
+    assert not editor.step_spin_box.isEnabled()
+
+
 @pytest.mark.parametrize("kind", ["float", "int"])
 @pytest.mark.parametrize("shape", ["spin", "step", "combo", "range"])
 @pytest.mark.parametrize("destination", [12, 34])
@@ -332,6 +385,49 @@ def test_source_connection_does_not_retain_destroyed_view(
     gc.collect()
     assert weak_widget() is None
     source.set_value_command.execute(True)
+    source.deleteLater()
+    flush()
+
+
+def test_owner_notification_rejects_old_generation_and_releases_view(
+    qt_application,
+):
+    """同じ受信メソッドへ再接続しても旧通知を破棄し、Viewを保持しない。"""
+    notifications = []
+
+    class Receiver(qt.QWidget):
+        """送信元の引数を受け取らず表示を更新するView。"""
+
+        def refresh(self):
+            """再接続後に有効な通知だけを記録する。"""
+            notifications.append(True)
+
+    source = BoolViewModel()
+    widget = Receiver()
+    weak_widget = ref(widget)
+    connections = ViewSourceConnections(widget)
+    for value in (True, False):
+        connections.clear()
+        connections.connect(
+            source.value.changed,
+            widget.refresh,
+            queued=True,
+            discard_args=True,
+        )
+        source.set_value_command.execute(value)
+    assert notifications == []
+    qt_application.processEvents()
+    assert notifications == [True]
+
+    # 接続を明示解除せず、次の通知の配信前に受信先を破棄する
+    source.set_value_command.execute(True)
+    widget.deleteLater()
+    qt.QApplication.sendPostedEvents(widget, qt.QEvent.Type.DeferredDelete)
+    del widget
+    flush()
+    gc.collect()
+    assert weak_widget() is None
+    assert notifications == [True]
     source.deleteLater()
     flush()
 

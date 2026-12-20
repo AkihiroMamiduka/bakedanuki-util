@@ -33,14 +33,35 @@ class _ScalarPlugNodes:
         self._bd_nodes: Nodes | None = None
         self._identities = ObjectIdentityIndex()
         self._nodes: dict[int, _ResolvedNode] = {}
+        self._last: tuple[str, om.MObjectHandle, _ResolvedNode] | None = None
         self._closed = False
 
     def resolve(self, node_name: str) -> NodeOperator:
-        """毎回名前を解決し、実体やDAG経路が変わったwrapperは再利用しない。"""
+        """指定名と現在の実体・経路を毎回照合し、一致する操作対象を返す。"""
         if self._closed:
             raise RuntimeError(
                 "終了したscalar属性の解決範囲は再利用できません"
             )
+        # 完全なDAGパスの連続指定では、直前の実体から現在の経路と名前を照合する
+        if self._last is not None and self._last[0] == node_name:
+            _, handle, last = self._last
+            if (
+                handle.isValid()
+                and last.path is not None
+                and last.path.isValid()
+                and not om.MNamespace.relativeNames()
+            ):
+                current = om.MDagPath.getAPathTo(handle.object())
+                if (
+                    current == last.path
+                    and current.fullPathName() == node_name
+                ):
+                    return last.operator
+        self._last = None
+        return self._resolve_by_name(node_name)
+
+    def _resolve_by_name(self, node_name: str) -> NodeOperator:
+        """名前を検索し、実体と経路が同じ場合だけ操作対象を再利用する。"""
         selection = om.MSelectionList()
         try:
             selection.add(node_name)
@@ -62,19 +83,22 @@ class _ScalarPlugNodes:
                 and previous.path == path
             )
         ):
-            return previous.operator
-
-        # 古い行が持つwrapperを書き換えず、以後の解決先だけを置き換える
-        if self._bd_nodes is None:
-            self._bd_nodes = Nodes()
-        operator = self._bd_nodes.existing(m_obj)
-        self._nodes[identity] = _ResolvedNode(operator, path)
-        return operator
+            resolved = previous
+        else:
+            # 古い行が持つwrapperを書き換えず、以後の解決先だけを置き換える
+            if self._bd_nodes is None:
+                self._bd_nodes = Nodes()
+            resolved = _ResolvedNode(self._bd_nodes.existing(m_obj), path)
+            self._nodes[identity] = resolved
+        if path is not None and node_name.startswith("|"):
+            self._last = node_name, om.MObjectHandle(m_obj), resolved
+        return resolved.operator
 
     def close(self) -> None:
         """例外時も解決済み実体を解放し、別の操作へ持ち越さない。"""
         self._closed = True
         self._nodes.clear()
+        self._last = None
         self._identities = ObjectIdentityIndex()
         self._bd_nodes = None
 
@@ -92,6 +116,8 @@ def shared_scalar_plug_nodes() -> Generator[None, None, None]:
     `resolve_enum_plug()`、`resolve_string_plug()`の同期的な対象構築に使う。
     node実体ごとに`NodeOperator`を共有し、範囲内の`modifier_manager`も共通にする。
     属性の正式path・型と、名前・実体・DAG経路は毎回照合し、入れ子の範囲は独立する。
+    同じフルパスを続けて指定したときは、直前の実体から現在の経路と名前を調べ、
+    一致すれば名前の再検索を省く。相対ネームスペースでの解決時は毎回検索する。
     範囲を抜けると索引を解放し、返却済みのplugはそのまま使用できる。
     値の書込み、監視、検証、Undoの境界は変更しない。
     """

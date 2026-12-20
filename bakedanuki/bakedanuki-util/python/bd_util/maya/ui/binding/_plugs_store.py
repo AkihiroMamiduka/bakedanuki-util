@@ -1002,9 +1002,25 @@ class PlugsStore(qt.QObject, InitialSnapshotSource, Generic[_ValueT]):
         self.refresh()
 
     def _register_callbacks(self) -> None:
-        """監視nodeごとの対象をcallbackへ渡し、別nodeの走査を省く。"""
+        """共通通知と、共有条件に応じたノード単位または行ごとの監視を登録する。"""
         if self._registry is None:
             return
+        connected = any(target.edit_connected for target in self._targets)
+        shared_events = subscribe_plugs_events(
+            self._schedule_refresh, connected=connected
+        )
+        if shared_events is not None:
+            self._registry.set_shared_events(shared_events)
+            # 書込み中も削除を追跡する行や接続編集は、個別監視を維持する
+            if (
+                len(self._targets) == 1
+                and not connected
+                and not self._monitor_lifetime
+                and shared_events.watch_node(
+                    self._targets[0].watched, self._on_shared_node_event
+                )
+            ):
+                return
         groups: list[tuple[om.MObject, list[PlugTarget[_ValueT]]]] = []
         identities = ObjectIdentityIndex()
         for target in self._targets:
@@ -1039,12 +1055,7 @@ class PlugsStore(qt.QObject, InitialSnapshotSource, Generic[_ValueT]):
                     )
                 )
             )
-        shared_events = subscribe_plugs_events(
-            self._schedule_refresh,
-            connected=any(target.edit_connected for target in self._targets),
-        )
         if shared_events is not None:
-            self._registry.set_shared_events(shared_events)
             return
         for event in (
             "linearUnitChanged",
@@ -1059,7 +1070,7 @@ class PlugsStore(qt.QObject, InitialSnapshotSource, Generic[_ValueT]):
                     )
                 )
             )
-        if any(target.edit_connected for target in self._targets):
+        if connected:
             self._registry.register(
                 int(
                     om.MConditionMessage.addConditionCallback(
@@ -1076,11 +1087,22 @@ class PlugsStore(qt.QObject, InitialSnapshotSource, Generic[_ValueT]):
                     )
                 )
 
+    def _on_shared_node_event(
+        self, plug: om.MPlug | None, message: int | None
+    ) -> None:
+        """共有監視からの候補も通常の監視と同じ実体照合と同期へ渡す。"""
+        if plug is None:
+            self._on_node_removed(None, self._targets)
+        elif message is None:
+            self._on_plug_dirty(None, plug, self._targets)
+        else:
+            self._on_attribute_changed(message, plug, None, self._targets)
+
     def _on_attribute_changed(
         self,
         message: int,
         plug: om.MPlug,
-        _other_plug: om.MPlug,
+        _other_plug: om.MPlug | None,
         client_data: object,
     ) -> None:
         """変更nodeの対象と祖先だけを照合し、値・状態・削除を同期する。"""
@@ -1104,7 +1126,7 @@ class PlugsStore(qt.QObject, InitialSnapshotSource, Generic[_ValueT]):
                 self.refresh()
 
     def _on_plug_dirty(
-        self, _node: om.MObject, plug: om.MPlug, client_data: object
+        self, _node: om.MObject | None, plug: om.MPlug, client_data: object
     ) -> None:
         """対象または祖先がdirtyになった場合だけ、評価後の再読取りを予約する。"""
         if self.is_disposed or self._refresh_scheduled or self._write_depth:
@@ -1116,7 +1138,9 @@ class PlugsStore(qt.QObject, InitialSnapshotSource, Generic[_ValueT]):
                 self._schedule_refresh()
                 return
 
-    def _on_node_removed(self, _node: om.MObject, client_data: object) -> None:
+    def _on_node_removed(
+        self, _node: om.MObject | None, client_data: object
+    ) -> None:
         """削除予定nodeの属性を恒久的に無効化する。"""
         self._invalidate_initial_snapshot()
         if self.is_disposed and not (

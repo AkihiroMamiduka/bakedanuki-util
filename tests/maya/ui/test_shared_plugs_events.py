@@ -218,15 +218,19 @@ def test_common_notifications_share_once_and_release_per_binding(
     assert not event_log.exiting
 
 
+@pytest.mark.parametrize("share_nodes", (False, True))
 @pytest.mark.parametrize(
     "ending", ("binding", "owner", "view_model", "view_model_delete", "store")
 )
 def test_all_existing_endings_close_shared_subscription(
-    scene: tuple[str, qt.QObject], event_log: _EventLog, ending: str
+    scene: tuple[str, qt.QObject],
+    event_log: _EventLog,
+    ending: str,
+    share_nodes: bool,
 ) -> None:
     """既存の全終了経路で、他のQt遅延削除へ購読を持ち越さない。"""
     node, owner = scene
-    with shared_plugs_events():
+    with shared_plugs_events(share_node_callbacks=share_nodes):
         binding = (
             MayaEnumPlugsBinding(
                 [resolve_enum_plug(node, "choice")], parent=owner
@@ -530,14 +534,15 @@ def test_partial_registration_failure_keeps_existing_subscribers(
     assert not event_log.active and not event_log.exiting
 
 
+@pytest.mark.parametrize("share_nodes", (False, True))
 def test_shared_notifications_preserve_units_and_immediate_node_changes(
-    scene: tuple[str, qt.QObject], event_log: _EventLog
+    scene: tuple[str, qt.QObject], event_log: _EventLog, share_nodes: bool
 ) -> None:
-    """共通通知だけをまとめ、単位・lock・外部値・削除の既存同期を維持する。"""
+    """監視の共有範囲にかかわらず、単位・lock・外部値・削除の同期を維持する。"""
     node, owner = scene
     original_unit = cast(str, cmds.currentUnit(query=True, linear=True))
     cmds.currentUnit(linear="cm")
-    with shared_plugs_events():
+    with shared_plugs_events(share_node_callbacks=share_nodes):
         binding = _binding(node, owner)
         dynamic = _binding(node, owner, "amount")
     try:
@@ -570,6 +575,142 @@ def test_shared_notifications_preserve_units_and_immediate_node_changes(
     assert not event_log.active and not event_log.exiting
 
 
+def test_node_callbacks_follow_each_node_and_last_subscriber(
+    scene: tuple[str, qt.QObject],
+) -> None:
+    """同じ属性の重複購読、親のロック、別ノードと購読解除を両立する。"""
+    node, owner = scene
+    other = cmds.createNode("transform")
+    obj = resolve_float_plug(node, "tx").plug.node()
+    before = tuple(om.MMessage.nodeCallbacks(obj))
+    with shared_plugs_events(share_node_callbacks=True):
+        first = _binding(node, owner)
+        second = _binding(node, owner)
+        third = _binding(node, owner, "ty")
+        another = _binding(other, owner)
+    assert len(om.MMessage.nodeCallbacks(obj)) == len(before) + 3
+    cast(Callable[..., None], cmds.setAttr)(node + ".tx", 4.0)
+    assert first.value == second.value == 4.0
+    assert third.value == another.value == 0.0
+    cmds.setAttr(node + ".translate", lock=True)
+    assert not second.view_model.set_value_command.can_execute
+    assert not third.view_model.set_value_command.can_execute
+    assert another.view_model.set_value_command.can_execute
+    cmds.setAttr(node + ".translate", lock=False)
+    first.dispose()
+    _registry(third).dispose()
+    assert len(om.MMessage.nodeCallbacks(obj)) == len(before) + 3
+    cast(Callable[..., None], cmds.setAttr)(node + ".tx", 5.0)
+    assert second.value == 5.0
+    second.dispose()
+    assert tuple(om.MMessage.nodeCallbacks(obj)) == before
+    assert another.set_value(9.0)
+    another.dispose()
+
+
+def test_shared_node_dirty_tracks_connected_input_and_disconnect(
+    scene: tuple[str, qt.QObject],
+) -> None:
+    """接続元の値変更をdirtyで受け、切断した行の入力を再度有効にする。"""
+    node, owner = scene
+    driver = cmds.createNode("transform")
+    with shared_plugs_events(share_node_callbacks=True):
+        first = MayaFloatPlugsBinding(
+            [resolve_float_plug(node, "tx")],
+            parent=owner,
+            track_input_state=True,
+        )
+        second = _binding(node, owner, "ty")
+    cmds.connectAttr(driver + ".tx", node + ".tx")
+    _flush()
+    assert not first.view_model.set_value_command.can_execute
+    cast(Callable[..., None], cmds.setAttr)(driver + ".tx", 8.0)
+    _flush()
+    assert first.value == 8.0 and second.value == 0.0
+    cmds.disconnectAttr(driver + ".tx", node + ".tx")
+    _flush()
+    assert first.view_model.set_value_command.can_execute
+    first.dispose()
+    second.dispose()
+
+
+def test_shared_node_callbacks_keep_private_monitors_separate(
+    scene: tuple[str, qt.QObject],
+) -> None:
+    """複数対象・接続編集・書込み中の削除監視を共有に含めない。"""
+    node, owner = scene
+    plug = resolve_float_plug(node, "tx")
+    with shared_plugs_events(share_node_callbacks=True):
+        first = _binding(node, owner)
+        second = _binding(node, owner, connected=True)
+        multi = MayaFloatPlugsBinding(
+            [plug, resolve_float_plug(node, "ty")], parent=owner
+        )
+        lifetime = MayaFloatPlugsBinding(
+            [plug], parent=owner, monitor_lifetime=True
+        )
+    assert _registry_callback_count(first) == 0
+    for binding in (second, multi, lifetime):
+        assert _registry_callback_count(binding) == 3
+        binding.dispose()
+    first.dispose()
+
+
+def test_shared_node_removal_keeps_undo_generation_separate(
+    scene: tuple[str, qt.QObject],
+) -> None:
+    """同じ構築中に削除とUndoを挟んでも、新しい行だけが復元後の値を追う。"""
+    node, owner = scene
+    with shared_plugs_events(share_node_callbacks=True):
+        first = _binding(node, owner)
+        second = _binding(node, owner, "ty")
+        cmds.delete(node)
+        cmds.undo()
+        _flush()
+        replacement = _binding(node, owner)
+    assert not first.store.is_available
+    assert not second.store.is_available
+    first.dispose()
+    second.dispose()
+    cast(Callable[..., None], cmds.setAttr)(node + ".tx", 3.0)
+    assert replacement.value == 3.0
+    replacement.dispose()
+
+
+def test_shared_node_callback_registration_failure(
+    scene: tuple[str, qt.QObject],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """共有監視の2本目の登録に失敗しても1本目を残さず別ノードを維持する。"""
+    node, owner = scene
+    obj = resolve_float_plug(node, "tx").plug.node()
+    before = tuple(om.MMessage.nodeCallbacks(obj))
+    original = MayaCallbackRegistry.register
+    calls = 0
+
+    def fail_second(registry: MayaCallbackRegistry, callback_id: int) -> int:
+        """監視をMayaへ追加した直後の登録失敗を再現する。"""
+        nonlocal calls
+        calls += 1
+        if calls == 2:
+            raise RuntimeError("登録失敗")
+        return original(registry, callback_id)
+
+    with shared_plugs_events(share_node_callbacks=True):
+        other = _binding(cmds.createNode("transform"), owner)
+        with monkeypatch.context() as patch:
+            patch.setattr(MayaCallbackRegistry, "register", fail_second)
+            with pytest.raises(RuntimeError, match="登録失敗"):
+                _binding(node, owner)
+        assert tuple(om.MMessage.nodeCallbacks(obj)) == before
+        replacement = _binding(node, owner)
+    assert other.set_value(2.0)
+    assert replacement.set_value(3.0)
+    other.dispose()
+    replacement.dispose()
+    assert tuple(om.MMessage.nodeCallbacks(obj)) == before
+
+
 class _Receiver:
     """配信時の解除・追加と例外を、Storeの内部同期へ依存せず再現する。"""
 
@@ -578,12 +719,51 @@ class _Receiver:
         self.calls = 0
         self.action = action
 
-    def notify(self) -> None:
+    def notify(self, *_args: object) -> None:
         """呼出し回数を記録し、指定された配信中の操作を実行する。"""
         self.calls += 1
         action, self.action = self.action, None
         if action is not None:
             action()
+
+
+def test_node_notification_handles_null_reentry_and_failure(
+    scene: tuple[str, qt.QObject],
+) -> None:
+    """空plugを無視し、通知中の購読解除と例外が後続行の配信を妨げない。"""
+    node, _owner = scene
+    plug = resolve_float_plug(node, "tx").plug
+    first, second, third = _Receiver(), _Receiver(), _Receiver()
+    subscriptions: list[events_module.PlugsEventsSubscription] = []
+    with shared_plugs_events(share_node_callbacks=True):
+        for receiver in (first, second, third):
+            item = events_module.subscribe_plugs_events(
+                receiver.notify, connected=False
+            )
+            assert item is not None
+            assert item.watch_node([plug], receiver.notify)
+            subscriptions.append(item)
+
+    def close_and_fail() -> None:
+        """通知途中に次の行の購読を解除し、その直後に例外を送出する。"""
+        subscriptions[1].close()
+        raise RuntimeError("通知失敗")
+
+    # Mayaが例外を捕捉する手前で配信を直接検証する
+    first.action = close_and_fail
+    notify = cast(
+        Callable[[om.MPlug, int], None],
+        getattr(subscriptions[0].node, "_notify"),
+    )
+    try:
+        notify(om.MPlug(), om.MNodeMessage.kAttributeSet)
+        assert (first.calls, second.calls, third.calls) == (0, 0, 0)
+        with pytest.raises(ExceptionGroup, match="共有ノード通知"):
+            notify(plug, om.MNodeMessage.kAttributeSet)
+        assert (first.calls, second.calls, third.calls) == (1, 0, 1)
+    finally:
+        for subscription in subscriptions:
+            subscription.close()
 
 
 def test_dispatch_reports_one_failure_after_notifying_other_rows(
