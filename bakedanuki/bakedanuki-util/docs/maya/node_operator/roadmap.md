@@ -1072,7 +1072,7 @@ nodeも指定できます。自分自身はchainの対象外なので`until=self
   で個別の開閉、同じ親直下の一括展開・折りたたみ、展開状態の `UiStateManager` への登録に対応。
 - [x] **4-2-2**　[`MayaAttributeRow`](../../ui/README.md#mayaの属性編集行) に属性行の配置、
   値・増減・Slider入力の通知と Binding の付け替えをまとめ、`bdChannelBox` に採用。
-- [ ] **4-7　[四則演算入力と倍率編集](../ctrl_shp.md#工程4-7-四則演算入力と倍率編集)**
+- [x] **4-7　[四則演算入力と倍率編集](../ctrl_shp.md#工程4-7-四則演算入力と倍率編集)**
   - [x] **4-7-1**　tools と util の値操作 API を統一し、`multiply_values()` と `negate_values()` を追加。
   - [x] **4-7-2**　[共通 SpinBox](../../ui/README.md#四則演算入力と倍率編集)に四則演算の標準処理と独自処理への委譲を追加し、`calculate_arithmetic()` を公開。
   - [x] **4-7-3**　`divide_values()` と `can_negate_values()` を公開。tools 側で `bdCtrlShpEditor` に値欄の四則演算入力と「正負を反転する」を追加。
@@ -1082,8 +1082,8 @@ nodeも指定できます。自分自身はchainの対象外なので`until=self
   - [x] **4-7-7**　`bdCtrlShpEditor` の形状・描画・カラーに属性名からのドラッグ操作を導入。[`ValueDragEdit`](../ctrl_shp.md#段数移動と真偽値のプレビュー) で段数移動と真偽値の仮反映・確定・取消に対応。
   - [x] **4-7-8**　`bdChannelBox` の数値欄と一括入力欄に四則演算を導入し、[`MayaArithmeticEdit`](../../ui/plugs_binding.md#異なる属性群を一操作で編集する) で各属性の評価値から計算。
   - [x] **4-7-9**　[`MayaPlugsDragEdit`](../../ui/plugs_binding.md#属性名のドラッグ編集と正負反転) を追加し、`bdChannelBox` の値編集モードに属性名のドラッグ編集と「正負を反転する」を導入。
-- [ ] **4-8**　[属性編集の検証計画](testing.md#通常版-cube-の属性編集の検証計画)に沿って、
-  値の復元、履歴、外部変更への同期、共通化前後の応答性を確認する。
+- [x] **4-8**　[総合確認](testing.md#工程4-8の総合確認)で値の復元、履歴、外部変更への同期、
+  Step の独立性、監視解除を検証。3バージョンの本体で共通化前後の応答時間を計測。
 
 工程4-1-3の `Editor` からの呼び出し、工程4-2-3～4-6の属性行・タブ・ツリーへの組み込みは
 `bakedanuki-tools` 側で進める。カラー選択などで共通利用できる部品は util に置く。
