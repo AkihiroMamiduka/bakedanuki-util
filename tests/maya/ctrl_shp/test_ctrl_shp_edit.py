@@ -2,12 +2,14 @@
 """通常版 Cube の作成・削除の事前確認、一括 Undo と失敗時の復旧を検証する。"""
 
 import gc
+from unittest import mock
 
 import pytest
 from maya import cmds
 
 import bd_util as bdu
 from bd_util.maya import ctrl_shp
+from bd_util.maya.ctrl_shp import inspection
 
 pytestmark = pytest.mark.maya
 
@@ -27,10 +29,15 @@ def test_preview_and_no_op_never_load_plugins(new_scene, monkeypatch):
     monkeypatch.setattr(cmds, "loadPlugin", reject_load)
 
     # 選択中でも引数を省略した操作は空のままにする
+    empty = ctrl_shp.ShapeQuery()
+    assert empty.states == ()
+    assert empty.preview_shape(shape_type="Cube").changes == ()
     assert ctrl_shp.preview_shape(shape_type="Cube").changes == ()
     ctrl_shp.set_shape(shape_type="Cube")
     ctrl_shp.set_shape(parent, shape_type=None)
     preview = ctrl_shp.preview_shape(parent, shape_type="Cube")
+    query = ctrl_shp.ShapeQuery(parent)
+    assert query.preview_shape(shape_type="Cube") == preview
     assert preview.can_apply and preview.would_change
     assert preview.changes[0].action == "create"
     with pytest.raises(ValueError, match=locked):
@@ -100,11 +107,73 @@ def test_instanced_parent_reported_once(new_scene):
     targets = ("|right|arm", "|left|arm")
     cmds.flushUndo()
     preview = ctrl_shp.preview_shape(*targets, shape_type="Cube")
+    query = ctrl_shp.ShapeQuery(*targets)
+    assert [s.controller_path for s in query.states] == [targets[0]]
+    assert query.preview_shape(shape_type="Cube") == preview
     (error,) = preview.errors
     assert error.controller_path == targets[0] and error.reason
     with pytest.raises(ValueError, match="arm"):
         ctrl_shp.set_shape(*targets, shape_type="Cube")
     assert not cmds.listRelatives(targets[0], children=True)
+    assert cmds.undoInfo(query=True, undoQueueEmpty=True)
+
+
+def test_shape_query_inspects_each_parent_once(bd_util_nodes):
+    """混在した親の表示と全候補の判定で、同じ実体の直下を再走査しない。"""
+    arm = cmds.createNode("transform", name="arm")
+    hand = cmds.createNode("joint", name="hand", parent=arm)
+    cmds.createNode("bdCtrlShp_Cube", parent=hand)
+    ctrl = bdu.Nodes().existing.joint(hand)
+    targets = (ctrl, "|arm", ctrl.m_obj, hand)
+    cmds.select(arm, replace=True)
+    cmds.flushUndo()
+
+    # 変更不要の本体、作成・削除、未対応の置換の理由も単独の照会と揃える
+    expected = {
+        kind: ctrl_shp.preview_shape(*targets, shape_type=kind)
+        for kind in ("Cube", None, "Sphere")
+    }
+    with mock.patch.object(
+        inspection, "_inspect", wraps=inspection._inspect
+    ) as scan:
+        query = ctrl_shp.ShapeQuery(*targets)
+        cube, empty = query.states
+        assert cube.controller_name == hand and cube.shape_type == "Cube"
+        assert cube.main_shape.modifier_manager is ctrl.modifier_manager
+        assert empty.controller_name == arm and empty.main_shape is None
+        for kind, preview in expected.items():
+            assert query.preview_shape(shape_type=kind) == preview
+        with pytest.raises(ValueError):
+            query.preview_shape(shape_type="unknown")
+        assert scan.call_count == 2
+    assert cmds.ls(selection=True) == [arm]
+    assert cmds.undoInfo(query=True, undoQueueEmpty=True)
+
+
+def test_shape_query_does_not_authorize_later_deletion(bd_util_nodes):
+    """表示後の本体ロックと親の同名再作成を検出し、全件の削除を中止する。"""
+    targets = ("editable", "locked", "replaced")
+    for parent in targets:
+        cmds.createNode("transform", name=parent)
+        cmds.createNode("bdCtrlShp_Cube", parent=parent, name=parent + "Body")
+    query = ctrl_shp.ShapeQuery(*targets)
+    assert query.preview_shape(shape_type=None).would_change
+
+    # 同じパスに別の形状があっても、以前の削除可否を適用しない
+    cmds.lockNode("lockedBody", lock=True)
+    cmds.delete("replaced")
+    cmds.createNode("transform", name="replaced")
+    cmds.createNode("bdCtrlShp_Sphere", parent="replaced", name="replacedBody")
+    cmds.flushUndo()
+    with pytest.raises(ValueError) as error:
+        ctrl_shp.set_shape(*targets, shape_type=None)
+    assert all(name in str(error.value) for name in targets[1:])
+    states = ctrl_shp.shape_states(*targets)
+    assert [s.shape_type for s in states] == ["Cube", "Cube", "Sphere"]
+    preview = ctrl_shp.preview_shape(*targets, shape_type=None)
+    assert [c.controller_name for c in preview.errors] == list(targets[1:])
+    refreshed = ctrl_shp.ShapeQuery(*targets)
+    assert refreshed.preview_shape(shape_type=None) == preview
     assert cmds.undoInfo(query=True, undoQueueEmpty=True)
 
 

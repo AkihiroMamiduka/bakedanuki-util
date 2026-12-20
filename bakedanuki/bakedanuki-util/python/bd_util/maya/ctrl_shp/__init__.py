@@ -36,7 +36,7 @@ from .inspection import (
     shape_state,
     shape_states,
 )
-from .operation import ShapeChange, ShapePreview, preview_shape
+from .operation import ShapeChange, ShapePreview, ShapeQuery, preview_shape
 from .settings import CubeSettings, capture_cube_settings, get_values
 from .value_drag_edit import ValueDragEdit
 from .value_scale_edit import ValueScaleEdit
@@ -71,6 +71,7 @@ __all__ = [
     "reset_values",
     "ShapeChange",
     "ShapePreview",
+    "ShapeQuery",
     "preview_shape",
     "set_shape",
     "CubeSettings",

@@ -787,6 +787,17 @@ UI を開かない Python API でも、個別の照会・事前確認・編集�
   新しい Binding の生成・監視登録は各59回のままかを確認します。従来の `set_binding` と
   今回の `try_set_binding` はそれぞれ適合判定を含みます。`same_2` ではどちらも0回です。
 
+##### 工程4-9-5の形状照会
+
+- `tests/maya/ctrl_shp/test_ctrl_shp_edit.py` で、[`ShapeQuery`](../ctrl_shp.md#形状表示と複数候補の事前確認) の
+  対象なし、異なる指定方法で重複する親、インスタンスの最初のパスを確認します。
+  本体あり・なしの親2件で作成・削除・未対応の3候補を調べても `inspection._inspect` は計2回です。
+  変更内容と理由は単独の `preview_shape()` と照合します。
+- 表示後に本体をロックし、別の親を同名で作り直して未対応の本体を付けた場合も、
+  `set_shape()` が両方の問題を検出して全件の削除を中止し、Undo 履歴を増やさないことを確認します。
+- tools の `select_1000` では、形状欄と候補判定を合わせて `inspection._inspect` が
+  2,000回から1,000回に減ることを確認します。選択と編集は別々に計測します。
+
 ### DAG traversal変更時の検証
 
 DAG traversalは共通の`DAG`基底実装と、公開APIのoverloadを同時に変更する可能性が

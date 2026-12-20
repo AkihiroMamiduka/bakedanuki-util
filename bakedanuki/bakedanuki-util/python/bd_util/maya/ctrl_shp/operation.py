@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from typing import Literal
 
@@ -19,6 +19,7 @@ from .settings import CubeSettings, queue_cube_settings
 __all__ = [
     "ShapeChange",
     "ShapePreview",
+    "ShapeQuery",
     "preview_shape",
     "apply_create_cubes",
     "apply_delete_cubes",
@@ -157,6 +158,48 @@ def _change(
     return ShapeChange(name, full_path, "create", reason)
 
 
+def _preview(
+    targets: Iterable[tuple[om.MDagPath, ShapeState]], shape_type: str | None
+) -> ShapePreview:
+    """単独照会、表示中の各候補、実行直前の検証で同じ基準を使う。"""
+    if shape_type is not None:
+        shape_definition(shape_type)
+    return ShapePreview(
+        tuple(_change(path, state, shape_type) for path, state in targets)
+    )
+
+
+class ShapeQuery:
+    """1回の表示更新で、親直下の形状と複数の変更候補を照会する。
+
+    親の実体ごとに最初の指定を採用し、生成時に子を一度だけ調べる。
+    選択や Undo 履歴は変更せず、プラグインもロードしない。
+    シーンの変更をまたいで保持せず、次の更新では新しく作り直す。
+    """
+
+    __slots__ = ("_targets",)
+
+    def __init__(self, *controllers: ControllerInput) -> None:
+        """`shape_state` と同じ形式の親を指定順に照会する。省略時は対象なし。"""
+        self._targets = tuple(unique_controller_states(controllers))
+
+    @property
+    def states(self) -> tuple[ShapeState, ...]:
+        """重複を除いた親の状態を `preview_shape` の結果と同じ順で返す。"""
+        return tuple(state for _, state in self._targets)
+
+    def preview_shape(self, *, shape_type: str | None) -> ShapePreview:
+        """親直下を再走査せず、候補ごとに必要なロックや接続の確認を行う。
+
+        Args:
+            shape_type: 形状名。`None` は削除の事前確認。
+
+        Raises:
+            ValueError: 形状名が未定義の場合。
+        """
+        return _preview(self._targets, shape_type)
+
+
 def preview_shape(
     *controllers: ControllerInput, shape_type: str | None
 ) -> ShapePreview:
@@ -174,14 +217,7 @@ def preview_shape(
         ValueError: 形状名が未定義、または親を一意に解決できない場合。
         TypeError: 親が transform 系以外の場合。
     """
-    if shape_type is not None:
-        shape_definition(shape_type)
-    return ShapePreview(
-        tuple(
-            _change(path, state, shape_type)
-            for path, state in unique_controller_states(controllers)
-        )
-    )
+    return _preview(unique_controller_states(controllers), shape_type)
 
 
 def _checked_targets(
@@ -189,9 +225,7 @@ def _checked_targets(
 ) -> tuple[tuple[om.MDagPath, ShapeState], ...]:
     """実行直前に全件を検証し、変更が必要な親の経路と状態を返す。"""
     targets = tuple(unique_controller_states(paths))
-    preview = ShapePreview(
-        tuple(_change(path, state, shape_type) for path, state in targets)
-    )
+    preview = _preview(targets, shape_type)
     preview.raise_for_errors()
     return tuple(
         target

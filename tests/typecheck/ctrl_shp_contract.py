@@ -193,6 +193,11 @@ def check_value_scale_edit(bd_nodes: bdu.Nodes) -> None:
 def check_shape_edit(bd_nodes: bdu.Nodes) -> None:
     """照会と同じ指定方法で変更予定、エラー、実行結果の型を確認する。"""
     joint = bd_nodes.existing.joint("joint")
+    query = assert_type(
+        ctrl_shp.ShapeQuery("ctrl", joint, joint.m_obj), ctrl_shp.ShapeQuery
+    )
+    assert_type(query.states, tuple[ctrl_shp.ShapeState, ...])
+    assert_type(query.preview_shape(shape_type=None), ctrl_shp.ShapePreview)
     preview = assert_type(
         ctrl_shp.preview_shape("ctrl", joint, joint.m_obj, shape_type="Cube"),
         ctrl_shp.ShapePreview,

@@ -144,6 +144,35 @@ if preview.would_change:
 [Maya コマンド](mpx_command.md#bdutilcommands-のコントローラーシェイプ編集)が
 一括操作ごとに1回の Undo／Redo で戻せるようにし、途中で失敗した場合は変更を巻き戻します。
 
+### 形状表示と複数候補の事前確認
+
+現在の形状を表示し、同時に複数の候補の可否を調べる場合は `ShapeQuery` を使います。
+生成時に親の実体ごとに直下の子を一度だけ調べます。`states` と各候補の `changes` は
+同じ順序で並ぶので、表示名と変更できない理由を対応付けられます。
+
+```python
+from bd_util.maya import ctrl_shp
+
+query = ctrl_shp.ShapeQuery("Rig:L_arm_ctrl", "Rig:R_arm_ctrl")
+for state in query.states:
+    print(state.controller_path, state.shape_type)
+
+for candidate in ("Cube", None):
+    preview = query.preview_shape(shape_type=candidate)
+    print(candidate, preview.can_apply, preview.would_change)
+    for error in preview.errors:
+        print(error.controller_path, error.reason)
+```
+
+同じ親を名前、`MObject`、`NodeOperator` などで複数回渡した場合、最初の指定を採用します。
+重複を含む入力順で状態が必要な場合は `shape_states()` を使います。
+`ShapeQuery()` は対象なしを表し、Mayaの選択を補いません。
+
+`query.preview_shape()` は調査済みの親と子を使い、候補に必要なロックや接続を確認します。
+`query` は同じ画面更新の中で使い切ってください。次の通知やシーン変更後には新しく作ります。
+単独の `shape_states()` と `preview_shape()` は毎回最新の状態を取得します。
+実際の作成・削除には親を指定して `set_shape()` を呼び、実行直前にも全件を再確認します。
+
 ## 通常版 Cube の削除と再作成
 
 `shape_type=None` は確認なしで通常版 Cube を削除します。唯一の子でも親とその属性は残り、
@@ -500,10 +529,9 @@ finally:
   代表が変わる場合は新しい Binding を作り、`try_set_binding()` で型・単位種別・範囲・精度が
   合う行だけ[入力元を付け替えます](../ui/README.md#viewの入力元の付け替え)。
   旧 Binding の破棄は引き続き呼び出し側で行い、前の代表の監視を終了します。
-- **形状の照会**　選択中の親直下を調べた結果を、同じ画面更新内で形状表示と各候補の
-  変更可否判定に利用する案を検証します。形状の種類が増えても、候補ごとの再走査を抑えます。
-  `shape_states()` と `preview_shape()` はそれぞれ単独で最新状態を取得できるようにし、
-  作成・削除の実行直前には対象の実体と変更可否を確認します。
+- **形状の照会**　工程4-9-5の [`ShapeQuery`](#形状表示と複数候補の事前確認) で
+  同じ画面更新内の形状表示と各候補の判定に親直下の調査結果を使います。
+  [照会回数と実行時の再検証](node_operator/testing.md#工程4-9-5の形状照会) を確認します。
 - **一括編集**　1操作内での `Nodes` の共有、対象とプラグの解決、事前検証、書き込み、
   通知の重複を調べます。ドラッグでは既に対象と開始値を保持しているため、開始・移動・
   確定を分け、繰り返し発生する移動中の処理を優先します。

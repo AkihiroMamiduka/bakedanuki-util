@@ -9,6 +9,9 @@
 
 ### Added
 
+- [`bd_util.maya.ctrl_shp.ShapeQuery`](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#形状表示と複数候補の事前確認)
+  を追加。1回の画面更新で親直下の調査を一度にまとめ、表示と各候補の変更可否に使えます。
+  既存の `shape_states()`、`preview_shape()`、`set_shape()` はそのまま利用でき、移行は不要です。
 - [属性行](bakedanuki/bakedanuki-util/docs/ui/README.md#行の再利用) に
   `MayaAttributeRow.try_set_binding()` を追加。行を再利用できるかの確認と入力元の切り替えを
   1回の呼び出しで行えます。既存の `set_binding()` は引き続き使用でき、移行は不要です。
