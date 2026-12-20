@@ -810,6 +810,18 @@ UI を開かない Python API でも、個別の照会・事前確認・編集�
   各1,000回です。ドラッグは開始・移動・確定の順に1,000回・0回・1,000回です。
   移動中は保持した本体とプラグで状態を検証します。
 
+##### 工程4-9-7の非表示行と再表示
+
+tools の `scripts/measure_stage4_maya.py` に `--visibility` を付け、全展開、Axis と Offset
+だけの展開、描画方式 Line／Fill の選択変更と、Transform の再展開、Fill から Line への変更を
+別々に測ります。`--standalone` 併用時は `ShapeAttributes._bind_row` の回数も比較できます。
+
+tools の `tests/maya/test_bd_ctrl_shp_editor.py` で、閉じた行の Binding が破棄され、
+開いたままの行の監視が維持されること、再展開で新しい代表の値・単位・ロック状態と
+保存した Step を取得することを確認します。旧 Binding を破棄した属性行も
+[`try_set_binding()`](../../ui/README.md#行の再利用) で再利用できます。
+開閉や表示条件の判断は tools が行い、共通部品の接続・破棄の仕様は維持します。
+
 ### DAG traversal変更時の検証
 
 DAG traversalは共通の`DAG`基底実装と、公開APIのoverloadを同時に変更する可能性が
