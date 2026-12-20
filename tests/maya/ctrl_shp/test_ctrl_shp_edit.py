@@ -30,6 +30,7 @@ def test_preview_and_no_op_never_load_plugins(new_scene, monkeypatch):
 
     # 選択中でも引数を省略した操作は空のままにする
     empty = ctrl_shp.ShapeQuery()
+    assert empty.summaries == ()
     assert empty.states == ()
     assert empty.preview_shape(shape_type="Cube").changes == ()
     assert ctrl_shp.preview_shape(shape_type="Cube").changes == ()
@@ -108,6 +109,7 @@ def test_instanced_parent_reported_once(new_scene):
     cmds.flushUndo()
     preview = ctrl_shp.preview_shape(*targets, shape_type="Cube")
     query = ctrl_shp.ShapeQuery(*targets)
+    assert [s.controller_path for s in query.summaries] == [targets[0]]
     assert [s.controller_path for s in query.states] == [targets[0]]
     assert query.preview_shape(shape_type="Cube") == preview
     (error,) = preview.errors
@@ -133,18 +135,28 @@ def test_shape_query_inspects_each_parent_once(bd_util_nodes):
         kind: ctrl_shp.preview_shape(*targets, shape_type=kind)
         for kind in ("Cube", None, "Sphere")
     }
-    with mock.patch.object(
-        inspection, "_inspect", wraps=inspection._inspect
-    ) as scan:
+    scan = mock.Mock(wraps=inspection._inspect)
+    create = mock.Mock(wraps=inspection.Nodes)
+    with mock.patch.multiple(inspection, _inspect=scan, Nodes=create):
         query = ctrl_shp.ShapeQuery(*targets)
-        cube, empty = query.states
-        assert cube.controller_name == hand and cube.shape_type == "Cube"
-        assert cube.main_shape.modifier_manager is ctrl.modifier_manager
-        assert empty.controller_name == arm and empty.main_shape is None
+        body, blank = query.summaries
+        assert body.controller == ctrl.m_obj
+        assert body.main_shapes[0].node_type == "bdCtrlShp_Cube"
+        assert blank.controller_name == arm and not blank.main_shapes
         for kind, preview in expected.items():
             assert query.preview_shape(shape_type=kind) == preview
         with pytest.raises(ValueError):
             query.preview_shape(shape_type="unknown")
+        create.assert_not_called()
+
+        # 本体のある親だけ、操作オブジェクトを初回の要求時に作る
+        cube, empty = query.states
+        assert cube.controller_name == hand and cube.shape_type == "Cube"
+        assert cube.main_shape.m_obj == body.main_shapes[0].m_obj
+        assert cube.main_shape.modifier_manager is ctrl.modifier_manager
+        assert empty.controller_name == arm and empty.main_shape is None
+        assert query.states[0].main_shape is cube.main_shape
+        create.assert_called_once()
         assert scan.call_count == 2
     assert cmds.ls(selection=True) == [arm]
     assert cmds.undoInfo(query=True, undoQueueEmpty=True)
@@ -371,6 +383,13 @@ def test_delete_reports_all_unsupported_targets(bd_util_nodes):
     assert not preview.can_apply and not preview.would_change
     assert [c.controller_name for c in preview.errors] == list(targets[1:])
     assert all(c.action == "delete" and c.reason for c in preview.errors)
+    # 本体を直接共有する場合の判定を、操作オブジェクトでの判定と照合する
+    query = ctrl_shp.ShapeQuery("editable", "sharedCtrl", side)
+    changes = query.preview_shape(shape_type=None).changes
+    for state, change in zip(query.states, changes, strict=True):
+        assert state.main_shape.is_instanced == (change.reason is not None)
+        if change.reason:
+            assert "複数の親" in change.reason
     with pytest.raises(ValueError) as error:
         ctrl_shp.set_shape(*targets, shape_type=None)
     assert all(name in str(error.value) for name in targets[1:])

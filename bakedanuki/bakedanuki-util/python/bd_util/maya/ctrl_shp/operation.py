@@ -12,8 +12,14 @@ from maya.api import OpenMaya as om
 from ..node.nodes import Nodes
 from ..node.operator.node.dag.shape.bd_ctrl_shp_cube import BdCtrlShpCube
 from ..node.operator.node.dag.transform._core import Transform
-from .definition import shape_definition
-from .inspection import ControllerInput, ShapeState, unique_controller_states
+from .definition import ShapeDefinition, shape_definition
+from .inspection import (
+    ControllerInput,
+    ShapeState,
+    ShapeSummary,
+    make_shape_state,
+    unique_controller_summaries,
+)
 from .settings import CubeSettings, queue_cube_settings
 
 __all__ = [
@@ -26,6 +32,7 @@ __all__ = [
 ]
 
 _Action = Literal["create", "replace", "delete", "unchanged"]
+_Target = tuple[om.MDagPath, ControllerInput, ShapeSummary]
 
 
 @dataclass(frozen=True, slots=True)
@@ -91,15 +98,13 @@ def _parent_error(path: om.MDagPath) -> str | None:
     return None
 
 
-def _delete_error(path: om.MDagPath, state: ShapeState) -> str | None:
+def _delete_error(path: om.MDagPath, state: ShapeSummary) -> str | None:
     """削除により復元できない本体や接続が失われる場合は理由を返す。"""
-    if state.has_focus_bounding_box:
+    if state.focus_bounding_boxes:
         return "FocusBoundingBox を含む構成の削除は未対応です。"
-    main = state.main_shape
-    if main is None:
-        return None
-    if not isinstance(main, BdCtrlShpCube):
-        return f"{main.NODE_TYPE} の削除は未対応です。"
+    main = state.main_shapes[0]
+    if main.node_type != BdCtrlShpCube.NODE_TYPE:
+        return f"{main.node_type} の削除は未対応です。"
     parent_error = _parent_error(path)
     if parent_error:
         return parent_error
@@ -110,7 +115,7 @@ def _delete_error(path: om.MDagPath, state: ShapeState) -> str | None:
         return "リファレンスされた本体は削除できません。"
     if shape.isLocked:
         return "本体がロックされています。"
-    if main.is_instanced:
+    if shape.isInstanced(True):
         return "複数の親で共有する本体は削除できません。"
     connected = shape.getConnections()
     if connected:
@@ -120,7 +125,7 @@ def _delete_error(path: om.MDagPath, state: ShapeState) -> str | None:
 
 
 def _change(
-    path: om.MDagPath, state: ShapeState, shape_type: str | None
+    path: om.MDagPath, state: ShapeSummary, definition: ShapeDefinition | None
 ) -> ShapeChange:
     """既存の本体を優先し、変更する親だけの編集可否を調べる。"""
     name, full_path = state.controller_name, state.controller_path
@@ -128,44 +133,43 @@ def _change(
         return ShapeChange(
             name,
             full_path,
-            "delete" if shape_type is None else "replace",
+            "delete" if definition is None else "replace",
             "本体が複数あります。",
         )
-    if shape_type is None:
-        if not state.main_shapes and not state.has_focus_bounding_box:
+    if definition is None:
+        if not state.main_shapes and not state.focus_bounding_boxes:
             return ShapeChange(name, full_path, "unchanged")
         return ShapeChange(
             name, full_path, "delete", _delete_error(path, state)
         )
 
     # 同型の再指定では独自の名前、属性、接続をそのまま残す
-    main = state.main_shape
-    if main is not None:
-        if state.shape_type == shape_type and not state.deformable:
+    if state.main_shapes:
+        main = state.main_shapes[0]
+        if main.node_type == definition.node_type:
             return ShapeChange(name, full_path, "unchanged")
         return ShapeChange(
             name,
             full_path,
             "replace",
-            f"{main.NODE_TYPE} の置換は未対応です。",
+            f"{main.node_type} の置換は未対応です。",
         )
 
     reason = (
         _parent_error(path)
-        if shape_type == "Cube"
-        else f"{shape_type} の作成は未対応です。"
+        if definition.name == "Cube"
+        else f"{definition.name} の作成は未対応です。"
     )
     return ShapeChange(name, full_path, "create", reason)
 
 
 def _preview(
-    targets: Iterable[tuple[om.MDagPath, ShapeState]], shape_type: str | None
+    targets: Iterable[_Target], shape_type: str | None
 ) -> ShapePreview:
     """単独照会、表示中の各候補、実行直前の検証で同じ基準を使う。"""
-    if shape_type is not None:
-        shape_definition(shape_type)
+    definition = None if shape_type is None else shape_definition(shape_type)
     return ShapePreview(
-        tuple(_change(path, state, shape_type) for path, state in targets)
+        tuple(_change(path, state, definition) for path, _, state in targets)
     )
 
 
@@ -177,16 +181,27 @@ class ShapeQuery:
     シーンの変更をまたいで保持せず、次の更新では新しく作り直す。
     """
 
-    __slots__ = ("_targets",)
+    __slots__ = ("_targets", "_states")
 
     def __init__(self, *controllers: ControllerInput) -> None:
         """`shape_state` と同じ形式の親を指定順に照会する。省略時は対象なし。"""
-        self._targets = tuple(unique_controller_states(controllers))
+        self._targets = tuple(unique_controller_summaries(controllers))
+        self._states: tuple[ShapeState, ...] | None = None
+
+    @property
+    def summaries(self) -> tuple[ShapeSummary, ...]:
+        """`preview_shape` と同じ順で、操作オブジェクトを作らず形状を返す。"""
+        return tuple(summary for _, _, summary in self._targets)
 
     @property
     def states(self) -> tuple[ShapeState, ...]:
-        """重複を除いた親の状態を `preview_shape` の結果と同じ順で返す。"""
-        return tuple(state for _, state in self._targets)
+        """初回に各親の操作オブジェクトを作り、`summaries` と同じ順で返す。"""
+        if self._states is None:
+            self._states = tuple(
+                make_shape_state(summary, controller)
+                for _, controller, summary in self._targets
+            )
+        return self._states
 
     def preview_shape(self, *, shape_type: str | None) -> ShapePreview:
         """親直下を再走査せず、候補ごとに必要なロックや接続の確認を行う。
@@ -217,14 +232,14 @@ def preview_shape(
         ValueError: 形状名が未定義、または親を一意に解決できない場合。
         TypeError: 親が transform 系以外の場合。
     """
-    return _preview(unique_controller_states(controllers), shape_type)
+    return _preview(unique_controller_summaries(controllers), shape_type)
 
 
 def _checked_targets(
     paths: tuple[str, ...], shape_type: str | None
-) -> tuple[tuple[om.MDagPath, ShapeState], ...]:
+) -> tuple[_Target, ...]:
     """実行直前に全件を検証し、変更が必要な親の経路と状態を返す。"""
-    targets = tuple(unique_controller_states(paths))
+    targets = tuple(unique_controller_summaries(paths))
     preview = _preview(targets, shape_type)
     preview.raise_for_errors()
     return tuple(
@@ -246,7 +261,7 @@ def apply_create_cubes(
 
     # 親の改名を予約しないよう、joint や派生型も検証済みの実体で包む
     restore: list[tuple[BdCtrlShpCube, CubeSettings]] = []
-    for path, state in targets:
+    for path, _, state in targets:
         parent = Transform(
             bd_nodes.modifier_manager,
             m_obj=path.node(),
@@ -279,8 +294,7 @@ def apply_delete_cubes(bd_nodes: Nodes, paths: tuple[str, ...]) -> None:
 
     # `deleteNode` の予約時点で DAG から外れるため、1件ずつ履歴に確定する
     manager = bd_nodes.modifier_manager
-    for _, state in targets:
-        main = state.main_shape
-        if main is not None:
-            manager.dag_mod.deleteNode(main.m_obj, False)
-            manager.do_it_dag()
+    for _, _, state in targets:
+        (main,) = state.main_shapes
+        manager.dag_mod.deleteNode(main.m_obj, False)
+        manager.do_it_dag()

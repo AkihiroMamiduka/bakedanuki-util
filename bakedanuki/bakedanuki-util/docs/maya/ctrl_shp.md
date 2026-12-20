@@ -147,15 +147,15 @@ if preview.would_change:
 ### 形状表示と複数候補の事前確認
 
 現在の形状を表示し、同時に複数の候補の可否を調べる場合は `ShapeQuery` を使います。
-生成時に親の実体ごとに直下の子を一度だけ調べます。`states` と各候補の `changes` は
+生成時に親の実体ごとに直下の子を一度だけ調べます。`summaries`、`states` と各候補の `changes` は
 同じ順序で並ぶので、表示名と変更できない理由を対応付けられます。
 
 ```python
 from bd_util.maya import ctrl_shp
 
 query = ctrl_shp.ShapeQuery("Rig:L_arm_ctrl", "Rig:R_arm_ctrl")
-for state in query.states:
-    print(state.controller_path, state.shape_type)
+for summary in query.summaries:
+    print(summary.controller_path, [s.node_type for s in summary.main_shapes])
 
 for candidate in ("Cube", None):
     preview = query.preview_shape(shape_type=candidate)
@@ -164,7 +164,16 @@ for candidate in ("Cube", None):
         print(error.controller_path, error.reason)
 ```
 
+本体の種類や数を表示する場合は `query.summaries`、単独の親なら `shape_summary("arm")` を使えます。
+`ShapeSummary.controller` は親の `MObject`、`main_shapes` は本体ごとの `ShapeNode` のタプルです。
+各本体の `m_obj` に実体、`node_type` に Maya の型名が入ります。`focus_bounding_boxes` は
+補助シェイプの `MObject` のタプルです。候補が複数ある場合も子の順に保持します。
+
+属性を操作する場合は従来どおり `query.states` や `shape_state()` を使います。
+`query.states` は初回の参照時に照会済みの実体から操作オブジェクトを生成し、
+同じ照会内で再利用します。`summaries` と候補の判定だけなら、操作オブジェクトを作りません。
 同じ親を名前、`MObject`、`NodeOperator` などで複数回渡した場合、最初の指定を採用します。
+最初の指定が `NodeOperator` なら、その親の変更履歴を引き継ぎます。
 重複を含む入力順で状態が必要な場合は `shape_states()` を使います。
 `ShapeQuery()` は対象なしを表し、Mayaの選択を補いません。
 
@@ -584,10 +593,9 @@ tools が両ツールの計測、選択同期と表示の更新を担当しま�
 [工程4-10-5の計測](node_operator/testing.md#工程4-10-5の大量選択とシェイプ照会)では、
 形状表示と候補判定で親直下の調査を共有し、次の選択操作で全対象を再照会することを確認しました。
 代表を含む999件を維持して1件を入れ替えた場合、本体の操作オブジェクトの取得に
-親直下の調査時間の約6割を使っています。まず本体1件の処理を軽くし、次に1回の更新内で
-[`ShapeQuery`](#形状表示と複数候補の事前確認) の結果をさらに共有できるか調べます。
-選択変更をまたぐ再利用は、変更の検出に必要な監視の負荷も含めて効果を判断する候補です。
-どの案でも、編集の実行時に最新の対象と属性を再検証します。
+親直下の調査時間の約6割を使っていました。[工程4-10-6](node_operator/testing.md#工程4-10-6のシェイプ照会の高速化)
+では [`ShapeQuery.summaries`](#形状表示と複数候補の事前確認) を使い、1回の更新内で
+親の実体と直下の調査結果を共有します。次の選択操作では対象を取り直し、編集の実行時も再検証します。
 
 [検証計画](node_operator/testing.md#工程4-10の検証計画)に沿って改善前後を実測し、
 両ツールの操作感、外部変更への追従、Undo／Redo を維持できる案を採用します。

@@ -3,6 +3,8 @@
 
 from typing import Literal, assert_type
 
+from maya.api import OpenMaya as om
+
 import bd_util as bdu
 from bd_util.maya import ctrl_shp
 
@@ -18,6 +20,15 @@ def check_ctrl_shp(bd_nodes: bdu.Nodes) -> None:
         ctrl_shp.ShapeDefinition | None,
     )
     joint = bd_nodes.existing.joint("joint")
+    summary = assert_type(ctrl_shp.shape_summary(joint), ctrl_shp.ShapeSummary)
+    assert_type(summary.controller, om.MObject)
+    assert_type(summary.controller_name, str)
+    assert_type(summary.controller_path, str)
+    assert_type(summary.main_shapes, tuple[ctrl_shp.ShapeNode, ...])
+    assert_type(summary.focus_bounding_boxes, tuple[om.MObject, ...])
+    for node in summary.main_shapes:
+        assert_type(node.m_obj, om.MObject)
+        assert_type(node.node_type, str)
     state = assert_type(ctrl_shp.shape_state(joint), ctrl_shp.ShapeState)
     assert_type(
         ctrl_shp.shape_states("ctrl", joint, joint.m_obj),
@@ -196,6 +207,7 @@ def check_shape_edit(bd_nodes: bdu.Nodes) -> None:
     query = assert_type(
         ctrl_shp.ShapeQuery("ctrl", joint, joint.m_obj), ctrl_shp.ShapeQuery
     )
+    assert_type(query.summaries, tuple[ctrl_shp.ShapeSummary, ...])
     assert_type(query.states, tuple[ctrl_shp.ShapeState, ...])
     assert_type(query.preview_shape(shape_type=None), ctrl_shp.ShapePreview)
     preview = assert_type(

@@ -30,11 +30,14 @@ from .facade import (
     set_values,
 )
 from .inspection import (
+    ShapeNode,
     ShapeState,
+    ShapeSummary,
     focus_bounding_box,
     main_shape,
     shape_state,
     shape_states,
+    shape_summary,
 )
 from .operation import ShapeChange, ShapePreview, ShapeQuery, preview_shape
 from .settings import CubeSettings, capture_cube_settings, get_values
@@ -47,6 +50,9 @@ __all__ = [
     "shape_definition",
     "shape_names",
     "ShapeState",
+    "ShapeNode",
+    "ShapeSummary",
+    "shape_summary",
     "focus_bounding_box",
     "main_shape",
     "shape_state",

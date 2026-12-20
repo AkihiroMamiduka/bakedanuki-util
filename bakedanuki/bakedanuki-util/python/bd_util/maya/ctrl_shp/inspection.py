@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from dataclasses import dataclass
-from typing import TypeAlias, TypeVar, cast
+from typing import NamedTuple, TypeAlias, TypeVar, cast
 
 from maya.api import OpenMaya as om
 
@@ -19,7 +19,10 @@ from ..node.operator.node.dag.shape.bd_ctrl_shp_focus_bounding_box import (
 from .definition import ShapeDefinition, definition_for_node_type
 
 __all__ = [
+    "ShapeNode",
+    "ShapeSummary",
     "ShapeState",
+    "shape_summary",
     "shape_state",
     "shape_states",
     "main_shape",
@@ -28,6 +31,32 @@ __all__ = [
 
 ControllerInput: TypeAlias = str | om.MObject | NodeOperator
 _Shape = TypeVar("_Shape", bound=Shape)
+
+
+class ShapeNode(NamedTuple):
+    """親直下で見つけた本体の実体と Maya ノード型名。"""
+
+    m_obj: om.MObject
+    node_type: str
+
+
+@dataclass(frozen=True, slots=True)
+class ShapeSummary:
+    """1回の表示や事前確認で使う親と子の情報。シーン変更後は取り直す。
+
+    Attributes:
+        controller: 親の実体。
+        controller_path: 照会時の親の DAG フルパス。
+        controller_name: ネームスペース付きの短名。
+        main_shapes: 直下の本体を子の順に並べた候補。
+        focus_bounding_boxes: 直下の補助シェイプの実体を子の順に並べた候補。
+    """
+
+    controller: om.MObject
+    controller_path: str
+    controller_name: str
+    main_shapes: tuple[ShapeNode, ...]
+    focus_bounding_boxes: tuple[om.MObject, ...]
 
 
 def _single(
@@ -135,7 +164,12 @@ def shape_state(controller: ControllerInput) -> ShapeState:
         TypeError: transform 系以外のノードや未対応の引数を指定した場合。
         ValueError: 名前が曖昧、未作成、削除済みなどで親を取得できない場合。
     """
-    return _inspect(_controller_path(controller), controller)
+    return make_shape_state(shape_summary(controller), controller)
+
+
+def shape_summary(controller: ControllerInput) -> ShapeSummary:
+    """`shape_state` と同じ親を調べ、操作オブジェクトを作らず実体と型を返す。"""
+    return _inspect(_controller_path(controller))
 
 
 def unique_controller_paths(
@@ -151,12 +185,12 @@ def unique_controller_paths(
             yield path, controller
 
 
-def unique_controller_states(
+def unique_controller_summaries(
     controllers: tuple[ControllerInput, ...],
-) -> Iterator[tuple[om.MDagPath, ShapeState]]:
-    """親の重複を取り除き、指定順に形状を調べる。"""
+) -> Iterator[tuple[om.MDagPath, ControllerInput, ShapeSummary]]:
+    """候補の判定用に親の経路を、変更履歴の継承用に最初の指定を保つ。"""
     for path, controller in unique_controller_paths(controllers):
-        yield path, _inspect(path, controller)
+        yield path, controller, _inspect(path)
 
 
 def controller_shapes(
@@ -174,39 +208,51 @@ def controller_shapes(
             yield child, node_type
 
 
-def _inspect(
-    path: om.MDagPath,
-    controller: ControllerInput,
-) -> ShapeState:
-    """解決済みの親の直下を調べ、指定元の変更履歴を引き継ぐ。"""
+def _inspect(path: om.MDagPath) -> ShapeSummary:
+    """子を一度だけ列挙し、本体の判別に使った型を候補判定でも使う。"""
     parent = om.MFnDagNode(path)
-    bd_nodes = None
-    mains: list[Shape] = []
-    boxes: list[BdCtrlShpFocusBoundingBox] = []
-
+    mains: list[ShapeNode] = []
+    boxes: list[om.MObject] = []
     for child, node_type in controller_shapes(parent, include_focus=True):
-        # 本体も補助シェイプもない親には変更履歴を作らない
-        if bd_nodes is None:
-            manager = (
-                controller.modifier_manager
-                if isinstance(controller, NodeOperator)
-                else None
-            )
-            bd_nodes = Nodes(modifier_manager=manager)
         if node_type == BdCtrlShpFocusBoundingBox.NODE_TYPE:
-            boxes.append(bd_nodes.existing.bdCtrlShp_FocusBoundingBox(child))
+            boxes.append(child)
         else:
-            main = bd_nodes.existing(child)
-            if not isinstance(main, Shape):
-                raise TypeError(f"{node_type} はShapeではありません")
-            mains.append(main)
+            mains.append(ShapeNode(child, node_type))
 
     # 相対名モードでは DAG パスの末尾から所属リグを復元できない
-    return ShapeState(
+    return ShapeSummary(
+        controller=path.node(),
         controller_path=cast(str, path.fullPathName()),
         controller_name=cast(str, parent.absoluteName()).removeprefix(":"),
         main_shapes=tuple(mains),
         focus_bounding_boxes=tuple(boxes),
+    )
+
+
+def make_shape_state(
+    summary: ShapeSummary, controller: ControllerInput
+) -> ShapeState:
+    """直下を再走査せず、親ごとの変更履歴で本体と補助シェイプを包む。"""
+    mains: list[Shape] = []
+    boxes: tuple[BdCtrlShpFocusBoundingBox, ...] = ()
+    if summary.main_shapes or summary.focus_bounding_boxes:
+        manager = (
+            controller.modifier_manager
+            if isinstance(controller, NodeOperator)
+            else None
+        )
+        bd_nodes = Nodes(modifier_manager=manager)
+        for child in summary.main_shapes:
+            main = bd_nodes.existing(child.m_obj)
+            if not isinstance(main, Shape):
+                raise TypeError(f"{child.node_type} はShapeではありません")
+            mains.append(main)
+        boxes = tuple(
+            bd_nodes.existing.bdCtrlShp_FocusBoundingBox(box)
+            for box in summary.focus_bounding_boxes
+        )
+    return ShapeState(
+        summary.controller_path, summary.controller_name, tuple(mains), boxes
     )
 
 

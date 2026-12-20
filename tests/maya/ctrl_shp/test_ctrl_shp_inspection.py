@@ -66,6 +66,8 @@ def test_only_managed_direct_children(bd_util_nodes):
     )
     assert ctrl_shp.main_shape(parent) is None
     assert ctrl_shp.shape_state(parent).has_focus_bounding_box
+    (error,) = ctrl_shp.preview_shape(parent, shape_type=None).errors
+    assert "FocusBoundingBox" in error.reason
     assert ctrl_shp.shape_state(child).shape_type == "Sphere"
 
     # 本体を先頭に移動してから照会し、位置が補正されないことも確認する
@@ -104,6 +106,13 @@ def test_duplicate_candidates_remain_available(bd_util_nodes):
     cmds.createNode("bdCtrlShp_FocusBoundingBox", name="boxB", parent=parent)
     state = ctrl_shp.shape_state(parent)
     assert [s.name for s in state.focus_bounding_boxes] == ["boxA", "boxB"]
+    summary = ctrl_shp.shape_summary(parent)
+    assert summary.main_shapes == tuple(
+        ctrl_shp.ShapeNode(s.m_obj, s.NODE_TYPE) for s in state.main_shapes
+    )
+    assert summary.focus_bounding_boxes == tuple(
+        s.m_obj for s in state.focus_bounding_boxes
+    )
     with pytest.raises(ValueError, match=r"hand.*boxA.*boxB"):
         ctrl_shp.focus_bounding_box(parent)
 
@@ -168,6 +177,14 @@ def test_explicit_instance_path(bd_util_nodes):
     assert second.controller_path == "|right|arm"
     assert first.main_shape.m_obj == second.main_shape.m_obj
 
+    # 親の共有による間接インスタンスでも全経路を数えた場合と一致する
+    summary = ctrl_shp.shape_summary("|right|arm")
+    shape = om.MFnDagNode(summary.main_shapes[0].m_obj)
+    assert second.main_shape.is_instanced
+    assert shape.isInstanced(True) == second.main_shape.is_instanced
+    (error,) = ctrl_shp.preview_shape("|right|arm", shape_type=None).errors
+    assert "複数の DAG パスを持つ親" in error.reason
+
 
 def test_queries_do_not_edit_or_flush_pending_operations(bd_util_nodes):
     """選択・Undo履歴と未実行の変更を保ち、渡された操作履歴を共有する。"""
@@ -175,6 +192,7 @@ def test_queries_do_not_edit_or_flush_pending_operations(bd_util_nodes):
     cube = cmds.createNode("bdCtrlShp_Cube", parent=parent)
     cmds.createNode("bdCtrlShp_FocusBoundingBox", parent=parent)
     other = cmds.createNode("transform", name="other")
+    cmds.createNode("bdCtrlShp_Cube", parent=other)
     cmds.select(other, parent, replace=True)
     selection = cmds.ls(selection=True, long=True)
     undo = cmds.undoInfo(query=True, undoName=True)
@@ -186,6 +204,11 @@ def test_queries_do_not_edit_or_flush_pending_operations(bd_util_nodes):
     state = ctrl_shp.shape_state(ctrl)
     assert state.main_shape.modifier_manager is mod
     assert state.focus_bounding_box.modifier_manager is mod
+    # 実体を先に指定した親は、後から指定した操作履歴や別の親と共有しない
+    first, second = ctrl_shp.ShapeQuery(ctrl.m_obj, ctrl, other).states
+    local = first.main_shape.modifier_manager
+    assert local is first.focus_bounding_box.modifier_manager
+    assert local is not mod and local is not second.main_shape.modifier_manager
     assert ctrl_shp.main_shape(ctrl.m_obj).name == cube
     assert cmds.getAttr(f"{parent}.tx") == 0.0
     assert cmds.ls(selection=True, long=True) == selection
