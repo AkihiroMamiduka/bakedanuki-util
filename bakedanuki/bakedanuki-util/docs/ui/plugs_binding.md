@@ -531,12 +531,31 @@ if can_negate_plugs_values(rows):
 
 ### 工程4-11 ラダーからの入力
 
-**工程4-11-6で導入予定**　`bdChannelBox` の値編集モードでは、
+`bdChannelBox` の値編集モードでは、
 [共通ラダー](README.md#工程4-11-ドラッグ中のラダー)の段が変わっても
 1回のドラッグに対する `MayaPlugsDragEdit` を維持します。
 上の例は複数の単位を扱える汎用APIの例です。ツールの左ドラッグでは従来どおり
 操作元と同じ型・単位の行を選び、各行の増減量を開始時の実値に適用します。
 中ドラッグは単位を問わず全対象に共通する正の倍率を使います。
+
+`preview_deltas()` は構築時のBindingと同じ順で、各行の開始値からの累積増減量を受け取ります。
+`steps` は省略できます。距離はcm、角度は度、整数行には整数を指定します。
+次の例ではXとYの刻み幅を途中で1と0.5から0.1と0.05へ変え、最後に各ノードの
+X移動を3.2 cm、Y移動を1.6 cm増やします。
+
+```python
+drag = MayaPlugsDragEdit([tx_binding, ty_binding])
+try:
+    drag.preview_deltas((3.0, 1.5))
+    drag.preview_deltas((3.2, 1.6))
+    changed = drag.commit()
+finally:
+    drag.cancel()
+```
+
+各ノードの属性ごとに上下限で止まります。増減量が0の行は各開始値へ戻ります。
+行数や型、数値が不正なら書込み前に例外を送出します。乗算では `minimum` と `maximum` を
+`ValueDrag.set_factor_range()` に渡し、`factor_changed` の累積倍率を `preview_factor()` に渡します。
 
 段の切り替えではBindingのStep、保存済みの個人設定、属性の実値を変更しません。
 横移動時の仮反映、Auto Keyの抑制、アニメーションレイヤーへの確定、取消と外部変更の扱いは

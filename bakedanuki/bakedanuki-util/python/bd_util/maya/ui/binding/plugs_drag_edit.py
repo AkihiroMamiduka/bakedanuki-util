@@ -129,12 +129,14 @@ class _Value(Generic[_T]):
     def __init__(
         self,
         target: PlugTarget[_T],
+        binding_index: int,
         step: int | float | None,
         items: tuple[int, ...],
         limits: FactorLimits,
     ) -> None:
         """各属性の範囲・単位と、再評価で値が戻る時間入力の有無を記録する。"""
         self.target = target
+        self.binding_index = binding_index
         self.original: _T = target.codec.read()
         self.current: _T = self.original
         self.requested: _T = self.original
@@ -179,7 +181,11 @@ class _Value(Generic[_T]):
             return self.items[max(0, min(len(self.items) - 1, index + count))]
         if self.step is None:
             raise ValueError("数値の段数移動には刻み幅が必要です")
-        value = calculate_arithmetic(self.original, "+=", self.step * count)
+        return self.add(self.step * count)
+
+    def add(self, delta: float | int) -> float | int:
+        """開始値に累積増減量を加え、この属性の上下限で止める。"""
+        value = calculate_arithmetic(self.original, "+=", delta)
         if self.low is not None:
             value = max(value, self.low)
         if self.high is not None:
@@ -227,6 +233,7 @@ _Item: TypeAlias = _Value[bool] | _Value[int] | _Value[float]
 
 def _capture(
     store: PlugsStore[_T],
+    binding_index: int,
     items: tuple[int, ...],
     step: int | float | None,
     limits: FactorLimits,
@@ -239,7 +246,7 @@ def _capture(
     for i, target in enumerate(store.edit_targets):
         if not target.can_write():
             continue
-        value = _Value(target, step, items, limits)
+        value = _Value(target, binding_index, step, items, limits)
         # 開始項目を決められない未定義の列挙値は維持する
         if items and value.original not in items:
             continue
@@ -331,7 +338,12 @@ class MayaPlugsDragEdit:
                 raise TypeError("操作する属性の種類を揃えてください")
             self._kind = kind
             prepare = _capture(
-                binding.store, items, step, self._limits, self._values.append
+                binding.store,
+                i,
+                items,
+                step,
+                self._limits,
+                self._values.append,
             )
             self._requests.append(binding_edit_request(binding, prepare))
         self._connected = any(not item.source.isNull for item in self._values)
@@ -393,6 +405,26 @@ class MayaPlugsDragEdit:
         if type(steps) is not int or self._kind not in ("number", "enum"):
             raise TypeError("数値または列挙の移動段数を整数で指定してください")
         self._preview(lambda item: item.move(steps))
+
+    def preview_deltas(self, deltas: Sequence[float | int]) -> None:
+        """行ごとの累積増減量を各ノードの開始値に加えて仮反映する。
+
+        `steps` の指定は不要。各対象の上下限で止め、0で開始値に戻す。
+
+        Args:
+            deltas: 構築時の `bindings` と同じ順で指定する符号付き増減量。
+                距離はcm、角度は度、整数属性には整数を指定する。
+
+        Raises:
+            TypeError: 数値以外の行や、属性と型の合わない増減量を指定した場合。
+            ValueError: 行数と増減量の数が異なるか、入力や計算結果が不正な場合。
+            RuntimeError: 操作が終了済み、または時刻や対象が変わった場合。
+        """
+        if self._kind != "number":
+            raise TypeError("数値属性を指定してください")
+        if len(deltas) != len(self._bindings):
+            raise ValueError("属性群ごとに増減量を指定してください")
+        self._preview(lambda item: item.add(deltas[item.binding_index]))
 
     def preview_bool(self, value: bool | None) -> None:
         """真偽値を一括で切り替え、`None` で混在していた開始値を復元する。"""

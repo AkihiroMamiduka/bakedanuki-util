@@ -532,7 +532,8 @@ Float・Intだけを対象にします。
 
 ### 工程4-11 ドラッグ中のラダー
 
-**工程4-11-5までにbdCtrlShpEditorの加算・乗算に導入**　[`ValueDrag`](#valuedragによる属性名のドラッグ編集) で
+bdCtrlShpEditorと[bdChannelBoxの値編集モード](plugs_binding.md#工程4-11-ラダーからの入力)で
+[`ValueDrag`](#valuedragによる属性名のドラッグ編集) を使い、
 上下の段選択と左右の値編集を組み合わせられます。変化量の計算には `bd_util.py.value_ladder`、
 候補と選択段には [`bd_util.ui.ValueLadder`](#ラダーの表示と操作感)、
 現在値と変化量には `bd_util.ui.ValueDragInfo` を使います。

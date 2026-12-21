@@ -1132,7 +1132,7 @@ nodeも指定できます。自分自身はchainの対象外なので`until=self
 - [x] **4-11-3**　[`ValueDrag` にラダーを組み込み](../../ui/README.md#valuedragでラダーを使う)、現在値と変化量を `ValueDragInfo` に分離した。左右の配置、選択優先、Shift微調整、取消と再開を確認した。
 - [x] **4-11-4**　`MayaAttributeRow.begin_step_ladder()` で各行の候補を作り、[通常版Cubeの加算](../ctrl_shp.md#工程4-11-ラダーによる仮反映)に行ごとの累積増減量を適用する。ペンタブでの操作感は別途確認する。
 - [x] **4-11-5**　`MayaAttributeRow.begin_multiplier_ladder()` で3段の感度を有効にし、[通常版Cubeの乗算](../ctrl_shp.md#工程4-11-ラダーによる仮反映)で倍率の制限、整数の丸め、現在値の表示を確認した。
-- [ ] **4-11-6**　[複数属性のドラッグ編集](../../ui/plugs_binding.md#工程4-11-ラダーからの入力)を通じてbdChannelBoxに加算・乗算を導入する。
+- [x] **4-11-6**　[`MayaPlugsDragEdit.preview_deltas()`](../../ui/plugs_binding.md#工程4-11-ラダーからの入力) を追加し、bdChannelBoxの値編集モードに加算・乗算ラダーを導入した。
 - [ ] **4-11-7**　ペンタブを含む操作感の調整、両ツールの総合確認と性能比較を行う。
 
 ## 将来の拡張候補

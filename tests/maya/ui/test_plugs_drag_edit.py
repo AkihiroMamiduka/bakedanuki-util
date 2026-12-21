@@ -1,6 +1,8 @@
 # coding: utf-8
 """属性ごとのドラッグ仮反映・取消・確定と正負反転を検証する。"""
 
+from math import radians
+
 import pytest
 from maya import cmds
 
@@ -62,7 +64,10 @@ def _values(nodes, attr):
 
 @pytest.mark.parametrize("kind", ["time", "layer", "sdk"])
 @pytest.mark.parametrize("auto", [False, True])
-def test_connected_drag_preview_cancel_and_commit(scene, kind, auto):
+@pytest.mark.parametrize("operation", ["factor", "deltas"])
+def test_connected_drag_preview_cancel_and_commit(
+    scene, kind, auto, operation
+):
     """仮反映でキーを追加せず、確定時は通常の値入力と同じAuto Key設定を使う。"""
     nodes, owner = scene
     plug = nodes[0] + ".tx"
@@ -86,15 +91,21 @@ def test_connected_drag_preview_cancel_and_commit(scene, kind, auto):
     cmds.setAttr(nodes[1] + ".tx", 3)
     binding = _float(nodes, owner)
     original = cmds.getAttr(plug)
+    final = original * 2 if operation == "factor" else original + 3
     curve = cmds.keyframe(plug, q=True, valueChange=True)
     cmds.autoKeyframe(state=auto)
     cmds.flushUndo()
     for finish in ("escape", "return", "commit"):
         edit = MayaPlugsDragEdit([binding])
-        for factor in (1.5, 2.0):
-            edit.preview_factor(factor)
+        for factor, delta in ((1.5, 1.5), (2.0, 3.0)):
+            if operation == "factor":
+                edit.preview_factor(factor)
+                expected = original * factor
+            else:
+                edit.preview_deltas((delta,))
+                expected = original + delta
             flush()
-            assert binding.value == pytest.approx(original * factor)
+            assert binding.value == pytest.approx(expected)
             assert cmds.keyframe(plug, q=True, valueChange=True) == curve
             assert cmds.autoKeyframe(q=True, state=True) == auto
             assert cmds.undoInfo(q=True, undoQueueEmpty=True)
@@ -102,21 +113,24 @@ def test_connected_drag_preview_cancel_and_commit(scene, kind, auto):
             assert edit.commit()
             break
         if finish == "return":
-            edit.preview_factor(1.0)
+            if operation == "factor":
+                edit.preview_factor(1.0)
+            else:
+                edit.preview_deltas((0,))
             assert not edit.commit()
         else:
             edit.cancel()
         assert _values(nodes, "tx") == pytest.approx([original, 3])
         assert cmds.undoInfo(q=True, undoQueueEmpty=True)
     flush()
-    assert _values(nodes, "tx") == pytest.approx([original * 2, 6])
+    assert _values(nodes, "tx") == pytest.approx([final, 6])
     cmds.undo()
     flush()
     assert _values(nodes, "tx") == pytest.approx([original, 3])
     assert cmds.undoInfo(q=True, undoQueueEmpty=True)
     cmds.redo()
     flush()
-    assert _values(nodes, "tx") == pytest.approx([original * 2, 6])
+    assert _values(nodes, "tx") == pytest.approx([final, 6])
     if kind == "sdk":
         cmds.setAttr(driver, 0)
         cmds.setAttr(driver, 10)
@@ -124,9 +138,7 @@ def test_connected_drag_preview_cancel_and_commit(scene, kind, auto):
         cmds.currentTime(6)
         cmds.currentTime(5)
     keyed = auto and kind != "sdk"
-    assert cmds.getAttr(plug) == pytest.approx(
-        original * 2 if keyed else original
-    )
+    assert cmds.getAttr(plug) == pytest.approx(final if keyed else original)
 
 
 def test_time_change_preserves_new_evaluation_and_restores_other_values(scene):
@@ -149,7 +161,7 @@ def test_time_change_preserves_new_evaluation_and_restores_other_values(scene):
     assert cmds.autoKeyframe(q=True, state=True)
 
 
-@pytest.mark.parametrize("operation", ["steps", "factor", "negate"])
+@pytest.mark.parametrize("operation", ["steps", "deltas", "factor", "negate"])
 def test_mixed_numbers_use_each_limit_and_common_ratio(scene, operation):
     """加減は個別上限、乗算は負値も含めた共通倍率、正負反転は対象別に判定する。"""
     nodes, owner = scene
@@ -179,6 +191,11 @@ def test_mixed_numbers_use_each_limit_and_common_ratio(scene, operation):
             assert edit.preview_factor(2) == 1
             assert edit.preview_factor(0.5) == 0.5
             final = ([-1.5, 3.5], [-3, 5])
+        elif operation == "deltas":
+            edit.preview_deltas((0.125, -20))
+            assert _values(nodes, "num") == [-9, -9]
+            edit.preview_deltas((-0.5, 5))
+            final = ([-3.5, 6.5], [0, 10])
         else:
             edit.preview_steps(-10)
             assert _values(nodes, "num") == [-9, -9]
@@ -190,6 +207,64 @@ def test_mixed_numbers_use_each_limit_and_common_ratio(scene, operation):
     cmds.undo()
     assert _values(nodes, "tx") == [-3, 7]
     assert _values(nodes, "num") == [-5, 10]
+    assert cmds.undoInfo(q=True, undoQueueEmpty=True)
+
+
+def test_deltas_use_public_units_and_skip_locked_targets(scene):
+    """ロックで編集対象数が異なる行にも順番どおりにcm・度の増減量を適用する。"""
+    nodes, owner = scene
+    linear = cmds.currentUnit(q=True, linear=True)
+    angle = cmds.currentUnit(q=True, angle=True)
+    try:
+        cmds.currentUnit(linear="m", angle="rad")
+        cmds.setAttr(nodes[1] + ".tx", lock=True)
+        cmds.setAttr(nodes[1] + ".rz", radians(20))
+        move = _float(nodes, owner)
+        rotate = _float(nodes, owner, "rz")
+        cmds.flushUndo()
+        edit = MayaPlugsDragEdit([move, rotate])
+        edit.preview_deltas((20, 15))
+        assert _values(nodes, "tx") == pytest.approx([0.2, 0])
+        assert _values(nodes, "rz") == pytest.approx(
+            [radians(15), radians(35)]
+        )
+
+        # 別の段の累積値に切り替えた後も各行の0で元の値に戻せる
+        edit.preview_deltas([0, -5.0])
+        assert _values(nodes, "tx") == [0, 0]
+        assert _values(nodes, "rz") == pytest.approx(
+            [radians(-5), radians(15)]
+        )
+        edit.preview_deltas((0, 0))
+        assert not edit.commit()
+        assert cmds.undoInfo(q=True, undoQueueEmpty=True)
+        with pytest.raises(RuntimeError):
+            edit.preview_deltas((0, 0))
+    finally:
+        cmds.currentUnit(linear=linear, angle=angle)
+
+
+def test_invalid_deltas_preserve_previous_preview(scene):
+    """行数や後続行の型・有限性が不正なら全対象の直前の仮反映を維持する。"""
+    nodes, owner = scene
+    for node in nodes:
+        cmds.addAttr(node, longName="num", attributeType="long")
+    integer = MayaIntPlugsBinding(
+        [resolve_int_plug(node, "num") for node in nodes], parent=owner
+    )
+    cmds.flushUndo()
+    edit = MayaPlugsDragEdit([integer, _float(nodes, owner)])
+    edit.preview_deltas((3, -0.5))
+    for values in ((0,), (0, 1, 2), (0, float("inf")), (0, float("nan"))):
+        with pytest.raises(ValueError):
+            edit.preview_deltas(values)
+    for values in ((1.0, 1), (True, 1), (0, False), (0, "2")):
+        with pytest.raises(TypeError):
+            edit.preview_deltas(values)
+    assert _values(nodes, "num") == [3, 3]
+    assert _values(nodes, "tx") == [-0.5, -0.5]
+    edit.cancel()
+    assert _values(nodes, "num") == _values(nodes, "tx") == [0, 0]
     assert cmds.undoInfo(q=True, undoQueueEmpty=True)
 
 
@@ -213,6 +288,8 @@ def test_enum_and_bool_return_to_mixed_start(scene):
     )
     cmds.flushUndo()
     edit = MayaPlugsDragEdit([visible])
+    with pytest.raises(TypeError):
+        edit.preview_deltas((1,))
     edit.preview_bool(True)
     assert _values(nodes, "visibility") == [True, True]
     edit.preview_bool(False)
@@ -221,6 +298,8 @@ def test_enum_and_bool_return_to_mixed_start(scene):
     assert not edit.commit()
     assert _values(nodes, "visibility") == [False, True]
     edit = MayaPlugsDragEdit(enums)
+    with pytest.raises(TypeError):
+        edit.preview_deltas((1, 1))
     edit.preview_steps(20)
     assert _values(nodes, "mode") == [5, 5]
     assert _values(nodes, "rotateOrder") == [5, 5]
