@@ -162,7 +162,7 @@ def check_attribute_edit(bd_nodes: bdu.Nodes) -> None:
 
 
 def check_value_drag_edit(bd_nodes: bdu.Nodes) -> None:
-    """段数移動と真偽値の仮反映でも共通の親指定と確定結果を使用する。"""
+    """増減量・段数・真偽値の仮反映でも共通の親指定と確定結果を使用する。"""
     joint = bd_nodes.existing.joint("joint")
     edit = assert_type(
         ctrl_shp.ValueDragEdit("arm", joint, joint.m_obj, names="geoOffsetX"),
@@ -170,6 +170,7 @@ def check_value_drag_edit(bd_nodes: bdu.Nodes) -> None:
     )
     assert_type(edit.has_targets, bool)
     assert_type(edit.skipped, tuple[ctrl_shp.AttributeTarget, ...])
+    assert_type(edit.preview_deltas({"geoOffsetX": -6.8}), None)
     assert_type(edit.preview_steps(3, increments={"geoOffsetX": 0.1}), None)
     assert_type(edit.commit(), ctrl_shp.AttributeEditResult)
     axis = ctrl_shp.ValueDragEdit("arm", names=("axis1", "axis2"))

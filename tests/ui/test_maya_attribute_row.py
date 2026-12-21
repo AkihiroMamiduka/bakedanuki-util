@@ -2,6 +2,7 @@
 """共通の属性行での入力、委譲、表示の再接続を実際のMaya属性で検証する。"""
 
 from collections.abc import Iterator
+from math import radians
 
 import pytest
 from maya import cmds
@@ -21,6 +22,7 @@ from bd_util.maya.ui import (
     resolve_int_plug,
     resolve_string_plug,
 )
+from bd_util.py.value_ladder import StepLadder
 from bd_util.ui import (
     BoolCheckBox,
     BoolComboBox,
@@ -30,6 +32,7 @@ from bd_util.ui import (
     IntSliderSpinBox,
     IntValueStepSpinBox,
     StringLineEdit,
+    ValueDrag,
     qt,
 )
 
@@ -41,13 +44,14 @@ def scene(
     """各行とBindingを同じ親に預け、テスト終了時に監視と表示単位を戻す。"""
     cmds.file(newFile=True, force=True)
     unit = cmds.currentUnit(query=True, linear=True)
+    angle = cmds.currentUnit(query=True, angle=True)
     owner = qt.QWidget()
     try:
         yield owner, cmds.createNode("joint")
     finally:
         owner.deleteLater()
         qt_application.sendPostedEvents(None, qt.QEvent.Type.DeferredDelete)
-        cmds.currentUnit(linear=unit)
+        cmds.currentUnit(linear=unit, angle=angle)
 
 
 def test_row_layout_and_scalar_requests(scene: tuple[qt.QWidget, str]) -> None:
@@ -235,6 +239,125 @@ def test_delegated_distance_input(scene: tuple[qt.QWidget, str]) -> None:
     assert (delta.display_value, delta.value) == (-0.2, -20.0)
     assert binding.value == editor.spin_box.value() == 0
     assert cmds.undoInfo(query=True, undoQueueEmpty=True)
+
+
+def _capture_steps(
+    drag: ValueDrag, monkeypatch: pytest.MonkeyPatch
+) -> list[StepLadder[int] | StepLadder[float]]:
+    """操作開始時に属性行が用意する候補だけを、指定順に記録する。"""
+    steps: list[StepLadder[int] | StepLadder[float]] = []
+
+    def capture(*rows: StepLadder[int] | StepLadder[float]) -> None:
+        """操作元と他の行の候補を一度に受け取る。"""
+        steps.extend(rows)
+
+    monkeypatch.setattr(drag, "set_step_ladders", capture)
+    return steps
+
+
+def test_float_step_ladder(
+    scene: tuple[qt.QWidget, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """距離の各Stepは表示単位のまま扱い、Slider行の刻みは固定する。"""
+    owner, node = scene
+    cmds.currentUnit(linear="m")
+    x, y, z = [
+        MayaFloatPlugsBinding([resolve_float_plug(node, name)], parent=owner)
+        for name in ("translateX", "translateY", "translateZ")
+    ]
+    first = MayaAttributeRow("X", x, owner, single_step=0.06)
+    second = MayaAttributeRow("Y", y, owner, single_step=0.5)
+    slider = MayaAttributeRow("Z", z, owner, slider_range=(-5, 5))
+    assert isinstance(slider.editor, FloatSliderSpinBox)
+    slider.editor.spin_box.setSingleStep(0.25)
+    drag = ValueDrag(owner)
+    steps = _capture_steps(drag, monkeypatch)
+    cmds.flushUndo()
+    assert not slider.begin_step_ladder(drag, first)
+    assert not steps
+    assert first.begin_step_ladder(drag, second, slider)
+    primary, related, fixed = steps
+    assert (primary.at(0), primary.at(-1), related.at(-1)) == (0.06, 0.6, 5)
+    assert fixed.values == (0.25,)
+    assert cmds.undoInfo(query=True, undoQueueEmpty=True)
+
+
+def test_int_step_ladder(
+    scene: tuple[qt.QWidget, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """整数は現在の刻みから1で止まり、Slider行のホイール幅も整数を保つ。"""
+    owner, node = scene
+    cmds.addAttr(node, longName="amount", attributeType="long")
+    cmds.addAttr(
+        node, longName="weight", attributeType="long", minValue=0, maxValue=10
+    )
+    first, slider = [
+        MayaAttributeRow(
+            name,
+            MayaIntPlugsBinding([resolve_int_plug(node, name)], parent=owner),
+            owner,
+        )
+        for name in ("amount", "weight")
+    ]
+    assert isinstance(first.editor, IntValueStepSpinBox)
+    assert isinstance(slider.editor, IntSliderSpinBox)
+    first.editor.setSingleStep(25)
+    slider.editor.spin_box.setSingleStep(3)
+    drag = ValueDrag(owner)
+    steps = _capture_steps(drag, monkeypatch)
+    assert first.begin_step_ladder(drag, slider)
+    primary, fixed = steps
+    assert primary.values == (25000, 2500, 250, 25, 2, 1)
+    assert primary.at(0) == first.editor.singleStep() == 25
+    assert fixed.values == (3,) and type(fixed.at(0)) is int
+
+
+@pytest.mark.parametrize("rad", [False, True])
+def test_angle_step_ladder(
+    scene: tuple[qt.QWidget, str], monkeypatch: pytest.MonkeyPatch, rad: bool
+) -> None:
+    """度でもラジアンでも現在の刻みの前後に角度の既定段を挿入する。"""
+    owner, node = scene
+    cmds.currentUnit(angle="rad" if rad else "deg")
+    binding = MayaFloatPlugsBinding(
+        [resolve_float_plug(node, "rotateX")], parent=owner
+    )
+    step = radians(20) if rad else 20.0
+    row = MayaAttributeRow("X", binding, owner, single_step=step)
+    drag = ValueDrag(owner)
+    steps = _capture_steps(drag, monkeypatch)
+    assert row.begin_step_ladder(drag)
+    (primary,) = steps
+    assert len(primary.values) == 10 and primary.at(0) == pytest.approx(step)
+    assert primary.at(-1) == pytest.approx(radians(30) if rad else 30)
+    assert primary.at(1) == pytest.approx(radians(15) if rad else 15)
+
+
+def test_step_ladder_rejects_mixed_rows(scene: tuple[qt.QWidget, str]) -> None:
+    """型や単位の異なる行は開始通知に候補を渡す前に拒否する。"""
+    owner, node = scene
+    distance, angle = [
+        MayaAttributeRow(
+            name,
+            MayaFloatPlugsBinding(
+                [resolve_float_plug(node, name)], parent=owner
+            ),
+            owner,
+        )
+        for name in ("translateX", "rotateX")
+    ]
+    cmds.addAttr(node, longName="count", attributeType="long")
+    count = MayaIntPlugsBinding(
+        [resolve_int_plug(node, "count")], parent=owner
+    )
+    integer = MayaAttributeRow("Count", count, owner)
+    drag = ValueDrag(owner)
+    with pytest.raises(TypeError):
+        distance.begin_step_ladder(drag, angle)
+    with pytest.raises(TypeError):
+        distance.begin_step_ladder(drag, integer)
+    with pytest.raises(TypeError):
+        integer.begin_step_ladder(drag, distance)
 
 
 def test_default_step_and_value(scene: tuple[qt.QWidget, str]) -> None:

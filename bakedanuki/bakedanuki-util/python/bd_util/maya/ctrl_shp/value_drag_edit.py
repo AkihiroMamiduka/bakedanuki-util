@@ -27,22 +27,25 @@ def _move_enum(
 def _move_number(
     attr: AttributeDefinition,
     original: AttributeValue,
-    steps: int,
-    increments: Mapping[str, int | float],
+    amounts: Mapping[str, int | float],
+    steps: int | None = None,
 ) -> int | float:
-    """属性ごとの刻み幅で開始値から移動し、本体ごとに上下限に収める。"""
+    """累積増減量または刻み幅と段数を開始値に適用し、各本体の範囲に収める。"""
     if attr.enum_items or attr.attr_type == "bool":
         raise TypeError(f"数値属性を指定してください: {attr.name}")
-    if attr.name not in increments:
-        raise ValueError(f"刻み幅が指定されていません: {attr.name}")
-    increment = increments[attr.name]
-    if type(increment) not in (int, float):
-        raise TypeError(f"刻み幅は数値で指定してください: {attr.name}")
-    if increment <= 0:
-        raise ValueError(f"刻み幅は正の値で指定してください: {attr.name}")
+    if attr.name not in amounts:
+        label = "増減量" if steps is None else "刻み幅"
+        raise ValueError(f"{label}が指定されていません: {attr.name}")
+    delta = amounts[attr.name]
+    if steps is not None:
+        if type(delta) not in (int, float):
+            raise TypeError(f"刻み幅は数値で指定してください: {attr.name}")
+        if delta <= 0:
+            raise ValueError(f"刻み幅は正の値で指定してください: {attr.name}")
+        delta *= steps
 
     # 整数属性の加減算と非有限値の検証は数値欄の演算入力と揃える
-    value = calculate_arithmetic(original, "+=", increment * steps)
+    value = calculate_arithmetic(original, "+=", delta)
     if attr.min_value is not None:
         value = max(attr.min_value, value)
     if attr.max_value is not None:
@@ -51,12 +54,28 @@ def _move_number(
 
 
 class ValueDragEdit(ValueEdit):
-    """通常版 Cube の段数移動または真偽値の切替を仮反映する。
+    """通常版 Cube の数値の増減・列挙の移動・真偽値の切替を仮反映する。
 
     同時に編集する属性は数値・列挙・真偽値のいずれか一種類に揃える。
     毎回の仮反映は Undo の履歴を増やさずにシーンを更新するため、必ず
     `commit()` または `cancel()` で終了する。Qt や Maya の選択には依存しない。
     """
+
+    def preview_deltas(self, deltas: Mapping[str, int | float]) -> None:
+        """属性ごとの累積増減量を各本体の開始値に加え、個別の上下限で止める。
+
+        Args:
+            deltas: 編集可能な数値属性のロングネームごとの符号付き増減量。
+                角度は度、距離は cm、整数属性には整数を使う。
+                直前の仮反映にかかわらず、0 でその属性の各開始値に戻る。
+
+        Raises:
+            TypeError: 数値以外の属性や、属性と型の合わない増減量を指定した場合。
+            ValueError: 増減量の不足、不正な数値、または結果を格納できない場合。
+            RuntimeError: 操作が終了済み、または対象の状態が変わった場合。
+        """
+        self._require_open()
+        self._preview(lambda attr, value: _move_number(attr, value, deltas))
 
     def preview_steps(
         self,
@@ -85,7 +104,7 @@ class ValueDragEdit(ValueEdit):
         else:
             self._preview(
                 lambda attr, value: _move_number(
-                    attr, value, steps, increments
+                    attr, value, increments, steps
                 )
             )
 

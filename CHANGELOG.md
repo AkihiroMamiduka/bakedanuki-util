@@ -9,6 +9,12 @@
 
 ### Added
 
+- [`bd_util.maya.ui.MayaAttributeRow.begin_step_ladder()`](bakedanuki/bakedanuki-util/docs/ui/README.md#valuedragでラダーを使う)
+  を追加。操作元のStep欄に合わせて加算ラダーを開始し、各行の刻み幅を表示単位のまま扱えます。
+  Step欄のない行から始めたときは従来の操作を維持します。既存の設定の移行は不要です。
+- [`bd_util.maya.ctrl_shp.ValueDragEdit.preview_deltas()`](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#工程4-11-ラダーによる仮反映)
+  を追加。ドラッグの途中で刻み幅を変えても、属性ごとの累積増減量を通常版 Cube の各開始値に
+  加算し、最後の差分だけを1回の Undo にまとめられます。既存の `preview_steps()` も引き続き使えます。
 - [`bd_util.ui.ValueDrag` のラダー入力](bakedanuki/bakedanuki-util/docs/ui/README.md#valuedragでラダーを使う)
   を追加。開始通知中に `set_step_ladders()` または `enable_multiplier_ladder()` を呼ぶと、
   ドラッグ中に上下で刻み幅や感度を選べます。加算では各行の増減量を `deltas_changed`、

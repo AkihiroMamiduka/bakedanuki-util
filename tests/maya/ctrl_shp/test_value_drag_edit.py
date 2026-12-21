@@ -1,5 +1,5 @@
 # coding: utf-8
-"""通常版 Cube の段数移動、真偽値の仮反映と確定・取消を検証する。"""
+"""通常版 Cube の増減量・段数・真偽値の仮反映と確定・取消を検証する。"""
 
 from dataclasses import replace
 
@@ -19,6 +19,105 @@ def cubes(bd_util_nodes):
         cmds.createNode("transform", name=name)
     ctrl_shp.set_shape("arm", "hand", shape_type="Cube")
     return ctrl_shp.main_shape("arm"), ctrl_shp.main_shape("hand")
+
+
+def test_deltas_from_each_start_and_one_undo(cubes):
+    """段の異なる区間を合計した増減量で各開始値から計算し、確定だけを戻す。"""
+    arm, hand = cubes
+    ctrl_shp.set_values("arm", values={"geoOffsetX": 100, "geoOffsetY": 2})
+    ctrl_shp.set_values("hand", values={"geoOffsetX": -3, "geoOffsetY": 5})
+    cmds.setAttr(hand.name + ".geoOffsetY", lock=True)
+    cmds.flushUndo()
+    edit = ctrl_shp.ValueDragEdit(
+        "arm", "hand", names=("geoOffsetX", "geoOffsetY")
+    )
+    edit.preview_deltas({"geoOffsetX": 3, "geoOffsetY": 1.5})
+    assert arm.geoOffsetX.get() == 103
+    edit.preview_deltas({"geoOffsetX": 3.2, "geoOffsetY": 1.6})
+    assert arm.geoOffsetX.get() == pytest.approx(103.2)
+    edit.preview_deltas({"geoOffsetX": -6.8, "geoOffsetY": -3.4})
+    assert arm.geoOffsetX.get() == pytest.approx(93.2)
+    assert arm.geoOffsetY.get() == pytest.approx(-1.4)
+    assert hand.geoOffsetX.get() == pytest.approx(-9.8)
+    assert hand.geoOffsetY.get() == 5
+    assert cmds.undoInfo(query=True, undoQueueEmpty=True)
+
+    result = edit.commit()
+    assert len(result.changed) == 3
+    (locked,) = result.skipped
+    assert (locked.controller_name, locked.name) == ("hand", "geoOffsetY")
+    cmds.undo()
+    assert (arm.geoOffsetX.get(), arm.geoOffsetY.get()) == (100, 2)
+    assert (hand.geoOffsetX.get(), hand.geoOffsetY.get()) == (-3, 5)
+    assert cmds.undoInfo(query=True, undoQueueEmpty=True)
+    cmds.redo()
+    assert arm.geoOffsetX.get() == pytest.approx(93.2)
+    assert hand.geoOffsetX.get() == pytest.approx(-9.8)
+    with pytest.raises(RuntimeError):
+        edit.preview_deltas({"geoOffsetX": 0, "geoOffsetY": 0})
+
+
+def test_deltas_limits_and_zero_restore(cubes):
+    """整数は本体ごとに範囲内に収め、0で角度も含め全件を正確に戻す。"""
+    arm, hand = cubes
+    ctrl_shp.set_values(
+        "arm", values={"overrideColor": 30, "geoRotateX": 17.123456789}
+    )
+    ctrl_shp.set_values("hand", values={"overrideColor": 2, "geoRotateX": 5})
+    original = arm.geoRotateX.get()
+    cmds.flushUndo()
+    edit = ctrl_shp.ValueDragEdit(
+        "arm", "hand", names=("overrideColor", "geoRotateX")
+    )
+    edit.preview_deltas({"overrideColor": 6, "geoRotateX": -15})
+    assert (arm.overrideColor.get(), hand.overrideColor.get()) == (31, 8)
+    assert arm.geoRotateX.get() == pytest.approx(original - 15)
+    edit.preview_deltas({"overrideColor": -3, "geoRotateX": 0})
+    assert (arm.overrideColor.get(), hand.overrideColor.get()) == (27, 0)
+    assert arm.geoRotateX.get() == original
+    edit.preview_deltas({"overrideColor": 0, "geoRotateX": 0})
+    assert len(edit.commit().unchanged) == 4
+    assert (arm.overrideColor.get(), hand.overrideColor.get()) == (30, 2)
+    assert cmds.undoInfo(query=True, undoQueueEmpty=True)
+
+
+def test_deltas_invalid_input_is_atomic(cubes):
+    """欠落・型違い・非有限の入力では、それ以前の仮反映を全件維持する。"""
+    arm, _ = cubes
+    cmds.flushUndo()
+    edit = ctrl_shp.ValueDragEdit("arm", names=("geoOffsetX", "overrideColor"))
+    edit.preview_deltas({"geoOffsetX": -0.5, "overrideColor": 2})
+    with pytest.raises(ValueError):
+        edit.preview_deltas({"geoOffsetX": 4})
+    for invalid in (0.5, True):
+        with pytest.raises(TypeError):
+            edit.preview_deltas({"geoOffsetX": 4, "overrideColor": invalid})
+    with pytest.raises(ValueError):
+        edit.preview_deltas({"geoOffsetX": float("nan"), "overrideColor": 1})
+    assert (arm.geoOffsetX.get(), arm.overrideColor.get()) == (-0.5, 2)
+    edit.cancel()
+    assert (arm.geoOffsetX.get(), arm.overrideColor.get()) == (0, 0)
+    for name in ("axis1", "fin"):
+        edit = ctrl_shp.ValueDragEdit("arm", names=name)
+        with pytest.raises(TypeError):
+            edit.preview_deltas({name: 1})
+        edit.cancel()
+    assert cmds.undoInfo(query=True, undoQueueEmpty=True)
+
+
+def test_deltas_cancel_after_external_change(cubes):
+    """外部からの変更を次の移動で検出し、変更のない本体だけを戻す。"""
+    arm, hand = cubes
+    edit = ctrl_shp.ValueDragEdit("arm", "hand", names="geoOffsetX")
+    edit.preview_deltas({"geoOffsetX": 0.25})
+    cmds.setAttr(hand.name + ".geoOffsetX", 5)
+    cmds.flushUndo()
+    with pytest.raises(RuntimeError):
+        edit.preview_deltas({"geoOffsetX": 3.5})
+    assert arm.geoOffsetX.get() == 0.25
+    edit.cancel()
+    assert (arm.geoOffsetX.get(), hand.geoOffsetX.get()) == (0, 5)
+    assert cmds.undoInfo(query=True, undoQueueEmpty=True)
 
 
 def test_steps_per_attribute_and_one_undo(cubes):

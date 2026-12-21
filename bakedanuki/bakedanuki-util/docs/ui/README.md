@@ -532,7 +532,7 @@ Float・Intだけを対象にします。
 
 ### 工程4-11 ドラッグ中のラダー
 
-**工程4-11-3まで実装**　[`ValueDrag`](#valuedragによる属性名のドラッグ編集) で
+**工程4-11-4でbdCtrlShpEditorの加算に導入**　[`ValueDrag`](#valuedragによる属性名のドラッグ編集) で
 上下の段選択と左右の値編集を組み合わせられます。変化量の計算には `bd_util.py.value_ladder`、
 候補と選択段には [`bd_util.ui.ValueLadder`](#ラダーの表示と操作感)、
 現在値と変化量には `bd_util.ui.ValueDragInfo` を使います。
@@ -563,6 +563,16 @@ window = value_ladder.show()
 ツールから使うときは `started(key, mode)` を受信した時点で対象を確定し、Step欄がある
 操作元に限って、その操作中に使う候補を一度だけ設定します。`set_rows()` への登録方法は
 共通です。設定を省略した場合は従来の操作量ラベルと通知を使います。
+
+`MayaAttributeRow` を使う場合は、`step` の開始通知中に操作元から
+`source.begin_step_ladder(drag, *others)` を呼べます。`others` には同じ型・単位の
+選択行を、操作元を除いて渡します。戻り値が `True` なら、`deltas_changed` で操作元、
+続いて `others` の順に表示単位の増減量を受け取ります。各行のStepから候補を作り、
+角度の既定値は度・ラジアンの表示に合わせます。選択に含まれるSlider行は
+ホイールの刻みで固定します。操作元にStep欄がなければ `False` を返すので、
+従来どおり `steps_changed` を処理します。Step欄自体と保存済み設定は変わりません。
+
+共通の入力部品に候補を直接指定する方法もあります。
 
 | 開始時の指定 | 通知 | 受信した値の使い方 |
 | --- | --- | --- |

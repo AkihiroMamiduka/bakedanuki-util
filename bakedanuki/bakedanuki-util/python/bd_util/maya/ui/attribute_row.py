@@ -5,19 +5,23 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from math import radians
 from typing import Literal, TypeAlias, cast
 
+from ...py.value_ladder import StepLadder, angle_steps, float_steps, int_steps
 from ...ui import (
     AttributeNameLabel,
     BoolCheckBox,
     BoolComboBox,
     EnumComboBox,
+    FloatPresentation,
     FloatSliderSpinBox,
     FloatStepMode,
     FloatValueStepSpinBox,
     IntSliderSpinBox,
     IntValueStepSpinBox,
     StringLineEdit,
+    ValueDrag,
     apply_standard_control_style,
     qt,
 )
@@ -162,6 +166,32 @@ def _editor_structure(
     if isinstance(binding, MayaIntPlugsBinding):
         return (type(binding), *binding.hard_limits)
     return (type(binding),)
+
+
+def _float_ladder(
+    editor: _Editor, source: FloatPresentation
+) -> StepLadder[float]:
+    """表示単位ごとに開始段を決め、Slider行はホイールの刻みに固定する。"""
+    if not isinstance(editor, (FloatValueStepSpinBox, FloatSliderSpinBox)):
+        raise TypeError("加算する行は同じ数値型に揃えてください")
+    unit = editor.spin_box.view_model.presentation
+    if unit.unit_kind != source.unit_kind or unit.scale != source.scale:
+        raise TypeError("加算する行は同じ表示単位に揃えてください")
+    step = editor.spin_box.singleStep()
+    if isinstance(editor, FloatSliderSpinBox):
+        return StepLadder((step,), 0)
+    if unit.unit_kind == "angle":
+        return angle_steps(step, radians=unit.scale == radians(1.0))
+    return float_steps(step)
+
+
+def _int_ladder(editor: _Editor) -> StepLadder[int]:
+    """整数は1を最小の刻みとし、Slider行では段を変えない。"""
+    if isinstance(editor, IntValueStepSpinBox):
+        return int_steps(editor.singleStep())
+    if isinstance(editor, IntSliderSpinBox):
+        return StepLadder((editor.spin_box.singleStep(),), 0)
+    raise TypeError("加算する行は同じ数値型に揃えてください")
 
 
 class MayaAttributeRow(qt.QWidget):
@@ -502,6 +532,40 @@ class MayaAttributeRow(qt.QWidget):
         )
         value_editor.spin_box.setUnitVisible(False)
         return value_editor
+
+    def begin_step_ladder(
+        self, drag: ValueDrag, *others: MayaAttributeRow
+    ) -> bool:
+        """操作元の行にStep欄があれば、この加算ドラッグだけラダーを使う。
+
+        Args:
+            drag: `started` で `step` の開始を通知している操作部品。
+            *others: 操作元を除く同じ型・表示単位の対象行。Slider行の刻みは
+                ホイールと同じまま、ほかの行は各自のStepから同じ段数だけ動く。
+
+        Returns:
+            有効化すると `True`。`deltas_changed` は操作元、`others` の順に
+            表示単位での累積増減量を渡す。操作元にStep欄がなければ `False`。
+
+        Raises:
+            TypeError: 対象の数値型または表示単位が異なる場合。
+            RuntimeError: 加算の開始通知中以外にラダーを有効化した場合。
+        """
+        editor = self.editor
+        if isinstance(editor, FloatValueStepSpinBox):
+            unit = editor.spin_box.view_model.presentation
+            drag.set_step_ladders(
+                _float_ladder(editor, unit),
+                *(_float_ladder(row.editor, unit) for row in others),
+            )
+        elif isinstance(editor, IntValueStepSpinBox):
+            drag.set_step_ladders(
+                _int_ladder(editor),
+                *(_int_ladder(row.editor) for row in others),
+            )
+        else:
+            return False
+        return True
 
     def set_wheel_editing_without_focus(self, enabled: bool) -> None:
         """値欄・Step欄・プルダウンへ未フォーカス時のホイール方針を反映する。"""

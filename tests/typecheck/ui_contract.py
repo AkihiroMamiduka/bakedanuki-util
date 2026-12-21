@@ -170,6 +170,10 @@ def check_attribute_row(binding: MayaAttributeBinding) -> None:
     assert_type(value_drag.set_rows(fields), None)
     assert_type(value_drag.mode, ValueDragMode | None)
     assert_type(value_drag.is_active, bool)
+    if value_drag.mode == "step":
+        other = MayaAttributeRow("Other", binding)
+        assert_type(row.begin_step_ladder(value_drag), bool)
+        assert_type(row.begin_step_ladder(value_drag, other), bool)
     if value_drag.mode == "multiply":
         assert_type(value_drag.set_factor_range(maximum=3.0), None)
     assert_type(value_drag.cancel(), None)
