@@ -9,6 +9,9 @@
 
 ### Added
 
+- [`bd_util.py.value_ladder`](bakedanuki/bakedanuki-util/docs/ui/README.md#工程4-11-ドラッグ中のラダー)
+  を追加。小数・整数・角度の候補を生成し、ドラッグ中に刻み幅や感度を変えたときの
+  行ごとの累積増減量と共通倍率を計算できます。既存のドラッグ操作や設定の移行は不要です。
 - [`bd_util.maya.ctrl_shp.shape_summary()` と `ShapeQuery.summaries`](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#形状表示と複数候補の事前確認)
   を追加。表示と事前確認では親と子の実体、型を使い、`ShapeQuery.states` の操作オブジェクトは
   初めて参照したときに生成します。既存の取得方法や戻り値の型は維持しており、移行は不要です。
