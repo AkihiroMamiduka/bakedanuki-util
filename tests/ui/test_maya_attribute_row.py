@@ -3,6 +3,7 @@
 
 from collections.abc import Iterator
 from math import radians
+from unittest.mock import patch
 
 import pytest
 from maya import cmds
@@ -331,6 +332,50 @@ def test_angle_step_ladder(
     assert len(primary.values) == 10 and primary.at(0) == pytest.approx(step)
     assert primary.at(-1) == pytest.approx(radians(30) if rad else 30)
     assert primary.at(1) == pytest.approx(radians(15) if rad else 15)
+
+
+def test_multiplier_ladder_uses_source_step_field(
+    scene: tuple[qt.QWidget, str],
+) -> None:
+    """乗算は整数と角度でも同じ感度を使い、Slider行では有効化しない。"""
+    owner, node = scene
+    cmds.addAttr(node, longName="count", attributeType="long")
+    cmds.addAttr(
+        node, longName="index", attributeType="long", minValue=0, maxValue=10
+    )
+    count, index = [
+        MayaAttributeRow(
+            name,
+            MayaIntPlugsBinding([resolve_int_plug(node, name)], parent=owner),
+            owner,
+        )
+        for name in ("count", "index")
+    ]
+    angle = MayaAttributeRow(
+        "Angle",
+        MayaFloatPlugsBinding(
+            [resolve_float_plug(node, "rotateY")], parent=owner
+        ),
+        owner,
+        single_step=15,
+    )
+    slider = MayaAttributeRow(
+        "Weight",
+        MayaFloatPlugsBinding(
+            [resolve_float_plug(node, "scaleX")], parent=owner
+        ),
+        owner,
+        slider_range=(0, 5),
+    )
+    drag = ValueDrag(owner)
+    with patch.object(drag, "enable_multiplier_ladder") as enable:
+        assert not index.begin_multiplier_ladder(drag)
+        assert not slider.begin_multiplier_ladder(drag)
+        enable.assert_not_called()
+        for row in (count, angle):
+            assert row.begin_multiplier_ladder(drag)
+            enable.assert_called_once_with()
+            enable.reset_mock()
 
 
 def test_step_ladder_rejects_mixed_rows(scene: tuple[qt.QWidget, str]) -> None:

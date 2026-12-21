@@ -9,6 +9,9 @@
 
 ### Added
 
+- [`bd_util.maya.ui.MayaAttributeRow.begin_multiplier_ladder()`](bakedanuki/bakedanuki-util/docs/ui/README.md#valuedragでラダーを使う)
+  を追加。Step欄のある行から中ドラッグすると、×2・×10・×100の感度を切り替えられます。
+  倍率編集で値欄が0に丸めた小さな値も、情報窓で符号と大きさを確認できます。設定の移行は不要です。
 - [`bd_util.maya.ui.MayaAttributeRow.begin_step_ladder()`](bakedanuki/bakedanuki-util/docs/ui/README.md#valuedragでラダーを使う)
   を追加。操作元のStep欄に合わせて加算ラダーを開始し、各行の刻み幅を表示単位のまま扱えます。
   Step欄のない行から始めたときは従来の操作を維持します。既存の設定の移行は不要です。

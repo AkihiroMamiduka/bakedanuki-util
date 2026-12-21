@@ -40,11 +40,11 @@ def candidate_texts(
     return labels
 
 
-def current_text(value: float) -> str:
-    """現在値は候補より精度を保ち、短い小数とゼロを読みやすく表示する。"""
+def current_text(value: float, *, precision: int = 15) -> str:
+    """現在値の有効桁数を指定し、短い小数とゼロを読みやすく表示する。"""
     if not value:
         return "0"
-    return _expand_short_decimal(f"{value:.15g}")
+    return _expand_short_decimal(f"{value:.{precision}g}")
 
 
 def result_text(value: int | float, *, multiply: bool) -> str:

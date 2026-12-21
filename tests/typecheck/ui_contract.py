@@ -176,6 +176,7 @@ def check_attribute_row(binding: MayaAttributeBinding) -> None:
         assert_type(row.begin_step_ladder(value_drag, other), bool)
     if value_drag.mode == "multiply":
         assert_type(value_drag.set_factor_range(maximum=3.0), None)
+        assert_type(row.begin_multiplier_ladder(value_drag), bool)
     assert_type(value_drag.cancel(), None)
     for edit in edits:
         assert_type(edit.value, MayaScalarValue)

@@ -6,6 +6,7 @@ from maya import cmds
 
 import bd_util as bdu
 from bd_util.maya import ctrl_shp
+from bd_util.py.value_ladder import MultiplicativeDrag
 
 pytestmark = pytest.mark.maya
 
@@ -60,6 +61,36 @@ def test_preview_from_original_values_and_commit_once(bd_util_nodes):
     cmds.redo()
     assert [ctrl_shp.get_values(c, *names) for c in (arm, hand)] == preview
     assert cmds.ls(selection=True) == ["hand"]
+
+
+def test_multiplier_ladder_rounds_from_start_and_limits_factor(bd_util_nodes):
+    """途中の整数丸めは引き継がず、別の属性で制限した共通倍率を適用する。"""
+    cube = _cube("arm", overrideColor=3, drawWidth=2, transparency=0.125)
+    edit = ctrl_shp.ValueScaleEdit(
+        "arm", names=("overrideColor", "drawWidth", "transparency")
+    )
+    assert (edit.minimum, edit.maximum) == (0.5, 8.0)
+    ladder = MultiplicativeDrag(minimum=edit.minimum, maximum=edit.maximum)
+    cmds.flushUndo()
+    try:
+        # 2倍段で半分にした後、10倍段で開始値の5倍にする
+        assert edit.preview(ladder.move(-150)) == 0.5
+        assert cube.overrideColor.get() == 2
+        ladder.select(-24)
+        assert edit.preview(ladder.move(150)) == 5
+        assert cube.overrideColor.get() == 15
+
+        # 100倍段で透明度の上限に達し、逆方向に戻すと線幅の下限に達する
+        ladder.select(-48)
+        assert edit.preview(ladder.move(150)) == 8
+        assert cube.overrideColor.get() == 24
+        assert cube.transparency.get() == 1
+        assert edit.preview(ladder.move(-300)) == 0.5
+        assert cube.drawWidth.get() == 1
+    finally:
+        edit.cancel()
+    assert cube.overrideColor.get() == 3
+    assert cmds.undoInfo(query=True, undoQueueEmpty=True)
 
 
 def test_shared_range_ignores_locked_values_and_cancel_restores(bd_util_nodes):

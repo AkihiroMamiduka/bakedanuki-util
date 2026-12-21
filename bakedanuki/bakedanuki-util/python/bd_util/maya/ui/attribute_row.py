@@ -567,6 +567,27 @@ class MayaAttributeRow(qt.QWidget):
             return False
         return True
 
+    def begin_multiplier_ladder(self, drag: ValueDrag) -> bool:
+        """操作元にStep欄があれば、今回の乗算で感度を切り替えられるようにする。
+
+        Args:
+            drag: `started` で `multiply` の開始を通知している操作部品。
+                共通の倍率範囲は `set_factor_range` で別途指定できる。
+
+        Returns:
+            ラダーを有効にした場合は `True`。Step欄のない行では `False` を返し、
+            従来の感度を保つ。どちらも倍率の通知には `factor_changed` を使う。
+
+        Raises:
+            RuntimeError: Step欄があり、乗算の開始通知中でないか設定済みの場合。
+        """
+        if not isinstance(
+            self.editor, (FloatValueStepSpinBox, IntValueStepSpinBox)
+        ):
+            return False
+        drag.enable_multiplier_ladder()
+        return True
+
     def set_wheel_editing_without_focus(self, enabled: bool) -> None:
         """値欄・Step欄・プルダウンへ未フォーカス時のホイール方針を反映する。"""
         if type(enabled) is not bool:

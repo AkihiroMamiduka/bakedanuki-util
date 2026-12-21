@@ -237,6 +237,10 @@ class ValueDrag(DragController):
                 )
             else:
                 value = field.value()
+                # 乗算で値欄の表示桁を下回っても、符号と大きさは残す
+                if value == 0 and isinstance(self._ladder, MultiplicativeDrag):
+                    raw = presentation.to_display(model.value.value)
+                    return current_text(raw, precision=3) + presentation.suffix
             return current_text(value) + presentation.suffix
         if isinstance(field, (qt.QSpinBox, qt.QDoubleSpinBox)):
             return field.text()

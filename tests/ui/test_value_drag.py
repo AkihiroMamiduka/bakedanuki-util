@@ -531,6 +531,41 @@ def test_ladder_fine_unit(panel: _Panel) -> None:
     _mouse(label, _RELEASE, 16, 72)
 
 
+def test_multiplier_ladder_small_value(panel: _Panel) -> None:
+    """100倍段で左へ動かし、値欄で0に丸まる現在値も表示単位で確認する。"""
+    label = panel.labels["size"]
+    _center_label(panel, label)
+    model = FloatViewModel(
+        -0.1, panel, presentation=FloatPresentation(scale=10, suffix=" mm")
+    )
+    panel.size_editor.set_source(model)
+    field = panel.size_editor.spin_box
+    field.setDecimals(3)
+
+    def start(_key: str, _mode: str) -> None:
+        """倍率を制限せず、全段を使えるようにする。"""
+        panel.drag.enable_multiplier_ladder()
+
+    def apply(factor: float) -> None:
+        """開始値を基準に倍率を適用する。"""
+        model.set_value_command.execute(-0.1 * factor)
+
+    panel.drag.started.connect(start)
+    panel.drag.factor_changed.connect(apply)
+    _mouse(label, _PRESS, button=_MIDDLE)
+    info = _ladder(panel).info
+    assert info.current_text == "-1 mm"
+    _mouse(label, _MOVE, 0, -48, button=_MIDDLE)
+    _mouse(label, _MOVE, -300, -48, button=_MIDDLE)
+    assert field.value() == 0
+    assert info.current_text == "-0.0001 mm"
+    assert info.result_text == "×0.0001"
+    _mouse(label, _MOVE, -299, -48, button=_MIDDLE)
+    assert info.current_text == "-0.000103 mm"
+    _mouse(label, _RELEASE, 0, -48, button=_MIDDLE)
+    assert field.value() == -1
+
+
 def test_ladder_info_optional(panel: _Panel) -> None:
     """現在値を省略した加算・乗算の後、次の操作には設定を持ち越さない。"""
     label = panel.labels["size"]

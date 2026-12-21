@@ -532,7 +532,7 @@ Float・Intだけを対象にします。
 
 ### 工程4-11 ドラッグ中のラダー
 
-**工程4-11-4でbdCtrlShpEditorの加算に導入**　[`ValueDrag`](#valuedragによる属性名のドラッグ編集) で
+**工程4-11-5までにbdCtrlShpEditorの加算・乗算に導入**　[`ValueDrag`](#valuedragによる属性名のドラッグ編集) で
 上下の段選択と左右の値編集を組み合わせられます。変化量の計算には `bd_util.py.value_ladder`、
 候補と選択段には [`bd_util.ui.ValueLadder`](#ラダーの表示と操作感)、
 現在値と変化量には `bd_util.ui.ValueDragInfo` を使います。
@@ -572,6 +572,12 @@ window = value_ladder.show()
 ホイールの刻みで固定します。操作元にStep欄がなければ `False` を返すので、
 従来どおり `steps_changed` を処理します。Step欄自体と保存済み設定は変わりません。
 
+`multiply` の開始通知中には `source.begin_multiplier_ladder(drag)` を呼びます。
+操作元にStep欄があれば `True` を返し、×2から始まる3段の感度を有効にします。
+Step欄のない行から始めると `False` を返し、従来の感度を保ちます。どちらの場合も
+`factor_changed` が通知するのは、全対象に掛ける累積倍率です。選択した他の行の
+単位やStep欄の有無は感度の切り替えに影響しません。
+
 共通の入力部品に候補を直接指定する方法もあります。
 
 | 開始時の指定 | 通知 | 受信した値の使い方 |
@@ -590,7 +596,8 @@ window = value_ladder.show()
 どちらも通知の受信中に操作元の値欄へ反映した値を、情報窓の上段に表示します。
 複数選択では操作元の代表値だけを使い、整数の丸めや範囲制限を反映します。
 `FloatSpinBox` では値欄と同じ表示単位を使い、最小の刻みが値欄の表示桁数より
-細かい場合は `FloatViewModel` が保持する値から桁を補います。情報窓のために
+細かい場合は `FloatViewModel` が保持する値から桁を補います。乗算で値欄が0に丸めた
+小さな値も、情報窓では表示単位に換算した値を有効3桁で表示します。情報窓のために
 Mayaの属性を再照会しません。`set_step_ladders()` と `enable_multiplier_ladder()` の
 `show_current=False` で変化量だけを表示できます。
 
