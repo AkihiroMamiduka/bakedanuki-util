@@ -9,10 +9,13 @@
 
 ### Added
 
+- [`bd_util.ui.UnfocusedWheelMenu`](bakedanuki/bakedanuki-util/docs/ui/README.md#ホイール編集の設定メニュー)
+  を追加しました。設定メニューに共通設定とツール別の3択を表示し、入力欄の動作が変わるときだけ
+  `enabled_changed` で通知します。従来のホイール編集の個人設定は移行しません。
 - [`bd_util.maya.ui.create_unfocused_wheel_settings()`](bakedanuki/bakedanuki-util/docs/ui/README.md#未フォーカス時のホイール編集)
   と `bd_util.ui.UnfocusedWheelSettings` を追加しました。共通設定とツール別の継承／OFF／ONを
   保存・復元し、利用中の画面に変更を通知します。初期状態は共通OFF・個別は継承です。
-  旧ツール別の設定値は移行しません。既存のメニューは工程4-12-4で切り替えます。
+  以前のツール別の指定は「設定」メニューの「ツール個別設定」で再設定できます。
 - [`bd_util.ui.STANDARD_ATTRIBUTE_EDITOR_WIDTH`](bakedanuki/bakedanuki-util/docs/ui/README.md#属性編集エリアの標準幅)
   を追加。属性編集エリアの標準幅340論理pxを、タブの固定幅やウィンドウの最小幅に使えます。
   utilの既存の設定やシーンの移行は不要です。

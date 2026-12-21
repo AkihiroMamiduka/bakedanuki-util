@@ -80,6 +80,7 @@ from bd_util.ui import (
     SetBoolCommand,
     UiStateManager,
     UnfocusedWheelSettings,
+    UnfocusedWheelMenu,
     WindowController,
     apply_standard_control_style,
     calculate_arithmetic,
@@ -351,6 +352,12 @@ assert_type(wheel_settings.enabled, bool)
 assert_type(wheel_settings.set_common_enabled(True), bool)
 assert_type(wheel_settings.set_override(False), bool)
 assert_type(wheel_settings.set_override(None), bool)
+wheel_menu = UnfocusedWheelMenu(QtWidgets.QMenu(), wheel_settings)
+assert_type(wheel_menu.settings, UnfocusedWheelSettings)
+assert_type(wheel_menu.common_action, QtGui.QAction)
+assert_type(wheel_menu.override_menu, QtWidgets.QMenu)
+assert_type(wheel_menu.override_actions, dict[bool | None, QtGui.QAction])
+assert_type(wheel_menu.dispose(), None)
 
 ui_state_manager = create_ui_state_manager("sample_tool/windows/main")
 assert_type(ui_state_manager, UiStateManager)

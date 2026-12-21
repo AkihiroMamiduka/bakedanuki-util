@@ -757,7 +757,7 @@ qt.QTimer.singleShot(4000, popup.deleteLater)
 
 工程4-12-1で[属性編集エリアの標準幅](#属性編集エリアの標準幅)を共通化し、
 工程4-12-2で[折りたたみ可能なグループ](#折りたたみ可能なグループ)の見出しを調整しました。
-工程4-12-3では[未フォーカス時のホイール編集](#未フォーカス時のホイール編集)の設定管理を追加しました。
+工程4-12-3と4-12-4では[未フォーカス時のホイール編集](#未フォーカス時のホイール編集)の設定管理と共通メニューを追加しました。
 以下の変更は[工程表](../maya/node_operator/roadmap.md#工程4-12-属性編集uiの調整)と
 [検証計画](../maya/node_operator/testing.md#工程4-12の検証計画)に沿って段階的に導入します。
 
@@ -799,8 +799,29 @@ wheel.set_override(None)        # 共通設定を使用。実効値はON
 継承に戻すと個別キーを削除します。従来のツール別の真偽値は移行しません。
 画面配置のリセットや属性ごとのStepの保存は独立しています。
 
-両ツールの「設定」メニューに共通設定のチェックとツール個別設定のサブメニューを
-組み込み、既存の入力欄へ反映するのは工程4-12-4です。
+#### ホイール編集の設定メニュー
+
+`bd_util.ui.UnfocusedWheelMenu` は既存の「設定」メニューに、見出し「未フォーカス時の
+ホイール編集」、チェック式の「共通設定」、3択の「ツール個別設定」を追加します。
+bdCtrlShpEditorとbdChannelBoxはこの部品を共用します。
+
+```python
+from bd_util.maya.ui import create_unfocused_wheel_settings
+from bd_util.ui import UnfocusedWheelMenu
+
+wheel_menu = UnfocusedWheelMenu(
+    settings_menu,
+    create_unfocused_wheel_settings("my_tool/preferences/main", parent=window),
+)
+wheel_menu.enabled_changed.connect(row.set_wheel_editing_without_focus)
+row.set_wheel_editing_without_focus(wheel_menu.settings.enabled)
+```
+
+入力欄の生成時には `wheel_menu.settings.enabled` を使います。以降は実効値が変わったときだけ
+`enabled_changed` が新しい真偽値を通知します。個別に固定中も `common_action` のチェックは
+共通設定に追従し、`override_actions` のチェックは固定した項目に残ります。
+保存失敗時はチェックを保存前の状態に戻して警告します。画面を閉じる際は
+`wheel_menu.dispose()` で、Qtによる破棄を待たずに操作と変更通知の接続を解除できます。
 
 #### Tab移動と入力欄からの範囲選択
 
