@@ -122,6 +122,7 @@ from .middle_drag_reorder_tree import (
     TreeReorderRequest,
 )
 from .ui_state import UiStateManager
+from .unfocused_wheel_settings import UnfocusedWheelSettings
 from .window import WindowController
 from .window_state import (
     WindowStateStore,
@@ -250,6 +251,7 @@ __all__ = [
     "SettingsPath",
     "SetBoolCommand",
     "UiStateManager",
+    "UnfocusedWheelSettings",
     "WindowController",
     "WindowStateStore",
     "WindowStateTracker",

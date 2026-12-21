@@ -757,6 +757,7 @@ qt.QTimer.singleShot(4000, popup.deleteLater)
 
 工程4-12-1で[属性編集エリアの標準幅](#属性編集エリアの標準幅)を共通化し、
 工程4-12-2で[折りたたみ可能なグループ](#折りたたみ可能なグループ)の見出しを調整しました。
+工程4-12-3では[未フォーカス時のホイール編集](#未フォーカス時のホイール編集)の設定管理を追加しました。
 以下の変更は[工程表](../maya/node_operator/roadmap.md#工程4-12-属性編集uiの調整)と
 [検証計画](../maya/node_operator/testing.md#工程4-12の検証計画)に沿って段階的に導入します。
 
@@ -771,14 +772,35 @@ qt.QTimer.singleShot(4000, popup.deleteLater)
 | OFF | `False` | OFF | OFF |
 | ON | `True` | ON | ON |
 
-「設定」メニューの「未フォーカス時のホイール編集」セクションにはチェック式の「共通設定」と、
-上記3択の「ツール個別設定」サブメニューを用意します。チェックは常に共通の値を示します。
-共通設定を変えたら起動中の各ツールのチェックを同期し、継承中のツールの対象欄に即時反映します。
-個別指定中のツールも継承に戻した時点で最新の共通設定を使います。
+`bd_util.maya.ui.create_unfocused_wheel_settings()` にツール内で共用する個人設定のパスと
+親画面を渡すと、復元済みの `bd_util.ui.UnfocusedWheelSettings` を取得できます。
 
-設定の解決と変更通知はutilで共有します。ツールは自身の表示・終了に合わせて購読と解除を行い、
-後から作る属性行にも同じ設定を渡します。継承中の保存で `None` をその時点のON／OFFに置き換えません。
-従来のツール別の真偽値は移行せず、属性ごとのStep設定は引き続きツール別に保存します。
+```python
+from bd_util.maya.ui import create_unfocused_wheel_settings
+
+wheel = create_unfocused_wheel_settings("my_tool/preferences/main", parent=window)
+wheel.set_override(False)       # このツールはOFFに固定
+wheel.set_common_enabled(True)  # 共通設定はON。このツールの実効値はOFF
+wheel.set_override(None)        # 共通設定を使用。実効値はON
+```
+
+- `common_enabled` は共通設定のチェック、`override` は個別の3択、`enabled` は入力欄に適用する値です。
+  逆の意味を持つ `wheel_requires_focus` には `not wheel.enabled` を渡します。
+- 変更した値はその場で保存し、同じMayaプロセスで同じ保存先を利用中の画面に
+  引数なしの `changed` を送ります。個別に固定した画面にも共通設定の変更を通知します。
+  同じ指定を繰り返した場合は通知せず、保存に失敗した場合は直前の状態を保って `RuntimeError` を送出します。
+- 表示時に `wheel.changed.connect(refresh)` と初回の `refresh()` を行い、後から作る行にも
+  現在の実効値を渡します。親画面の破棄で接続が切れます。破棄前に購読を終える場合は
+  `wheel.changed.disconnect(refresh)` を呼びます。
+
+保存先はMayaの `userPrefDir/bakedanuki/tools` 配下です。共通設定は `_common/ui.ini` の
+`preferences/unfocused_wheel_enabled`、上の例の個別指定は `my_tool/ui.ini` の
+`preferences/main/unfocused_wheel_override` です。ONは `1`、OFFは `0` を保存し、
+継承に戻すと個別キーを削除します。従来のツール別の真偽値は移行しません。
+画面配置のリセットや属性ごとのStepの保存は独立しています。
+
+両ツールの「設定」メニューに共通設定のチェックとツール個別設定のサブメニューを
+組み込み、既存の入力欄へ反映するのは工程4-12-4です。
 
 #### Tab移動と入力欄からの範囲選択
 

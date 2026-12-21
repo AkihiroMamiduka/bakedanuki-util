@@ -125,6 +125,7 @@ from .reopen import (
 )
 from .settings import (
     create_ui_state_manager,
+    create_unfocused_wheel_settings,
     create_window_state_store,
     get_ui_settings_file,
     get_ui_settings_root,
@@ -219,6 +220,7 @@ __all__ = [
     "MayaFloatBinding",
     "resolve_float_plug",
     "create_ui_state_manager",
+    "create_unfocused_wheel_settings",
     "create_window_state_store",
     "DockArea",
     "DockOptions",

@@ -3,7 +3,13 @@ from pathlib import Path
 
 from maya import cmds
 
-from ...ui import SettingsPath, UiStateManager, WindowStateStore, qt
+from ...ui import (
+    SettingsPath,
+    UiStateManager,
+    UnfocusedWheelSettings,
+    WindowStateStore,
+    qt,
+)
 
 
 def get_ui_settings_root() -> Path:
@@ -70,6 +76,27 @@ def create_ui_state_manager(
     resolved_path = SettingsPath.from_value(settings_path)
     settings = _create_ui_settings(resolved_path)
     return UiStateManager(settings, resolved_path)
+
+
+def create_unfocused_wheel_settings(
+    settings_path: str | SettingsPath, parent: qt.QObject | None = None
+) -> UnfocusedWheelSettings:
+    """Mayaの個人設定を使って未フォーカス時のホイール編集設定を作る。
+
+    Args:
+        settings_path: ツール内で共有する固定パス。例は`my_tool/preferences/main`。
+        parent: 設定を利用する画面。破棄時に変更通知の受信も終了する。
+
+    Returns:
+        共通設定と個別指定を復元した画面用の設定。
+    """
+    path = SettingsPath.from_value(settings_path)
+    return UnfocusedWheelSettings(
+        get_ui_settings_file("_common/preferences"),
+        get_ui_settings_file(path),
+        path,
+        parent,
+    )
 
 
 def _create_ui_settings(

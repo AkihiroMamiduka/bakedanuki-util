@@ -34,6 +34,7 @@ from bd_util.maya.ui import (
     MayaUiStateTracker,
     MayaWindowController,
     create_ui_state_manager,
+    create_unfocused_wheel_settings,
     get_main_window,
     maya_standard_control_height,
     reset_and_show_ui_layout,
@@ -78,6 +79,7 @@ from bd_util.ui import (
     STANDARD_CONTROL_HEIGHT,
     SetBoolCommand,
     UiStateManager,
+    UnfocusedWheelSettings,
     WindowController,
     apply_standard_control_style,
     calculate_arithmetic,
@@ -338,6 +340,17 @@ assert_type(dockable_controller.ensure_on_screen(), bool)
 assert_type(dockable_controller.control_id, str)
 assert_type(dockable_controller.workspace_control_name, str)
 assert_type(dockable_controller.dock_options.retain, bool)
+
+wheel_settings = create_unfocused_wheel_settings(
+    "sample_tool/preferences/main", parent=QtWidgets.QWidget()
+)
+assert_type(wheel_settings, UnfocusedWheelSettings)
+assert_type(wheel_settings.common_enabled, bool)
+assert_type(wheel_settings.override, bool | None)
+assert_type(wheel_settings.enabled, bool)
+assert_type(wheel_settings.set_common_enabled(True), bool)
+assert_type(wheel_settings.set_override(False), bool)
+assert_type(wheel_settings.set_override(None), bool)
 
 ui_state_manager = create_ui_state_manager("sample_tool/windows/main")
 assert_type(ui_state_manager, UiStateManager)
