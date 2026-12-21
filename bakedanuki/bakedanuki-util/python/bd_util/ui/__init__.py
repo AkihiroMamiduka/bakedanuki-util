@@ -5,7 +5,7 @@ from .attribute_row import AttributeNameLabel, use_row_context_menu
 from .attribute_row_selection import AttributeRowSelection
 from .multiplier_drag import MultiplierDrag
 from .value_drag import ValueDrag, ValueDragField, ValueDragMode
-from .value_ladder import ValueLadder
+from .value_ladder import ValueDragInfo, ValueLadder
 from .compact_control import (
     STANDARD_CONTROL_HEIGHT,
     apply_standard_control_style,
@@ -137,6 +137,7 @@ __all__ = [
     "MultiplierDrag",
     "ValueDrag",
     "ValueDragField",
+    "ValueDragInfo",
     "ValueDragMode",
     "ValueLadder",
     "use_row_context_menu",

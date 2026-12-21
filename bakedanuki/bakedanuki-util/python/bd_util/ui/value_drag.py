@@ -4,16 +4,22 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from math import floor, log10, ulp
 from typing import TypeVar
 
+from ..py.value_ladder import AdditiveDrag, MultiplicativeDrag, StepLadder
 from . import qt
 from ._drag import DragController, DragState, ValueDragField, ValueDragMode
+from ._ladder_text import current_text
 from .binding.bool.view.combo_box import BoolComboBox
 from .binding.float._validation import require_float
+from .binding.float.view.spin_box import FloatSpinBox
+from .value_ladder import ValueLadder
 
 __all__ = ["ValueDrag", "ValueDragField", "ValueDragMode"]
 
 _Key = TypeVar("_Key")
+_Number = TypeVar("_Number", int, float)
 _LEFT = qt.Qt.MouseButton.LeftButton
 
 
@@ -33,12 +39,19 @@ class ValueDrag(DragController):
     戻す `None`、`multiply` は `factor_changed` で正の倍率を渡す。
     解放時の `finished` または中断時の `cancelled` で編集を終了する。
 
+    Step欄のある数値行では `started` の受信中に `set_step_ladders` または
+    `enable_multiplier_ladder` を呼ぶと、今回の操作だけ上下で段を選べる。
+    加算ラダーは `steps_changed` に代えて `deltas_changed` で各行の
+    累積増減量を渡す。乗算ラダーは `factor_changed` をそのまま使う。
+    通知の受信中に操作元の値欄へ反映した値が情報窓の現在値になる。
+
     値の反映と復元は利用側で行う。クリックと縦ドラッグでは通知を送らず、
     押下を元の名前欄へ渡す。値欄には入力の監視を取り付けない。
     """
 
     started = qt.Signal(object, str)
     steps_changed = qt.Signal(int)
+    deltas_changed = qt.Signal(object)
     bool_changed = qt.Signal(object)
 
     def __init__(
@@ -83,6 +96,15 @@ class ValueDrag(DragController):
         )
         self._bool_threshold = _positive(bool_threshold, "bool_threshold")
         self._replaying = False
+        self._starting: DragState | None = None
+        self._ladder: (
+            AdditiveDrag[int] | AdditiveDrag[float] | MultiplicativeDrag | None
+        ) = None
+        self._popup: ValueLadder | None = None
+        self._show_current = True
+        self._extra_decimals = 0
+        self._notifying_deltas: DragState | None = None
+        self._applied_delta: int | float | None = None
 
     @property
     def mode(self) -> ValueDragMode | None:
@@ -106,6 +128,166 @@ class ValueDrag(DragController):
         """
         self._register(rows, include_spin=False)
 
+    def _require_start(self, mode: ValueDragMode) -> DragState:
+        """入力を適用した後で開始時の候補や感度が入れ替わるのを防ぐ。"""
+        drag = self._starting
+        if drag is None or self._drag is not drag or drag.mode != mode:
+            raise RuntimeError(f"{mode}の開始通知中に指定してください")
+        if self._ladder is not None:
+            raise RuntimeError("ラダーは操作ごとに一度だけ指定できます")
+        return drag
+
+    def set_step_ladders(
+        self,
+        primary: StepLadder[_Number],
+        *others: StepLadder[_Number],
+        row_height: int = 24,
+        hysteresis: int = 3,
+        show_current: bool = True,
+    ) -> None:
+        """`step` の開始通知中に今回の加算で使う候補を指定する。
+
+        `deltas_changed` は操作元、他の行の順のタプルを通知する。
+        対象の選別と単位換算は利用側で行い、Step欄の値は変更しない。
+
+        Args:
+            primary: 操作元の表示単位で作った候補。
+            *others: 同じ型・単位で同時に動かす各行の候補。
+            row_height: 1段の高さ。正の論理px数。
+            hysteresis: 境界を戻るときの遊び。0以上、半段未満の論理px数。
+            show_current: `False` で操作元の現在値を省き、増減量だけを表示する。
+
+        Raises:
+            RuntimeError: 開始通知中でない場合、または設定済みの場合。
+            TypeError: 操作元と候補で整数・小数の型が異なる場合。
+        """
+        drag = self._require_start("step")
+        kind = int if isinstance(drag.row.field, qt.QSpinBox) else float
+        if any(type(row.at(0)) is not kind for row in (primary, *others)):
+            raise TypeError("操作元と同じ型の刻み幅を指定してください")
+        self._ladder = AdditiveDrag(
+            primary,
+            *others,
+            row_height=row_height,
+            hysteresis=hysteresis,
+            pixels_per_step=self._step,
+            fine_pixels_per_step=self._fine_step,
+        )
+        self._show_current = show_current
+
+    def set_applied_delta(self, delta: int | float) -> None:
+        """`deltas_changed` の受信中に、範囲制限後の増減量を表示に反映する。
+
+        次の増減量を通知するまで表示を保つ。他の行の計算や累積値には影響しない。
+
+        Args:
+            delta: 操作元に適用した開始値からの増減量。表示単位で指定する。
+
+        Raises:
+            RuntimeError: 加算ラダーの増減量を通知している間でない場合。
+        """
+        if self._drag is None or self._notifying_deltas is not self._drag:
+            raise RuntimeError("deltas_changedの受信中に指定してください")
+        self._applied_delta = (
+            delta if type(delta) is int else require_float(delta, "delta")
+        )
+
+    def enable_multiplier_ladder(
+        self,
+        *,
+        row_height: int = 24,
+        hysteresis: int = 3,
+        show_current: bool = True,
+    ) -> None:
+        """`multiply` の開始通知中に、今回の倍率編集で感度3段を有効にする。
+
+        `set_factor_range` はこのメソッドの前後どちらでも指定できる。
+
+        Args:
+            row_height: 1段の高さ。正の論理px数。
+            hysteresis: 境界を戻るときの遊び。0以上、半段未満の論理px数。
+            show_current: `False` で操作元の現在値を省き、倍率だけを表示する。
+
+        Raises:
+            RuntimeError: 開始通知中でない場合、または設定済みの場合。
+        """
+        self._require_start("multiply")
+        # 計算側では正の最小値まで保持し、共通範囲は通知時に適用する
+        self._ladder = MultiplicativeDrag(
+            minimum=ulp(0.0),
+            row_height=row_height,
+            hysteresis=hysteresis,
+            pixels_per_doubling=self._normal,
+            fine_pixels_per_doubling=self._fine,
+        )
+        self._show_current = show_current
+
+    def _current_text(self, field: ValueDragField) -> str:
+        """通知先が反映した操作元の値を、シーンを照会せずに表示単位で読む。"""
+        if not self._show_current:
+            return ""
+        if isinstance(field, FloatSpinBox):
+            # 値欄の表示桁数では最小の段が消える場合に、反映後の値から桁を補う
+            model = field.view_model
+            presentation = model.presentation
+            if self._extra_decimals:
+                value = round(
+                    presentation.to_display(model.value.value),
+                    self._extra_decimals,
+                )
+            else:
+                value = field.value()
+            return current_text(value) + presentation.suffix
+        if isinstance(field, (qt.QSpinBox, qt.QDoubleSpinBox)):
+            return field.text()
+        return ""
+
+    def _notify_start(self, drag: DragState) -> None:
+        """利用側が候補と編集対象を決め、開始を取り消さなかった場合だけ表示する。"""
+        self._starting = drag
+        try:
+            self.started.emit(drag.row.key, drag.mode)
+        finally:
+            self._starting = None
+        if self._drag is not drag or self._ladder is None:
+            return
+        if self._popup is None or not qt.isValid(self._popup):
+            self._popup = ValueLadder(self._parent)
+            self.destroyed.connect(self._popup.deleteLater)
+        field = drag.row.field
+        if not qt.isValid(field) or not isinstance(
+            field, (qt.QSpinBox, qt.QDoubleSpinBox)
+        ):
+            self.cancel()
+            return
+        suffix = (
+            field.view_model.presentation.suffix
+            if isinstance(field, FloatSpinBox)
+            else field.suffix()
+        )
+        self._extra_decimals = 0
+        if isinstance(field, FloatSpinBox) and isinstance(
+            self._ladder, AdditiveDrag
+        ):
+            smallest = self._ladder.ladder.values[-1]
+            if smallest < 10.0 ** -field.decimals():
+                self._extra_decimals = 1 - floor(log10(smallest))
+        self._popup.begin(
+            drag.origin,
+            self._ladder,
+            current=self._current_text(field),
+            suffix=suffix,
+        )
+
+    def _hide_indicator(self) -> None:
+        """次回は通常操作に戻し、小窓だけを再利用する。"""
+        if self._ladder is not None:
+            self._ladder = None
+            self._applied_delta = None
+            if self._popup is not None and qt.isValid(self._popup):
+                self._popup.finish()
+        super()._hide_indicator()
+
     def _accept_left(self, event: qt.QtGui.QMouseEvent) -> bool:
         """押下時に Ctrl か Shift があれば、そのまま既存の選択処理に渡す。"""
         mods = qt.Qt.KeyboardModifier
@@ -118,7 +300,8 @@ class ValueDrag(DragController):
 
     def _start_multiplier(self, key: object) -> None:
         """数値行の中押下を倍率編集として通知する。"""
-        self.started.emit(key, "multiply")
+        if self._drag is not None:
+            self._notify_start(self._drag)
 
     def _pass_to_selection(self, drag: DragState) -> None:
         """保留した押下を元の位置で届け、以降の移動と解放は通常の選択に任せる。"""
@@ -148,11 +331,11 @@ class ValueDrag(DragController):
             drag.enum_index = field.currentIndex()
         else:
             drag.mode = "step"
-        self.started.emit(drag.row.key, drag.mode)
+        self._notify_start(drag)
 
     def _update(self, drag: DragState, event: qt.QtGui.QMouseEvent) -> bool:
         """左押下の方向を一度だけ判定し、解放まで同じ操作を続ける。"""
-        if drag.mode == "multiply":
+        if drag.mode == "multiply" and self._ladder is None:
             return super()._update(drag, event)
         point = event.globalPosition().toPoint()
         dx = point.x() - drag.origin.x()
@@ -168,15 +351,64 @@ class ValueDrag(DragController):
             if self._drag is not drag:
                 return True
 
-        if drag.mode == "bool":
+        fine = bool(event.modifiers() & qt.Qt.KeyboardModifier.ShiftModifier)
+        if self._ladder is not None:
+            self._update_ladder(drag, point, fine)
+        elif drag.mode == "bool":
             self._update_bool(drag, point, dx)
         else:
-            drag.advance(
-                point,
-                bool(event.modifiers() & qt.Qt.KeyboardModifier.ShiftModifier),
-            )
+            drag.advance(point, fine)
             self._update_steps(drag, point)
         return True
+
+    def _update_ladder(
+        self, drag: DragState, point: qt.QPoint, fine: bool
+    ) -> None:
+        """直前の段で横移動を計算し、今回選んだ段を次の移動から使う。"""
+        ladder = self._ladder
+        popup = self._popup
+        if ladder is None or popup is None:
+            return
+        dx = point.x() - drag.last_x
+        drag.last_x = point.x()
+        notified = False
+
+        # 縦移動だけなら値を計算せず、段とカーソルへの追従だけ更新する
+        if dx:
+            if isinstance(ladder, MultiplicativeDrag):
+                raw = ladder.move(dx, fine=fine)
+                factor = max(drag.minimum, min(drag.maximum, raw))
+                if factor != drag.factor:
+                    drag.factor = factor
+                    notified = True
+                    self.factor_changed.emit(factor)
+            else:
+                previous = ladder.deltas
+                deltas = ladder.move(dx, fine=fine)
+                if deltas != previous:
+                    notified = True
+                    self._applied_delta = None
+                    self._notifying_deltas = drag
+                    try:
+                        self.deltas_changed.emit(deltas)
+                    finally:
+                        self._notifying_deltas = None
+
+        # 通知先が行を差し替えたり編集を取り消した場合は再表示しない
+        if self._drag is drag:
+            ladder.select(popup.selection_delta(point))
+            result = (
+                drag.factor if drag.mode == "multiply" else self._applied_delta
+            )
+            if notified and not qt.isValid(drag.row.field):
+                self.cancel()
+                return
+            current = (
+                self._current_text(drag.row.field)
+                if notified
+                else popup.info.current_text
+            )
+            popup.display(point, result=result, current=current)
 
     def _update_bool(self, drag: DragState, point: qt.QPoint, dx: int) -> None:
         """中央へ戻ったら対象ごとの開始値を復元するよう通知する。"""

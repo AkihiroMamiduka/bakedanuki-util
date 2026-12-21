@@ -9,9 +9,14 @@
 
 ### Added
 
+- [`bd_util.ui.ValueDrag` のラダー入力](bakedanuki/bakedanuki-util/docs/ui/README.md#valuedragでラダーを使う)
+  を追加。開始通知中に `set_step_ladders()` または `enable_multiplier_ladder()` を呼ぶと、
+  ドラッグ中に上下で刻み幅や感度を選べます。加算では各行の増減量を `deltas_changed`、
+  乗算では共通倍率を `factor_changed` で通知します。未指定時の動作は従来どおりで、移行は不要です。
 - [`bd_util.ui.ValueLadder`](bakedanuki/bakedanuki-util/docs/ui/README.md#ラダーの表示と操作感)
-  を追加。加算の刻み幅や乗算の感度を並べ、選択段と現在の累積変化量を表示できます。
-  既存の `ValueDrag` の操作や設定に変更はなく、移行は不要です。
+  と `bd_util.ui.ValueDragInfo` を追加。カーソルの右には候補と選択段、左には操作元の
+  現在値と増減量または倍率を表示します。情報窓は単独でも使えます。
+  既存の `ValueLadder.result_text` は情報窓の変化量を返すため、移行は不要です。
 - [`bd_util.py.value_ladder`](bakedanuki/bakedanuki-util/docs/ui/README.md#工程4-11-ドラッグ中のラダー)
   を追加。小数・整数・角度の候補を生成し、ドラッグ中に刻み幅や感度を変えたときの
   行ごとの累積増減量と共通倍率を計算できます。既存のドラッグ操作や設定の移行は不要です。

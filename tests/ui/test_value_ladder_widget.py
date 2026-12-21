@@ -1,7 +1,8 @@
 # coding: utf-8
-"""数値ドラッグの小窓で候補、選択段と累積変化量の表示を検証する。"""
+"""数値ドラッグ中のラダーと現在値・累積変化量の小窓を検証する。"""
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
+from typing import cast
 
 import pytest
 
@@ -12,7 +13,7 @@ from bd_util.py.value_ladder import (
     float_steps,
     int_steps,
 )
-from bd_util.ui import ValueLadder, qt
+from bd_util.ui import ValueDragInfo, ValueLadder, qt
 from bd_util.ui import value_ladder
 
 
@@ -22,6 +23,7 @@ def popup(qt_application: qt.QApplication) -> Iterator[ValueLadder]:
     parent = qt.QWidget()
     parent.show()
     ladder = ValueLadder(parent)
+    info = ladder.info
     try:
         yield ladder
     finally:
@@ -29,6 +31,7 @@ def popup(qt_application: qt.QApplication) -> Iterator[ValueLadder]:
         parent.deleteLater()
         qt_application.sendPostedEvents(None, qt.QEvent.Type.DeferredDelete)
         assert not qt.isValid(ladder)
+        assert not qt.isValid(info)
 
 
 @pytest.fixture
@@ -74,17 +77,20 @@ def test_reuse(popup: ValueLadder, area: qt.QRect) -> None:
     """入力を遮らず、再表示では前の候補・結果を残さない。"""
     origin = area.center()
     popup.begin(origin, AdditiveDrag(int_steps(25)))
-    assert popup.isVisible()
     flags = qt.Qt.WindowType
-    assert popup.windowFlags() & flags.WindowDoesNotAcceptFocus
-    assert popup.windowFlags() & flags.WindowTransparentForInput
     attributes = qt.Qt.WidgetAttribute
-    assert popup.testAttribute(attributes.WA_ShowWithoutActivating)
-    assert popup.testAttribute(attributes.WA_TransparentForMouseEvents)
+    for window in (popup, popup.info):
+        assert window.isVisible()
+        assert window.windowFlags() & flags.WindowDoesNotAcceptFocus
+        assert window.windowFlags() & flags.WindowTransparentForInput
+        assert window.testAttribute(attributes.WA_ShowWithoutActivating)
+        assert window.testAttribute(attributes.WA_TransparentForMouseEvents)
     popup.display(origin, result=25)
-    assert popup.result_text == "+25"
+    assert popup.result_text == popup.info.result_text == "+25"
+    assert popup.info.current_text == ""
     popup.finish()
     assert not popup.isVisible()
+    assert not popup.info.isVisible()
 
     drag = MultiplicativeDrag()
     popup.begin(origin, drag)
@@ -97,6 +103,67 @@ def test_reuse(popup: ValueLadder, area: qt.QRect) -> None:
     popup.display(origin, result=1.5)
     assert popup.result_text == "×1.500"
     assert drag.factor == 2.0
+
+
+def test_value_and_step_positions(popup: ValueLadder, area: qt.QRect) -> None:
+    """現在値はカーソル左で上下にも動き、右の候補は横だけに追従する。"""
+    origin = area.center()
+    drag = AdditiveDrag(angle_steps(15))
+    popup.begin(origin, drag, current="45°", suffix="°")
+    info = popup.info
+    assert info.current_text == "45°"
+    assert info.geometry().right() < origin.x() < popup.x()
+    assert abs(info.geometry().center().y() - origin.y()) <= 1
+    assert popup.row_rect(len(popup.texts) - 1).bottom() == popup.height() - 2
+    initial = popup.pos()
+    gap = origin.x() - info.geometry().right()
+
+    # 値の適用後に段だけ変えても、現在値と増減量を同時に確認できる
+    drag.move(20)
+    point = origin + qt.QPoint(20, 0)
+    popup.display(point, current="75°")
+    assert popup.pos() == initial + qt.QPoint(20, 0)
+    assert point.x() - info.geometry().right() == gap
+    assert info.current_text == "75°"
+    assert info.result_text == "+30°"
+    point.setY(popup.mapToGlobal(popup.row_rect(0).center()).y())
+    assert drag.select(popup.selection_delta(point)) == 0
+    popup.display(point, current="75°")
+    assert popup.y() == initial.y()
+    assert info.geometry().right() < point.x() < popup.x()
+    assert abs(info.geometry().center().y() - point.y()) <= 1
+    assert info.result_text == "+30°"
+
+    # 倍率には角度の単位を付けない
+    popup.finish()
+    popup.begin(origin, MultiplicativeDrag(), current="75°", suffix="°")
+    assert popup.info.current_text == "75°"
+    assert popup.info.result_text == "×1.000"
+
+
+def test_info_alone(popup: ValueLadder, area: qt.QRect) -> None:
+    """単独表示でも必要な幅だけを確保し、操作中は縮めず次回に戻す。"""
+    info = ValueDragInfo(popup)
+    origin = area.center()
+    info.display(origin, "+1")
+    assert info.isVisible() and not popup.isVisible()
+    assert info.geometry().right() < origin.x()
+    assert info.current_text == "" and info.result_text == "+1"
+    compact = info.size()
+    info.display(origin, "+1", current="1234567890.123456789")
+    wide = info.width()
+    assert wide > compact.width()
+    assert info.height() > compact.height()
+    info.display(area.topLeft(), "+1", current="2")
+    assert info.width() == wide
+    assert area.contains(info.geometry())
+    assert area.left() < info.x()
+    info.finish()
+    assert not info.isVisible()
+    info.display(origin, "+1")
+    assert info.size() == compact
+    assert info.current_text == ""
+    info.finish()
 
 
 def test_units_alignment(popup: ValueLadder, area: qt.QRect) -> None:
@@ -138,7 +205,12 @@ def test_compact_screen(
 ) -> None:
     """高さの足りない画面で段を縮めた場合も、表示中の段と入力を揃える。"""
     area = qt.QRect(-500, 60, 480, 200)
-    monkeypatch.setattr(value_ladder, "_available_area", lambda *_: area)
+
+    def available_area(*_: object) -> qt.QRect:
+        """原点が負の小さいディスプレイを再現する。"""
+        return area
+
+    monkeypatch.setattr(value_ladder, "_available_area", available_area)
     drag = AdditiveDrag(angle_steps(20), row_height=30)
     popup.begin(area.center(), drag)
     assert area.contains(popup.geometry())
@@ -154,7 +226,7 @@ def test_custom_height_and_large_font(
     """指定の段高と大きなフォントの双方で、操作元の高さと感度を保つ。"""
     font = popup.font()
     font.setPixelSize(24)
-    popup.setFont(font)
+    cast(Callable[[qt.QFont], None], getattr(popup, "setFont"))(font)
     for height in (24, 42):
         drag = MultiplicativeDrag(row_height=height)
         popup.begin(area.center(), drag)
@@ -173,7 +245,10 @@ def test_screen_edge(popup: ValueLadder, area: qt.QRect, top: bool) -> None:
     drag = AdditiveDrag(angle_steps(20))
     popup.begin(origin, drag)
     assert area.contains(popup.geometry())
-    assert popup.geometry().right() < origin.x()
+    info = popup.info
+    assert area.contains(info.geometry())
+    assert popup.geometry().right() < info.x()
+    assert info.geometry().right() < origin.x()
     y = popup.y()
 
     # 横移動と半段未満の手ブレでは開始段を維持する
@@ -183,6 +258,8 @@ def test_screen_edge(popup: ValueLadder, area: qt.QRect, top: bool) -> None:
     assert popup.x() > point.x()
     assert popup.y() == y
     assert area.contains(popup.geometry())
+    assert area.contains(info.geometry())
+    assert popup.geometry().right() < info.x()
 
     # 開始位置から遠い端を先に選び、表示位置に沿ってもう一方まで戻す
     assert len(popup.texts) == 10
@@ -196,6 +273,36 @@ def test_screen_edge(popup: ValueLadder, area: qt.QRect, top: bool) -> None:
         assert popup.y() == y
 
 
+@pytest.mark.parametrize("left", [True, False])
+def test_edge_hysteresis(
+    popup: ValueLadder, area: qt.QRect, left: bool
+) -> None:
+    """端から数px戻る手ブレで左右の配置が切り替わらないことを確認する。"""
+    point = area.center()
+    popup.begin(point, MultiplicativeDrag(), current="5")
+    info = popup.info
+    if left:
+        boundary = area.left() + point.x() - info.x()
+    else:
+        boundary = area.right() + point.x() - popup.geometry().right()
+
+    # いったん端に寄せ、両側に入るぎりぎりの位置まで戻す
+    for offset in (-3, 3):
+        point.setX(boundary + (offset if left else -offset))
+        popup.display(point, current="5")
+        assert area.contains(info.geometry())
+        assert area.contains(popup.geometry())
+        assert popup.geometry().right() < info.x()
+        if left:
+            assert point.x() < popup.x()
+        else:
+            assert info.geometry().right() < point.x()
+
+    point.setX(boundary + (12 if left else -12))
+    popup.display(point, current="5")
+    assert info.geometry().right() < point.x() < popup.x()
+
+
 def test_unchanged_display(
     popup: ValueLadder, area: qt.QRect, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -203,7 +310,13 @@ def test_unchanged_display(
     origin = area.center()
     popup.begin(origin, AdditiveDrag(int_steps(1)))
     updates: list[tuple[object, ...]] = []
-    monkeypatch.setattr(popup, "update", lambda *args: updates.append(args))
+
+    def record(*args: object) -> None:
+        """両方の小窓から明示的に要求された再描画を記録する。"""
+        updates.append(args)
+
+    monkeypatch.setattr(popup, "update", record)
+    monkeypatch.setattr(popup.info, "update", record)
     popup.display(origin)
     popup.display(origin + qt.QPoint(3, 0))
     assert not updates

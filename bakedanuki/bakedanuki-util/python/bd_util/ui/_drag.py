@@ -237,14 +237,18 @@ class DragController(qt.QObject):
         application = qt.QApplication.instance()
         if application is not None:
             application.removeEventFilter(self)
-        if self._indicator is not None and qt.isValid(self._indicator):
-            self._indicator.hide()
+        self._hide_indicator()
         if drag.mode is None:
             return
         if cancel:
             self.cancelled.emit()
         else:
             self.finished.emit()
+
+    def _hide_indicator(self) -> None:
+        """監視を解除した後、終了の通知前に操作量の表示を閉じる。"""
+        if self._indicator is not None and qt.isValid(self._indicator):
+            self._indicator.hide()
 
     def _display(self, point: qt.QPoint, text: str) -> None:
         """最初の編集時にだけ表示ラベルを生成する。"""
@@ -293,7 +297,8 @@ class DragController(qt.QObject):
             drag.mode = "multiply"
             self._start_multiplier(row.key)
             if self._drag is drag:
-                self._display(point, "×1.000")
+                # 開始通知で決まった表示方式で、移動量0の初期状態を描画する
+                self._update(drag, event)
         return True
 
     def _start_multiplier(self, key: object) -> None:

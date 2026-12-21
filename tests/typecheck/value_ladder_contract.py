@@ -11,7 +11,7 @@ from bd_util.py.value_ladder import (
     float_steps,
     int_steps,
 )
-from bd_util.ui import ValueLadder, qt
+from bd_util.ui import ValueDrag, ValueDragInfo, ValueLadder, qt
 
 decimals = float_steps(0.06)
 assert_type(decimals, StepLadder[float])
@@ -41,6 +41,9 @@ def check_popup(parent: qt.QWidget, point: qt.QPoint) -> None:
     """各種の計算結果を表示し、画面上の位置を縦移動量に戻せることを保証する。"""
     popup = ValueLadder(parent)
     assert_type(popup.begin(point, add), None)
+    assert_type(popup.info, ValueDragInfo)
+    assert_type(popup.info.current_text, str)
+    assert_type(popup.info.result_text, str)
     assert_type(popup.texts, tuple[str, ...])
     assert_type(popup.result_text, str)
     assert_type(popup.row_rect(add.index), qt.QRect)
@@ -50,3 +53,21 @@ def check_popup(parent: qt.QWidget, point: qt.QPoint) -> None:
     assert_type(popup.begin(point, integers), None)
     assert_type(popup.begin(point, multiply), None)
     assert_type(popup.display(point, result=1.5), None)
+    assert_type(popup.begin(point, add, current="1°", suffix="°"), None)
+    assert_type(popup.display(point, current="2°", result=1), None)
+    info = ValueDragInfo(parent)
+    assert_type(info.display(point, "+1", current="2"), None)
+    assert_type(info.display_beside(point, "+1", "2", parent.rect(), 60), int)
+    assert_type(info.finish(), None)
+
+
+def check_value_drag(drag: ValueDrag) -> None:
+    """開始通知から指定する整数、小数、角度の候補と倍率設定を検証する。"""
+    assert_type(drag.set_step_ladders(int_steps(25)), None)
+    assert_type(drag.set_step_ladders(decimals, float_steps(1)), None)
+    assert_type(drag.set_step_ladders(angle_steps(20)), None)
+    assert_type(drag.enable_multiplier_ladder(), None)
+    assert_type(drag.set_step_ladders(decimals, show_current=False), None)
+    assert_type(drag.enable_multiplier_ladder(show_current=False), None)
+    assert_type(drag.set_applied_delta(0.25), None)
+    assert_type(drag.deltas_changed, qt.QtCore.SignalInstance)

@@ -4,7 +4,7 @@
 import math
 
 from bd_util.py.value_ladder import angle_steps, float_steps
-from bd_util.ui._ladder_text import candidate_texts, result_text
+from bd_util.ui._ladder_text import candidate_texts, current_text, result_text
 
 
 def test_step_labels() -> None:
@@ -42,6 +42,15 @@ def test_close_angles() -> None:
     assert len(set(labels)) == len(values) == 10
     assert tuple(map(float, labels[1:3])) == (step, math.pi)
     assert labels[0] == "6.28319"
+
+
+def test_current_value() -> None:
+    """現在値は細かい刻みを残し、余分なゼロや計算誤差を見せない。"""
+    assert current_text(45.0) == "45"
+    assert current_text(-0.0) == "0"
+    assert current_text(0.1 + 0.2) == "0.3"
+    assert current_text(-0.00006) == "-0.00006"
+    assert current_text(1234.000006) == "1234.000006"
 
 
 def test_additive_results() -> None:

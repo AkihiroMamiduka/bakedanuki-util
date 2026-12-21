@@ -6,18 +6,21 @@ from decimal import Decimal
 _PLAIN_LENGTH = 10
 
 
-def _number(value: int | float) -> str:
-    """正の数は10文字までの通常表記を優先し、長い値は有効6桁にまとめる。"""
-    text = str(value).removesuffix(".0")
-    if len(text) > _PLAIN_LENGTH:
-        text = f"{value:.6g}"
-
-    # 0.00006など、短い小数はほかの段と小数点を揃えられるようにする
+def _expand_short_decimal(text: str) -> str:
+    """0.00006など、短い小数はほかの段と小数点を揃えられるようにする。"""
     if "e" in text:
         plain = format(Decimal(text), "f")
         if len(plain) <= _PLAIN_LENGTH:
             return plain
     return text
+
+
+def _number(value: int | float) -> str:
+    """正の数は10文字までの通常表記を優先し、長い値は有効6桁にまとめる。"""
+    text = str(value).removesuffix(".0")
+    if len(text) > _PLAIN_LENGTH:
+        text = f"{value:.6g}"
+    return _expand_short_decimal(text)
 
 
 def candidate_texts(
@@ -37,8 +40,15 @@ def candidate_texts(
     return labels
 
 
+def current_text(value: float) -> str:
+    """現在値は候補より精度を保ち、短い小数とゼロを読みやすく表示する。"""
+    if not value:
+        return "0"
+    return _expand_short_decimal(f"{value:.15g}")
+
+
 def result_text(value: int | float, *, multiply: bool) -> str:
-    """下部に表示する符号付き増減量または適用倍率を返す。"""
+    """情報窓に表示する符号付き増減量または適用倍率を返す。"""
     if multiply:
         return f"×{value:.3f}" if 0.001 <= value < 1e6 else f"×{value:.3g}"
     if not value:
