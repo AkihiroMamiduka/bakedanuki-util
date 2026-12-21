@@ -273,6 +273,52 @@ def test_screen_edge(popup: ValueLadder, area: qt.QRect, top: bool) -> None:
         assert popup.y() == y
 
 
+@pytest.mark.parametrize("multiply", [False, True])
+@pytest.mark.parametrize("changed", [False, True])
+def test_cross_screen_holds_selected_step(
+    popup: ValueLadder,
+    monkeypatch: pytest.MonkeyPatch,
+    multiply: bool,
+    changed: bool,
+) -> None:
+    """上下にずれた画面を往復しても、横移動だけでは段を変えない。"""
+    left = qt.QRect(-600, 0, 600, 900)
+    right = qt.QRect(0, 0, 600, 600)
+
+    def area(point: qt.QPoint, owner: qt.QWidget) -> qt.QRect:
+        """境界の左右で作業領域を切り替える。"""
+        return left if point.x() < 0 else right
+
+    monkeypatch.setattr(value_ladder, "_available_area", area)
+    drag = MultiplicativeDrag() if multiply else AdditiveDrag(angle_steps(20))
+    point = left.center()
+    popup.begin(point, drag)
+    height = popup.row_rect(0).height()
+    selected = drag.index - int(changed)
+    if changed:
+        point.setY(point.y() - height)
+        assert drag.select(popup.selection_delta(point)) == selected
+        popup.display(point)
+
+    # 右画面では選択段がカーソルより下にずれる
+    right.moveTop(point.y() - 2)
+    for x in (1, 30, -2, 10):
+        point.setX(x)
+        assert drag.select(popup.selection_delta(point)) == selected
+        popup.display(point)
+        assert area(point, popup).contains(popup.geometry())
+
+    # 半段未満の揺れは無視し、その後は移動先の全段に届く
+    point.setY(point.y() + height // 2 - 1)
+    assert drag.select(popup.selection_delta(point)) == selected
+    for index in reversed(range(len(popup.texts))):
+        point.setY(popup.mapToGlobal(popup.row_rect(index).center()).y())
+        assert drag.select(popup.selection_delta(point)) == index
+        popup.display(point)
+    point.setX(-10)
+    assert drag.select(popup.selection_delta(point)) == 0
+
+
 @pytest.mark.parametrize("left", [True, False])
 def test_edge_hysteresis(
     popup: ValueLadder, area: qt.QRect, left: bool

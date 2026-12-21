@@ -254,7 +254,7 @@ class ValueLadder(_DragPopup):
         self._origin_y = 0
         self._top = 0
         self._center_y = 0
-        self._pending = False
+        self._pending_y: int | None = None
         self._height = 0
         self._label_font = qt.QFont()
 
@@ -308,6 +308,7 @@ class ValueLadder(_DragPopup):
         self._suffix = suffix
         self._info.finish()
         self._layout_rows(_available_area(origin, self), drag)
+        self._pending_y = origin.y() if self._center_y != origin.y() else None
         self.display(origin, current=current)
         if not self.isVisible():
             self.show()
@@ -341,7 +342,6 @@ class ValueLadder(_DragPopup):
         bottom = area.bottom() + 1 - self.height()
         self._top = max(area.top(), min(self._origin_y - center, bottom))
         self._center_y = self._top + center
-        self._pending = self._index == -1 and self._center_y != self._origin_y
         if self.isVisible():
             self.update()
 
@@ -353,20 +353,24 @@ class ValueLadder(_DragPopup):
         if not self._area.contains(point):
             area = _available_area(point, self)
             if area != self._area:
+                # 横移動で画面をまたぎ、段の位置がずれても感度を保つ
+                previous = self._top, self._height
                 self._layout_rows(area, drag)
+                if previous != (self._top, self._height):
+                    self._pending_y = point.y()
         return drag
 
     def selection_delta(self, point: qt.QPoint) -> int:
         """グローバル座標を計算部品の `select` に渡せる縦移動量に変換する。
 
-        画面端で小窓を押下位置からずらした場合も、横移動だけで段を変えない。
-        最初に半段分動かした後は、表示中の段の高さから選べる。
+        画面端の補正や画面の切り替えで段の位置がずれても、横移動だけで段を
+        変えない。半段分上下に動かした後は、表示中の段の高さから選べる。
         """
         drag = self._active_drag(point)
-        if self._pending:
-            if abs(point.y() - self._origin_y) * 2 < self._height:
-                return 0
-            self._pending = False
+        if self._pending_y is not None:
+            if abs(point.y() - self._pending_y) * 2 < self._height:
+                return (drag.index - drag.ladder.start_index) * drag.row_height
+            self._pending_y = None
         dy = point.y() - self._center_y
         return round(dy * drag.row_height / self._height)
 
