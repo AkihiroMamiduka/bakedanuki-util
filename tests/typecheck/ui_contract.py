@@ -74,6 +74,7 @@ from bd_util.ui import (
     IntViewModel,
     PythonBoolAttributeStore,
     SettingsPath,
+    STANDARD_ATTRIBUTE_EDITOR_WIDTH,
     STANDARD_CONTROL_HEIGHT,
     SetBoolCommand,
     UiStateManager,
@@ -217,6 +218,9 @@ assert_type(
     bool,
 )
 assert_type(add_path_actions(qt.QMenu(), "C:/work", qt.QPoint()), None)
+assert_type(
+    SampleWindow().setMinimumWidth(STANDARD_ATTRIBUTE_EDITOR_WIDTH), None
+)
 facade_combo = qt.QComboBox(parent=None)
 assert_type(facade_combo, qt.QComboBox)
 assert_type(facade_combo.maxVisibleItems(), int)

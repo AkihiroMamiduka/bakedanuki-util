@@ -9,6 +9,9 @@
 
 ### Added
 
+- [`bd_util.ui.STANDARD_ATTRIBUTE_EDITOR_WIDTH`](bakedanuki/bakedanuki-util/docs/ui/README.md#属性編集エリアの標準幅)
+  を追加。属性編集エリアの標準幅340論理pxを、タブの固定幅やウィンドウの最小幅に使えます。
+  utilの既存の設定やシーンの移行は不要です。
 - [`bd_util.maya.ui.MayaPlugsDragEdit.preview_deltas()`](bakedanuki/bakedanuki-util/docs/ui/plugs_binding.md#工程4-11-ラダーからの入力)
   を追加。ドラッグ中に刻み幅を切り替えても、行ごとの累積増減量を各ノードの開始値へ適用し、
   最後の差分を1回のUndoにまとめられます。既存のAPI、個人設定、シーンの移行は不要です。

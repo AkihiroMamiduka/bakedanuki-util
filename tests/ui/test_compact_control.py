@@ -1,14 +1,20 @@
 # coding: utf-8
-"""単行ウィジェットの共通寸法とスタイルを確認する。"""
+"""属性編集エリアと単行ウィジェットの共通寸法とスタイルを確認する。"""
 
 import pytest
 
 from bd_util.ui import (
+    STANDARD_ATTRIBUTE_EDITOR_WIDTH,
     STANDARD_CONTROL_HEIGHT,
     apply_standard_control_style,
     qt,
     standard_control_height,
 )
+
+
+def test_standard_attribute_editor_width() -> None:
+    """属性編集エリアの固定幅と最小幅に共用する論理px数を確認する。"""
+    assert STANDARD_ATTRIBUTE_EDITOR_WIDTH == 340
 
 
 def test_standard_control_height_respects_base_height_and_font(

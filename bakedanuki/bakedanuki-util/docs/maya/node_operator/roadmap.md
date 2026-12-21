@@ -1140,7 +1140,7 @@ nodeも指定できます。自分自身はchainの対象外なので`until=self
 [共通部品の方針](../../ui/README.md#工程4-12-属性編集uiの共通化)に沿い、
 bdCtrlShpEditorとbdChannelBoxに次の順で導入する。ツール固有の配置や編集対象はtoolsが決める。
 
-- [ ] **4-12-1**　標準幅340論理pxを定義し、Editorの右側の固定幅とbdChannelBoxの最小幅に共用する。
+- [x] **4-12-1**　[`bd_util.ui.STANDARD_ATTRIBUTE_EDITOR_WIDTH`](../../ui/README.md#属性編集エリアの標準幅) を定義し、Editor右側の固定幅とbdChannelBoxの最小幅を340論理pxに揃えた。
 - [ ] **4-12-2**　`CollapsibleGroup` の開閉時の背景を揃え、クリック後の枠をなくす。
 - [ ] **4-12-3**　未フォーカス時のホイール編集に共通設定と個別の3択を設け、保存・復元と変更通知を共通化する。
 - [ ] **4-12-4**　両ツールの設定メニューに組み込み、起動中の他ツールにも変更を即時反映する。

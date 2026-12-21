@@ -96,6 +96,16 @@ rgb = color_index_rgb(palette.current_index())
 `color_index_rgb(index)`は3成分のタプルを返します。0と色を取得できない場合は`None`です。
 Mayaの色設定をパレットの表示中に変更した場合は`refresh_colors()`で配色を再取得できます。
 
+## 属性編集エリアの標準幅
+
+`bd_util.ui.STANDARD_ATTRIBUTE_EDITOR_WIDTH`は、属性名と入力欄を含むエリア全体の
+標準幅です。値は**340論理px**で、Qtの幅指定にそのまま渡します。
+
+| 用途 | 適用例 |
+| --- | --- |
+| bdCtrlShpEditorの右側のタブ領域を固定し、左のリストを伸縮させる | `tabs.setFixedWidth(STANDARD_ATTRIBUTE_EDITOR_WIDTH)` |
+| bdChannelBoxのウィンドウとドックの最小幅を揃える | `window.setMinimumWidth(STANDARD_ATTRIBUTE_EDITOR_WIDTH)` と `DockOptions(minimum_width=STANDARD_ATTRIBUTE_EDITOR_WIDTH)` |
+
 ## 1行入力ウィジェットの標準高
 
 `bd_util.ui.STANDARD_CONTROL_HEIGHT`は、100%表示におけるbakedanukiの1行入力の
@@ -739,16 +749,15 @@ qt.QTimer.singleShot(4000, popup.deleteLater)
 
 ### 工程4-12 属性編集UIの共通化
 
-以下は実装前の合意事項です。[工程表](../maya/node_operator/roadmap.md#工程4-12-属性編集uiの調整)と
+工程4-12-1で[属性編集エリアの標準幅](#属性編集エリアの標準幅)を共通化しました。
+以下の変更は[工程表](../maya/node_operator/roadmap.md#工程4-12-属性編集uiの調整)と
 [検証計画](../maya/node_operator/testing.md#工程4-12の検証計画)に沿って段階的に導入します。
 
-#### 標準幅とグループ見出し
+#### グループ見出し
 
-- 属性編集欄の標準幅を **340論理px** として共通で定義します。bdCtrlShpEditorは右側の
-  タブ領域の固定幅、bdChannelBoxはウィンドウとドックの最小幅として使います。
-- [`CollapsibleGroup`](#折りたたみ可能なグループ) の見出しは開閉どちらも親の背景より
-  少し暗い同色にし、矢印の向きで状態を示します。展開時の青い塗りとクリック後に残る
-  フォーカス枠をなくし、クリックやSpaceによる開閉、右クリックでの一括操作は維持します。
+[`CollapsibleGroup`](#折りたたみ可能なグループ) の見出しは開閉どちらも親の背景より
+少し暗い同色にし、矢印の向きで状態を示します。展開時の青い塗りとクリック後に残る
+フォーカス枠をなくし、クリックやSpaceによる開閉、右クリックでの一括操作は維持します。
 
 #### 未フォーカス時のホイール編集
 

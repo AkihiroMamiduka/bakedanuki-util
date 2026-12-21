@@ -7,6 +7,7 @@ from .multiplier_drag import MultiplierDrag
 from .value_drag import ValueDrag, ValueDragField, ValueDragMode
 from .value_ladder import ValueDragInfo, ValueLadder
 from .compact_control import (
+    STANDARD_ATTRIBUTE_EDITOR_WIDTH,
     STANDARD_CONTROL_HEIGHT,
     apply_standard_control_style,
     standard_control_height,
@@ -141,6 +142,7 @@ __all__ = [
     "ValueDragMode",
     "ValueLadder",
     "use_row_context_menu",
+    "STANDARD_ATTRIBUTE_EDITOR_WIDTH",
     "STANDARD_CONTROL_HEIGHT",
     "apply_standard_control_style",
     "standard_control_height",

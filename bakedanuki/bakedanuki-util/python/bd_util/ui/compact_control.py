@@ -1,15 +1,19 @@
 # coding: utf-8
-"""1行の入力部品に使う基準高と上下の余白を揃える。"""
+"""属性編集エリアの標準幅と、1行の入力部品の基準高・余白を定める。"""
 
 from typing import Final
 
 from . import qt
 
 __all__ = [
+    "STANDARD_ATTRIBUTE_EDITOR_WIDTH",
     "STANDARD_CONTROL_HEIGHT",
     "apply_standard_control_style",
     "standard_control_height",
 ]
+
+STANDARD_ATTRIBUTE_EDITOR_WIDTH: Final = 340
+"""属性編集エリア全体の固定幅または最小幅に使う標準幅（論理px）。"""
 
 STANDARD_CONTROL_HEIGHT: Final = 16
 """表示倍率100%で使う1行入力の基準高（論理px）。"""
