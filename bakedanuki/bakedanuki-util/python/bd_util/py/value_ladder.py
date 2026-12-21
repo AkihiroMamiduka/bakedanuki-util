@@ -168,6 +168,11 @@ class _LadderDrag(Generic[_T]):
         """現在の選択段を最上段が0の位置で返す。"""
         return self._index
 
+    @property
+    def row_height(self) -> int:
+        """段の選択に使う1段の高さを論理pxで返す。"""
+        return self._height
+
     def select(self, dy: int) -> int:
         """開始位置からの縦移動で段を選び、横移動の結果は保つ。
 

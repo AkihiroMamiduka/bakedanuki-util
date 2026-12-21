@@ -9,6 +9,9 @@
 
 ### Added
 
+- [`bd_util.ui.ValueLadder`](bakedanuki/bakedanuki-util/docs/ui/README.md#ラダーの表示と操作感)
+  を追加。加算の刻み幅や乗算の感度を並べ、選択段と現在の累積変化量を表示できます。
+  既存の `ValueDrag` の操作や設定に変更はなく、移行は不要です。
 - [`bd_util.py.value_ladder`](bakedanuki/bakedanuki-util/docs/ui/README.md#工程4-11-ドラッグ中のラダー)
   を追加。小数・整数・角度の候補を生成し、ドラッグ中に刻み幅や感度を変えたときの
   行ごとの累積増減量と共通倍率を計算できます。既存のドラッグ操作や設定の移行は不要です。
