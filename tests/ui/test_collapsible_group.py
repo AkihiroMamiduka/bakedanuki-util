@@ -59,6 +59,49 @@ def test_header_toggles_content(qt_application: qt.QApplication) -> None:
         group.deleteLater()
 
 
+def test_header_background(qt_application: qt.QApplication) -> None:
+    """開閉やフォーカスで枠を描かず、親の背景色の変更に追従する。"""
+    group = CollapsibleGroup("Axis")
+    try:
+        header = group.findChild(qt.QToolButton)
+        assert isinstance(header, qt.QToolButton)
+        group.resize(240, 80)
+        group.show()
+        group.activateWindow()
+        qt_application.processEvents()
+
+        for base in (qt.QColor("#444444"), qt.QColor("#dddddd")):
+            palette = group.palette()
+            palette.setColor(qt.QPalette.ColorRole.Window, base)
+            group.setPalette(palette)
+            header.clearFocus()
+            expanded = header.grab().toImage()
+            background = expanded.pixelColor(
+                expanded.width() // 2, expanded.height() // 2
+            )
+            assert base.lightness() * 0.8 < background.lightness()
+            assert background.lightness() < base.lightness()
+
+            # クリック後と再展開後も、文字や矢印のない右半分を端まで調べる
+            header.setFocus(qt.Qt.FocusReason.MouseFocusReason)
+            header.click()
+            assert header.hasFocus() and not group.is_expanded()
+            collapsed = header.grab().toImage()
+            header.click()
+            reopened = header.grab().toImage()
+            assert expanded != collapsed
+            assert expanded == reopened
+            for image in (expanded, collapsed):
+                assert all(
+                    image.pixelColor(x, y) == background
+                    for x in range(image.width() // 2, image.width())
+                    for y in range(image.height())
+                )
+    finally:
+        group.close()
+        group.deleteLater()
+
+
 def test_header_context_menu(qt_application: qt.QApplication) -> None:
     """見出しの右クリックで開閉せず、閉じたメニューは残さない。"""
     group = CollapsibleGroup("Axis", header_height=24)

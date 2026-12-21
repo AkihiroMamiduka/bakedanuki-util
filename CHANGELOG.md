@@ -212,6 +212,9 @@
 
 ### Changed
 
+- [`CollapsibleGroup`](bakedanuki/bakedanuki-util/docs/ui/README.md#折りたたみ可能なグループ) の見出しは
+  開閉時の背景を周囲より少し暗い同色に揃え、クリック後の枠線をなくしました。
+  矢印の向きで開閉状態を示します。操作や個人設定の変更は不要です。
 - `FloatValueStepSpinBox` と `IntValueStepSpinBox` は、入力元の終了を値欄で受信して
   Step欄にも反映します。小数の表示単位の変更も同じ経路で受信します。
   再接続には従来どおり複合Viewの `set_source()` を使えます。設定の移行は不要です。

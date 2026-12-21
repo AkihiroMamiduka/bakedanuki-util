@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import cast
+from typing import Final, cast
 
 from . import qt
 from ._heading import heading_color
@@ -13,22 +13,38 @@ from .menu import add_menu_section
 
 __all__ = ["CollapsibleGroup"]
 
+# QColor.darker() は100で元の明るさになり、値を大きくすると暗くなる
+_HEADER_DARKER_FACTOR: Final = 110
+
 
 class _HeaderButton(qt.QToolButton):
-    """グループの見出しに共通の文字色を使う開閉ボタン。"""
+    """開閉状態を矢印で示し、背景を一定に保つ見出しボタン。"""
 
-    def initStyleOption(
-        self, option: qt.QtWidgets.QStyleOptionToolButton
-    ) -> None:
-        """見出しの描画時だけ文字の不透明度を下げる。"""
-        super().initStyleOption(option)
+    def paintEvent(self, arg__1: qt.QtGui.QPaintEvent) -> None:
+        """親の背景より少し暗い色で全面を塗り、矢印と文字を描く。"""
+        del arg__1
+        option = qt.QtWidgets.QStyleOptionToolButton()
+        self.initStyleOption(option)
         palette = cast(qt.QPalette, getattr(option, "palette"))
+        background = palette.color(qt.QPalette.ColorRole.Window)
         role = qt.QPalette.ColorRole.ButtonText
         palette.setColor(
             palette.currentColorGroup(),
             role,
             heading_color(palette.color(role)),
         )
+
+        # ボタンの選択色やフォーカス枠を描かず、ラベルだけをQtに任せる
+        painter = qt.QtWidgets.QStylePainter(self)
+        try:
+            painter.fillRect(
+                self.rect(), background.darker(_HEADER_DARKER_FACTOR)
+            )
+            painter.drawControl(
+                qt.QtWidgets.QStyle.ControlElement.CE_ToolButtonLabel, option
+            )
+        finally:
+            painter.end()
 
 
 class CollapsibleGroup(qt.QWidget):
