@@ -86,6 +86,8 @@ def test_reuse(popup: ValueLadder, area: qt.QRect) -> None:
         assert window.windowFlags() & flags.WindowTransparentForInput
         assert window.testAttribute(attributes.WA_ShowWithoutActivating)
         assert window.testAttribute(attributes.WA_TransparentForMouseEvents)
+        assert window.testAttribute(attributes.WA_TranslucentBackground)
+        assert window.windowOpacity() == 1.0
     popup.display(origin, result=25)
     assert popup.result_text == popup.info.result_text == "+25"
     assert popup.info.current_text == ""
@@ -114,17 +116,18 @@ def test_value_and_step_positions(popup: ValueLadder, area: qt.QRect) -> None:
     info = popup.info
     assert info.current_text == "45°"
     assert popup.geometry().right() < origin.x()
-    assert abs(info.geometry().center().y() - origin.y()) <= 1
+    assert abs(info.geometry().center().x() - origin.x()) <= 1
+    assert info.y() == origin.y() + 14
     assert popup.row_rect(len(popup.texts) - 1).bottom() == popup.height() - 2
     initial = popup.pos()
-    gap = origin.x() - info.geometry().right()
 
     # 値の適用後に段だけ変えても、現在値と増減量を同時に確認できる
     drag.move(20)
     point = origin + qt.QPoint(20, 0)
     popup.display(point, current="75°")
     assert popup.pos() == initial
-    assert point.x() - info.geometry().right() == gap
+    assert abs(info.geometry().center().x() - point.x()) <= 1
+    assert info.y() == point.y() + 14
     assert info.current_text == "75°"
     assert info.result_text == "+30°"
     point.setY(popup.mapToGlobal(popup.row_rect(0).center()).y())
@@ -132,8 +135,16 @@ def test_value_and_step_positions(popup: ValueLadder, area: qt.QRect) -> None:
     popup.display(point, current="75°")
     assert popup.y() == initial.y()
     assert popup.pos() == initial
-    assert abs(info.geometry().center().y() - point.y()) <= 1
+    assert info.y() == point.y() + 14
     assert info.result_text == "+30°"
+
+    # そのままラダーの上まで戻しても情報窓を左右に逃がさない
+    point.setX(popup.geometry().center().x())
+    popup.display(point, current="75°")
+    assert popup.geometry().intersects(info.geometry())
+    assert abs(info.geometry().center().x() - point.x()) <= 1
+    assert info.y() == point.y() + 14
+    assert popup.pos() == initial
 
     # 倍率には角度の単位を付けない
     popup.finish()
@@ -143,28 +154,70 @@ def test_value_and_step_positions(popup: ValueLadder, area: qt.QRect) -> None:
 
 
 def test_info_alone(popup: ValueLadder, area: qt.QRect) -> None:
-    """単独表示でも必要な幅だけを確保し、操作中は縮めず次回に戻す。"""
+    """単独表示でも両行の実幅に合わせて広げ、桁が減ったらすぐに縮める。"""
     info = ValueDragInfo(popup)
     origin = area.center()
     info.display(origin, "+1")
     assert info.isVisible() and not popup.isVisible()
-    assert info.geometry().right() < origin.x()
+    assert abs(info.geometry().center().x() - origin.x()) <= 1
+    assert info.y() == origin.y() + 14
     assert info.current_text == "" and info.result_text == "+1"
     compact = info.size()
-    info.display(origin, "+1", current="1234567890.123456789")
-    wide = info.width()
-    assert wide > compact.width()
+    assert compact.width() == info.fontMetrics().horizontalAdvance("+1") + 16
+    bold = info.font()
+    bold.setBold(True)
+    current = "1234567890.123456789"
+    info.display(origin, "+1", current=current)
+    assert (
+        info.width()
+        == qt.QtGui.QFontMetrics(bold).horizontalAdvance(current) + 16
+    )
+    assert info.width() > compact.width()
     assert info.height() > compact.height()
+    result = "×123456.000"
+    info.display(origin, result, current="2")
+    assert info.width() == info.fontMetrics().horizontalAdvance(result) + 16
     info.display(area.topLeft(), "+1", current="2")
-    assert info.width() == wide
+    assert info.width() == compact.width()
     assert area.contains(info.geometry())
-    assert area.left() < info.x()
+    assert area.left() == info.x()
+    info.display(area.bottomRight(), "+1", current="2")
+    assert info.geometry().bottomRight() == area.bottomRight()
     info.finish()
     assert not info.isVisible()
     info.display(origin, "+1")
     assert info.size() == compact
     assert info.current_text == ""
     info.finish()
+
+
+def test_popup_opacity(popup: ValueLadder, area: qt.QRect) -> None:
+    """背景だけを75%にし、現在値・増減量・候補と赤線の濃さを維持する。"""
+    font = popup.font()
+    font.setPixelSize(24)
+    cast(Callable[[qt.QFont], None], getattr(popup, "setFont"))(font)
+    drag = AdditiveDrag(float_steps(1))
+    popup.begin(area.center(), drag, current="8888")
+    popup.display(
+        area.center() + qt.QPoint(0, 35), result=8888, current="8888"
+    )
+
+    def check_row(window: qt.QWidget, rect: qt.QRect) -> None:
+        """枠と区切りを避け、背景と文字の内部の不透明度を調べる。"""
+        image = window.grab(rect.adjusted(3, 3, -3, -3)).toImage()
+        assert image.pixelColor(0, 0).alpha() == 191
+        assert any(
+            image.pixelColor(x, y).alpha() == 255
+            for y in range(image.height())
+            for x in range(image.width())
+        )
+
+    info = popup.info
+    row = qt.QRect(0, 4, info.width(), (info.height() - 8) // 2)
+    check_row(info, row)
+    check_row(info, row.translated(0, row.height()))
+    check_row(popup, popup.row_rect(0))
+    check_row(popup, popup.row_rect(drag.index))
 
 
 def test_units_alignment(popup: ValueLadder, area: qt.QRect) -> None:
@@ -354,10 +407,11 @@ def test_cursor_height_and_thresholds(
         popup.display(point)
         image = popup.grab().toImage()
         scale = image.devicePixelRatio()
-        red = []
+        red: list[float] = []
         for y in range(image.height()):
             color = image.pixelColor(round(3 * scale), y)
             if color.red() > max(color.green(), color.blue()) + 100:
+                assert color.alpha() == 255
                 red.append(y / scale)
         expected = point.y() - popup.y()
         assert red and all(abs(height - expected) <= 1 for height in red)
@@ -368,7 +422,12 @@ def test_off_center_angle_rows(
 ) -> None:
     """開始段の上の余裕が小さいときは高さを詰め、押下点と選択段を合わせる。"""
     area = qt.QRect(100, 40, 800, 900)
-    monkeypatch.setattr(value_ladder, "_available_area", lambda *_: area)
+
+    def available_area(*_: object) -> qt.QRect:
+        """上側の余白が小さい画面の作業領域を返す。"""
+        return area
+
+    monkeypatch.setattr(value_ladder, "_available_area", available_area)
     origin = qt.QPoint(500, 320)
     drag = AdditiveDrag(angle_steps(20))
     popup.begin(origin, drag)

@@ -240,6 +240,12 @@
 
 ### Changed
 
+- [情報窓](bakedanuki/bakedanuki-util/docs/ui/README.md#ラダーと現在値の配置)を
+  カーソルの下に移し、現在値と変化量の文字幅に合わせて拡縮するようにしました。
+  ラダーと情報窓の背景は不透明度75%です。重なる場合は情報窓を手前に表示します。
+  左右に振り分ける `ValueDragInfo.display_beside()` を廃止しました。直接呼んでいた場合は
+  `info.display(point, result, current=current, area=area)` に変更してください。
+  戻り値は `None` です。候補一覧の配置は `ValueLadder.begin()` に任せます。
 - [加算・乗算のラダー](bakedanuki/bakedanuki-util/docs/ui/README.md#ラダーの表示と操作感)を
   名前欄の左に固定し、赤い横線でカーソルの高さを示します。`ValueLadder.begin()` に
   省略可能な `label_left` を追加しました。単独利用時に省略すると、押下位置の左に固定します。

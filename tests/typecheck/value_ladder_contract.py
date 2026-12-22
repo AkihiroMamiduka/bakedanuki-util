@@ -62,7 +62,7 @@ def check_popup(parent: qt.QWidget, point: qt.QPoint) -> None:
     assert_type(popup.display(point, current="2°", result=1), None)
     info = ValueDragInfo(parent)
     assert_type(info.display(point, "+1", current="2"), None)
-    assert_type(info.display_beside(point, "+1", "2", parent.rect(), 60), int)
+    assert_type(info.display(point, "+1", area=parent.rect()), None)
     assert_type(info.finish(), None)
 
 

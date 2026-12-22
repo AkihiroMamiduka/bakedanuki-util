@@ -16,8 +16,7 @@ __all__ = ["ValueDragInfo", "ValueLadder"]
 _Drag: TypeAlias = AdditiveDrag[int] | AdditiveDrag[float] | MultiplicativeDrag
 _CURSOR_GAP = 14
 _POPUP_GAP = 6
-_RETURN_MARGIN = 8
-_MIN_INFO_WIDTH = 88
+_BACKGROUND_OPACITY = 0.75
 _PADDING = 8
 _MIN_ROW_HEIGHT = 24
 
@@ -44,6 +43,17 @@ def _set_font(painter: qt.QPainter, font: qt.QFont) -> None:
     cast(Callable[[qt.QFont], None], getattr(painter, "setFont"))(font)
 
 
+def _fill_background(
+    painter: qt.QPainter, rect: qt.QRect, color: qt.QColor
+) -> None:
+    """枠の上に色を重ねても背景の不透明度が増さないように置き換える。"""
+    mode = qt.QPainter.CompositionMode
+    color.setAlphaF(_BACKGROUND_OPACITY)
+    painter.setCompositionMode(mode.CompositionMode_Source)
+    painter.fillRect(rect, color)
+    painter.setCompositionMode(mode.CompositionMode_SourceOver)
+
+
 class _DragPopup(qt.QWidget):
     """ドラッグ中の表示に共通する入力透過の小窓。"""
 
@@ -58,6 +68,7 @@ class _DragPopup(qt.QWidget):
             | flags.WindowTransparentForInput
         )
         self.setAttribute(qt.Qt.WidgetAttribute.WA_ShowWithoutActivating)
+        self.setAttribute(qt.Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setAttribute(qt.Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         self.setAttribute(qt.Qt.WidgetAttribute.WA_WindowPropagation)
         self.setFocusPolicy(qt.Qt.FocusPolicy.NoFocus)
@@ -79,9 +90,8 @@ class ValueDragInfo(_DragPopup):
         self._bold = qt.QFont()
         self._metrics = self.fontMetrics()
         self._bold_metrics = self._metrics
-        self._peak_width = 0
+        self._text_width = 0
         self._line_height = 0
-        self._side = 0
 
     @property
     def current_text(self) -> str:
@@ -94,130 +104,81 @@ class ValueDragInfo(_DragPopup):
         return self._result
 
     def display(
-        self, point: qt.QPoint, result: str, *, current: str = ""
+        self,
+        point: qt.QPoint,
+        result: str,
+        *,
+        current: str = "",
+        area: qt.QRect | None = None,
     ) -> None:
-        """ラダーを使わずに、カーソルの左側で値を知らせる。
+        """カーソルの下に現在値と変化量を表示し、画面からはみ出す分だけ戻す。
 
         Args:
             point: カーソルのグローバル座標。
             result: 符号や単位を含めた変化量の文字列。
             current: 上段に強調して表示する現在値。省略時は変化量だけを示す。
+            area: カーソルがある画面の作業領域。省略時は座標から取得する。
         """
-        self.display_beside(
-            point, result, current, _available_area(point, self), 0
-        )
-
-    def _measure(self, current: str, result: str) -> None:
-        """桁数の境界を往復しても、操作中は一度確保した幅を保つ。"""
-        if not self._peak_width:
+        if area is None:
+            area = _available_area(point, self)
+        if not self._line_height:
             self.ensurePolished()
             self._bold = self.font()
             self._bold.setBold(True)
             self._metrics = self.fontMetrics()
             self._bold_metrics = qt.QtGui.QFontMetrics(self._bold)
             self._line_height = max(20, self._bold_metrics.height() + 2)
-        self._current = current
-        self._result = result
-        self._peak_width = max(
-            self._peak_width,
-            _MIN_INFO_WIDTH,
-            2 * _PADDING + self._bold_metrics.horizontalAdvance(current),
-            2 * _PADDING + self._metrics.horizontalAdvance(result),
-        )
-        self.update()
 
-    def _positions(
-        self, x: int, area: qt.QRect, ladder_width: int
-    ) -> tuple[int, int]:
-        """情報窓とラダーの左端を求め、片側配置から戻す際だけ余裕を持つ。"""
-        left, right = area.left(), area.right() + 1
-        info = x - _CURSOR_GAP - self.width()
-        ladder = x + _CURSOR_GAP
-        gap = _POPUP_GAP if ladder_width else 0
-        both = self.width() + gap + ladder_width
-
-        # 端では普段と同じ小窓をカーソルのすぐ隣に保つ
-        margin = _RETURN_MARGIN if self._side == 1 else 0
-        if info < left + margin and ladder + both <= right:
-            self._side = 1
-            return ladder + ladder_width + gap, ladder
-        margin = _RETURN_MARGIN if self._side == -1 else 0
-        if (
-            ladder + ladder_width > right - margin
-            and info - gap - ladder_width >= left
-        ):
-            self._side = -1
-            return info, info - gap - ladder_width
-
-        # 狭い作業領域ではカーソルとの間隔よりも両方が収まることを優先する
-        self._side = 0
-        return (
-            max(left, min(info, right - both)),
-            min(right - ladder_width, max(ladder, left + self.width() + gap)),
-        )
-
-    def display_beside(
-        self,
-        point: qt.QPoint,
-        result: str,
-        current: str,
-        area: qt.QRect,
-        ladder_width: int,
-    ) -> int:
-        """情報窓を表示し、隣接するラダーのX座標を返す。
-
-        Args:
-            point: カーソルのグローバル座標。
-            result: 符号や単位を含む変化量の文字列。
-            current: 上段に表示する現在値。空文字列なら変化量だけを示す。
-            area: 両方の小窓を収める画面の作業領域。
-            ladder_width: カーソルの反対側に置くラダーの幅。単独表示は0。
-
-        Returns:
-            ラダーの左端のグローバルX座標。単独表示では使用しない。
-        """
-        if (
-            not self._peak_width
-            or current != self._current
-            or result != self._result
-        ):
-            self._measure(current, result)
-        gap = _POPUP_GAP if ladder_width else 0
-        width = min(
-            self._peak_width, max(1, area.width() - ladder_width - gap)
-        )
+        # 数字の桁が減ったときも、その時点で幅が広い方の行に合わせる
+        if current != self._current or result != self._result:
+            self._current = current
+            self._result = result
+            self._text_width = max(
+                self._bold_metrics.horizontalAdvance(current),
+                self._metrics.horizontalAdvance(result),
+            )
+            self.update()
+        width = min(area.width(), self._text_width + 2 * _PADDING)
         height = min(
             area.height(), self._line_height * (2 if current else 1) + 8
         )
         if self.width() != width or self.height() != height:
             self.setFixedSize(width, height)
-        x, ladder_x = self._positions(point.x(), area, ladder_width)
-        bottom = area.bottom() + 1 - height
-        y = max(area.top(), min(point.y() - height // 2, bottom))
+
+        # ラダーと重なってもカーソルの真下を保ち、情報窓を手前に置く
+        x = max(
+            area.left(), min(point.x() - width // 2, area.right() + 1 - width)
+        )
+        y = max(
+            area.top(),
+            min(point.y() + _CURSOR_GAP, area.bottom() + 1 - height),
+        )
         if self.x() != x or self.y() != y:
             self.move(x, y)
         if not self.isVisible():
             self.show()
-        return ladder_x
+            self.raise_()
 
     def finish(self) -> None:
-        """表示を閉じ、今回の最大幅と端での配置をリセットする。"""
+        """表示を閉じ、次の操作ではフォントと文字幅を測り直す。"""
         self.hide()
         self._current = ""
         self._result = ""
-        self._peak_width = 0
-        self._side = 0
+        self._text_width = 0
+        self._line_height = 0
 
     def paintEvent(self, event: qt.QtGui.QPaintEvent) -> None:
-        """現在値を太字で強調し、変化量はテーマの文字色を抑えて表示する。"""
+        """半透明の背景に現在値を太字、変化量を通常の太さで描く。"""
         palette = self.palette()
         palette.setCurrentColorGroup(qt.QPalette.ColorGroup.Active)
         role = qt.QPalette.ColorRole
         painter = qt.QPainter(self)
         try:
             painter.fillRect(event.rect(), palette.color(role.Mid))
-            painter.fillRect(
-                self.rect().adjusted(1, 1, -1, -1), palette.color(role.Window)
+            _fill_background(
+                painter,
+                self.rect().adjusted(1, 1, -1, -1),
+                palette.color(role.Window),
             )
             row = qt.QRect(1, 4, self.width() - 2, self._line_height)
             align = qt.Qt.AlignmentFlag.AlignCenter
@@ -227,7 +188,6 @@ class ValueDragInfo(_DragPopup):
                 painter.drawText(row, align, self._current)
                 row.translate(0, self._line_height)
                 _set_font(painter, self.font())
-                painter.setOpacity(0.75)
             painter.drawText(row, align, self._result)
         finally:
             painter.end()
@@ -427,7 +387,7 @@ class ValueLadder(_DragPopup):
         # 情報窓だけがカーソルと一緒に別の画面に移る
         if not self._info_area.contains(point):
             self._info_area = _available_area(point, self)
-        self._info.display_beside(point, text, current, self._info_area, 0)
+        self._info.display(point, text, current=current, area=self._info_area)
 
     def finish(self) -> None:
         """両方の小窓を隠し、今回の候補と計算元を手放す。"""
@@ -462,7 +422,7 @@ class ValueLadder(_DragPopup):
                 selected = i == self._index
                 bg = role.Highlight if selected else role.Base
                 fg = role.HighlightedText if selected else role.Text
-                painter.fillRect(row, palette.color(bg))
+                _fill_background(painter, row, palette.color(bg))
                 if i and not selected:
                     painter.setPen(divider)
                     painter.drawLine(row.topLeft(), row.topRight())
