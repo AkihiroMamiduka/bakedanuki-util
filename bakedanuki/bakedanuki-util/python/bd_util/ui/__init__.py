@@ -3,6 +3,7 @@
 from . import qt
 from .attribute_row import AttributeNameLabel, use_row_context_menu
 from .attribute_row_selection import AttributeRowSelection
+from .field_selection_drag import FieldSelectionDrag, FieldSelectionTarget
 from .multiplier_drag import MultiplierDrag
 from .value_drag import ValueDrag, ValueDragField, ValueDragMode
 from .value_ladder import ValueDragInfo, ValueLadder
@@ -137,6 +138,8 @@ __all__ = [
     "parse_arithmetic",
     "AttributeNameLabel",
     "AttributeRowSelection",
+    "FieldSelectionDrag",
+    "FieldSelectionTarget",
     "MultiplierDrag",
     "ValueDrag",
     "ValueDragField",

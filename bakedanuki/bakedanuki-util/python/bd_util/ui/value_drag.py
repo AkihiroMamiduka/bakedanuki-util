@@ -9,7 +9,14 @@ from typing import TypeVar
 
 from ..py.value_ladder import AdditiveDrag, MultiplicativeDrag, StepLadder
 from . import qt
-from ._drag import DragController, DragState, ValueDragField, ValueDragMode
+from ._drag import (
+    DragController,
+    DragDirection,
+    DragState,
+    ValueDragField,
+    ValueDragMode,
+    positive_distance,
+)
 from ._ladder_text import current_text
 from .binding.bool.view.combo_box import BoolComboBox
 from .binding.float._validation import require_float
@@ -21,14 +28,6 @@ __all__ = ["ValueDrag", "ValueDragField", "ValueDragMode"]
 _Key = TypeVar("_Key")
 _Number = TypeVar("_Number", int, float)
 _LEFT = qt.Qt.MouseButton.LeftButton
-
-
-def _positive(value: float, name: str) -> float:
-    """操作の判定と感度には有限の正数だけを使う。"""
-    number = require_float(value, name)
-    if number <= 0:
-        raise ValueError(f"{name}には正の値を指定してください")
-    return number
 
 
 class ValueDrag(DragController):
@@ -58,8 +57,8 @@ class ValueDrag(DragController):
         self,
         parent: qt.QWidget,
         *,
-        threshold: float = 6,
-        horizontal_ratio: float = 1.5,
+        threshold: float = DragDirection.THRESHOLD,
+        horizontal_ratio: float = DragDirection.HORIZONTAL_RATIO,
         pixels_per_step: float = 10,
         fine_pixels_per_step: float = 100,
         bool_threshold: float = 10,
@@ -88,13 +87,14 @@ class ValueDrag(DragController):
             fine_pixels_per_doubling=fine_pixels_per_doubling,
             indicator_name="bdValueDragIndicator",
         )
-        self._threshold = _positive(threshold, "threshold")
-        self._ratio = _positive(horizontal_ratio, "horizontal_ratio")
-        self._step = _positive(pixels_per_step, "pixels_per_step")
-        self._fine_step = _positive(
+        self._direction = DragDirection(threshold, horizontal_ratio)
+        self._step = positive_distance(pixels_per_step, "pixels_per_step")
+        self._fine_step = positive_distance(
             fine_pixels_per_step, "fine_pixels_per_step"
         )
-        self._bool_threshold = _positive(bool_threshold, "bool_threshold")
+        self._bool_threshold = positive_distance(
+            bool_threshold, "bool_threshold"
+        )
         self._replaying = False
         self._starting: DragState | None = None
         self._ladder: (
@@ -345,10 +345,10 @@ class ValueDrag(DragController):
         dx = point.x() - drag.origin.x()
         if drag.mode is None:
             dy = point.y() - drag.origin.y()
-            pending = dx * dx + dy * dy < self._threshold * self._threshold
-            if pending and event.type() == qt.QEvent.Type.MouseMove:
+            direction = self._direction.resolve(dx, dy)
+            if direction is None and event.type() == qt.QEvent.Type.MouseMove:
                 return True
-            if pending or abs(dx) < self._ratio * abs(dy):
+            if direction != "horizontal":
                 self._pass_to_selection(drag)
                 return False
             self._start_horizontal(drag)

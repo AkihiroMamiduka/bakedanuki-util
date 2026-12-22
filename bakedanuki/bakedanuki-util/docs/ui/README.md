@@ -867,15 +867,48 @@ Float3はX・Y・Zの現在値を順に経由して次の行へ進みます。
 戻り値はスクロール先に使える入力欄です。先頭から戻るとき、末尾から進むとき、
 補助欄にフォーカスがあるときは `None` を返すため、親の標準動作に委ねます。
 
-**左ドラッグ**　数値の値欄（Slider横を含む）、Step欄、Stringの文字入力欄では、
-縦方向なら属性行の範囲選択、横方向なら文字選択とします。入力欄内の文字部分からの押下も扱い、
-最初の方向判定後はボタンを離すか中断するまで役割を固定します。単クリックと再クリックの
-文字編集は維持します。Bool・Enumの値欄とSlider本体はこの判定の対象外です。
+**左ドラッグ**　工程4-12-6-2で `bd_util.ui.FieldSelectionDrag` を追加しました。
+親の配下にある `QSpinBox`・`QDoubleSpinBox`・`QLineEdit` を `set_fields()` で登録します。
+数値欄の内部の文字部分も同じキーで扱います。キーに行名と列の組を使えば、
+同じ行の値欄とStep欄を区別できます。例えば次のように登録します。
 
-utilは押下位置と開始欄、方向判定、終了・中断時の監視解除を共通化します。
-選択範囲の決定と一括編集は利用側で行います。別の列で離しても開始欄で続けて入力でき、
-選択だけで値やStepを変えないようにします。既存の[属性名からの選択](#属性名の複数選択)と
-ドラッグ編集は維持します。[一括入力中の扱い](plugs_binding.md#工程4-12-入力欄からの選択)も確認します。
+```python
+from bd_util.ui import FieldSelectionDrag
+
+drag = FieldSelectionDrag(panel)
+drag.set_fields({
+    ("size", "value"): size.spin_box,
+    ("size", "step"): size.step_spin_box,
+    ("name", "value"): name_edit,
+})
+drag.started.connect(begin_selection)
+drag.moved.connect(extend_selection)
+drag.finished.connect(finish_selection)
+drag.cancelled.connect(cancel_selection)
+```
+
+`panel` は一覧、`size` はStep付き数値入力、`name_edit` は文字欄です。
+4つの関数は利用側で用意し、行の範囲や選択表示を管理します。
+
+| 通知 | 受け取る内容 |
+| --- | --- |
+| `started(key, origin)` | 縦方向に決まった時点で、開始欄のキーと左ボタンを押した画面座標を1回受け取る |
+| `moved(position)` | 縦と判定した最初の位置から、画面座標が変わるたびに受け取る。解放位置も含む |
+| `finished()` | 解放後、別の列で離した場合も開始欄にフォーカスがあり、文字を全選択した状態で受け取る |
+| `cancelled()` | 開始済みの行選択がEscや欄の非表示、再登録などで中断されたときに受け取る |
+
+位置は画面全体を基準とした `QPoint` です。一覧の `mapFromGlobal()` を使って行を特定できます。
+通常の左押下から6論理px移動した時点で、横移動が縦移動の1.5倍以上なら文字選択、
+それ以外なら行選択に決め、途中で切り替えません。`threshold` と `horizontal_ratio` の
+既定値は属性名の `ValueDrag` と共通です。クリック、修飾キー付きの押下、矢印の操作、
+横ドラッグは元の入力欄に任せ、行選択の通知は送りません。Slider横の値欄は登録できます。
+Bool・Enumの値欄とSlider本体は対象外です。
+
+`is_active` は縦の行選択中だけ真です。`cancel()` で判定待ちを含めて操作を中断し、
+`set_fields({})` で全欄の登録を解除します。画面全体のイベント監視は方向判定中と
+行選択中だけ有効です。共通部品は属性値やStepを書き込みません。
+両ツールへの組み込みと[一括入力中の扱い](plugs_binding.md#工程4-12-入力欄からの選択)は
+工程4-12-6-3で確認します。
 
 #### ラダーと現在値の配置
 

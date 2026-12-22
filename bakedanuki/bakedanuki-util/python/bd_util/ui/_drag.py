@@ -1,5 +1,5 @@
 # coding: utf-8
-"""属性名からのドラッグと従来の倍率ドラッグで共有する監視・計算・表示。"""
+"""属性名と入力欄のドラッグの方向判定、および値編集の監視・計算・表示。"""
 
 from __future__ import annotations
 
@@ -11,7 +11,14 @@ from typing import Literal, TypeAlias, TypeVar, cast
 from . import qt
 from .binding.float._validation import require_float
 
-__all__ = ["DragController", "DragState", "ValueDragField", "ValueDragMode"]
+__all__ = [
+    "DragController",
+    "DragDirection",
+    "DragState",
+    "ValueDragField",
+    "ValueDragMode",
+    "positive_distance",
+]
 
 _Key = TypeVar("_Key")
 _SPINS = (qt.QSpinBox, qt.QDoubleSpinBox)
@@ -20,6 +27,34 @@ ValueDragField: TypeAlias = (
 )
 ValueDragMode: TypeAlias = Literal["step", "bool", "enum", "multiply"]
 _MIDDLE = qt.Qt.MouseButton.MiddleButton
+
+
+def positive_distance(value: float, name: str) -> float:
+    """操作の判定と感度には有限の正数だけを使う。"""
+    number = require_float(value, name)
+    if number <= 0:
+        raise ValueError(f"{name}には正の値を指定してください")
+    return number
+
+
+class DragDirection:
+    """押下からの距離と縦横比で、属性名と入力欄の左ドラッグを判定する。"""
+
+    THRESHOLD = 6
+    HORIZONTAL_RATIO = 1.5
+
+    def __init__(self, threshold: float, horizontal_ratio: float) -> None:
+        """方向を決める最小距離と、横とみなす最小比率を保持する。"""
+        self._threshold = positive_distance(threshold, "threshold")
+        self._ratio = positive_distance(horizontal_ratio, "horizontal_ratio")
+
+    def resolve(
+        self, dx: int, dy: int
+    ) -> Literal["horizontal", "vertical"] | None:
+        """移動量がしきい値に届くまでは方向を決めない。"""
+        if dx * dx + dy * dy < self._threshold * self._threshold:
+            return None
+        return "horizontal" if abs(dx) >= self._ratio * abs(dy) else "vertical"
 
 
 @dataclass(frozen=True, slots=True)

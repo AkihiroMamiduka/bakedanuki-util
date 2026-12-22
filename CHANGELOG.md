@@ -9,6 +9,9 @@
 
 ### Added
 
+- [`bd_util.ui.FieldSelectionDrag`](bakedanuki/bakedanuki-util/docs/ui/README.md#tab移動と入力欄からの範囲選択)
+  を追加しました。数値・Step・文字入力欄の縦ドラッグを行選択として通知し、横ドラッグは
+  文字選択に使えます。登録した欄だけが対象です。既存の呼び出しや設定の変更は不要です。
 - `MayaAttributeRow.focus_adjacent()` で、後から生成・再利用した属性行も表示順に
   [TabとShift＋Tabで移動](bakedanuki/bakedanuki-util/docs/ui/README.md#tab移動と入力欄からの範囲選択)できます。
   一覧の `focusNextPrevChild()` から利用できます。既存の呼び出しや設定の変更は不要です。

@@ -45,6 +45,8 @@ from bd_util.ui import (
     ArithmeticOperator,
     AttributeNameLabel,
     AttributeRowSelection,
+    FieldSelectionDrag,
+    FieldSelectionTarget,
     MultiplierDrag,
     ValueDrag,
     ValueDragField,
@@ -158,6 +160,15 @@ def check_attribute_row(binding: MayaAttributeBinding) -> None:
     assert_type(selection.selected_names(), tuple[str, ...])
     assert_type(selection.select_for_menu("axis1"), None)
     assert_type(selection.clear(), None)
+    field_drag = FieldSelectionDrag(row, threshold=6, horizontal_ratio=1.5)
+    inputs: dict[tuple[str, str], FieldSelectionTarget] = {
+        ("size", "value"): qt.QDoubleSpinBox(row),
+        ("size", "step"): qt.QSpinBox(row),
+        ("name", "value"): qt.QLineEdit(row),
+    }
+    assert_type(field_drag.set_fields(inputs), None)
+    assert_type(field_drag.is_active, bool)
+    assert_type(field_drag.cancel(), None)
     drag = MultiplierDrag(row, pixels_per_doubling=120)
     if isinstance(row.editor, FloatSliderSpinBox):
         assert_type(
