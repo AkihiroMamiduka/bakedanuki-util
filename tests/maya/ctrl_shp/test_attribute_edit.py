@@ -376,6 +376,85 @@ def test_distance_and_angle_edits_always_use_cm_and_degrees(bd_util_nodes):
         cmds.currentUnit(linear=linear, angle=angle)
 
 
+@pytest.mark.parametrize(
+    "operation, operand, expected",
+    [
+        (ctrl_shp.set_values, 0.5, 0.5),
+        (ctrl_shp.add_values, 0.25, 0.75),
+        (ctrl_shp.multiply_values, 2, 1.0),
+        (ctrl_shp.divide_values, 2, 0.25),
+    ],
+)
+def test_linked_values_are_absolute_and_opt_in(
+    bd_util_nodes, operation, operand, expected
+):
+    """明示した連動値だけを演算せずに適用し、同値の再入力でも一度で戻す。"""
+    _cube("arm")
+    cube = ctrl_shp.main_shape("arm")
+    linked = {"overrideEnabled": True, "overrideRGBColors": True}
+    ctrl_shp.set_values("arm", values={"overrideColorA": 0.5})
+    before = ctrl_shp.get_values(cube, "overrideColorA", *linked)
+    assert before == {
+        "overrideColorA": 0.5,
+        "overrideEnabled": False,
+        "overrideRGBColors": False,
+    }
+    cmds.flushUndo()
+
+    result = operation(
+        "arm", values={"overrideColorA": operand}, linked_values=linked
+    )
+    assert not result.skipped
+    assert {item.name for item in result.changed} >= set(linked)
+    after = {"overrideColorA": expected, **linked}
+    assert ctrl_shp.get_values(cube, *before) == after
+    cmds.undo()
+    assert ctrl_shp.get_values(cube, *before) == before
+    assert cmds.undoInfo(query=True, undoQueueEmpty=True)
+    cmds.redo()
+    assert ctrl_shp.get_values(cube, *before) == after
+
+
+def test_linked_values_require_editable_targets_per_cube(bd_util_nodes):
+    """色を変えられない本体と、必要なモードに切り替えられない本体を除く。"""
+    arm, hand, leg = (_cube(name) for name in ("arm", "hand", "leg"))
+    cmds.setAttr(arm + ".overrideColor", lock=True)
+    cmds.setAttr("hand.overrideRGBColors", True)
+    incoming = ("hand.overrideRGBColors", hand + ".overrideRGBColors")
+    cmds.connectAttr(*incoming)
+    # すでに必要なモードなら、ロックを解除せずに色を適用できる
+    cmds.setAttr(leg + ".overrideRGBColors", lock=True)
+    cmds.flushUndo()
+    result = ctrl_shp.set_values(
+        "arm",
+        "hand",
+        "leg",
+        values={"overrideColor": 17},
+        linked_values={"overrideEnabled": True, "overrideRGBColors": False},
+    )
+    assert {item.controller_name for item in result.changed} == {"leg"}
+    assert [i.controller_name for i in result.skipped] == ["arm", "hand"]
+    for shape in (arm, hand):
+        assert not cmds.getAttr(shape + ".overrideEnabled")
+        assert cmds.getAttr(shape + ".overrideColor") == 0
+    assert cmds.isConnected(*incoming)
+    assert cmds.getAttr(leg + ".overrideRGBColors", lock=True)
+    assert cmds.getAttr(leg + ".overrideEnabled")
+    assert cmds.getAttr(leg + ".overrideColor") == 17
+
+
+def test_linked_values_reject_overlapping_names(bd_util_nodes):
+    """演算対象を連動値にも指定した場合は、仮反映や変更前に拒否する。"""
+    _cube("arm")
+    values = {"overrideColor": 5}
+    cmds.flushUndo()
+    with pytest.raises(ValueError):
+        ctrl_shp.add_values("arm", values=values, linked_values=values)
+    with pytest.raises(ValueError):
+        ctrl_shp.ValueDragEdit("arm", names=values, linked_values=values)
+    assert cmds.undoInfo(query=True, undoQueueEmpty=True)
+
+
 def test_restore_edited_shape_and_both_color_modes(bd_util_nodes):
     """親を変えず、本体の両方の色と形状を最新の編集値から再作成する。"""
     shape = _cube("arm")

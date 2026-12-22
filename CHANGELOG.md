@@ -9,6 +9,9 @@
 
 ### Added
 
+- [`bd_util.maya.ctrl_shp` の一括編集](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#工程4-12-カラー編集と一括反映)
+  に省略可能な `linked_values` を追加しました。加算や倍率の適用時にも、別の属性を絶対値で
+  同時に設定できます。ドラッグの取消とUndoでは両方を復元します。既存の呼び出しに変更は不要です。
 - [`bd_util.ui.UnfocusedWheelMenu`](bakedanuki/bakedanuki-util/docs/ui/README.md#ホイール編集の設定メニュー)
   を追加しました。設定メニューに共通設定とツール別の3択を表示し、入力欄の動作が変わるときだけ
   `enabled_changed` で通知します。従来のホイール編集の個人設定は移行しません。

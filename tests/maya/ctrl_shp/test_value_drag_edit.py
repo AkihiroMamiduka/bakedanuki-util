@@ -181,6 +181,54 @@ def test_numeric_limits_are_per_target(cubes):
     assert cmds.undoInfo(query=True, undoQueueEmpty=True)
 
 
+def test_linked_values_follow_preview_cancel_and_commit(cubes):
+    """連動値を計算から除き、中央・取消・確定で各本体の色と一緒に戻す。"""
+    ctrl_shp.set_values(
+        "arm", values={"overrideColor": 3, "overrideRGBColors": True}
+    )
+    ctrl_shp.set_values(
+        "hand", values={"overrideColor": 6, "overrideEnabled": True}
+    )
+    linked = {"overrideEnabled": True, "overrideRGBColors": False}
+
+    def colors():
+        """両方の本体から番号と連動属性だけを取得する。"""
+        return [
+            ctrl_shp.get_values(c, "overrideColor", *linked) for c in cubes
+        ]
+
+    original = colors()
+    cmds.flushUndo()
+    drag = ctrl_shp.ValueDragEdit(
+        "arm", "hand", names="overrideColor", linked_values=linked
+    )
+    assert colors() == original
+    drag.preview_steps(2, increments={"overrideColor": 1})
+    assert colors() == [{"overrideColor": i, **linked} for i in (5, 8)]
+    drag.cancel()
+    assert colors() == original
+    assert cmds.undoInfo(query=True, undoQueueEmpty=True)
+
+    # 倍率を一度元に戻し、次の仮反映の差分だけを履歴に残す
+    scale = ctrl_shp.ValueScaleEdit(
+        "arm", "hand", names="overrideColor", linked_values=linked
+    )
+    scale.preview(3)
+    assert colors() == [{"overrideColor": i, **linked} for i in (9, 18)]
+    scale.preview(1)
+    assert colors() == original
+    scale.preview(2)
+    assert cmds.undoInfo(query=True, undoQueueEmpty=True)
+    scale.commit()
+    expected = [{"overrideColor": i, **linked} for i in (6, 12)]
+    assert colors() == expected
+    cmds.undo()
+    assert colors() == original
+    assert cmds.undoInfo(query=True, undoQueueEmpty=True)
+    cmds.redo()
+    assert colors() == expected
+
+
 def test_bool_restore_mixed_and_commit(cubes):
     """方向を切り替えても中央で各開始値を復元し、最後の差分だけを確定する。"""
     arm, hand = cubes

@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass
 
 from maya.api import OpenMaya as om
@@ -81,13 +81,18 @@ class ValueEdit:
     """各本体の開始値を基準に仮反映し、確定時に差分を1回の履歴にまとめる。"""
 
     def __init__(
-        self, *controllers: ControllerInput, names: Iterable[str]
+        self,
+        *controllers: ControllerInput,
+        names: Iterable[str],
+        linked_values: Mapping[str, AttributeValue] | None = None,
     ) -> None:
         """編集できる本体と属性を固定し、開始時の各実値を取得する。
 
         Args:
             *controllers: `shape_state` と同じ親の指定。重複は除く。
             names: 末端属性のロングネーム、またはその列。
+            linked_values: 主属性の変更中だけ同時に設定する別の属性と絶対値。
+                連動属性を指定値にできない本体はまとめて除外する。
 
         Raises:
             ValueError: 親や属性名が不正、または開始値が範囲外の場合。
@@ -95,10 +100,11 @@ class ValueEdit:
         """
         self._manager = ModifierManager()
         self._values: list[_Value] = []
+        self._linked: list[tuple[_Value, AttributeValue]] = []
         self._closed = False
         skipped: list[AttributeTarget] = []
         keys = unique_names(names)
-        for target, plug in iter_targets(controllers, keys):
+        for target, plug in iter_targets(controllers, keys, linked_values):
             if plug is None:
                 skipped.append(target)
                 continue
@@ -107,20 +113,30 @@ class ValueEdit:
             validate_cube_value(attr, value)
             angle = plug.asMAngle() if attr.unit == "deg" else None
             node = plug.node()
-            self._values.append(
-                _Value(
-                    target,
-                    attr,
-                    om.MFnDagNode(node),
-                    om.MObjectHandle(node),
-                    plug,
-                    value,
-                    angle,
-                    value,
-                    value,
-                )
+            item = _Value(
+                target,
+                attr,
+                om.MFnDagNode(node),
+                om.MObjectHandle(node),
+                plug,
+                value,
+                angle,
+                value,
+                value,
             )
+            # 連動属性は増減量や共通倍率の計算から外す
+            if linked_values and target.name in linked_values:
+                fixed = stored_value(attr, value, linked_values[target.name])
+                self._linked.append((item, fixed))
+            else:
+                self._values.append(item)
         self._skipped = tuple(skipped)
+
+    def _all_values(self) -> Iterator[_Value]:
+        """復元と確定では主属性と連動属性を一緒に扱う。"""
+        yield from self._values
+        for item, _ in self._linked:
+            yield item
 
     @property
     def has_targets(self) -> bool:
@@ -145,10 +161,19 @@ class ValueEdit:
     ) -> None:
         """全件の計算と検証を済ませてから、直前の仮反映と異なる項目だけを書く。"""
         changes: list[tuple[_Value, AttributeValue]] = []
+        modified = False
         for item in self._values:
             item.check()
             requested = calculate(item.attr, item.original)
             value = stored_value(item.attr, item.original, requested)
+            modified = modified or value != item.original
+            if value != item.requested:
+                changes.append((item, value))
+
+        # 開始位置に戻した場合は、各本体で異なる連動属性の開始値も戻す
+        for item, fixed in self._linked:
+            item.check()
+            value = fixed if modified else item.original
             if value != item.requested:
                 changes.append((item, value))
         if changes:
@@ -182,7 +207,7 @@ class ValueEdit:
         self._closed = True
         changes = [
             (item, item.original)
-            for item in self._values
+            for item in self._all_values()
             if item.requested != item.original and item.available()
         ]
         if changes:
@@ -203,7 +228,7 @@ class ValueEdit:
         changed: list[AttributeTarget] = []
         unchanged: list[AttributeTarget] = []
         try:
-            for item in self._values:
+            for item in self._all_values():
                 item.check()
                 target = item.target
                 if item.original == item.current:

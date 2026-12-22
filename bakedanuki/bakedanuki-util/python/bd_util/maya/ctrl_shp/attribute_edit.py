@@ -174,14 +174,46 @@ def plug_error(plug: om.MPlug) -> str | None:
         plug = plug.parent()
 
 
+def _linked_plugs(
+    cube: om.MFnDagNode,
+    errors: Mapping[str, str | None],
+    values: Mapping[str, AttributeValue],
+) -> tuple[dict[str, om.MPlug], str | None]:
+    """指定値に揃えられない連動属性があれば、この本体の編集を見送る。"""
+    plugs: dict[str, om.MPlug] = {}
+    for name, value in values.items():
+        reason = errors[name]
+        if reason is None:
+            plug = cube.findPlug(name, False)
+            reason = plug_error(plug)
+            if reason is None:
+                plugs[name] = plug
+                continue
+            # ロックや入力接続があっても、既に指定値なら書き込む必要がない
+            attr = attribute_definition("Cube", name)
+            current = read_value(plug, attr.attr_type)
+            if current == stored_value(attr, current, value):
+                continue
+        return {}, f"連動属性 {name} を設定できません。{reason}"
+    return plugs, None
+
+
 def iter_targets(
     controllers: tuple[ControllerInput, ...],
     names: tuple[str, ...],
+    linked_values: Mapping[str, AttributeValue] | None = None,
 ) -> Iterator[tuple[AttributeTarget, om.MPlug | None]]:
     """親ごとに本体を調べ、編集できる属性は検証に使ったプラグをそのまま返す。"""
     if not names:
         return
-    attrs = tuple(attribute_definition("Cube", n) for n in names)
+    keys = names
+    if linked_values:
+        for name, value in linked_values.items():
+            if name in names:
+                raise ValueError(f"編集対象と連動属性が重複しています: {name}")
+            validate_cube_value(attribute_definition("Cube", name), value)
+        keys = (*names, *linked_values)
+    attrs = tuple(attribute_definition("Cube", n) for n in keys)
     errors: dict[str, str | None] = {}
     for path, _ in unique_controller_paths(controllers):
         parent = om.MFnDagNode(path)
@@ -195,16 +227,30 @@ def iter_targets(
                 for a in attrs
             }
 
+        # 主属性と連動属性で同じ本体の照会結果を使う
+        linked = None
+        if linked_values and cube is not None:
+            linked, error = _linked_plugs(cube, errors, linked_values)
+        editable = False
         for name in names:
             plug = None
-            reason = error if cube is None else errors[name]
+            reason = error or errors[name]
             if cube is not None and reason is None:
                 plug = cube.findPlug(name, False)
                 reason = plug_error(plug)
+                if reason is None:
+                    editable = True
             target = AttributeTarget(
                 controller_name, controller_path, name, reason
             )
             yield target, plug if reason is None else None
+
+        # 主属性が全て編集不可なら、連動属性だけを変更しない
+        if editable and linked:
+            for name, plug in linked.items():
+                yield AttributeTarget(
+                    controller_name, controller_path, name, None
+                ), plug
 
 
 def attribute_editability(
@@ -322,13 +368,16 @@ def prepare_edits(
     controllers: tuple[ControllerInput, ...],
     values: Mapping[str, AttributeValue],
     operation: EditOperation,
+    linked_values: Mapping[str, AttributeValue] | None = None,
 ) -> tuple[AttributeEditResult, Edits]:
     """全対象を検証し、シーンを変更せずに実際に異なる値だけをまとめる。"""
     changed: list[AttributeTarget] = []
     unchanged: list[AttributeTarget] = []
     skipped: list[AttributeTarget] = []
     edits: Edits = {}
-    for target, plug in iter_targets(controllers, tuple(values)):
+    for target, plug in iter_targets(
+        controllers, tuple(values), linked_values
+    ):
         if plug is None:
             skipped.append(target)
             continue
@@ -336,7 +385,12 @@ def prepare_edits(
         attr = attribute_definition("Cube", name)
         current = read_value(plug, attr.attr_type)
         try:
-            value = _calculate_value(attr, current, values[name], operation)
+            if linked_values and name in linked_values:
+                value = linked_values[name]
+            else:
+                value = _calculate_value(
+                    attr, current, values[name], operation
+                )
             # 通常の乗算と違い、正負反転は反転できる属性だけに適用する
             if operation == "negate" and not in_range(attr, value):
                 skipped.append(

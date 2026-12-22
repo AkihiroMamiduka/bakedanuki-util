@@ -648,7 +648,7 @@ finally:
 
 ### 工程4-12 カラー編集と一括反映
 
-bdCtrlShpEditorのカラータブに導入する予定です。パレットとカラーピッカーに加え、
+bdCtrlShpEditorのカラータブでは、パレットとカラーピッカーに加え、
 数値入力、ホイール、Sliderや属性名からのドラッグなどで本体の色を編集したときも、
 編集した属性に応じて次の値を同じ操作で反映します。
 
@@ -657,9 +657,29 @@ bdCtrlShpEditorのカラータブに導入する予定です。パレットと�
 | `overrideColor` | `True` | `False`（インデックス） |
 | `overrideColorR`、`overrideColorG`、`overrideColorB`、`overrideColorA` | `True` | `True`（RGB） |
 
-どの操作に連動させるかはツールで決めます。utilは[一括編集と復旧](#一括編集と復旧)を担い、
-スクリプトから直接値を設定する場合にUI固有の連動を加えません。複数の本体でも
-色・有効状態・モードを1回のUndoで各開始値へ戻せるようにし、ドラッグの取消でも復元します。
+`set_values`、`add_values`、`multiply_values`、`divide_values` では、`linked_values` に
+別の属性と絶対値を指定すると、[一括編集と復旧](#一括編集と復旧)の対象に含めます。
+次の例では、各本体のAだけを半分にし、上書きとRGBモードを有効にします。
+
+```python
+from bd_util.maya import ctrl_shp
+
+ctrl_shp.multiply_values(
+    "arm", "hand",
+    values={"overrideColorA": 0.5},
+    linked_values={"overrideEnabled": True, "overrideRGBColors": True},
+)
+```
+
+- 連動させる操作と属性は呼び出し側で決めます。省略時は従来どおり指定した属性だけを変更します。
+  同じ属性を編集対象と連動対象の両方に指定すると `ValueError` になります。
+- 本体ごとに編集可能な対象が1つでもあれば、同じ値の再入力でも連動します。
+  ロックや入力接続で必要な設定にできない本体は除外し、`skipped` に理由を返します。
+  指定値に一致している設定は、ロックや接続をそのままにして利用できます。
+- `ValueDragEdit` と `ValueScaleEdit` も同じ引数を受け取ります。編集値に変化がある間だけ
+  連動し、全て開始値に戻した場合や取消時は、各本体の設定も復元します。
+  複数の本体でも色・有効状態・モードを1回のUndoで各開始値へ戻せます。
+
 親の設定、編集していない色成分、別のモードで保持している色は維持します。
 表示同期や選択のみで値を変更しません。共通部品の変更は
 [工程4-12のUI計画](../ui/README.md#工程4-12-属性編集uiの共通化)を参照してください。

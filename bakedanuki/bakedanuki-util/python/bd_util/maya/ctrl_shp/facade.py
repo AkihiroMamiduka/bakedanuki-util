@@ -109,6 +109,7 @@ def set_shape(
 def set_values(
     *controllers: ControllerInput,
     values: Mapping[str, AttributeValue],
+    linked_values: Mapping[str, AttributeValue] | None = None,
 ) -> AttributeEditResult:
     """通常版 Cube の指定属性に、親ごとに一度ずつ絶対値を設定する。
 
@@ -119,6 +120,8 @@ def set_values(
         *controllers: `shape_state` と同じ親の指定。省略時は対象なし。
         values: 末端属性のロングネームと値の対応。距離は cm、角度は度。
             enum は整数の番号、bool は `True` または `False` を指定する。
+        linked_values: 編集可能な主属性がある本体で同時に設定する別の属性と絶対値。
+            連動属性を指定値にできない本体はまとめて除外する。
 
     Returns:
         変更、同値、除外ごとの対象と除外理由。変更分は1回で Undo できる。
@@ -128,12 +131,13 @@ def set_values(
         TypeError: 親や値の型が不正な場合。
         RuntimeError: コマンドの準備や編集に失敗した場合。
     """
-    return _edit_values(controllers, values, "set")
+    return _edit_values(controllers, values, "set", linked_values)
 
 
 def add_values(
     *controllers: ControllerInput,
     values: Mapping[str, int | float],
+    linked_values: Mapping[str, AttributeValue] | None = None,
 ) -> AttributeEditResult:
     """通常版 Cube の各本体の現在値に属性ごとの指定量を加算する。
 
@@ -141,6 +145,7 @@ def add_values(
         *controllers: `set_values` と同じ親の指定。
         values: 末端属性名と加算量の対応。距離は cm、角度は度、整数属性は
             整数で指定する。減算する場合は負数を指定する。
+        linked_values: 演算せずに同時に設定する属性と値。`set_values` と同じ。
 
     Returns:
         `set_values` と同じ結果。範囲外の結果があれば全件を変更しない。
@@ -150,12 +155,13 @@ def add_values(
         TypeError: 親や加算量の型が不正、または bool や enum を指定した場合。
         RuntimeError: コマンドの準備や編集に失敗した場合。
     """
-    return _edit_values(controllers, values, "add")
+    return _edit_values(controllers, values, "add", linked_values)
 
 
 def multiply_values(
     *controllers: ControllerInput,
     values: Mapping[str, int | float],
+    linked_values: Mapping[str, AttributeValue] | None = None,
 ) -> AttributeEditResult:
     """通常版 Cube の各本体の現在値に属性ごとの倍率を掛ける。
 
@@ -163,6 +169,7 @@ def multiply_values(
         *controllers: `set_values` と同じ親の指定。
         values: 末端属性名と単位のない倍率の対応。0倍と負の倍率も指定できる。
             整数属性では積を四捨五入し、ちょうど中間なら 0 から遠い方を取る。
+        linked_values: 演算せずに同時に設定する属性と値。`set_values` と同じ。
 
     Returns:
         `set_values` と同じ結果。範囲外の結果があれば全件を変更しない。
@@ -172,12 +179,13 @@ def multiply_values(
         TypeError: 親や倍率の型が不正、または bool や enum を指定した場合。
         RuntimeError: コマンドの準備や編集に失敗した場合。
     """
-    return _edit_values(controllers, values, "multiply")
+    return _edit_values(controllers, values, "multiply", linked_values)
 
 
 def divide_values(
     *controllers: ControllerInput,
     values: Mapping[str, int | float],
+    linked_values: Mapping[str, AttributeValue] | None = None,
 ) -> AttributeEditResult:
     """通常版 Cube の各本体の現在値を属性ごとの除数で割る。
 
@@ -185,6 +193,7 @@ def divide_values(
         *controllers: `set_values` と同じ親の指定。
         values: 末端属性名と単位のない除数の対応。負の除数も指定できる。
             整数属性では商を四捨五入し、ちょうど中間なら 0 から遠い方を取る。
+        linked_values: 演算せずに同時に設定する属性と値。`set_values` と同じ。
 
     Returns:
         `set_values` と同じ結果。範囲外の結果があれば全件を変更しない。
@@ -195,7 +204,7 @@ def divide_values(
         TypeError: 親や除数の型が不正、または bool や enum を指定した場合。
         RuntimeError: コマンドの準備や編集に失敗した場合。
     """
-    return _edit_values(controllers, values, "divide")
+    return _edit_values(controllers, values, "divide", linked_values)
 
 
 def negate_values(
@@ -224,9 +233,12 @@ def _edit_values(
     controllers: tuple[ControllerInput, ...],
     values: Mapping[str, AttributeValue],
     operation: EditOperation,
+    linked_values: Mapping[str, AttributeValue] | None = None,
 ) -> AttributeEditResult:
     """全件を検証してから、差分だけを1回の Undo にまとめて書き込む。"""
-    result, edits = prepare_edits(controllers, values, operation)
+    result, edits = prepare_edits(
+        controllers, values, operation, linked_values
+    )
     commit_edits(edits)
     return result
 

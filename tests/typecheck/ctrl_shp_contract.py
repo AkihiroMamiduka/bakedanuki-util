@@ -161,6 +161,30 @@ def check_attribute_edit(bd_nodes: bdu.Nodes) -> None:
     )
 
 
+def check_linked_values() -> None:
+    """数値操作と同時に真偽値を指定しても、各編集の戻り値型を維持する。"""
+    values = {"overrideColor": 2}
+    linked = {"overrideEnabled": True, "overrideRGBColors": False}
+    for operation in (
+        ctrl_shp.set_values,
+        ctrl_shp.add_values,
+        ctrl_shp.multiply_values,
+        ctrl_shp.divide_values,
+    ):
+        assert_type(
+            operation("arm", values=values, linked_values=linked),
+            ctrl_shp.AttributeEditResult,
+        )
+    assert_type(
+        ctrl_shp.ValueDragEdit("arm", names=values, linked_values=linked),
+        ctrl_shp.ValueDragEdit,
+    )
+    assert_type(
+        ctrl_shp.ValueScaleEdit("arm", names=values, linked_values=linked),
+        ctrl_shp.ValueScaleEdit,
+    )
+
+
 def check_value_drag_edit(bd_nodes: bdu.Nodes) -> None:
     """増減量・段数・真偽値の仮反映でも共通の親指定と確定結果を使用する。"""
     joint = bd_nodes.existing.joint("joint")

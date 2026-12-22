@@ -3,11 +3,12 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 
 from ...py._factor_limits import FactorLimits
 from ...py.arithmetic import calculate_arithmetic
 from ._value_edit import ValueEdit
+from .attributes import AttributeValue
 from .inspection import ControllerInput
 
 __all__ = ["ValueScaleEdit"]
@@ -22,19 +23,25 @@ class ValueScaleEdit(ValueEdit):
     """
 
     def __init__(
-        self, *controllers: ControllerInput, names: Iterable[str]
+        self,
+        *controllers: ControllerInput,
+        names: Iterable[str],
+        linked_values: Mapping[str, AttributeValue] | None = None,
     ) -> None:
         """編集できる各実値を取得し、全対象に共通する倍率の範囲を求める。
 
         Args:
             *controllers: `shape_state` と同じ親の指定。重複は除く。
             names: 数値属性のロングネーム、またはその列。
+            linked_values: 主属性の変更中だけ、倍率を掛けずに設定する属性と値。
 
         Raises:
             ValueError: 親や属性名が不正、または開始値が範囲外の場合。
             TypeError: 親の型が不正、または bool や enum を指定した場合。
         """
-        super().__init__(*controllers, names=names)
+        super().__init__(
+            *controllers, names=names, linked_values=linked_values
+        )
         self._limits = FactorLimits()
         for item in self._values:
             attr = item.attr
