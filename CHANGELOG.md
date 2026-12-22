@@ -9,6 +9,10 @@
 
 ### Added
 
+- [`AttributeRowSelection.set_rows()`](bakedanuki/bakedanuki-util/docs/ui/README.md#属性名の複数選択)
+  に省略可能な `fields` を追加しました。登録した値欄やStep欄から縦にドラッグして、
+  グループをまたぐ範囲を選択できます。縦方向に決まると、選択変更前に
+  `field_drag_started` で開始行を通知します。既存の呼び出しは名前欄だけを監視します。
 - [`bd_util.ui.FieldSelectionDrag`](bakedanuki/bakedanuki-util/docs/ui/README.md#tab移動と入力欄からの範囲選択)
   を追加しました。数値・Step・文字入力欄の縦ドラッグを行選択として通知し、横ドラッグは
   文字選択に使えます。登録した欄だけが対象です。既存の呼び出しや設定の変更は不要です。
@@ -231,6 +235,9 @@
 
 ### Changed
 
+- [`MayaAttributeRow.step_changed`](bakedanuki/bakedanuki-util/docs/ui/README.md#表示と入力の扱い)
+  は、現在のStepと同じ数値を明示的に再入力して確定したときも一度通知します。
+  操作元と異なるStepの行にも同じ設定を適用できます。設定やシーンの移行は不要です。
 - [複合数値入力のTab移動](bakedanuki/bakedanuki-util/docs/ui/README.md#tab移動と入力欄からの範囲選択)
   では、TabとShift＋Tabで現在値だけを辿ります。Step・Slider・Min・Maxはクリックで操作できます。
   単体のStep欄とSliderのキー操作は従来どおりです。呼び出しや設定の変更は不要です。

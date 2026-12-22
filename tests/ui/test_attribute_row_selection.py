@@ -115,6 +115,61 @@ def test_drag_across_groups(panel: qt.QWidget) -> None:
     assert selection.selected_names() == ("a", "d")
 
 
+def test_field_drag_uses_visible_order_and_resets_anchor(
+    panel: qt.QWidget,
+) -> None:
+    """縦に決まった入力欄から別グループまで選択し、Shiftの起点を更新する。"""
+    rows = _rows(panel)
+    selection = AttributeRowSelection(panel)
+    value = qt.QDoubleSpinBox(panel)
+    step = qt.QDoubleSpinBox(panel)
+    for index, field in enumerate((value, step)):
+        field.setGeometry(110 + index * 80, 122, 72, 28)
+        field.show()
+    selection.set_rows(rows, fields={"d": (value, step)})
+    starts: list[tuple[str, tuple[str, ...]]] = []
+    selection.field_drag_started.connect(
+        lambda name: starts.append((name, selection.selected_names()))
+    )
+    _click(rows["a"])
+    _click(rows["b"], _CTRL)
+    step.setFocus()
+    line = step.lineEdit()
+    kind = qt.QEvent.Type
+    _mouse(line, kind.MouseButtonPress, line)
+    assert not starts
+    # 横へ移動する前に、他の列と同じ高さまで真上に動かす
+    end = qt.QLineEdit(panel)
+    end.setGeometry(step.x(), rows["b"].y(), step.width(), step.height())
+    _mouse(line, kind.MouseMove, end)
+    assert starts == [("d", ("a", "b"))]
+    assert selection.selected_names() == ("b", "c", "d")
+    _mouse(line, kind.MouseButtonRelease, rows["c"])
+    assert selection.selected_names() == ("c", "d")
+    assert step.hasFocus()
+    _click(rows["a"], _SHIFT)
+    assert selection.selected_names() == ("a", "b", "c", "d")
+
+
+def test_field_drag_cleared_on_rebind(panel: qt.QWidget) -> None:
+    """判定中に欄を登録し直した場合は古い入力欄から範囲を変更しない。"""
+    rows = _rows(panel)
+    field = qt.QLineEdit(panel)
+    field.setGeometry(0, 0, 100, 28)
+    field.show()
+    selection = AttributeRowSelection(panel)
+    with pytest.raises(ValueError):
+        selection.set_rows(rows, fields={"missing": (field,)})
+    selection.set_rows(rows, fields={"a": (field,)})
+    _click(rows["b"])
+    kind = qt.QEvent.Type
+    _mouse(field, kind.MouseButtonPress, field)
+    selection.set_rows(rows)
+    _mouse(field, kind.MouseMove, rows["d"])
+    _mouse(field, kind.MouseButtonRelease, rows["d"])
+    assert selection.selected_names() == ("b",)
+
+
 def test_rebind_labels_and_restore_colors(panel: qt.QWidget) -> None:
     """非表示行と古い部品を外し、同名の新しい部品へ選択だけを移す。"""
     rows = _rows(panel)

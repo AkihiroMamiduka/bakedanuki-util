@@ -1,12 +1,13 @@
 # coding: utf-8
-"""独立した属性行の名前欄を使った単独選択と範囲選択。"""
+"""独立した属性行の名前欄と入力欄を使った単独選択と範囲選択。"""
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 
 from . import qt
 from .attribute_row import AttributeNameLabel
+from .field_selection_drag import FieldSelectionDrag, FieldSelectionTarget
 
 __all__ = ["AttributeRowSelection"]
 
@@ -15,10 +16,13 @@ class AttributeRowSelection(qt.QObject):
     """表示中の属性名だけを選択し、入力欄のマウス操作を維持する。
 
     `selected_names()`の結果が変わると`selection_changed`を一度送る。
+    入力欄の縦ドラッグでは選択変更前に `field_drag_started(name)` で
+    操作元を通知する。未確定の入力はこの時点で処理できる。
     選択状態はこのオブジェクトが保持し、シーンや個人設定には保存しない。
     """
 
     selection_changed = qt.Signal()
+    field_drag_started = qt.Signal(str)
 
     def __init__(self, parent: qt.QWidget) -> None:
         """属性行の一覧と同じ寿命で選択を管理する。"""
@@ -30,20 +34,41 @@ class AttributeRowSelection(qt.QObject):
         self._press: qt.QPoint | None = None
         self._dragging = False
         self._drag_base: set[str] = set()
+        self._field_drag = FieldSelectionDrag(parent)
+        self._field_drag.started.connect(self._begin_field_drag)
+        self._field_drag.moved.connect(self._select_nearest)
 
-    def set_rows(self, rows: Mapping[str, AttributeNameLabel]) -> None:
+    def set_rows(
+        self,
+        rows: Mapping[str, AttributeNameLabel],
+        *,
+        fields: Mapping[str, Sequence[FieldSelectionTarget]] | None = None,
+    ) -> None:
         """表示順に名前欄を登録し、残った属性だけを選択し直す。
 
         Args:
             rows: 属性の識別名と名前欄の対応。折りたたんだ行などは除く。
                 空の辞書で全ての監視と選択色を解除する。
+            fields: 縦ドラッグを受け付ける属性名と各入力欄の組。
+                省略時は名前欄のみ。入力欄のない行も選択範囲に含める。
 
         Raises:
-            ValueError: 一つの名前欄を複数の属性に割り当てた場合。
+            TypeError: 数値欄・文字欄以外の入力部品を指定した場合。
+            ValueError: 同じ欄の重複、親の配下にない入力欄、
+                `rows` にない属性の入力欄を指定した場合。
         """
         names = {label: name for name, label in rows.items()}
         if len(names) != len(rows):
             raise ValueError("属性ごとに異なる名前欄を指定してください")
+        if fields is not None and not fields.keys() <= rows.keys():
+            raise ValueError("入力欄は登録する属性に指定してください")
+        self._field_drag.set_fields(
+            {
+                (name, column): field
+                for name, parts in (fields or {}).items()
+                for column, field in enumerate(parts)
+            }
+        )
 
         # 同じ属性を別の部品で表示するときも古い名前欄の配色を戻す
         self._press = None
@@ -64,6 +89,7 @@ class AttributeRowSelection(qt.QObject):
 
     def clear(self) -> None:
         """選択と範囲選択の起点を解除する。"""
+        self._field_drag.cancel()
         self._press = None
         self._anchor = None
         self._select(set())
@@ -116,6 +142,27 @@ class AttributeRowSelection(qt.QObject):
         start, end = sorted((order.index(self._anchor), order.index(name)))
         self._select(self._drag_base.union(order[start : end + 1]))
 
+    def _begin_field_drag(
+        self, key: tuple[str, int], _origin: qt.QPoint
+    ) -> None:
+        """縦方向に決まった時点で押下元を新たな範囲の起点にする。"""
+        self._press = None
+        self._anchor = key[0]
+        self._drag_base.clear()
+        self.field_drag_started.emit(key[0])
+
+    def _select_nearest(self, position: qt.QPoint) -> None:
+        """列や親の異なる行を、画面上の縦位置から選択する。"""
+        nearest = min(
+            (label for label in self._names if qt.isValid(label)),
+            key=lambda label: abs(
+                label.mapFromGlobal(position).y() - label.rect().center().y()
+            ),
+            default=None,
+        )
+        if nearest is not None:
+            self._select_range(self._names[nearest])
+
     def _begin(self, name: str, event: qt.QtGui.QMouseEvent) -> None:
         """通常の左押下、Ctrlによる反転、Shiftによる範囲選択を処理する。"""
         modifiers = event.modifiers()
@@ -159,11 +206,5 @@ class AttributeRowSelection(qt.QObject):
             if distance < qt.QApplication.startDragDistance():
                 return True
             self._dragging = True
-        nearest = min(
-            (label for label in self._names if qt.isValid(label)),
-            key=lambda label: abs(
-                label.mapFromGlobal(position).y() - label.rect().center().y()
-            ),
-        )
-        self._select_range(self._names[nearest])
+        self._select_nearest(position)
         return True

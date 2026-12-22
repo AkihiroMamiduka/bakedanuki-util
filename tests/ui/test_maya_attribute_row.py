@@ -248,6 +248,62 @@ def test_slider_limits_and_options(scene: tuple[qt.QWidget, str]) -> None:
         MayaAttributeRow("Visible", visible, owner, slider_range=(0.0, 1.0))
 
 
+@pytest.mark.parametrize("integer", [True, False])
+def test_explicit_step_reentry(
+    scene: tuple[qt.QWidget, str], integer: bool
+) -> None:
+    """同じStepの再入力は確定時に一度だけ通知し、破棄や無入力時は通知しない。"""
+    owner, node = scene
+    cmds.addAttr(
+        node, longName="size", attributeType="long" if integer else "double"
+    )
+    binding = (
+        MayaIntPlugsBinding([resolve_int_plug(node, "size")], parent=owner)
+        if integer
+        else MayaFloatPlugsBinding(
+            [resolve_float_plug(node, "size")], parent=owner
+        )
+    )
+    row = MayaAttributeRow("Size", binding, owner, single_step=2)
+    assert isinstance(row.editor, (IntValueStepSpinBox, FloatValueStepSpinBox))
+    step = row.editor.step_spin_box
+    steps: list[float] = []
+    row.step_changed.connect(steps.append)
+    owner.show()
+    owner.activateWindow()
+    step.setFocus()
+    qt.QApplication.processEvents()
+    cmds.flushUndo()
+
+    def enter() -> None:
+        """Step入力をEnterで確定する。"""
+        qt.QApplication.sendEvent(
+            step,
+            qt.QtGui.QKeyEvent(
+                qt.QEvent.Type.KeyPress,
+                qt.Qt.Key.Key_Return,
+                qt.Qt.KeyboardModifier.NoModifier,
+            ),
+        )
+
+    for text in ("2", "3", "3"):
+        step.selectAll()
+        step.lineEdit().insert(text)
+        enter()
+    assert steps == [2, 3, 3]
+
+    # フォーカスだけの移動や範囲選択で以前の下書きを確定しない
+    enter()
+    step.selectAll()
+    step.lineEdit().insert("3")
+    row.discard_pending_input()
+    enter()
+    row.editor.spin_box.setFocus()
+    qt.QApplication.processEvents()
+    assert steps == [2, 3, 3]
+    assert cmds.undoInfo(query=True, undoQueueEmpty=True)
+
+
 def test_delegated_distance_input(scene: tuple[qt.QWidget, str]) -> None:
     """直接入力とStep差分をmとcmで通知し、Step設定を値入力に含めない。"""
     owner, node = scene

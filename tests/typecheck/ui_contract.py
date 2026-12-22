@@ -157,6 +157,13 @@ def check_attribute_row(binding: MayaAttributeBinding) -> None:
             assert_type(color.editor.slider.floatRange(), tuple[float, float])
     selection = AttributeRowSelection(row)
     assert_type(selection.set_rows({"axis1": row.name_label}), None)
+    assert_type(
+        selection.set_rows(
+            {"size": row.name_label},
+            fields={"size": (qt.QDoubleSpinBox(row), qt.QSpinBox(row))},
+        ),
+        None,
+    )
     assert_type(selection.selected_names(), tuple[str, ...])
     assert_type(selection.select_for_menu("axis1"), None)
     assert_type(selection.clear(), None)

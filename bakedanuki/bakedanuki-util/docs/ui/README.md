@@ -208,7 +208,9 @@ panel.show()
 - 数値は両側に異なる上下限があれば値とSlider、それ以外は値とStepを表示します。
   整数では属性に設定された範囲を使います。角度は15ずつの加算、それ以外は10倍方式が
   Step欄の既定です。`single_step`と`step_mode`で初期値と増減方式を指定できます。
-  Step欄の変更は`step_changed`だけで通知します。
+  Step欄の変更は `step_changed` だけで通知します。Float・Intともに、現在と同じStepを
+  明示的に再入力した場合も、Enterやフォーカス移動で確定すると一度通知します。
+  未編集のままEnterを押した場合や、`discard_pending_input()` で破棄した場合は通知しません。
 - 浮動小数属性には`slider_range=(0.0, 1.0)`のように公開単位でSliderの操作範囲を指定できます。
   例えば`overrideColorR`の値が1.5なら、値欄には1.5を表示してSliderのつまみだけを右端に置きます。
   値欄の上下限は属性の設定に従い、Sliderは指定範囲と属性の範囲が重なる部分で操作できます。
@@ -243,6 +245,33 @@ selection.selection_changed.connect(lambda: print(selection.selected_names()))
 - グループの開閉や再構築の後は表示行だけで`set_rows()`を呼び直します。残った識別名の
   選択を引き継ぎ、外れた名前欄の配色を戻します。選択対象や順番が変わると
   `selection_changed`を送ります。編集対象を切り替える場合は`clear()`で選択を解除できます。
+
+**入力欄からの範囲選択**　`set_rows()` の `fields` に、属性の識別名と入力欄の組を渡します。
+次の例では、値とStepを持つ行でどちらの欄からも範囲選択を開始できます。
+
+```python
+from bd_util.ui import FloatValueStepSpinBox, IntValueStepSpinBox
+
+selection.field_drag_started.connect(
+    lambda name: rows[name].discard_pending_input()
+)
+selection.set_rows(
+    {name: row.name_label for name, row in rows.items()},
+    fields={
+        name: (row.editor.spin_box, row.editor.step_spin_box)
+        for name, row in rows.items()
+        if isinstance(row.editor, (FloatValueStepSpinBox, IntValueStepSpinBox))
+    },
+)
+```
+
+- Slider横の値欄は `(row.editor.spin_box,)`、Stringの文字欄は `(row.editor,)` で指定できます。
+  `fields` に登録しない行も、名前欄を登録していれば選択範囲に含まれます。
+- [縦ドラッグ](#tab移動と入力欄からの範囲選択)と判定したときに、選択を変更する前に
+  `field_drag_started(name)` が開始行を通知します。上の例ではその行の下書きを破棄します。
+  開始行が次のShift選択の起点になり、別の列で離しても開始欄で続けて入力できます。
+- 表示行が変わったら `fields` も渡して再登録します。`set_rows(rows)` とすると
+  入力欄の監視を解除し、名前欄だけで選択できます。
 
 ### 書き込み先の指定
 
@@ -907,8 +936,9 @@ Bool・Enumの値欄とSlider本体は対象外です。
 `is_active` は縦の行選択中だけ真です。`cancel()` で判定待ちを含めて操作を中断し、
 `set_fields({})` で全欄の登録を解除します。画面全体のイベント監視は方向判定中と
 行選択中だけ有効です。共通部品は属性値やStepを書き込みません。
-両ツールへの組み込みと[一括入力中の扱い](plugs_binding.md#工程4-12-入力欄からの選択)は
-工程4-12-6-3で確認します。
+工程4-12-6-3でこの操作をbdCtrlShpEditorとbdChannelBoxに導入しました。
+名前欄と範囲選択を共用する場合は [`AttributeRowSelection`](#属性名の複数選択)、
+一時欄がある場合は[一括入力中の扱い](plugs_binding.md#工程4-12-入力欄からの選択)を参照してください。
 
 #### ラダーと現在値の配置
 

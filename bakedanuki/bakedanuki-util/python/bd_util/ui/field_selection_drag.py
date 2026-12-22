@@ -15,7 +15,7 @@ __all__ = ["FieldSelectionDrag", "FieldSelectionTarget"]
 FieldSelectionTarget: TypeAlias = (
     qt.QSpinBox | qt.QDoubleSpinBox | qt.QLineEdit
 )
-_Targets: TypeAlias = dict[qt.QWidget, tuple[object, FieldSelectionTarget]]
+_Targets: TypeAlias = dict[FieldSelectionTarget, object]
 _Key = TypeVar("_Key")
 _LEFT = qt.Qt.MouseButton.LeftButton
 
@@ -96,6 +96,7 @@ class FieldSelectionDrag(qt.QObject):
             ValueError: 親の配下にない部品や同じ欄を重複して指定した場合。
         """
         targets: _Targets = {}
+        seen: set[qt.QWidget] = set()
         for key, field in fields.items():
             if not isinstance(field, FieldSelectionTarget):
                 raise TypeError("数値欄または文字入力欄を指定してください")
@@ -105,19 +106,24 @@ class FieldSelectionDrag(qt.QObject):
                 else (field, field.lineEdit())
             )
             for part in parts:
-                if part in targets or not self._parent.isAncestorOf(part):
+                if part in seen or not self._parent.isAncestorOf(part):
                     raise ValueError(
                         "親の配下で異なる入力欄を指定してください"
                     )
-                targets[part] = key, field
+                seen.add(part)
+            targets[field] = key
 
         # 登録を検証してから付け替え、残った欄のイベント処理順を保つ
         self.cancel()
-        for part in self._fields.keys() - targets.keys():
-            if qt.isValid(part):
-                part.removeEventFilter(self)
-        for part in targets.keys() - self._fields.keys():
-            part.installEventFilter(self)
+        for field in self._fields.keys() - targets.keys():
+            if qt.isValid(field):
+                field.removeEventFilter(self)
+                if not isinstance(field, qt.QLineEdit):
+                    field.lineEdit().removeEventFilter(self)
+        for field in targets.keys() - self._fields.keys():
+            field.installEventFilter(self)
+            if not isinstance(field, qt.QLineEdit):
+                field.lineEdit().installEventFilter(self)
         self._fields = targets
 
     def cancel(self) -> None:
@@ -143,7 +149,16 @@ class FieldSelectionDrag(qt.QObject):
             or event.modifiers() != qt.Qt.KeyboardModifier.NoModifier
         ):
             return
-        key, field = self._fields[watched]
+        # Maya本体では内部文字欄のPythonラッパーが差し替わるため、親で照合する
+        field = watched
+        if isinstance(watched, qt.QLineEdit) and watched not in self._fields:
+            field = watched.parentWidget()
+        if (
+            not isinstance(field, FieldSelectionTarget)
+            or field not in self._fields
+        ):
+            return
+        key = self._fields[field]
         if watched is field and not isinstance(field, qt.QLineEdit):
             # 矢印や枠の操作は数値欄の標準処理に任せる
             rect = field.lineEdit().geometry()
@@ -216,7 +231,6 @@ class FieldSelectionDrag(qt.QObject):
                 kind == types.MouseButtonPress
                 and isinstance(event, qt.QtGui.QMouseEvent)
                 and isinstance(watched, qt.QWidget)
-                and watched in self._fields
             ):
                 self._begin(watched, event)
             return False

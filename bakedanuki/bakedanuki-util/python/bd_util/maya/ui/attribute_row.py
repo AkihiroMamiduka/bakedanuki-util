@@ -198,7 +198,7 @@ class MayaAttributeRow(qt.QWidget):
     """既存のMaya属性群Bindingと入力部品を組み合わせる一行。
 
     Bindingは呼び出し側が所有し、使い終わったら`dispose()`する。
-    `step_changed`は値の変更と区別して、変更後のStep設定を通知する。
+    `step_changed`はStepの変更時と、同じ値を明示的に再入力した確定時に通知する。
     """
 
     step_changed = qt.Signal(object)
@@ -253,6 +253,7 @@ class MayaAttributeRow(qt.QWidget):
             )
         super().__init__(parent)
         self._binding = binding
+        self._retyped_step = False
         self._precision = (
             get_channel_box_precision()
             if isinstance(binding, MayaFloatPlugsBinding)
@@ -338,6 +339,7 @@ class MayaAttributeRow(qt.QWidget):
         """
         if not self.can_reuse_binding(binding):
             return False
+        self._retyped_step = False
         connection = self._state_connection
         editor = self.editor
         if isinstance(editor, (BoolCheckBox, BoolComboBox)) and isinstance(
@@ -384,6 +386,7 @@ class MayaAttributeRow(qt.QWidget):
         終了する。Sliderの連続編集は最後の確定値を保って終了通知を送る。
         入力の委譲先、確定済みのStepと入力可否は変更しない。
         """
+        self._retyped_step = False
         if self._binding.is_disposed:
             return
         editor = self.editor
@@ -438,6 +441,12 @@ class MayaAttributeRow(qt.QWidget):
             apply_standard_control_style(editor.step_spin_box, height=height)
             editor.step_spin_box.setToolTip("")
             editor.settingsChanged.connect(self._notify_step_changed)
+            editor.step_spin_box.lineEdit().textEdited.connect(
+                self._track_step_input
+            )
+            editor.step_spin_box.editingFinished.connect(
+                self._finish_step_input
+            )
         else:
             apply_standard_control_style(editor.slider, height=height)
             editor.spin_box.setFixedWidth(_VALUE_FIELD_WIDTH)
@@ -630,8 +639,24 @@ class MayaAttributeRow(qt.QWidget):
         elif isinstance(editor, (FloatSliderSpinBox, IntSliderSpinBox)):
             editor.spin_box.set_wheel_requires_focus(requires_focus)
 
+    def _track_step_input(self, text: str) -> None:
+        """開始行のStepと同じ数値を入力した場合だけ、確定まで記録する。"""
+        editor = self.editor
+        if isinstance(editor, (FloatValueStepSpinBox, IntValueStepSpinBox)):
+            step = editor.step_spin_box
+            self._retyped_step = (
+                step.hasAcceptableInput()
+                and step.valueFromText(text) == step.value()
+            )
+
+    def _finish_step_input(self) -> None:
+        """同値の明示入力も選択範囲に共有し、フォーカス移動だけでは通知しない。"""
+        if self._retyped_step and not self._binding.is_disposed:
+            self._notify_step_changed()
+
     def _notify_step_changed(self) -> None:
         """現在のstepを通知し、Window側で属性ごとの設定を保持する。"""
+        self._retyped_step = False
         if isinstance(
             self.editor, (FloatValueStepSpinBox, IntValueStepSpinBox)
         ):
