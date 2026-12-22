@@ -182,6 +182,14 @@ class FloatRangeSliderSpinBox(FloatSliderSpinBox):
             self._row.addWidget(self.step_spin_box)
             self.step_spin_box.setEnabled(step_enabled)
 
+            # 範囲と刻み幅はクリックで編集し、Tabでは現在値だけを辿る
+            for field in (
+                self.minimum_spin_box,
+                self.maximum_spin_box,
+                self.step_spin_box,
+            ):
+                field.setFocusPolicy(qt.Qt.FocusPolicy.ClickFocus)
+
             # 各入力欄のボタン表示を独立させ、未指定幅の部品へ余白を配分する。
             buttons = qt.QtWidgets.QAbstractSpinBox.ButtonSymbols
             for spin_box, show_buttons in (

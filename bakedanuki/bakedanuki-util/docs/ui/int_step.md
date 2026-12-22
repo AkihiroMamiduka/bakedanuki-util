@@ -2,6 +2,8 @@
 
 `IntStepSpinBox`は正の整数Stepを編集し、`IntValueStepSpinBox`は`[値][Step]`を横に並べます。
 Python正本・Maya正本・複数Maya属性の整数Bindingで共通に使用できます。
+`IntValueStepSpinBox`ではTabとShift＋Tabで値欄だけを辿り、Step欄をクリックで編集できます。
+単体の`IntStepSpinBox`はTabで移動できます。
 
 ```python
 from bd_util.ui import IntValueStepSpinBox

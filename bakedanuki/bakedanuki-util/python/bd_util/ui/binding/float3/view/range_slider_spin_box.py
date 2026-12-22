@@ -110,15 +110,3 @@ class Float3RangeSliderSpinBox(
             editor.minimum_spin_box.setAccessibleName(f"{axis} slider minimum")
             editor.maximum_spin_box.setAccessibleName(f"{axis} slider maximum")
             editor.step_spin_box.setAccessibleName(f"{axis} value step")
-
-    def _tab_widgets(
-        self, editor: FloatRangeSliderSpinBox
-    ) -> tuple[qt.QWidget, ...]:
-        """各軸のMin・Slider・Max・値・stepの順にフォーカスを移す。"""
-        return (
-            editor.minimum_spin_box,
-            editor.slider,
-            editor.maximum_spin_box,
-            editor.spin_box,
-            editor.step_spin_box,
-        )

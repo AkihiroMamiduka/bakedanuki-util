@@ -55,6 +55,47 @@ def scene(
         cmds.currentUnit(linear=unit, angle=angle)
 
 
+def test_focus_adjacent_uses_visible_value_fields(
+    scene: tuple[qt.QWidget, str],
+) -> None:
+    """非表示・無効な行を除き、表示順に往復して両端で標準動作へ戻す。"""
+    owner, node = scene
+    layout = qt.QVBoxLayout(owner)
+    rows = [
+        MayaAttributeRow(
+            name,
+            MayaFloatPlugsBinding(
+                [resolve_float_plug(node, name)], parent=owner
+            ),
+            owner,
+        )
+        for name in ("translateX", "translateY", "translateZ", "scaleX")
+    ]
+    for row in rows:
+        layout.addWidget(row)
+    rows[1].hide()
+    rows[2].editor.setEnabled(False)
+    owner.show()
+    owner.activateWindow()
+    first, last = rows[0].editor, rows[-1].editor
+    assert isinstance(first, FloatValueStepSpinBox)
+    assert isinstance(last, FloatValueStepSpinBox)
+    first.spin_box.setFocus()
+    qt.QApplication.processEvents()
+
+    # 値欄からは表示できる行へ、Step欄からは親の標準動作へ渡す
+    move = MayaAttributeRow.focus_adjacent
+    assert first.spin_box.hasFocus()
+    assert move(rows, forward=False) is None
+    assert move(rows, forward=True) is last.spin_box
+    assert last.spin_box.hasFocus()
+    assert move(rows, forward=True) is None
+    assert move(rows, forward=False) is first.spin_box
+    assert first.spin_box.hasFocus()
+    first.step_spin_box.setFocus()
+    assert move(rows, forward=True) is None
+
+
 def test_row_layout_and_scalar_requests(scene: tuple[qt.QWidget, str]) -> None:
     """異なる種類の入力を同じ列に揃え、明示操作だけを実値で渡す。"""
     owner, node = scene

@@ -82,8 +82,9 @@ Min／Max欄の不正入力はその軸だけを元の範囲へ戻し、`rangeEd
 hard limitとの共通範囲がなければその軸のスライダーだけを無効化し、範囲を再編集できます。
 数値欄からはhard limit内でスライダー範囲外の値も入力できます。
 
-Tabは各行のMin・スライダー・Max・現在値・stepから次の軸へ進みます。
-View全体へのフォーカスはXの現在値へ入り、`value_enabled=False`ならXのスライダーへ入ります。
+TabとShift＋TabではX・Y・Zの現在値だけを辿ります。Min・スライダー・Max・stepは
+クリックで操作できます。Xのstepを入力してTabを押すと、入力を確定してYの現在値へ進みます。
+View全体に直接フォーカスを設定するとXの現在値へ入り、`value_enabled=False`ならXのスライダーへ入ります。
 
 ## 同期・Undo・寿命
 

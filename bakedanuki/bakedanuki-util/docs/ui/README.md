@@ -856,9 +856,16 @@ row.set_wheel_editing_without_focus(wheel_menu.settings.enabled)
 
 #### Tab移動と入力欄からの範囲選択
 
-**Tab移動**　utilの複合数値入力ウィジェットは、TabとShift＋Tabで値欄だけを経由し、
-Step欄とSlider本体は飛ばすことを標準にします。クリックやホイールなどの既存操作は保ちます。
-属性行ではBool・Enum・Stringも各行の主入力欄を移動先とし、表示中で操作できる欄を画面順に辿ります。
+**Tab移動**　Float・Intの複合数値入力では、TabとShift＋Tabで現在値の欄だけを辿ります。
+Step欄・Slider本体・範囲設定のMin／Max欄はクリックでフォーカスを受け取り、
+ホイールの設定も引き続き有効です。単体で使うStep欄とSliderはTab移動の対象です。
+Float3はX・Y・Zの現在値を順に経由して次の行へ進みます。
+
+行の生成順と表示順が異なる場合は、一覧の `focusNextPrevChild()` から
+`MayaAttributeRow.focus_adjacent(rows, forward=next)` に表示順の行を渡します。
+非表示・無効な欄を飛ばし、Bool・Enum・Stringも含めて隣の主入力欄へ移動します。
+戻り値はスクロール先に使える入力欄です。先頭から戻るとき、末尾から進むとき、
+補助欄にフォーカスがあるときは `None` を返すため、親の標準動作に委ねます。
 
 **左ドラッグ**　数値の値欄（Slider横を含む）、Step欄、Stringの文字入力欄では、
 縦方向なら属性行の範囲選択、横方向なら文字選択とします。入力欄内の文字部分からの押下も扱い、

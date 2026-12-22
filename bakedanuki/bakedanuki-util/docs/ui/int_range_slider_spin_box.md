@@ -6,6 +6,9 @@
 利用者確認・pushが完了しています（2026-10-16）。完了範囲と拡張時の確認は
 [整数bindingの開発引き継ぎ](int_binding.md#開発完了と拡張時の確認)を参照してください。
 
+どちらもTabとShift＋Tabでは現在値だけを辿ります。Sliderと範囲設定のMin・Max・Step欄は
+クリックで操作できます。
+
 ## 基本のSliderと値欄
 
 ```python

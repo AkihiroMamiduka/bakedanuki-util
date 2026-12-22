@@ -133,6 +133,9 @@ def check_attribute_row(binding: MayaAttributeBinding) -> None:
     edits: list[MayaAttributeEdit] = []
     row = MayaAttributeRow("Axis", binding, edit_handler=edits.append)
     assert_type(row.binding, MayaAttributeBinding)
+    assert_type(
+        MayaAttributeRow.focus_adjacent([row], forward=True), qt.QWidget | None
+    )
     assert_type(row.name_label, AttributeNameLabel)
     assert_type(row.name_label.text(), str)
     assert_type(row.can_reuse_binding(binding), bool)

@@ -9,6 +9,9 @@
 
 ### Added
 
+- `MayaAttributeRow.focus_adjacent()` で、後から生成・再利用した属性行も表示順に
+  [TabとShift＋Tabで移動](bakedanuki/bakedanuki-util/docs/ui/README.md#tab移動と入力欄からの範囲選択)できます。
+  一覧の `focusNextPrevChild()` から利用できます。既存の呼び出しや設定の変更は不要です。
 - [`bd_util.maya.ui` の選択項目のハイライト](bakedanuki/bakedanuki-util/docs/ui/README.md#選択項目のハイライト)
   に、アクティブなビューや既存の全モデルビューを照会・変更する関数と、右クリックメニューに
   操作を追加する `add_selection_highlighting_menu()` を用意しました。
@@ -225,6 +228,9 @@
 
 ### Changed
 
+- [複合数値入力のTab移動](bakedanuki/bakedanuki-util/docs/ui/README.md#tab移動と入力欄からの範囲選択)
+  では、TabとShift＋Tabで現在値だけを辿ります。Step・Slider・Min・Maxはクリックで操作できます。
+  単体のStep欄とSliderのキー操作は従来どおりです。呼び出しや設定の変更は不要です。
 - [`CollapsibleGroup`](bakedanuki/bakedanuki-util/docs/ui/README.md#折りたたみ可能なグループ) の見出しは
   開閉時の背景を周囲より少し暗い同色に揃え、クリック後の枠線をなくしました。
   矢印の向きで開閉状態を示します。操作や個人設定の変更は不要です。

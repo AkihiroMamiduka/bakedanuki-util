@@ -53,6 +53,7 @@ Maya正本なら`MayaFloatPlugBinding`、Python正本とMaya同期なら`MayaFlo
 Sliderの順です。既定値は従来順を維持します。
 レイアウトの外側余白は0で、追加した先のlayoutで余白を管理します。
 Widgetへのフォーカス要求はSpinBoxへ渡します。各子Viewへ直接フォーカスを設定することもできます。
+配置順にかかわらず、TabとShift＋TabではSpinBoxだけを辿ります。Sliderはクリックで操作できます。
 `value_select_all_on_mouse_focus=True`では、値欄をマウスで初回フォーカスしたクリックだけ
 入力文字全体を選択します。再クリックとドラッグ選択は通常の文字編集として扱います。
 

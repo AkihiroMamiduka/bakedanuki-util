@@ -77,6 +77,8 @@ class IntSliderSpinBox(qt.QWidget):
             self.slider = IntSlider(
                 view_model, self, minimum=minimum, maximum=maximum, steps=steps
             )
+            # Tabでは値欄へ移動し、Sliderはクリックでフォーカスを受ける
+            self.slider.setFocusPolicy(qt.Qt.FocusPolicy.ClickFocus)
             self.spin_box = IntSpinBox(
                 view_model,
                 self,

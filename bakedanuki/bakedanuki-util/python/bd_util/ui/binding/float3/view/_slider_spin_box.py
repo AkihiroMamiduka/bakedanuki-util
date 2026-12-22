@@ -61,21 +61,16 @@ class Float3SliderSpinBoxBase(qt.QWidget, Generic[_EditorT]):
             self.y_spin_box = self.y_editor.spin_box
             self.z_spin_box = self.z_editor.spin_box
 
-            # 行ごとに軸名を付け、Tab順もXYZの表示順へ揃える。
+            # 各軸のフォーカス代理と値欄を分離しないよう、Tab順はXYZの生成順を保つ
             layout = qt.QFormLayout(self)
             layout.setContentsMargins(0, 0, 0, 0)
             layout.setFieldGrowthPolicy(
                 qt.QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow
             )
-            previous: qt.QWidget | None = None
             for axis, editor in zip(("X", "Y", "Z"), self._editors):
                 editor.slider.setAccessibleName(f"{axis} slider")
                 editor.spin_box.setAccessibleName(axis)
                 layout.addRow(axis, editor)
-                for widget in self._tab_widgets(editor):
-                    if previous is not None:
-                        qt.QWidget.setTabOrder(previous, widget)
-                    previous = widget
             self.setSizePolicy(
                 qt.QSizePolicy.Policy.Expanding, qt.QSizePolicy.Policy.Fixed
             )
@@ -87,10 +82,6 @@ class Float3SliderSpinBoxBase(qt.QWidget, Generic[_EditorT]):
             self.setParent(None)
             self.deleteLater()
             raise
-
-    def _tab_widgets(self, editor: _EditorT) -> tuple[qt.QWidget, ...]:
-        """各行のフォーカス移動順を返す。"""
-        return editor.slider, editor.spin_box
 
     @property
     def view_model(self) -> Float3ViewModel:

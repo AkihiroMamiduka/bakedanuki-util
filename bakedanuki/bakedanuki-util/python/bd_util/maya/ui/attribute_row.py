@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from math import radians
 from typing import Literal, TypeAlias, cast
@@ -284,6 +284,34 @@ class MayaAttributeRow(qt.QWidget):
     def binding(self) -> MayaAttributeBinding:
         """現在の表示と入力に使うBindingを返す。"""
         return self._binding
+
+    @staticmethod
+    def focus_adjacent(
+        rows: Iterable[MayaAttributeRow], *, forward: bool
+    ) -> qt.QWidget | None:
+        """表示順に並んだ属性行の主入力欄をTabで移動する。
+
+        親のfocusNextPrevChildから呼び出す。移動先を返し、主入力欄以外からの
+        操作や一覧の端ではNoneを返して親の標準動作に委ねる。
+        """
+        # 生成順と表示順が異なる場合も、移動時点の有効な値欄だけを辿る
+        previous: qt.QWidget | None = None
+        found = False
+        for row in rows:
+            field = row.editor.focusProxy() or row.editor
+            if not field.isVisible() or not field.isEnabled():
+                continue
+            if found:
+                field.setFocus(qt.Qt.FocusReason.TabFocusReason)
+                return field
+            if field.hasFocus():
+                if not forward:
+                    if previous is not None:
+                        previous.setFocus(qt.Qt.FocusReason.BacktabFocusReason)
+                    return previous
+                found = True
+            previous = field
+        return None
 
     def can_reuse_binding(self, binding: MayaAttributeBinding) -> bool:
         """入力形式・単位種別・範囲・精度を保って再接続できるか返す。"""

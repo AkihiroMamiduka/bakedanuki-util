@@ -321,7 +321,8 @@ def test_range_edits_and_lifecycle_finish_only_the_owning_drag(owner):
     )
 
 
-def test_tab_across_axis_commits_pending_step_and_minimum_before_value(owner):
+def test_tab_from_step_commits_and_moves_to_next_axis_value(owner):
+    """Stepの確定後は次の軸の値に移り、Minも直接編集できる。"""
     binding = Float3Binding.from_attribute(Data(), "value", parent=owner)
     view = Float3RangeSliderSpinBox(binding, owner, minimum=0, maximum=10)
     layout = qt.QVBoxLayout(owner)
@@ -340,8 +341,10 @@ def test_tab_across_axis_commits_pending_step_and_minimum_before_value(owner):
         ),
     )
     flush()
-    assert view.y_editor.minimum_spin_box.hasFocus()
+    assert view.y_spin_box.hasFocus()
     assert view.x_editor.singleStep() == 15
+    view.y_editor.minimum_spin_box.setFocus()
+    flush()
     view.y_editor.minimum_spin_box.lineEdit().setText("-20")
     view.z_spin_box.setFocus()
     flush()

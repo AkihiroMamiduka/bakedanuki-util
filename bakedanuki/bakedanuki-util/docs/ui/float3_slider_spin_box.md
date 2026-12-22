@@ -86,7 +86,8 @@ editor.z_spin_box.setDecimals(3)
 
 `bd_util.ui`、`bd_util.ui.binding`、`bd_util.ui.binding.float3`、`bd_util.ui.binding.float3.view`からimportできます。
 外側余白は0で、横方向は配置先の幅へ伸びます。全体へフォーカスを移すとXの数値入力へ入り、
-Tab順は各行のスライダー・数値入力から次の軸へ進みます。
+TabでX・Y・Zの数値入力を順に辿って次の行へ進みます。Shift＋Tabでは逆順に戻ります。
+スライダーはクリックで操作できます。
 
 ## 同期・入力範囲・Undo
 

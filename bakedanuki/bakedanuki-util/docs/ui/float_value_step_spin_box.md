@@ -3,6 +3,7 @@
 値の入力欄 `FloatSpinBox` と、刻み幅の入力欄 `FloatStepSpinBox` を横に並べる
 汎用Viewです。Maya固有の属性判定を持たず、既存の `FloatBinding` または
 `FloatViewModel` を受け取ります。単一属性・複数属性Bindingのどちらでも使用できます。
+TabとShift＋Tabでは値欄だけを辿ります。step欄を編集するときはクリックで選びます。
 
 ```python
 from bd_util.ui import FloatValueStepSpinBox

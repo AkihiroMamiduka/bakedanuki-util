@@ -154,6 +154,15 @@ class IntRangeSliderSpinBox(IntSliderSpinBox):
             self._row.insertWidget(0, self.minimum_spin_box)
             self._row.insertWidget(2, self.maximum_spin_box)
             self._row.addWidget(self.step_spin_box)
+
+            # 範囲と刻み幅はクリックで編集し、Tabでは現在値だけを辿る
+            for field in (
+                self.minimum_spin_box,
+                self.maximum_spin_box,
+                self.step_spin_box,
+            ):
+                field.setFocusPolicy(qt.Qt.FocusPolicy.ClickFocus)
+
             buttons = qt.QtWidgets.QAbstractSpinBox.ButtonSymbols
             for spin_box, visible in zip(
                 (

@@ -98,6 +98,9 @@ class IntValueStepSpinBox(qt.QWidget):
                 wheel_requires_focus=step_wheel_requires_focus,
                 select_all_on_mouse_focus=step_select_all_on_mouse_focus,
             )
+            # Step欄はクリックで編集できるままTab移動から外す
+            self.step_spin_box.setFocusPolicy(qt.Qt.FocusPolicy.ClickFocus)
+
             # 値欄を自動伸縮する場合もStep欄の固定幅を先に確保する
             self.step_spin_box.setSizePolicy(
                 qt.QSizePolicy.Policy.Fixed, qt.QSizePolicy.Policy.Fixed
