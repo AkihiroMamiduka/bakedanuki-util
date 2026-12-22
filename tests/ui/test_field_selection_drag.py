@@ -5,6 +5,7 @@ import pytest
 
 from bd_util.ui import (
     FieldSelectionDrag,
+    FieldTextSelection,
     FloatSliderSpinBox,
     FloatValueStepSpinBox,
     FloatViewModel,
@@ -107,6 +108,127 @@ def _type(key, text):
         )
         qt.QApplication.sendEvent(qt.QApplication.focusWidget(), event)
     qt.QApplication.processEvents()
+
+
+def test_field_text_selection_updates_only_changed_fields(panel):
+    """範囲が変化しても操作中の下書きや既存の文字選択をやり直さない。"""
+    fields, _, _ = panel
+    source = fields["decimal", "draft"]
+    first = fields["decimal", "value"]
+    second = fields["integer", "value"]
+    selection = FieldTextSelection(source.window())
+    source.setText("123")
+    selection.begin(source)
+    assert source.selectedText() == "123"
+    changes = []
+    first.lineEdit().selectionChanged.connect(
+        lambda: changes.append(first.lineEdit().selectedText())
+    )
+    selection.set_targets([source, first])
+    assert changes == [first.text()]
+    source.insert("4")
+    selection.set_targets([source, first, second])
+    assert second.lineEdit().selectedText() == second.text() != ""
+    selection.set_targets([first])
+    assert not second.lineEdit().hasSelectedText()
+    assert changes == [first.text()]
+    assert source.text() == "4" and not source.hasSelectedText()
+    selection.clear()
+    assert changes == [first.text(), ""]
+    assert selection.source is None
+
+
+def test_text_selection_follows_temporary_input(panel):
+    """一時欄への移動後もEnterで全選択し直し、取消で他の欄を解除する。"""
+    fields, _, _ = panel
+    source = fields["decimal", "value"]
+    other = fields["integer", "value"]
+    draft = fields["decimal", "draft"]
+    selection = FieldTextSelection(source.window())
+    source.setFocus()
+    qt.QApplication.processEvents()
+    selection.begin(source)
+    selection.set_targets([other])
+    assert other.lineEdit().hasSelectedText()
+    selection.transfer(source, draft)
+    draft.setFocus()
+    draft.selectAll()
+    _type(qt.Qt.Key.Key_2, "2")
+    assert draft.text() == "2"
+    assert selection.source is draft
+    assert other.lineEdit().hasSelectedText()
+    other.setValue(42)
+    _type(qt.Qt.Key.Key_Return, "\r")
+    assert selection.source is draft
+    assert draft.selectedText() == "2"
+    assert other.lineEdit().selectedText() == other.text() != ""
+    _type(qt.Qt.Key.Key_Escape, "")
+    assert selection.source is None
+    assert not other.lineEdit().hasSelectedText()
+
+
+def test_field_text_selection_repeated_enter_and_focus_out(panel):
+    """Enterごとに通常入力の対象を選び直し、別の欄に移ったら監視を外す。"""
+    fields, _, _ = panel
+    source = fields["decimal", "value"]
+    other = fields["integer", "value"]
+    selection = FieldTextSelection(source.window())
+    source.setFocus()
+    qt.QApplication.processEvents()
+    selection.begin(source)
+    commits = []
+
+    def refresh():
+        """確定時の表示値を読み出し、次に入力できる欄を指定する。"""
+        commits.append(source.value())
+        selection.set_targets([other])
+
+    selection.committed.connect(refresh)
+    keys = qt.Qt.Key
+    for key, digit, enter in (
+        (keys.Key_2, "2", keys.Key_Return),
+        (keys.Key_3, "3", keys.Key_Enter),
+    ):
+        _type(key, digit)
+        selection.set_targets([])
+        _type(enter, "\r")
+        assert _line(source).selectedText() == source.text() != ""
+        assert _line(other).selectedText() == other.text() != ""
+
+    _type(keys.Key_4, "4")
+    fields["decimal", "draft"].setFocus()
+    qt.QApplication.processEvents()
+    assert selection.source is None
+    assert not _line(other).hasSelectedText()
+    assert commits == [2, 3]
+
+
+@pytest.mark.parametrize("reason", ["hide", "disable", "read_only", "delete"])
+def test_field_text_selection_unavailable(panel, reason):
+    """選択中の欄が編集不可になると対象から外し、操作元の消失時には全て解除する。"""
+    fields, _, _ = panel
+    source = fields["decimal", "draft"]
+    first = fields["decimal", "step"]
+    second = fields["integer", "step"]
+    selection = FieldTextSelection(source.window())
+    selection.begin(source)
+    selection.set_targets([first, second])
+    assert first.lineEdit().hasSelectedText()
+    if reason == "hide":
+        first.hide()
+    elif reason == "disable":
+        first.setEnabled(False)
+    elif reason == "read_only":
+        first.setReadOnly(True)
+    else:
+        first.deleteLater()
+        qt.QApplication.sendPostedEvents(None, qt.QEvent.Type.DeferredDelete)
+    if qt.isValid(first):
+        assert not first.lineEdit().hasSelectedText()
+    assert second.lineEdit().hasSelectedText()
+    source.hide()
+    assert not second.lineEdit().hasSelectedText()
+    assert selection.source is None
 
 
 @pytest.mark.parametrize(

@@ -9,10 +9,15 @@
 
 ### Added
 
+- [`bd_util.ui.FieldTextSelection`](bakedanuki/bakedanuki-util/docs/ui/README.md#tab移動と入力欄からの範囲選択)
+  で、入力元にフォーカスを保ちながら他の編集対象の文字を全選択できます。
+  数値・Step・文字欄に対応し、一時入力欄にも監視を引き継げます。
+  Enterで入力を確定すると、`committed` で次の対象を更新してから全選択し直します。
 - [`AttributeRowSelection.set_rows()`](bakedanuki/bakedanuki-util/docs/ui/README.md#属性名の複数選択)
   に省略可能な `fields` を追加しました。登録した値欄やStep欄から縦にドラッグして、
   グループをまたぐ範囲を選択できます。縦方向に決まると、選択変更前に
-  `field_drag_started` で開始行を通知します。既存の呼び出しは名前欄だけを監視します。
+  `field_drag_started` で開始行を通知します。登録した同じ列の文字も全選択し、
+  `field_names` で強調する行を絞り込めます。`fields` を省略すると従来どおり名前欄だけを監視します。
 - [`bd_util.ui.FieldSelectionDrag`](bakedanuki/bakedanuki-util/docs/ui/README.md#tab移動と入力欄からの範囲選択)
   を追加しました。数値・Step・文字入力欄の縦ドラッグを行選択として通知し、横ドラッグは
   文字選択に使えます。登録した欄だけが対象です。既存の呼び出しや設定の変更は不要です。

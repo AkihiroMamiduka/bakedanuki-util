@@ -47,6 +47,7 @@ from bd_util.ui import (
     AttributeRowSelection,
     FieldSelectionDrag,
     FieldSelectionTarget,
+    FieldTextSelection,
     MultiplierDrag,
     ValueDrag,
     ValueDragField,
@@ -161,10 +162,12 @@ def check_attribute_row(binding: MayaAttributeBinding) -> None:
         selection.set_rows(
             {"size": row.name_label},
             fields={"size": (qt.QDoubleSpinBox(row), qt.QSpinBox(row))},
+            field_names=lambda name, column: (name,),
         ),
         None,
     )
     assert_type(selection.selected_names(), tuple[str, ...])
+    assert_type(selection.refresh_field_selection(), None)
     assert_type(selection.select_for_menu("axis1"), None)
     assert_type(selection.clear(), None)
     field_drag = FieldSelectionDrag(row, threshold=6, horizontal_ratio=1.5)
@@ -176,6 +179,13 @@ def check_attribute_row(binding: MayaAttributeBinding) -> None:
     assert_type(field_drag.set_fields(inputs), None)
     assert_type(field_drag.is_active, bool)
     assert_type(field_drag.cancel(), None)
+    text_selection = FieldTextSelection(row)
+    value = inputs["size", "value"]
+    assert_type(text_selection.begin(value), None)
+    assert_type(text_selection.source, FieldSelectionTarget | None)
+    assert_type(text_selection.set_targets(inputs.values()), None)
+    assert_type(text_selection.transfer(value, qt.QLineEdit(row)), None)
+    assert_type(text_selection.clear(), None)
     drag = MultiplierDrag(row, pixels_per_doubling=120)
     if isinstance(row.editor, FloatSliderSpinBox):
         assert_type(

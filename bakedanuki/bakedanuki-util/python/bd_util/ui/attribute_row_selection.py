@@ -3,11 +3,12 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 
 from . import qt
 from .attribute_row import AttributeNameLabel
 from .field_selection_drag import FieldSelectionDrag, FieldSelectionTarget
+from .field_text_selection import FieldTextSelection
 
 __all__ = ["AttributeRowSelection"]
 
@@ -35,14 +36,22 @@ class AttributeRowSelection(qt.QObject):
         self._dragging = False
         self._drag_base: set[str] = set()
         self._field_drag = FieldSelectionDrag(parent)
+        self._text = FieldTextSelection(parent)
+        self._text.committed.connect(self.refresh_field_selection)
+        self._fields: dict[tuple[str, int], FieldSelectionTarget] = {}
+        self._field_names: Callable[[str, int], Iterable[str]] | None = None
+        self._column = 0
+        self._field_end: str | None = None
         self._field_drag.started.connect(self._begin_field_drag)
         self._field_drag.moved.connect(self._select_nearest)
+        self._field_drag.cancelled.connect(self._text.clear)
 
     def set_rows(
         self,
         rows: Mapping[str, AttributeNameLabel],
         *,
         fields: Mapping[str, Sequence[FieldSelectionTarget]] | None = None,
+        field_names: Callable[[str, int], Iterable[str]] | None = None,
     ) -> None:
         """表示順に名前欄を登録し、残った属性だけを選択し直す。
 
@@ -50,7 +59,9 @@ class AttributeRowSelection(qt.QObject):
             rows: 属性の識別名と名前欄の対応。折りたたんだ行などは除く。
                 空の辞書で全ての監視と選択色を解除する。
             fields: 縦ドラッグを受け付ける属性名と各入力欄の組。
-                省略時は名前欄のみ。入力欄のない行も選択範囲に含める。
+                同じ位置の欄を同じ列として文字を全選択する。省略時は名前欄のみ。
+            field_names: 開始行の識別名と0始まりの列番号から、文字選択の対象を
+                返す関数。省略時は選択中の全行。同じ列のない行も行選択には含める。
 
         Raises:
             TypeError: 数値欄・文字欄以外の入力部品を指定した場合。
@@ -62,13 +73,15 @@ class AttributeRowSelection(qt.QObject):
             raise ValueError("属性ごとに異なる名前欄を指定してください")
         if fields is not None and not fields.keys() <= rows.keys():
             raise ValueError("入力欄は登録する属性に指定してください")
-        self._field_drag.set_fields(
-            {
-                (name, column): field
-                for name, parts in (fields or {}).items()
-                for column, field in enumerate(parts)
-            }
-        )
+        targets = {
+            (name, column): field
+            for name, parts in (fields or {}).items()
+            for column, field in enumerate(parts)
+        }
+        self._field_drag.set_fields(targets)
+        self._text.clear()
+        self._fields = targets
+        self._field_names = field_names
 
         # 同じ属性を別の部品で表示するときも古い名前欄の配色を戻す
         self._press = None
@@ -87,9 +100,24 @@ class AttributeRowSelection(qt.QObject):
         """選択中の属性の識別名を表示順で返す。"""
         return self._selected
 
+    def refresh_field_selection(self) -> None:
+        """演算子などで編集対象が変わった場合も、入力中の同じ列だけを選び直す。"""
+        if self._text.source is None or self._anchor is None:
+            return
+        names = self._selected
+        if self._field_names is not None:
+            allowed = set(self._field_names(self._anchor, self._column))
+            names = tuple(name for name in names if name in allowed)
+        self._text.set_targets(
+            self._fields[name, self._column]
+            for name in names
+            if (name, self._column) in self._fields
+        )
+
     def clear(self) -> None:
         """選択と範囲選択の起点を解除する。"""
         self._field_drag.cancel()
+        self._text.clear()
         self._press = None
         self._anchor = None
         self._select(set())
@@ -132,6 +160,8 @@ class AttributeRowSelection(qt.QObject):
         result = tuple(selected)
         if self._selected != result:
             self._selected = result
+            if not self._field_drag.is_active:
+                self._text.clear()
             self.selection_changed.emit()
 
     def _select_range(self, name: str) -> None:
@@ -147,9 +177,12 @@ class AttributeRowSelection(qt.QObject):
     ) -> None:
         """縦方向に決まった時点で押下元を新たな範囲の起点にする。"""
         self._press = None
-        self._anchor = key[0]
+        self._anchor, self._column = key
+        self._field_end = None
         self._drag_base.clear()
         self.field_drag_started.emit(key[0])
+        if self._field_drag.is_active:
+            self._text.begin(self._fields[key])
 
     def _select_nearest(self, position: qt.QPoint) -> None:
         """列や親の異なる行を、画面上の縦位置から選択する。"""
@@ -161,10 +194,18 @@ class AttributeRowSelection(qt.QObject):
             default=None,
         )
         if nearest is not None:
-            self._select_range(self._names[nearest])
+            name = self._names[nearest]
+            if self._field_drag.is_active:
+                if self._field_end == name:
+                    return
+                self._field_end = name
+            self._select_range(name)
+            if self._field_drag.is_active:
+                self.refresh_field_selection()
 
     def _begin(self, name: str, event: qt.QtGui.QMouseEvent) -> None:
         """通常の左押下、Ctrlによる反転、Shiftによる範囲選択を処理する。"""
+        self._text.clear()
         modifiers = event.modifiers()
         ctrl = modifiers & qt.Qt.KeyboardModifier.ControlModifier
         shift = modifiers & qt.Qt.KeyboardModifier.ShiftModifier
