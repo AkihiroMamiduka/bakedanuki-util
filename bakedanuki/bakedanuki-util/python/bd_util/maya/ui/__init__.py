@@ -123,6 +123,14 @@ from .reopen import (
     snapshot_open_tools,
     reopen_tools,
 )
+from .selection_highlighting import (
+    get_model_panels,
+    get_active_model_panel,
+    get_selection_highlighting,
+    set_selection_highlighting,
+    set_all_selection_highlighting,
+    add_selection_highlighting_menu,
+)
 from .settings import (
     create_ui_state_manager,
     create_unfocused_wheel_settings,
@@ -136,6 +144,12 @@ from .window import MayaWindowController
 __all__ = [
     "ColorIndexPalette",
     "color_index_rgb",
+    "get_model_panels",
+    "get_active_model_panel",
+    "get_selection_highlighting",
+    "set_selection_highlighting",
+    "set_all_selection_highlighting",
+    "add_selection_highlighting_menu",
     "MayaAttributeBinding",
     "MayaAttributeEdit",
     "MayaAttributeRow",

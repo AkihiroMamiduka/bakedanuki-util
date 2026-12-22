@@ -9,6 +9,9 @@
 
 ### Added
 
+- [`bd_util.maya.ui` の選択項目のハイライト](bakedanuki/bakedanuki-util/docs/ui/README.md#選択項目のハイライト)
+  に、アクティブなビューや既存の全モデルビューを照会・変更する関数と、右クリックメニューに
+  操作を追加する `add_selection_highlighting_menu()` を用意しました。
 - [`bd_util.maya.ctrl_shp` の一括編集](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#工程4-12-カラー編集と一括反映)
   に省略可能な `linked_values` を追加しました。加算や倍率の適用時にも、別の属性を絶対値で
   同時に設定できます。ドラッグの取消とUndoでは両方を復元します。既存の呼び出しに変更は不要です。

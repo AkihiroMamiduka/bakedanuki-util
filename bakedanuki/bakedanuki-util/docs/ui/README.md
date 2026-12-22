@@ -102,6 +102,36 @@ rgb = color_index_rgb(palette.current_index())
 `color_index_rgb(index)`は3成分のタプルを返します。0と色を取得できない場合は`None`です。
 Mayaの色設定をパレットの表示中に変更した場合は`refresh_colors()`で配色を再取得できます。
 
+## 選択項目のハイライト
+
+`bd_util.maya.ui.add_selection_highlighting_menu(menu)` は、既存の右クリックメニューの末尾に
+「選択項目のハイライト」を追加します。新しくメニューを作るたびに呼び出してください。
+表示と破棄は呼び出し側が担当します。
+
+- **アクティブビュー（persp）**　開いた時点のカメラ名とチェック状態を表示し、そのビューだけを
+  切り替えます。`modelEditor` の `activeView` から対象を特定できない場合は無効になります。
+- **全てのビュー → ON／OFF**　実行時に存在する全ての `modelPanel` に同じ状態を指定します。
+  1画面表示で隠れているビューも含みます。対象がない場合は無効になります。
+
+Pythonからも同じ設定を操作できます。
+
+```python
+from bd_util.maya import ui
+
+panels = ui.get_model_panels()
+active = ui.get_active_model_panel()
+if active is not None:
+    enabled = ui.get_selection_highlighting(active)
+    ui.set_selection_highlighting(active, not enabled)
+
+# 全ビューで選択色を表示する
+ui.set_all_selection_highlighting(True)
+```
+
+状態は各ビューの `selectionHiliteDisplay` から読み取ります。選択やノードの属性は変更せず、
+独自の設定保存や常時監視も行いません。一括操作で変更できないビューがあれば、残りを反映した後、
+Pythonでは `RuntimeError`、メニューでは警告で知らせます。
+
 ## 属性編集エリアの標準幅
 
 `bd_util.ui.STANDARD_ATTRIBUTE_EDITOR_WIDTH`は、属性名と入力欄を含むエリア全体の
@@ -758,6 +788,7 @@ qt.QTimer.singleShot(4000, popup.deleteLater)
 工程4-12-1で[属性編集エリアの標準幅](#属性編集エリアの標準幅)を共通化し、
 工程4-12-2で[折りたたみ可能なグループ](#折りたたみ可能なグループ)の見出しを調整しました。
 工程4-12-3と4-12-4では[未フォーカス時のホイール編集](#未フォーカス時のホイール編集)の設定管理と共通メニューを追加しました。
+工程4-12-5-1で[選択項目のハイライト](#選択項目のハイライト)を操作する共通メニューを追加しました。
 以下の変更は[工程表](../maya/node_operator/roadmap.md#工程4-12-属性編集uiの調整)と
 [検証計画](../maya/node_operator/testing.md#工程4-12の検証計画)に沿って段階的に導入します。
 
