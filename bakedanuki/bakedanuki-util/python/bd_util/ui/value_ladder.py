@@ -1,5 +1,5 @@
 # coding: utf-8
-"""ドラッグ中の現在値・変化量と、刻み幅・感度をカーソルの両側に表示する。"""
+"""ドラッグ中の刻み幅・感度を名前欄の左に固定し、現在値・変化量を別の小窓に表示する。"""
 
 from __future__ import annotations
 
@@ -19,6 +19,7 @@ _POPUP_GAP = 6
 _RETURN_MARGIN = 8
 _MIN_INFO_WIDTH = 88
 _PADDING = 8
+_MIN_ROW_HEIGHT = 24
 
 
 def _available_area(point: qt.QPoint, owner: qt.QWidget) -> qt.QRect:
@@ -233,7 +234,7 @@ class ValueDragInfo(_DragPopup):
 
 
 class ValueLadder(_DragPopup):
-    """横に追従する候補一覧と、上下にも追従する操作元の情報窓。
+    """名前欄の左に固定する候補一覧と、カーソルに追従する操作元の情報窓。
 
     親ごとに作って再利用し、開始時に `begin`、移動時に `display`、
     確定・取消時に `finish` を呼ぶ。入力の監視や値の変更は行わない。
@@ -250,9 +251,8 @@ class ValueLadder(_DragPopup):
         self._index = -1
         self._result: int | float | None = None
         self._suffix = ""
-        self._area = qt.QRect()
-        self._origin_y = 0
-        self._top = 0
+        self._info_area = qt.QRect()
+        self._cursor_y = -1
         self._center_y = 0
         self._pending_y: int | None = None
         self._height = 0
@@ -286,20 +286,22 @@ class ValueLadder(_DragPopup):
         origin: qt.QPoint,
         drag: _Drag,
         *,
+        label_left: int | None = None,
         current: str = "",
         suffix: str = "",
     ) -> None:
-        """操作元の開始段を押下位置の高さに合わせ、候補を表示する。
+        """名前欄の左に候補を固定し、開始段を押下位置の高さに合わせる。
 
         Args:
             origin: ドラッグ開始位置のグローバル座標。
             drag: 開始時の候補と現在の計算結果を持つ加算または乗算。
+            label_left: 名前欄の左端のグローバルX座標。省略時は押下位置を使う。
             current: 単位を含めた操作元の現在値。省略時は変化量だけを表示する。
             suffix: 増減量に付ける単位。倍率には付けない。
         """
         self.ensurePolished()
         self._drag = drag
-        self._origin_y = origin.y()
+        self._cursor_y = -1
         self._texts = candidate_texts(
             drag.ladder.values, multiply=isinstance(drag, MultiplicativeDrag)
         )
@@ -307,19 +309,33 @@ class ValueLadder(_DragPopup):
         self._result = None
         self._suffix = suffix
         self._info.finish()
-        self._layout_rows(_available_area(origin, self), drag)
-        self._pending_y = origin.y() if self._center_y != origin.y() else None
-        self.display(origin, current=current)
+        self._info_area = _available_area(origin, self)
+        self._layout_rows(
+            self._info_area,
+            drag,
+            origin.x() if label_left is None else label_left,
+            origin.y(),
+        )
         if not self.isVisible():
             self.show()
+        self.display(origin, current=current)
 
-    def _layout_rows(self, area: qt.QRect, drag: _Drag) -> None:
-        """候補を画面内に収め、1の位の左右に必要な幅を確保する。"""
-        self._area = area
+    def _layout_rows(
+        self, area: qt.QRect, drag: _Drag, left: int, y: int
+    ) -> None:
+        """開始段の上下に必要な余白と1の位の左右の幅から、固定位置を決める。"""
         count = len(self._texts)
+        start = drag.ladder.start_index
         self._label_font = self.font()
+        # 枠を除く上下の余白を半段単位で割り、押下位置に中心を合わせる
+        above = (2 * (y - area.top()) - 1) // (2 * start + 1)
+        below = 2 * (area.bottom() - y) // (2 * (count - start) - 1)
+        minimum = max(
+            min(drag.row_height, _MIN_ROW_HEIGHT),
+            self.fontMetrics().height() + 4,
+        )
         self._height = min(
-            max(drag.row_height, self.fontMetrics().height() + 4),
+            max(minimum, min(drag.row_height, above, below)),
             max(1, (area.height() - 2) // count),
         )
         if self.fontMetrics().height() > self._height:
@@ -335,38 +351,33 @@ class ValueLadder(_DragPopup):
             for text, offset in zip(self._texts, self._offsets)
         )
         width = max(56, ceil(half * 2) + 2 * _PADDING)
-        self.setFixedSize(width, count * self._height + 2)
+        self.setFixedSize(min(width, area.width()), count * self._height + 2)
 
-        # 縦位置は画面ごとに固定し、画面端で補正した分を選択位置にも反映する
-        center = 1 + drag.ladder.start_index * self._height + self._height // 2
+        # 左端では名前欄との重なりを許し、上下端では段の読みやすさを保つ
+        x = min(left - _POPUP_GAP, area.right() + 1) - self.width()
+        center = 1 + start * self._height + self._height // 2
         bottom = area.bottom() + 1 - self.height()
-        self._top = max(area.top(), min(self._origin_y - center, bottom))
-        self._center_y = self._top + center
+        top = max(area.top(), min(y - center, bottom))
+        self.move(max(area.left(), x), top)
+        self._center_y = top + center
+        self._pending_y = y if self._center_y != y else None
         if self.isVisible():
             self.update()
 
-    def _active_drag(self, point: qt.QPoint) -> _Drag:
-        """操作中の計算元を返し、別画面に入った場合だけ配置を見直す。"""
+    def _active_drag(self) -> _Drag:
+        """操作中の計算元を返す。"""
         drag = self._drag
         if drag is None:
             raise RuntimeError("先にbeginでラダーの表示を開始してください")
-        if not self._area.contains(point):
-            area = _available_area(point, self)
-            if area != self._area:
-                # 横移動で画面をまたぎ、段の位置がずれても感度を保つ
-                previous = self._top, self._height
-                self._layout_rows(area, drag)
-                if previous != (self._top, self._height):
-                    self._pending_y = point.y()
         return drag
 
     def selection_delta(self, point: qt.QPoint) -> int:
         """グローバル座標を計算部品の `select` に渡せる縦移動量に変換する。
 
-        画面端の補正や画面の切り替えで段の位置がずれても、横移動だけで段を
-        変えない。半段分上下に動かした後は、表示中の段の高さから選べる。
+        画面端で開始段の中心を補正した場合は、半段分上下に動かすまで開始段を
+        保つ。別の画面に移っても、操作元に表示した段の高さで選べる。
         """
-        drag = self._active_drag(point)
+        drag = self._active_drag()
         if self._pending_y is not None:
             if abs(point.y() - self._pending_y) * 2 < self._height:
                 return (drag.index - drag.ladder.start_index) * drag.row_height
@@ -381,14 +392,14 @@ class ValueLadder(_DragPopup):
         result: int | float | None = None,
         current: str = "",
     ) -> None:
-        """カーソルの横へ追従し、変更のあった段と結果を更新する。
+        """ラダーの段とカーソルの高さを示す線を更新し、情報窓を追従させる。
 
         Args:
             point: 現在のカーソルのグローバル座標。
             result: 制約適用後の増減量または倍率。省略時は操作元の計算結果。
             current: 単位を含めた操作元の現在値。省略時は変化量だけを表示する。
         """
-        drag = self._active_drag(point)
+        drag = self._active_drag()
         multiply = isinstance(drag, MultiplicativeDrag)
         if result is None:
             result = drag.factor if multiply else drag.deltas[0]
@@ -399,6 +410,13 @@ class ValueLadder(_DragPopup):
                 self.update(self.row_rect(self._index))
             self._index = drag.index
             self.update(self.row_rect(self._index))
+        # 水平移動では描き直さず、縦移動では新旧の線だけを更新する
+        y = max(1, min(point.y() - self.y(), self.height() - 2))
+        if y != self._cursor_y:
+            if self._cursor_y >= 0:
+                self.update(1, self._cursor_y, self.width() - 2, 1)
+            self._cursor_y = y
+            self.update(1, y, self.width() - 2, 1)
         text = self._info.result_text
         if result != self._result:
             self._result = result
@@ -406,12 +424,10 @@ class ValueLadder(_DragPopup):
             if not multiply:
                 text += self._suffix
 
-        # 変化量の桁数が増えても候補一覧の幅や段の位置を動かさない
-        x = self._info.display_beside(
-            point, text, current, self._area, self.width()
-        )
-        if self.x() != x or self.y() != self._top:
-            self.move(x, self._top)
+        # 情報窓だけがカーソルと一緒に別の画面に移る
+        if not self._info_area.contains(point):
+            self._info_area = _available_area(point, self)
+        self._info.display_beside(point, text, current, self._info_area, 0)
 
     def finish(self) -> None:
         """両方の小窓を隠し、今回の候補と計算元を手放す。"""
@@ -425,7 +441,7 @@ class ValueLadder(_DragPopup):
         self._index = -1
 
     def paintEvent(self, event: qt.QtGui.QPaintEvent) -> None:
-        """テーマの選択色で段を強調し、候補の1の位を揃えて描画する。"""
+        """段を強調し、赤い横線の手前に1の位を揃えた候補を描画する。"""
         palette = self.palette()
         palette.setCurrentColorGroup(qt.QPalette.ColorGroup.Active)
         role = qt.QPalette.ColorRole
@@ -450,6 +466,14 @@ class ValueLadder(_DragPopup):
                 if i and not selected:
                     painter.setPen(divider)
                     painter.drawLine(row.topLeft(), row.topRight())
+                if row.top() <= self._cursor_y <= row.bottom():
+                    painter.fillRect(
+                        row.left(),
+                        self._cursor_y,
+                        row.width(),
+                        1,
+                        qt.QColor(255, 64, 64),
+                    )
                 painter.setPen(palette.color(fg))
                 x = self.width() / 2 - self._offsets[i]
                 painter.drawText(qt.QPointF(x, row.y() + baseline), text)

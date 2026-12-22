@@ -7,16 +7,21 @@ import math
 from dataclasses import dataclass
 from fractions import Fraction
 from sys import float_info
-from typing import Generic, TypeVar
+from typing import Final, Generic, TypeVar
 
 __all__ = [
     "AdditiveDrag",
+    "DEFAULT_HYSTERESIS",
+    "DEFAULT_ROW_HEIGHT",
     "MultiplicativeDrag",
     "StepLadder",
     "angle_steps",
     "float_steps",
     "int_steps",
 ]
+
+DEFAULT_ROW_HEIGHT: Final[int] = 72
+DEFAULT_HYSTERESIS: Final[int] = 6
 
 _T = TypeVar("_T", int, float)
 _MIN_STEP = 1e-323
@@ -216,8 +221,8 @@ class AdditiveDrag(_LadderDrag[_T]):
         self,
         primary: StepLadder[_T],
         *others: StepLadder[_T],
-        row_height: int = 24,
-        hysteresis: int = 3,
+        row_height: int = DEFAULT_ROW_HEIGHT,
+        hysteresis: int = DEFAULT_HYSTERESIS,
         pixels_per_step: float = 10,
         fine_pixels_per_step: float = 100,
     ) -> None:
@@ -226,8 +231,9 @@ class AdditiveDrag(_LadderDrag[_T]):
         Args:
             primary: 操作元の候補。
             *others: 同時に編集する各行の候補。開始段は行ごとに決める。
-            row_height: 1段の高さ。正の論理px数。
-            hysteresis: 境界を戻るときの遊び。0以上、半段未満の論理px数。
+            row_height: 1段の高さ。正の論理px数で、既定は72。
+            hysteresis: 境界を戻るときの遊び。0以上、半段未満の論理px数で、
+                既定は6。
             pixels_per_step: 通常時に1 Step動かす正の論理px数。
             fine_pixels_per_step: 微調整時に1 Step動かす正の論理px数。
         """
@@ -308,8 +314,8 @@ class MultiplicativeDrag(_LadderDrag[int]):
         *,
         minimum: float = float_info.min,
         maximum: float = float_info.max,
-        row_height: int = 24,
-        hysteresis: int = 3,
+        row_height: int = DEFAULT_ROW_HEIGHT,
+        hysteresis: int = DEFAULT_HYSTERESIS,
         pixels_per_doubling: float = 150,
         fine_pixels_per_doubling: float = 1500,
     ) -> None:
@@ -318,8 +324,9 @@ class MultiplicativeDrag(_LadderDrag[int]):
         Args:
             minimum: 適用可能な倍率の下限。0より大きく1以下。
             maximum: 適用可能な倍率の上限。1以上の有限値。
-            row_height: 1段の高さ。正の論理px数。
-            hysteresis: 境界を戻るときの遊び。0以上、半段未満の論理px数。
+            row_height: 1段の高さ。正の論理px数で、既定は72。
+            hysteresis: 境界を戻るときの遊び。0以上、半段未満の論理px数で、
+                既定は6。
             pixels_per_doubling: 通常時に選択段の倍率を掛ける正の論理px数。
             fine_pixels_per_doubling: 微調整時に同じ倍率を掛ける正の論理px数。
         """

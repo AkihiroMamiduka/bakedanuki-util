@@ -43,25 +43,26 @@ def area(qt_application: qt.QApplication) -> qt.QRect:
 
 
 def test_addition(popup: ValueLadder, area: qt.QRect) -> None:
-    """横だけ追従し、段移動では強調位置だけが変わり値を維持する。"""
+    """名前欄の左側で位置を保ち、段移動では強調位置だけが変わり値を維持する。"""
     origin = area.center()
     drag = AdditiveDrag(float_steps(0.06), float_steps(1))
-    popup.begin(origin, drag)
+    left = origin.x() - 40
+    popup.begin(origin, drag, label_left=left)
     first = popup.row_rect(drag.index)
     assert abs(popup.mapToGlobal(first.center()).y() - origin.y()) <= 1
     assert popup.texts[drag.index] == "0.06"
     assert popup.result_text == "0"
     position = popup.pos()
-    assert position.x() > origin.x()
+    assert popup.x() + popup.width() == left - 6
 
     drag.move(30)
     point = origin + qt.QPoint(30, 0)
     popup.display(point)
-    assert popup.pos() == position + qt.QPoint(30, 0)
+    assert popup.pos() == position
     assert popup.result_text == "+0.18"
     selected = popup.grab(first).toImage()
 
-    point += qt.QPoint(0, 24)
+    point += qt.QPoint(0, first.height())
     drag.select(popup.selection_delta(point))
     popup.display(point)
     assert popup.y() == position.y()
@@ -106,13 +107,13 @@ def test_reuse(popup: ValueLadder, area: qt.QRect) -> None:
 
 
 def test_value_and_step_positions(popup: ValueLadder, area: qt.QRect) -> None:
-    """現在値はカーソル左で上下にも動き、右の候補は横だけに追従する。"""
+    """現在値はカーソルに合わせて動き、候補一覧は開始時の位置を保つ。"""
     origin = area.center()
     drag = AdditiveDrag(angle_steps(15))
     popup.begin(origin, drag, current="45°", suffix="°")
     info = popup.info
     assert info.current_text == "45°"
-    assert info.geometry().right() < origin.x() < popup.x()
+    assert popup.geometry().right() < origin.x()
     assert abs(info.geometry().center().y() - origin.y()) <= 1
     assert popup.row_rect(len(popup.texts) - 1).bottom() == popup.height() - 2
     initial = popup.pos()
@@ -122,7 +123,7 @@ def test_value_and_step_positions(popup: ValueLadder, area: qt.QRect) -> None:
     drag.move(20)
     point = origin + qt.QPoint(20, 0)
     popup.display(point, current="75°")
-    assert popup.pos() == initial + qt.QPoint(20, 0)
+    assert popup.pos() == initial
     assert point.x() - info.geometry().right() == gap
     assert info.current_text == "75°"
     assert info.result_text == "+30°"
@@ -130,7 +131,7 @@ def test_value_and_step_positions(popup: ValueLadder, area: qt.QRect) -> None:
     assert drag.select(popup.selection_delta(point)) == 0
     popup.display(point, current="75°")
     assert popup.y() == initial.y()
-    assert info.geometry().right() < point.x() < popup.x()
+    assert popup.pos() == initial
     assert abs(info.geometry().center().y() - point.y()) <= 1
     assert info.result_text == "+30°"
 
@@ -247,19 +248,16 @@ def test_screen_edge(popup: ValueLadder, area: qt.QRect, top: bool) -> None:
     assert area.contains(popup.geometry())
     info = popup.info
     assert area.contains(info.geometry())
-    assert popup.geometry().right() < info.x()
-    assert info.geometry().right() < origin.x()
-    y = popup.y()
+    assert popup.geometry().right() < origin.x()
+    initial = popup.geometry()
 
     # 横移動と半段未満の手ブレでは開始段を維持する
     point = qt.QPoint(area.left(), origin.y() + (11 if top else -11))
     assert drag.select(popup.selection_delta(point)) == drag.ladder.start_index
     popup.display(point)
-    assert popup.x() > point.x()
-    assert popup.y() == y
+    assert popup.geometry() == initial
     assert area.contains(popup.geometry())
     assert area.contains(info.geometry())
-    assert popup.geometry().right() < info.x()
 
     # 開始位置から遠い端を先に選び、表示位置に沿ってもう一方まで戻す
     assert len(popup.texts) == 10
@@ -270,7 +268,7 @@ def test_screen_edge(popup: ValueLadder, area: qt.QRect, top: bool) -> None:
         assert area.contains(point)
         assert drag.select(popup.selection_delta(point)) == index
         popup.display(point)
-        assert popup.y() == y
+        assert popup.geometry() == initial
 
 
 @pytest.mark.parametrize("multiply", [False, True])
@@ -300,15 +298,18 @@ def test_cross_screen_holds_selected_step(
         assert drag.select(popup.selection_delta(point)) == selected
         popup.display(point)
 
-    # 右画面では選択段がカーソルより下にずれる
+    # 横移動では候補一覧を左画面に残し、情報窓だけをカーソルの画面に移す
+    initial = popup.geometry()
+    assert left.contains(initial)
     right.moveTop(point.y() - 2)
     for x in (1, 30, -2, 10):
         point.setX(x)
         assert drag.select(popup.selection_delta(point)) == selected
         popup.display(point)
-        assert area(point, popup).contains(popup.geometry())
+        assert popup.geometry() == initial
+        assert area(point, popup).contains(popup.info.geometry())
 
-    # 半段未満の揺れは無視し、その後は移動先の全段に届く
+    # 半段未満の揺れは無視し、その後は開始画面の全段に届く
     point.setY(point.y() + height // 2 - 1)
     assert drag.select(popup.selection_delta(point)) == selected
     for index in reversed(range(len(popup.texts))):
@@ -319,34 +320,65 @@ def test_cross_screen_holds_selected_step(
     assert drag.select(popup.selection_delta(point)) == 0
 
 
-@pytest.mark.parametrize("left", [True, False])
-def test_edge_hysteresis(
-    popup: ValueLadder, area: qt.QRect, left: bool
+@pytest.mark.parametrize("margin", [0, 25, 220])
+def test_label_anchor(popup: ValueLadder, area: qt.QRect, margin: int) -> None:
+    """名前欄のどこで押しても左端を基準に固定し、空きがない分だけ重ねる。"""
+    left = area.left() + margin
+    for offset in (3, 95):
+        point = qt.QPoint(left + offset, area.center().y())
+        popup.begin(point, MultiplicativeDrag(), label_left=left)
+        initial = popup.geometry()
+        assert area.contains(initial)
+        assert initial.x() == max(area.left(), left - popup.width() - 6)
+        for x in (area.left(), area.right(), left):
+            point.setX(x)
+            popup.display(point, current="1234567890.123456789")
+            assert popup.geometry() == initial
+            assert area.contains(popup.info.geometry())
+        popup.finish()
+
+
+@pytest.mark.parametrize("multiply", [False, True])
+def test_cursor_height_and_thresholds(
+    popup: ValueLadder, area: qt.QRect, multiply: bool
 ) -> None:
-    """端から数px戻る手ブレで左右の配置が切り替わらないことを確認する。"""
-    point = area.center()
-    popup.begin(point, MultiplicativeDrag(), current="5")
-    info = popup.info
-    if left:
-        boundary = area.left() + point.x() - info.x()
-    else:
-        boundary = area.right() + point.x() - popup.geometry().right()
+    """同じ段の中でも赤線が動き、切り替えと戻りの境界で強調する段が変わる。"""
+    origin = area.center()
+    drag = MultiplicativeDrag() if multiply else AdditiveDrag(float_steps(1))
+    start = drag.index
+    popup.begin(origin, drag)
+    assert popup.row_rect(start).height() == 72
+    for distance, offset in ((0, 0), (35, 0), (36, 1), (31, 1), (30, 0)):
+        point = origin - qt.QPoint(0, distance)
+        assert drag.select(popup.selection_delta(point)) == start - offset
+        popup.display(point)
+        image = popup.grab().toImage()
+        scale = image.devicePixelRatio()
+        red = []
+        for y in range(image.height()):
+            color = image.pixelColor(round(3 * scale), y)
+            if color.red() > max(color.green(), color.blue()) + 100:
+                red.append(y / scale)
+        expected = point.y() - popup.y()
+        assert red and all(abs(height - expected) <= 1 for height in red)
 
-    # いったん端に寄せ、両側に入るぎりぎりの位置まで戻す
-    for offset in (-3, 3):
-        point.setX(boundary + (offset if left else -offset))
-        popup.display(point, current="5")
-        assert area.contains(info.geometry())
-        assert area.contains(popup.geometry())
-        assert popup.geometry().right() < info.x()
-        if left:
-            assert point.x() < popup.x()
-        else:
-            assert info.geometry().right() < point.x()
 
-    point.setX(boundary + (12 if left else -12))
-    popup.display(point, current="5")
-    assert info.geometry().right() < point.x() < popup.x()
+def test_off_center_angle_rows(
+    popup: ValueLadder, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """開始段の上の余裕が小さいときは高さを詰め、押下点と選択段を合わせる。"""
+    area = qt.QRect(100, 40, 800, 900)
+    monkeypatch.setattr(value_ladder, "_available_area", lambda *_: area)
+    origin = qt.QPoint(500, 320)
+    drag = AdditiveDrag(angle_steps(20))
+    popup.begin(origin, drag)
+    first = popup.row_rect(drag.index)
+    assert area.contains(popup.geometry())
+    assert first.height() < drag.row_height
+    assert abs(popup.mapToGlobal(first.center()).y() - origin.y()) <= 1
+    for index in range(len(popup.texts)):
+        point = popup.mapToGlobal(popup.row_rect(index).center())
+        assert drag.select(popup.selection_delta(point)) == index
 
 
 def test_unchanged_display(

@@ -76,12 +76,12 @@ def test_multiplier_ladder_rounds_from_start_and_limits_factor(bd_util_nodes):
         # 2倍段で半分にした後、10倍段で開始値の5倍にする
         assert edit.preview(ladder.move(-150)) == 0.5
         assert cube.overrideColor.get() == 2
-        ladder.select(-24)
+        ladder.select(-ladder.row_height)
         assert edit.preview(ladder.move(150)) == 5
         assert cube.overrideColor.get() == 15
 
         # 100倍段で透明度の上限に達し、逆方向に戻すと線幅の下限に達する
-        ladder.select(-48)
+        ladder.select(-2 * ladder.row_height)
         assert edit.preview(ladder.move(150)) == 8
         assert cube.overrideColor.get() == 24
         assert cube.transparency.get() == 1

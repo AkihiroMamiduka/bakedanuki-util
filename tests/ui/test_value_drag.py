@@ -185,6 +185,24 @@ def _ladder(panel: qt.QWidget) -> ValueLadder:
     return popup
 
 
+@pytest.mark.parametrize("button", [_LEFT, _MIDDLE])
+def test_ladder_uses_label_left(
+    ladder_panel: _Panel, button: qt.Qt.MouseButton
+) -> None:
+    """押した位置が違っても、名前欄の左から同じ間隔を空けて固定する。"""
+    label = ladder_panel.labels["size"]
+    left = label.mapToGlobal(qt.QPoint()).x()
+    for offset in (-label.width() // 3, label.width() // 3):
+        _mouse(label, _PRESS, offset, button=button)
+        _mouse(label, _MOVE, offset + 6, button=button)
+        popup = _ladder(ladder_panel)
+        initial = popup.geometry()
+        assert initial.x() + initial.width() == left - 6
+        _mouse(label, _MOVE, offset + 100, -72, button=button)
+        assert popup.geometry() == initial
+        _mouse(label, _RELEASE, offset + 100, -72, button=button)
+
+
 def test_step_ladder(ladder_panel: _Panel) -> None:
     """横判定までの移動を含め、段移動後だけ新しい刻みで加算する。"""
     panel = ladder_panel
@@ -200,19 +218,19 @@ def test_step_ladder(ladder_panel: _Panel) -> None:
     assert panel.events == [("size", "step"), (1.0, 0.06)]
 
     # 下の段に入った直後の手ブレとShiftの押下では値を変えない
-    _mouse(label, _MOVE, 10, 12)
-    _mouse(label, _MOVE, 10, 10)
-    _mouse(label, _MOVE, 109, 10, mod=_SHIFT)
+    _mouse(label, _MOVE, 10, 36)
+    _mouse(label, _MOVE, 10, 31)
+    _mouse(label, _MOVE, 109, 31, mod=_SHIFT)
     assert panel.events == [("size", "step"), (1.0, 0.06)]
-    _mouse(label, _MOVE, 110, 10, mod=_SHIFT)
+    _mouse(label, _MOVE, 110, 31, mod=_SHIFT)
     assert popup.result_text == "+1.1"
     assert panel.size_editor.singleStep() == 1.0
 
-    # 上の段で減算し、境界から3px戻った位置で解放時の横移動を反映する
-    _mouse(label, _MOVE, 110, -12)
-    _mouse(label, _MOVE, 100, -12)
-    _mouse(label, _MOVE, 100, -9)
-    _mouse(label, _RELEASE, 90, -9)
+    # 上の段で減算し、境界から6px戻った位置で解放時の横移動を反映する
+    _mouse(label, _MOVE, 110, -36)
+    _mouse(label, _MOVE, 100, -36)
+    _mouse(label, _MOVE, 100, -30)
+    _mouse(label, _RELEASE, 90, -30)
     assert panel.events[2:] == [
         (1.1, 0.066),
         (-8.9, -0.534),
@@ -231,16 +249,16 @@ def test_multiplier_ladder(ladder_panel: _Panel) -> None:
     popup = _ladder(panel)
     assert popup.result_text == "×1.000"
     _mouse(label, _MOVE, 150, button=_MIDDLE)
-    _mouse(label, _MOVE, 150, -24, button=_MIDDLE)
+    _mouse(label, _MOVE, 150, -72, button=_MIDDLE)
     assert popup.result_text == "×2.000"
-    _mouse(label, _MOVE, 300, -24, button=_MIDDLE)
-    _mouse(label, _MOVE, 300, -48, button=_MIDDLE)
+    _mouse(label, _MOVE, 300, -72, button=_MIDDLE)
+    _mouse(label, _MOVE, 300, -144, button=_MIDDLE)
     assert popup.result_text == "×20.000"
-    _mouse(label, _MOVE, 150, -48, button=_MIDDLE)
+    _mouse(label, _MOVE, 150, -144, button=_MIDDLE)
     assert popup.result_text == "×0.250"
-    _mouse(label, _MOVE, 450, -48, button=_MIDDLE)
+    _mouse(label, _MOVE, 450, -144, button=_MIDDLE)
     assert popup.result_text == "×25.000"
-    _mouse(label, _RELEASE, 450, -48, button=_MIDDLE)
+    _mouse(label, _RELEASE, 450, -144, button=_MIDDLE)
     assert panel.events == [
         ("size", "multiply"),
         2.0,
@@ -259,15 +277,15 @@ def test_ladder_cancel_and_restart(ladder_panel: _Panel) -> None:
     _mouse(label, _PRESS)
     _mouse(label, _MOVE, 6)
     popup = _ladder(panel)
-    _mouse(label, _MOVE, 6, 24)
-    _mouse(label, _MOVE, 16, 24)
+    _mouse(label, _MOVE, 6, 72)
+    _mouse(label, _MOVE, 16, 72)
     event = qt.QtGui.QKeyEvent(
         qt.QEvent.Type.KeyPress,
         qt.Qt.Key.Key_Escape,
         qt.Qt.KeyboardModifier.NoModifier,
     )
     qt.QApplication.sendEvent(label, event)
-    _mouse(label, _RELEASE, 16, 24)
+    _mouse(label, _RELEASE, 16, 72)
     assert not popup.isVisible()
     assert panel.events == [("size", "step"), (0.1, 0.006), "cancel"]
     _mouse(label, _PRESS)
@@ -284,9 +302,9 @@ def test_ladder_diagonal_and_fine_movement(ladder_panel: _Panel) -> None:
     label = panel.labels["size"]
     _mouse(label, _PRESS)
     _mouse(label, _MOVE, 6)
-    _mouse(label, _MOVE, 10, -24)
-    _mouse(label, _MOVE, 19, -24)
-    _mouse(label, _RELEASE, 29, -24, mod=_SHIFT)
+    _mouse(label, _MOVE, 10, -72)
+    _mouse(label, _MOVE, 19, -72)
+    _mouse(label, _RELEASE, 29, -72, mod=_SHIFT)
     assert panel.events == [
         ("size", "step"),
         (1.0, 0.06),
@@ -438,8 +456,9 @@ def test_ladder_sample(
         _center_label(window, label)
         _mouse(label, _PRESS)
         _mouse(label, _MOVE, 30)
-        _mouse(label, _MOVE, 30, 24)
-        _mouse(label, _MOVE, 40, 24)
+        height = _ladder(window).row_rect(0).height()
+        _mouse(label, _MOVE, 30, height)
+        _mouse(label, _MOVE, 40, height)
         info = _ladder(window).info
         suffix = "°" if key == "angle" else ""
         assert info.current_text == f"{expected:g}{suffix}"
@@ -447,13 +466,13 @@ def test_ladder_sample(
             info.result_text
             == {"float": "+0.186", "int": "+77", "angle": "+75°"}[key]
         )
-        _mouse(label, _RELEASE, 40, 24)
+        _mouse(label, _RELEASE, 40, height)
         assert not info.isVisible()
         assert field.spin_box.value() == pytest.approx(expected)
         assert field.singleStep() == step
         _mouse(label, _PRESS, button=_MIDDLE)
-        _mouse(label, _MOVE, 0, -24, button=_MIDDLE)
-        _mouse(label, _MOVE, 150, -24, button=_MIDDLE)
+        _mouse(label, _MOVE, 0, -72, button=_MIDDLE)
+        _mouse(label, _MOVE, 150, -72, button=_MIDDLE)
         assert field.spin_box.value() == pytest.approx(expected * 10)
         assert _ladder(window).result_text == "×10.000"
         assert info.current_text == f"{expected * 10:g}{suffix}"
@@ -483,10 +502,10 @@ def test_ladder_applied_delta(qt_application: qt.QApplication) -> None:
         assert field.spin_box.value() == initial + 5
         assert popup.info.current_text == str(initial + 5)
         assert popup.result_text == "+5"
-        _mouse(label, _MOVE, 10, 24)
+        _mouse(label, _MOVE, 10, 72)
         assert popup.result_text == "+5"
         assert popup.info.current_text == str(initial + 5)
-        _mouse(label, _MOVE, -110, 24)
+        _mouse(label, _MOVE, -110, 72)
         assert popup.result_text == "+1"
         assert popup.info.current_text == str(initial + 1)
         assert field.spin_box.value() == initial + 1
@@ -523,12 +542,12 @@ def test_ladder_fine_unit(panel: _Panel) -> None:
     _mouse(label, _MOVE, 6)
     info = _ladder(panel).info
     assert info.current_text == "10 mm"
-    _mouse(label, _MOVE, 6, 72)
-    _mouse(label, _MOVE, 16, 72)
+    _mouse(label, _MOVE, 6, 216)
+    _mouse(label, _MOVE, 16, 216)
     assert editor.spin_box.value() == 10.0
     assert info.current_text == "10.00006 mm"
     assert info.result_text == "+0.00006 mm"
-    _mouse(label, _RELEASE, 16, 72)
+    _mouse(label, _RELEASE, 16, 216)
 
 
 def test_multiplier_ladder_small_value(panel: _Panel) -> None:
@@ -555,14 +574,14 @@ def test_multiplier_ladder_small_value(panel: _Panel) -> None:
     _mouse(label, _PRESS, button=_MIDDLE)
     info = _ladder(panel).info
     assert info.current_text == "-1 mm"
-    _mouse(label, _MOVE, 0, -48, button=_MIDDLE)
-    _mouse(label, _MOVE, -300, -48, button=_MIDDLE)
+    _mouse(label, _MOVE, 0, -144, button=_MIDDLE)
+    _mouse(label, _MOVE, -300, -144, button=_MIDDLE)
     assert field.value() == 0
     assert info.current_text == "-0.0001 mm"
     assert info.result_text == "×0.0001"
-    _mouse(label, _MOVE, -299, -48, button=_MIDDLE)
+    _mouse(label, _MOVE, -299, -144, button=_MIDDLE)
     assert info.current_text == "-0.000103 mm"
-    _mouse(label, _RELEASE, 0, -48, button=_MIDDLE)
+    _mouse(label, _RELEASE, 0, -144, button=_MIDDLE)
     assert field.value() == -1
 
 

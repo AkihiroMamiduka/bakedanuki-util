@@ -57,7 +57,7 @@
   ドラッグ中に上下で刻み幅や感度を選べます。加算では各行の増減量を `deltas_changed`、
   乗算では共通倍率を `factor_changed` で通知します。未指定時の動作は従来どおりで、移行は不要です。
 - [`bd_util.ui.ValueLadder`](bakedanuki/bakedanuki-util/docs/ui/README.md#ラダーの表示と操作感)
-  と `bd_util.ui.ValueDragInfo` を追加。カーソルの右には候補と選択段、左には操作元の
+  と `bd_util.ui.ValueDragInfo` を追加。ラダーには候補と選択段、情報窓には操作元の
   現在値と増減量または倍率を表示します。情報窓は単独でも使えます。
   既存の `ValueLadder.result_text` は情報窓の変化量を返すため、移行は不要です。
 - [`bd_util.py.value_ladder`](bakedanuki/bakedanuki-util/docs/ui/README.md#工程4-11-ドラッグ中のラダー)
@@ -240,6 +240,12 @@
 
 ### Changed
 
+- [加算・乗算のラダー](bakedanuki/bakedanuki-util/docs/ui/README.md#ラダーの表示と操作感)を
+  名前欄の左に固定し、赤い横線でカーソルの高さを示します。`ValueLadder.begin()` に
+  省略可能な `label_left` を追加しました。単独利用時に省略すると、押下位置の左に固定します。
+  `AdditiveDrag`、`MultiplicativeDrag` と `ValueDrag` で段高と遊びの既定値を72・6論理pxに変更しました。
+  以前の感度を使う場合は `row_height=24, hysteresis=3` を指定してください。
+  高さを7～12に指定している場合も `hysteresis=3` のように半段未満の値を明示してください。
 - [`MayaAttributeRow.step_changed`](bakedanuki/bakedanuki-util/docs/ui/README.md#表示と入力の扱い)
   は、現在のStepと同じ数値を明示的に再入力して確定したときも一度通知します。
   操作元と異なるStepの行にも同じ設定を適用できます。設定やシーンの移行は不要です。

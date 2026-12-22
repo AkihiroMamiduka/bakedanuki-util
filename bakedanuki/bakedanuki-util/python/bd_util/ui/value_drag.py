@@ -7,7 +7,13 @@ from collections.abc import Mapping
 from math import floor, log10, ulp
 from typing import TypeVar
 
-from ..py.value_ladder import AdditiveDrag, MultiplicativeDrag, StepLadder
+from ..py.value_ladder import (
+    DEFAULT_HYSTERESIS,
+    DEFAULT_ROW_HEIGHT,
+    AdditiveDrag,
+    MultiplicativeDrag,
+    StepLadder,
+)
 from . import qt
 from ._drag import (
     DragController,
@@ -141,8 +147,8 @@ class ValueDrag(DragController):
         self,
         primary: StepLadder[_Number],
         *others: StepLadder[_Number],
-        row_height: int = 24,
-        hysteresis: int = 3,
+        row_height: int = DEFAULT_ROW_HEIGHT,
+        hysteresis: int = DEFAULT_HYSTERESIS,
         show_current: bool = True,
     ) -> None:
         """`step` の開始通知中に今回の加算で使う候補を指定する。
@@ -153,8 +159,9 @@ class ValueDrag(DragController):
         Args:
             primary: 操作元の表示単位で作った候補。
             *others: 同じ型・単位で同時に動かす各行の候補。
-            row_height: 1段の高さ。正の論理px数。
-            hysteresis: 境界を戻るときの遊び。0以上、半段未満の論理px数。
+            row_height: 1段の標準高。正の論理px数で、既定は72。
+            hysteresis: 境界を戻るときの遊び。0以上、半段未満の論理px数で、
+                既定は6。
             show_current: `False` で操作元の現在値を省き、増減量だけを表示する。
 
         Raises:
@@ -195,8 +202,8 @@ class ValueDrag(DragController):
     def enable_multiplier_ladder(
         self,
         *,
-        row_height: int = 24,
-        hysteresis: int = 3,
+        row_height: int = DEFAULT_ROW_HEIGHT,
+        hysteresis: int = DEFAULT_HYSTERESIS,
         show_current: bool = True,
     ) -> None:
         """`multiply` の開始通知中に、今回の倍率編集で感度3段を有効にする。
@@ -204,8 +211,9 @@ class ValueDrag(DragController):
         `set_factor_range` はこのメソッドの前後どちらでも指定できる。
 
         Args:
-            row_height: 1段の高さ。正の論理px数。
-            hysteresis: 境界を戻るときの遊び。0以上、半段未満の論理px数。
+            row_height: 1段の標準高。正の論理px数で、既定は72。
+            hysteresis: 境界を戻るときの遊び。0以上、半段未満の論理px数で、
+                既定は6。
             show_current: `False` で操作元の現在値を省き、倍率だけを表示する。
 
         Raises:
@@ -259,8 +267,10 @@ class ValueDrag(DragController):
             self._popup = ValueLadder(self._parent)
             self.destroyed.connect(self._popup.deleteLater)
         field = drag.row.field
-        if not qt.isValid(field) or not isinstance(
-            field, (qt.QSpinBox, qt.QDoubleSpinBox)
+        if (
+            not qt.isValid(drag.row.label)
+            or not qt.isValid(field)
+            or not isinstance(field, (qt.QSpinBox, qt.QDoubleSpinBox))
         ):
             self.cancel()
             return
@@ -279,6 +289,7 @@ class ValueDrag(DragController):
         self._popup.begin(
             drag.origin,
             self._ladder,
+            label_left=drag.row.label.mapToGlobal(qt.QPoint()).x(),
             current=self._current_text(field),
             suffix=suffix,
         )

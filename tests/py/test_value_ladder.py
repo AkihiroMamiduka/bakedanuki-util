@@ -62,19 +62,28 @@ def test_invalid_steps() -> None:
         int_steps(True)
 
 
-@pytest.mark.parametrize("direction", [-1, 1])
-def test_selection_hysteresis(direction: int) -> None:
-    """上下とも半段で切り替え、境界から3px戻るまでは同じ段に留まる。"""
-    drag = AdditiveDrag(float_steps(1))
+@pytest.mark.parametrize(
+    "multiply,direction", [(False, -1), (False, 1), (True, -1)]
+)
+def test_selection_hysteresis(multiply: bool, direction: int) -> None:
+    """上下とも36pxで切り替え、各境界から6px戻るまでは同じ段に留まる。"""
+    drag = MultiplicativeDrag() if multiply else AdditiveDrag(float_steps(1))
+    assert drag.row_height == 72
     center = drag.index
-    assert drag.select(direction * 11) == center
-    assert drag.select(direction * 12) == center + direction
-    assert drag.select(direction * 36) == center + 2 * direction
-    assert drag.select(direction * 34) == center + 2 * direction
-    assert drag.select(direction * 33) == center + direction
-    assert drag.select(direction * 10) == center + direction
-    assert drag.select(direction * 9) == center
-    assert drag.deltas == (0.0,)
+    assert drag.select(direction * 35) == center
+    assert drag.select(direction * 36) == center + direction
+    assert drag.select(direction * 107) == center + direction
+    assert drag.select(direction * 108) == center + 2 * direction
+    assert drag.select(direction * 103) == center + 2 * direction
+    assert drag.select(direction * 102) == center + direction
+    assert drag.select(direction * 31) == center + direction
+    assert drag.select(direction * 30) == center
+
+    # 縦方向の移動だけでは増減量や倍率が変わらない
+    if isinstance(drag, MultiplicativeDrag):
+        assert drag.factor == 1.0
+    else:
+        assert drag.deltas == (0.0,)
 
 
 def test_selection_skips_and_clamps_rows() -> None:
@@ -104,11 +113,11 @@ def test_additive_drag_uses_each_step() -> None:
     """各行の開始Stepに対する増減を区間ごとに足し合わせる。"""
     drag = AdditiveDrag(float_steps(1), float_steps(0.06))
     assert drag.move(30) == (3.0, 0.18)
-    drag.select(24)
+    drag.select(drag.row_height)
     assert drag.deltas == (3.0, 0.18)
     assert drag.move(10) == (3.1, 0.186)
     assert drag.move(10) == (3.2, 0.192)
-    drag.select(-24)
+    drag.select(-drag.row_height)
     assert drag.deltas == (3.2, 0.192)
     assert drag.move(-10) == (-6.8, -0.408)
 
@@ -116,9 +125,9 @@ def test_additive_drag_uses_each_step() -> None:
 def test_angle_drag_uses_relative_rows() -> None:
     """各行の角度候補を同じ段数だけ移動し、行ごとに端で止める。"""
     drag = AdditiveDrag(angle_steps(20), angle_steps(15), angle_steps(360))
-    drag.select(-24)
+    drag.select(-drag.row_height)
     assert drag.move(10) == (30, 30, 360)
-    drag.select(24)
+    drag.select(drag.row_height)
     assert drag.move(-10) == (15, 25, 180)
     drag.select(0)
     assert drag.move(10) == (35, 40, 540)
@@ -129,18 +138,18 @@ def test_decimal_drag_returns_to_zero() -> None:
     drag = AdditiveDrag(float_steps(0.1))
     for _ in range(3):
         drag.move(10)
-    drag.select(24)
+    drag.select(drag.row_height)
     assert drag.move(-300) == (0.0,)
 
 
 def test_integer_drag_restores_original_step() -> None:
     """他行が下端に達しても操作元に追従し、往復で25と1に戻る。"""
     drag = AdditiveDrag(int_steps(25), int_steps(1))
-    drag.select(24)
+    drag.select(drag.row_height)
     assert drag.move(10) == (2, 1)
-    drag.select(48)
+    drag.select(2 * drag.row_height)
     assert drag.move(10) == (3, 2)
-    drag.select(24)
+    drag.select(drag.row_height)
     assert drag.ladder.values[drag.index] == 2
     drag.select(0)
     assert drag.move(10) == (28, 3)
@@ -153,7 +162,7 @@ def test_additive_drag_partial_distance() -> None:
     assert drag.move(-9) == (0,)
     assert drag.move(-10, fine=True) == (-1,)
     assert drag.move(1) == (0,)
-    drag.select(-24)
+    drag.select(-drag.row_height)
     assert drag.move(-9) == (0,)
     assert drag.move(-1) == (-10,)
 
@@ -165,10 +174,10 @@ def test_multiplicative_drag() -> None:
     assert drag.index == 2
     assert drag.factor == 1.0
     assert drag.move(150) == 2.0
-    assert drag.select(-24) == 1
+    assert drag.select(-drag.row_height) == 1
     assert drag.factor == 2.0
     assert drag.move(150) == pytest.approx(20)
-    assert drag.select(-48) == 0
+    assert drag.select(-2 * drag.row_height) == 0
     assert drag.factor == pytest.approx(20)
     assert drag.move(-1500, fine=True) == pytest.approx(0.2)
     assert drag.move(75) == pytest.approx(2)
@@ -199,7 +208,7 @@ def test_extreme_distance() -> None:
 def test_multiplicative_drag_limits(minimum: float, maximum: float) -> None:
     """極端な移動でも共通範囲に収め、開始位置に戻れば等倍に戻す。"""
     drag = MultiplicativeDrag(minimum=minimum, maximum=maximum)
-    drag.select(-48)
+    drag.select(-2 * drag.row_height)
     assert drag.move(1_000_000) == maximum
     assert drag.move(-2_000_000) == minimum
     assert drag.move(1_000_000) == 1.0
