@@ -2,6 +2,7 @@
 """数値ドラッグ中のラダーと現在値・累積変化量の小窓を検証する。"""
 
 from collections.abc import Callable, Iterator
+from math import ceil
 from typing import cast
 
 import pytest
@@ -413,6 +414,81 @@ def test_cross_screen_holds_selected_step(
         popup.display(point)
     point.setX(-10)
     assert drag.select(popup.selection_delta(point)) == 0
+
+
+@pytest.mark.parametrize("multiply", [False, True])
+@pytest.mark.parametrize("from_left", [False, True])
+def test_ladder_mixed_scale_edges(
+    popup: ValueLadder,
+    monkeypatch: pytest.MonkeyPatch,
+    multiply: bool,
+    from_left: bool,
+) -> None:
+    """表示倍率の違う画面の端を合成し、各倍率で描いた枠と段の位置を調べる。"""
+    # 物理解像度が同じ2画面で、左は150%、右は100%の論理座標を使う
+    left = qt.QRect(-1280, 0, 1280, 720)
+    right = qt.QRect(0, 0 if from_left else -360, 1920, 1080)
+
+    def area(point: qt.QPoint, owner: qt.QWidget) -> qt.QRect:
+        """負の座標を含む左右の画面で作業領域を切り替える。"""
+        return left if point.x() < 0 else right
+
+    def render(widget: qt.QWidget, screen: qt.QRect) -> qt.QImage:
+        """画面ごとの倍率を設定した描画先に小窓を描く。"""
+        scale = 1.5 if screen == left else 1.0
+        image = qt.QImage(
+            ceil(widget.width() * scale),
+            ceil(widget.height() * scale),
+            qt.QImage.Format.Format_ARGB32_Premultiplied,
+        )
+        image.setDevicePixelRatio(scale)
+        image.fill(0)
+        widget.render(image)
+        return image
+
+    monkeypatch.setattr(value_ladder, "_available_area", area)
+    source, target = (left, right) if from_left else (right, left)
+    origin = source.topLeft() if from_left else source.bottomRight()
+    drag = MultiplicativeDrag() if multiply else AdditiveDrag(angle_steps(20))
+    popup.begin(origin, drag, current="20")
+    initial = popup.geometry()
+    assert source.contains(initial)
+
+    # 同じ高さで画面の端まで往復し、情報窓の位置と強調枠だけを移動先で確かめる
+    point = qt.QPoint(origin)
+    start = drag.index
+    for screen in (target, source):
+        x = screen.left() if screen == left else screen.right()
+        point.setX(x)
+        assert drag.select(popup.selection_delta(point)) == start
+        popup.display(point, current="20", direction="horizontal")
+        assert popup.geometry() == initial
+        assert screen.contains(popup.info.geometry())
+        assert popup.info.geometry().contains(x, popup.info.y())
+        image = render(popup.info, screen)
+        y = image.height() // 2
+        width = int(2 * image.devicePixelRatio())
+        assert image.pixelColor(width - 1, y) == qt.QColor(112, 202, 255)
+        assert image.pixelColor(width, y).alpha() == 191
+
+    # 別画面から全段をたどっても、赤線と入力判定は操作元の段に合う
+    point.setX(target.center().x())
+    indices = range(len(popup.texts))
+    for index in reversed(indices) if from_left else indices:
+        row = popup.row_rect(index)
+        point.setY(popup.mapToGlobal(row.center()).y())
+        assert target.contains(point)
+        assert drag.select(popup.selection_delta(point)) == index
+        popup.display(point, current="20", direction="vertical")
+        assert popup.geometry() == initial
+        assert target.contains(popup.info.geometry())
+        image = render(popup, source)
+        scale = image.devicePixelRatio()
+        y = round(row.center().y() * scale)
+        assert any(
+            image.pixelColor(round(3 * scale), pixel) == qt.QColor(255, 64, 64)
+            for pixel in range(y - 1, y + 2)
+        )
 
 
 @pytest.mark.parametrize("margin", [0, 25, 220])

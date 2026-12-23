@@ -2,6 +2,7 @@
 """属性名の選択・値編集の振り分けと、型ごとのドラッグ通知を検証する。"""
 
 from collections.abc import Callable, Iterator
+from functools import partial
 from time import sleep
 from typing import TypeVar, cast
 
@@ -111,6 +112,7 @@ def _mouse(
     *,
     button: qt.Qt.MouseButton = _LEFT,
     mod: qt.Qt.KeyboardModifier = qt.Qt.KeyboardModifier.NoModifier,
+    device: qt.QtGui.QPointingDevice | None = None,
 ) -> None:
     """押下元の中央からの移動量を論理ピクセルで指定する。"""
     point = origin.rect().center() + qt.QPoint(dx, dy)
@@ -121,7 +123,10 @@ def _mouse(
         _NONE if kind == _MOVE else button,
         _NONE if kind == _RELEASE else button,
         mod,
+        device or qt.QtGui.QPointingDevice.primaryPointingDevice(),
     )
+    if device is not None:
+        assert event.pointerType() == device.pointerType()
     qt.QApplication.sendEvent(origin, event)
 
 
@@ -237,44 +242,64 @@ def test_axis_stop_radius(
     assert lock.axis is None
 
 
+@pytest.mark.parametrize("pen", [False, True], ids=["mouse", "pen"])
 @pytest.mark.parametrize("button", [_LEFT, _MIDDLE])
 def test_ladder_lock_and_resume(
-    ladder_panel: _Panel, button: qt.Qt.MouseButton
+    ladder_panel: _Panel, button: qt.Qt.MouseButton, pen: bool
 ) -> None:
-    """縦横のずれを捨て、静止後に値も段も変えずに次の方向を決め直す。"""
+    """マウスとペンの合成入力で、方向固定中の追従と静止後の再判定を確認する。"""
     panel = ladder_panel
     label = panel.labels["size"]
-    _mouse(label, _PRESS, button=button)
-    _mouse(label, _MOVE, 10, button=button)
-    info = _ladder(panel).info
+    devices = qt.QtGui.QInputDevice.DeviceType
+    pointers = qt.QtGui.QPointingDevice.PointerType
+    device = qt.QtGui.QPointingDevice(
+        "test",
+        1001 if pen else 1002,
+        devices.Stylus if pen else devices.Mouse,
+        pointers.Pen if pen else pointers.Generic,
+        qt.QtGui.QInputDevice.Capability.Position,
+        1,
+        3,
+    )
+    send = partial(_mouse, label, button=button, device=device)
+    send(_PRESS)
+    send(_MOVE, 10)
+    popup = _ladder(panel)
+    initial = popup.geometry()
+    info = popup.info
+    origin = label.mapToGlobal(label.rect().center())
     assert info.direction == "horizontal"
     previous = panel.events.copy()
-    _mouse(label, _MOVE, 10, -24, button=button)
+    send(_MOVE, 10, -24)
     assert info.direction == "horizontal"
+    assert info.y() == origin.y() - 24 + 14
+    assert popup.geometry() == initial
     _pause()
     assert info.direction is None
     assert panel.events == previous
 
     # 赤線の位置で段を変更せずに横へ再開し、元の刻みや感度を使う
-    _mouse(label, _MOVE, 20, -24, button=button)
+    send(_MOVE, 20, -24)
     if button == _LEFT:
         assert panel.events[-1] == (2.0, 0.12)
     else:
         assert panel.events[-1] == pytest.approx(2 ** (20 / 150))
     _pause()
     previous = panel.events.copy()
-    _mouse(label, _MOVE, 22, -48, button=button)
-    _mouse(label, _MOVE, 55, -24, button=button)
+    send(_MOVE, 22, -48)
+    send(_MOVE, 55, -24)
     assert info.direction == "vertical"
+    assert abs(info.geometry().center().x() - (origin.x() + 55)) <= 1
+    assert popup.geometry() == initial
     _pause()
     assert info.direction is None
     assert panel.events == previous
 
     # 再開前の横ずれ35pxを除外し、方向判定までの5pxは残す
-    _mouse(label, _MOVE, 60, -24, button=button)
+    send(_MOVE, 60, -24)
     assert info.direction is None
     assert panel.events == previous
-    _mouse(label, _MOVE, 65, -24, button=button)
+    send(_MOVE, 65, -24)
     assert info.direction == "horizontal"
     if button == _LEFT:
         assert panel.events[-1] == (12.0, 0.72)
@@ -282,9 +307,10 @@ def test_ladder_lock_and_resume(
         assert panel.events[-1] == pytest.approx(
             2 ** (20 / 150) * 10 ** (10 / 150)
         )
-    _mouse(label, _RELEASE, 65, -24, button=button)
+    send(_RELEASE, 65, -24)
     assert panel.events[-1] == "finish"
     assert info.direction is None
+    assert not popup.isVisible() and not info.isVisible()
 
 
 def test_ladder_overdue_unlock(ladder_panel: _Panel) -> None:
