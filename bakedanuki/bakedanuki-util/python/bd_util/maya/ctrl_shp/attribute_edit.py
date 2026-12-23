@@ -27,7 +27,7 @@ from .inspection import (
     controller_shapes,
     unique_controller_paths,
 )
-from .settings import in_range, validate_cube_value
+from .settings import in_range, validate_setting_value
 
 __all__ = [
     "AttributeTarget",
@@ -115,7 +115,7 @@ def _resolve_cube(
         return None, "本体がありません。"
     if next(shapes, None) is not None:
         return None, "本体が複数あります。"
-    node, node_type = main
+    node, node_type, _ = main
     if node_type != BdCtrlShpCube.NODE_TYPE:
         return None, f"{node_type} の属性編集は未対応です。"
     cube = om.MFnDagNode(node)
@@ -211,7 +211,7 @@ def iter_targets(
         for name, value in linked_values.items():
             if name in names:
                 raise ValueError(f"編集対象と連動属性が重複しています: {name}")
-            validate_cube_value(attribute_definition("Cube", name), value)
+            validate_setting_value(attribute_definition("Cube", name), value)
         keys = (*names, *linked_values)
     attrs = tuple(attribute_definition("Cube", n) for n in keys)
     errors: dict[str, str | None] = {}
@@ -350,7 +350,7 @@ def stored_value(
     attr: AttributeDefinition, current: AttributeValue, value: AttributeValue
 ) -> AttributeValue:
     """変更後の値を検証し、Maya の格納精度で同じなら元の値を返す。"""
-    validate_cube_value(attr, value)
+    validate_setting_value(attr, value)
 
     # 同じ値を再指定したときは、単精度やラジアンへの変換差を変更と数えない
     if attr.attr_type == "float":

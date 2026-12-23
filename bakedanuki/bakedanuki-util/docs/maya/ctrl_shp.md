@@ -1,11 +1,12 @@
 # コントローラーシェイプの共通操作
 
-**工程4-1-2 実装済み**　`bd_util.maya.ctrl_shp` は既存の `transform` や `joint` の直下にある
+**工程5-1まで実装済み**　`bd_util.maya.ctrl_shp` は既存の `transform` や `joint` の直下にある
 個別の `bdCtrlShp_` 系シェイプを調べます。Editor への登録や Qt の初期化は不要です。
 照会ではプラグインをロードせず、シーンの構成、選択、Undo 履歴を変更しません。
 [通常版 Cube の一括作成](#通常版-cube-の一括作成)と[削除・再作成](#通常版-cube-の削除と再作成)に対応しています。
-通常版 Cube の[属性グループ、型や初期値、現在値](#属性とグループの定義)も取得できます。
-既存の本体に対して[属性の一括編集と初期化](#一括編集と復旧)ができます。
+Cube とフォーカス範囲の両版で[属性定義](#属性とグループの定義)と
+[親ごとの設定と変形入力](#工程5-1-本体とフォーカス範囲の設定取得)を取得できます。
+通常版 Cube では[属性の一括編集と初期化](#一括編集と復旧)もできます。
 変形版の編集、接続の復元と補助シェイプの作成は[第5段階の計画](#第5段階-変形とフォーカス範囲)です。
 
 ## 既存のコントローラーを調べる
@@ -55,6 +56,8 @@ for state in ctrl_shp.shape_states(*ctrls):
 `state.shape_type` で形状名、`state.deformable` で変形版かどうかを取得できます。
 これら3項目は本体がない場合は `None`、本体が複数なら `ValueError` です。
 `state.has_focus_bounding_box` は補助シェイプが1つ以上あれば `True` を返します。
+`state.focus_deformable` は補助シェイプが変形版なら `True`、通常版なら `False`、
+なければ `None` を返し、複数あれば `ValueError` を送出します。
 
 本体と補助シェイプがそれぞれ最大1つの親で、通常版 Cube のスケールと補助シェイプの表示設定を読む例です。
 
@@ -77,6 +80,9 @@ if focus is not None:
 `shape_definition("Cube")` は `ShapeDefinition` を返し、未定義の形状名は `ValueError` になります。
 `definition_for_node_type(node_type)` は通常版と変形版を合わせた64型から同じ定義を逆引きし、
 本体以外は `None` を返します。いずれも大文字・小文字を区別します。
+`include_focus=True` を付けると、補助シェイプの両版からも `FOCUS_DEFINITION` を取得できます。
+定義の `role` は本体が `"main"`、補助シェイプが `"focus"` です。
+`node_type_for(deformable=True)` で変形版、`False` で通常版の型名を取得できます。
 
 ```python
 from bd_util.maya import ctrl_shp
@@ -314,13 +320,14 @@ if isinstance(cube, bdu.node_types.BdCtrlShpCube):
 ```
 
 - 属性名を指定すると最初の指定順で重複を除き、該当する値だけを取得します。
-  省略時は `CubeSettings.values` と同じくカラー、形状、描画の順で全77項目を取得します。
+  省略時は Cube ではカラー、形状、描画の順で77項目、フォーカス範囲では表示、軸、距離の順で
+  9項目を取得します。変形版ではいずれも末尾に `deformType` が加わります。
   表示順が必要なときは `attribute_groups()` を使います。
 - 値は `bool`、`int`、`float` のいずれかです。距離と角度は Maya の表示単位にかかわらず
   cm と度で受け取ります。返された辞書を変更しても本体は変わりません。
 - 照会はロックされた属性でも可能です。未対応の形状名、区切り、複合属性の親、追加属性などの
-  対象外の名前や削除済みの本体は `ValueError`、通常版 Cube 以外を `shape` に渡すと
-  `TypeError` になります。
+  対象外の名前や削除済みのシェイプは `ValueError`、Cube とフォーカス範囲の両版以外を
+  `shape` に渡すと `TypeError` になります。
 
 ### 一括編集と復旧
 
@@ -687,7 +694,7 @@ ctrl_shp.multiply_values(
 
 ## 第5段階 変形とフォーカス範囲
 
-**工程5-0まで実装済み**　[開発順](node_operator/roadmap.md#第5段階-変形とフォーカス範囲)と
+**工程5-1まで実装済み**　[開発順](node_operator/roadmap.md#第5段階-変形とフォーカス範囲)と
 [検証計画](node_operator/testing.md#第5段階-変形とフォーカス範囲の検証計画)を参照してください。
 現行の `set_shape()` には上記の通常版 Cube の制限が適用されます。
 第5段階の操作対象は次の2役で、それぞれ親の直下に最大1つです。形状の拡充は第6段階です。
@@ -716,6 +723,51 @@ OFF 時は調整用の線の描画データ生成を省きます。両版は Geo
 から利用できます。`ctrl_shp.shape_state()` では両版を補助シェイプとして認識します。
 `state.deformable` は本体の状態です。現行の `set_shape(..., shape_type=None)` は
 両版とも Focus がある親からの本体削除を中止します。
+
+### 工程5-1 本体とフォーカス範囲の設定取得
+
+`capture_settings(*controllers)` は親の指定順と重複を保った `ControllerSettings` のタプルを
+返します。`shape_state()` と同じ親を指定できます。親の直下を一度調べ、同名の `axis1` や
+`offset1P` も本体の `main` とフォーカス範囲の `focus` で独立して読み取ります。
+
+```python
+from bd_util.maya import ctrl_shp
+
+for settings in ctrl_shp.capture_settings("Rig:L_arm_ctrl", "Rig:R_arm_ctrl"):
+    for item in (settings.main, settings.focus):
+        if item is None:
+            continue
+        print(settings.controller_path, item.node_type, item.name)
+        print(dict(item.values)["offset1P"])
+        if item.deformation is not None:
+            print(item.deformation.deform_type)
+            for link in item.deformation.connections:
+                print(link.source_name, link.source_path, link.destination)
+```
+
+- `main` は `CubeSettings`、`focus` は `FocusSettings` です。存在しない役割は `None`、
+  同じ役割が複数ある場合は `ValueError`、Cube 以外の本体がある場合は `TypeError` です。
+  `shape_state()` では引き続き全32種類の本体を識別できます。
+- 片方だけを調べる場合は `capture_cube_settings(shape)` または `capture_focus_settings(shape)`
+  を使います。`name` は名前空間を除いた短名、`values` は静的な設定値です。フォーカス範囲では
+  `showShape`、`axis1`・`axis2`、各軸の正負のオフセット6項目を保持します。
+- `attribute_groups()` と `attribute_definition()` には `"Cube"` または `"FocusBoundingBox"`
+  を指定します。`deformable=True` で変形版の `Deform` グループと `deformType` を含めます。
+  変形入力の接続先には値を入力しないため、属性行の定義から外しています。
+- 通常版の `deformation` は `None`、変形版は未接続でも `DeformationSettings` を持ちます。
+  `deform_type` は Matrix、Scale、Quat、Rotate の順に 0～3 です。`connections` には現在の
+  タイプで使わない入力も含め、直接接続だけを保持します。未接続の手入力値や接続の評価値は
+  取り込みません。既存の値・接続・選択・Undo 履歴は変更しません。
+- `capture_deformation_settings(shape)` で変形設定だけを取得できます。
+  `connection_mode("deformScale")` は一括、成分別、混在、未接続の順に `"compound"`、
+  `"components"`、`"mixed"`、`None` を返します。`deformQuat` と `deformRotate` にも対応します。
+- `DeformConnection` は変換ノードも含めた直接の接続元を `source_node`（`MObjectHandle`）、
+  親属性と論理インデックスを含む属性パスを `source_path`、接続先の属性名を `destination` に
+  保持します。`source_name` は取得時の表示用です。接続元の実体は参照前に `isValid()` を
+  確認し、削除後に同名で作られた別ノードと区別します。シーン内で使う一時情報です。
+
+現行の `set_shape()` で通常版 Cube を新規作成する際、該当する親の `cube_settings` に
+変形版の設定を渡すと、作成前に `ValueError` を送出します。
 
 以下は後続工程の計画です。
 

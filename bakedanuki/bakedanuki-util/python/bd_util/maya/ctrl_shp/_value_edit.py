@@ -26,7 +26,7 @@ from .attributes import (
 )
 from .facade import commit_edits
 from .inspection import ControllerInput
-from .settings import validate_cube_value
+from .settings import validate_setting_value
 
 __all__ = ["ValueEdit"]
 
@@ -110,7 +110,7 @@ class ValueEdit:
                 continue
             attr = attribute_definition("Cube", target.name)
             value = read_value(plug, attr.attr_type)
-            validate_cube_value(attr, value)
+            validate_setting_value(attr, value)
             angle = plug.asMAngle() if attr.unit == "deg" else None
             node = plug.node()
             item = _Value(

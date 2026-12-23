@@ -1,5 +1,5 @@
 # coding: utf-8
-"""通常版 Cube の属性グループと各属性の定義を配布ノードと照合する。"""
+"""本体とフォーカス範囲の属性グループ・設定項目を配布ノードと照合する。"""
 
 from dataclasses import FrozenInstanceError
 
@@ -30,6 +30,32 @@ def test_definitions_are_shared_without_loading_plugins(monkeypatch):
         setattr(style, "default_value", 1)
     with pytest.raises(FrozenInstanceError):
         setattr(groups[0], "name", "Other")
+
+    # 変形入力は接続として扱い、設定値の定義にはタイプだけを加える
+    for shape_type in ("Cube", "FocusBoundingBox"):
+        ordinary = ctrl_shp.attribute_groups(shape_type)
+        deformed = ctrl_shp.attribute_groups(shape_type, deformable=True)
+        assert tuple(g for g in deformed if g.category != "deform") == ordinary
+        assert ctrl_shp.attribute_definition(
+            shape_type, "deformType", deformable=True
+        ).enum_items == (
+            (0, "Matrix"),
+            (1, "Scale"),
+            (2, "Quat"),
+            (3, "Rotate"),
+        )
+        with pytest.raises(ValueError):
+            ctrl_shp.attribute_definition(shape_type, "deformType")
+        for name in ("deformMatrix", "deformScaleX", "deformRotateOrder"):
+            with pytest.raises(ValueError):
+                ctrl_shp.attribute_definition(
+                    shape_type, name, deformable=True
+                )
+    for name in ("axisSwap", "drawStyle", "overrideEnabled", "size"):
+        with pytest.raises(ValueError):
+            ctrl_shp.attribute_definition("FocusBoundingBox", name)
+    with pytest.raises(ValueError):
+        ctrl_shp.attribute_definition("Cube", "showShape")
 
     # 形状を認識できても属性編集に未対応の型は Cube に代替しない
     for name in ("Sphere", "DeformableCube", "bdCtrlShp_Cube", "cube"):
@@ -90,15 +116,63 @@ def _scalar(value):
     return value
 
 
-def test_cube_attribute_definitions_match_plugin(bd_util_nodes):
+@pytest.mark.parametrize("deformable", (False, True))
+@pytest.mark.parametrize("shape_type", ("Cube", "FocusBoundingBox"))
+def test_attribute_definitions_match_plugin(
+    bd_util_nodes, shape_type, deformable
+):
     """全項目の型・単位・既定値・数値範囲・列挙項目を実ノードで確認する。"""
-    shape = cmds.createNode("bdCtrlShp_Cube")
-    node_class = om.MNodeClass("bdCtrlShp_Cube")
+    node_type = f"bdCtrlShp_{'Deformable' if deformable else ''}{shape_type}"
+    shape = cmds.createNode(node_type)
+    node_class = om.MNodeClass(node_type)
+    groups = ctrl_shp.attribute_groups(shape_type, deformable=deformable)
+
+    # フォーカスの表示設定と変形タイプを、実際の登録位置で照合する
+    if shape_type == "FocusBoundingBox":
+        expected = [
+            ("focus", "Display", 1),
+            ("focus", "Axis", 2),
+            ("focus", "Offset", 6),
+        ]
+        if deformable:
+            expected.insert(1, ("deform", "Deform", 1))
+        assert [
+            (g.category, g.name, len(g.attributes)) for g in groups
+        ] == expected
+    locator = om.MNodeClass("locator")
+    operator = bdu.Nodes().existing(shape)
+    fn = om.MFnDependencyNode(operator.m_obj)
+    channel_names = [
+        name
+        for name in cmds.listAttr(shape, channelBox=True)
+        if name.strip("_")
+        and not locator.hasAttribute(name)
+        and not fn.findPlug(name, False).isCompound
+    ]
+    assert [
+        attr.name
+        for group in groups
+        if group.category != "color"
+        for attr in group.attributes
+    ] == channel_names
+    names = [a.name for g in groups for a in g.attributes]
+    assert len(names) == len(set(names))
+    assert len(names) == (77 if shape_type == "Cube" else 9) + int(deformable)
+    assert set(ctrl_shp.get_values(operator)) == set(names)
+    if deformable:
+        cmds.setAttr(f"{shape}.deformType", 3)
+        assert ctrl_shp.get_values(operator, "deformType") == {"deformType": 3}
+
     units = {"doubleLinear": "cm", "doubleAngle": "deg"}
-    for group in ctrl_shp.attribute_groups("Cube"):
+    for group in groups:
         for attr in group.attributes:
             name = attr.name
-            assert ctrl_shp.attribute_definition("Cube", name) is attr
+            assert (
+                ctrl_shp.attribute_definition(
+                    shape_type, name, deformable=deformable
+                )
+                is attr
+            )
             assert attr.group_name == group.name
             assert cmds.objExists(f"{shape}.{attr.attr_path}"), name
             kind = cmds.attributeQuery(name, node=shape, attributeType=True)
@@ -195,7 +269,7 @@ def test_get_values_reject_unknown_names_and_invalid_shapes(
             ctrl_shp.get_values(cube, "size", name)
     assert cube.get_cached_plug("size") is None
 
-    other = cmds.createNode("bdCtrlShp_DeformableCube")
+    other = cmds.createNode("bdCtrlShp_Sphere")
     with pytest.raises(TypeError):
         ctrl_shp.get_values(bd_nodes.existing(other), "size")
     cmds.delete(shape)

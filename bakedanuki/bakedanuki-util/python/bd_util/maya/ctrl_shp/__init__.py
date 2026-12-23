@@ -1,5 +1,5 @@
 # coding: utf-8
-"""コントローラーシェイプの照会、通常版 Cube の属性編集と作成・削除・復元。"""
+"""本体とフォーカス範囲の設定照会、通常版 Cube の属性編集と作成・削除・復元。"""
 
 from .attribute_edit import (
     AttributeEditResult,
@@ -15,10 +15,16 @@ from .attributes import (
     attribute_groups,
 )
 from .definition import (
+    FOCUS_DEFINITION,
     ShapeDefinition,
     definition_for_node_type,
     shape_definition,
     shape_names,
+)
+from .deformation import (
+    DeformConnection,
+    DeformationSettings,
+    capture_deformation_settings,
 )
 from .facade import (
     add_values,
@@ -40,12 +46,21 @@ from .inspection import (
     shape_summary,
 )
 from .operation import ShapeChange, ShapePreview, ShapeQuery, preview_shape
-from .settings import CubeSettings, capture_cube_settings, get_values
+from .settings import (
+    ControllerSettings,
+    CubeSettings,
+    FocusSettings,
+    capture_cube_settings,
+    capture_focus_settings,
+    capture_settings,
+    get_values,
+)
 from .value_drag_edit import ValueDragEdit
 from .value_scale_edit import ValueScaleEdit
 
 __all__ = [
     "ShapeDefinition",
+    "FOCUS_DEFINITION",
     "definition_for_node_type",
     "shape_definition",
     "shape_names",
@@ -81,5 +96,12 @@ __all__ = [
     "preview_shape",
     "set_shape",
     "CubeSettings",
+    "FocusSettings",
+    "ControllerSettings",
+    "DeformationSettings",
+    "DeformConnection",
     "capture_cube_settings",
+    "capture_focus_settings",
+    "capture_settings",
+    "capture_deformation_settings",
 ]

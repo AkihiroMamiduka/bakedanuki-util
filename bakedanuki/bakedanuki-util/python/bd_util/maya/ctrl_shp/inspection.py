@@ -19,7 +19,11 @@ from ..node.operator.node.dag.shape.bd_ctrl_shp_deformable_focus_bounding_box im
 from ..node.operator.node.dag.shape.bd_ctrl_shp_focus_bounding_box import (
     BdCtrlShpFocusBoundingBox,
 )
-from .definition import ShapeDefinition, definition_for_node_type
+from .definition import (
+    FOCUS_DEFINITION,
+    ShapeDefinition,
+    definition_for_node_type,
+)
 
 __all__ = [
     "ShapeNode",
@@ -35,10 +39,6 @@ __all__ = [
 ControllerInput: TypeAlias = str | om.MObject | NodeOperator
 _FocusBox: TypeAlias = (
     BdCtrlShpFocusBoundingBox | BdCtrlShpDeformableFocusBoundingBox
-)
-_FOCUS_TYPES = (
-    BdCtrlShpFocusBoundingBox.NODE_TYPE,
-    BdCtrlShpDeformableFocusBoundingBox.NODE_TYPE,
 )
 _Shape = TypeVar("_Shape", bound=Shape)
 
@@ -134,6 +134,14 @@ class ShapeState:
             return None
         return self.main_shapes[0].NODE_TYPE == definition.deformable_node_type
 
+    @property
+    def focus_deformable(self) -> bool | None:
+        """フォーカス範囲の変形版を判定し、なしは `None`、複数は `ValueError` とする。"""
+        focus = self.focus_bounding_box
+        if focus is None:
+            return None
+        return focus.NODE_TYPE == FOCUS_DEFINITION.deformable_node_type
+
 
 def _controller_path(controller: object) -> om.MDagPath:
     """既存の transform 系に限定し、名前で明示されたパスを維持する。"""
@@ -205,17 +213,18 @@ def unique_controller_summaries(
 
 def controller_shapes(
     parent: om.MFnDagNode, *, include_focus: bool
-) -> Iterator[tuple[om.MObject, str]]:
+) -> Iterator[tuple[om.MObject, str, ShapeDefinition]]:
     """直下の個別形状を子の順に返し、形状照会時だけ補助シェイプも含める。"""
     for index in range(parent.childCount()):
         child = parent.child(index)
         if not child.hasFn(om.MFn.kShape):
             continue
         node_type = om.MFnDependencyNode(child).typeName
-        if definition_for_node_type(node_type) is not None or (
-            include_focus and node_type in _FOCUS_TYPES
-        ):
-            yield child, node_type
+        definition = definition_for_node_type(
+            node_type, include_focus=include_focus
+        )
+        if definition is not None:
+            yield child, node_type, definition
 
 
 def _inspect(path: om.MDagPath) -> ShapeSummary:
@@ -223,8 +232,10 @@ def _inspect(path: om.MDagPath) -> ShapeSummary:
     parent = om.MFnDagNode(path)
     mains: list[ShapeNode] = []
     boxes: list[om.MObject] = []
-    for child, node_type in controller_shapes(parent, include_focus=True):
-        if node_type in _FOCUS_TYPES:
+    for child, node_type, definition in controller_shapes(
+        parent, include_focus=True
+    ):
+        if definition.role == "focus":
             boxes.append(child)
         else:
             mains.append(ShapeNode(child, node_type))

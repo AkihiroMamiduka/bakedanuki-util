@@ -1,0 +1,180 @@
+# coding: utf-8
+"""本体とフォーカス範囲に共通する変形タイプと直接接続を読み取る。"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Literal, cast
+
+from maya.api import OpenMaya as om
+
+from ..node.operator.node.dag.shape._core import Shape
+from ..node.operator.node.dag.shape.bd_ctrl_shp_deformable_cube import (
+    BdCtrlShpDeformableCube,
+)
+from ..node.operator.node.dag.shape.bd_ctrl_shp_deformable_focus_bounding_box import (
+    BdCtrlShpDeformableFocusBoundingBox,
+)
+
+__all__ = [
+    "DeformConnection",
+    "DeformationSettings",
+    "capture_deformation_settings",
+]
+
+_COMPONENTS = {
+    name: tuple(f"{name}{axis}" for axis in axes)
+    for name, axes in (
+        ("deformScale", "XYZ"),
+        ("deformQuat", "XYZW"),
+        ("deformRotate", "XYZ"),
+    )
+}
+_INPUTS = (
+    "deformMatrix",
+    *(
+        key
+        for name, children in _COMPONENTS.items()
+        for key in (name, *children)
+    ),
+    "deformRotateOrder",
+)
+
+
+@dataclass(frozen=True, slots=True)
+class DeformConnection:
+    """変形入力への直接接続を、取得元のシェイプに依存せず保持する。
+
+    Attributes:
+        destination: 接続先の属性のロングネーム。成分別なら `deformScaleX` など。
+        source_node: 単位変換ノードを含む直接の接続元の実体。参照前に
+            `isValid()` で削除の有無を確認する。
+        source_path: 接続元の親属性と論理インデックスを含む相対属性パス。
+        source_name: 取得時点の名前空間付き短名。接続元の同一性は
+            `source_node` で判定し、改名の前後でも比較できる。
+    """
+
+    destination: str
+    source_node: om.MObjectHandle
+    source_path: str
+    source_name: str = field(compare=False)
+
+    def __post_init__(self) -> None:
+        """未対応の入力や接続元の欠落を拒否する。"""
+        if self.destination not in _INPUTS:
+            raise ValueError(f"変形入力の対象外です: {self.destination!r}")
+        if type(self.source_node) is not om.MObjectHandle:
+            raise TypeError("接続元の MObjectHandle を指定してください")
+        if type(self.source_path) is not str or not self.source_path:
+            raise ValueError("接続元の相対属性パスを指定してください")
+        if type(self.source_name) is not str or not self.source_name:
+            raise ValueError("接続元の短名を指定してください")
+
+
+@dataclass(frozen=True, slots=True)
+class DeformationSettings:
+    """変形タイプと、選択していないタイプを含む全変形入力の配線。
+
+    Attributes:
+        deform_type: `deformType` の値。Matrix、Scale、Quat、Rotate の順に 0～3。
+        connections: 直接接続のある変形入力だけを保持する。
+    """
+
+    deform_type: int
+    connections: tuple[DeformConnection, ...] = ()
+
+    def __post_init__(self) -> None:
+        """同じ入力の重複を禁止し、親と子の同時接続は許可する。"""
+        if type(self.deform_type) is not int:
+            raise TypeError("変形タイプは整数で指定してください")
+        if self.deform_type not in range(4):
+            raise ValueError(f"未定義の変形タイプです: {self.deform_type}")
+        if type(self.connections) is not tuple or not all(
+            type(item) is DeformConnection for item in self.connections
+        ):
+            raise TypeError(
+                "変形接続は DeformConnection のタプルで指定してください"
+            )
+        destinations = {item.destination for item in self.connections}
+        if len(destinations) != len(self.connections):
+            raise ValueError("同じ変形入力への接続が重複しています")
+
+    def connection_mode(
+        self, name: str
+    ) -> Literal["compound", "components", "mixed"] | None:
+        """複合属性の直接接続から接続方式を判定する。
+
+        Args:
+            name: `deformScale`、`deformQuat`、`deformRotate` のいずれか。
+
+        Returns:
+            一括は `compound`、成分別は `components`、混在は `mixed`、
+            配線がなければ `None`。回転順序の接続は判定に含めない。
+
+        Raises:
+            ValueError: 対応する複合属性以外を指定した場合。
+        """
+        if name not in _COMPONENTS:
+            raise ValueError(f"変形入力の複合属性を指定してください: {name!r}")
+        destinations = {item.destination for item in self.connections}
+        has_children = not destinations.isdisjoint(_COMPONENTS[name])
+        if name in destinations:
+            return "mixed" if has_children else "compound"
+        return "components" if has_children else None
+
+
+def capture_deformation_settings(shape: Shape) -> DeformationSettings:
+    """変形タイプと入力接続を読み取り、シーン、選択、Undo 履歴を維持する。
+
+    Args:
+        shape: 変形版 Cube または変形版フォーカス範囲。
+
+    Returns:
+        未接続入力の手入力値や接続中の評価値を含まない変形設定。
+
+    Raises:
+        TypeError: 対象外のシェイプを指定した場合。
+        ValueError: シェイプが削除済みの場合。
+    """
+    if not isinstance(
+        shape, (BdCtrlShpDeformableCube, BdCtrlShpDeformableFocusBoundingBox)
+    ):
+        raise TypeError(
+            "変形版の Cube または FocusBoundingBox を指定してください"
+        )
+    if not om.MObjectHandle(shape.m_obj).isValid():
+        raise ValueError("シーン内の有効なシェイプを指定してください")
+
+    # 接続されたプラグだけを列挙し、親への一括接続から子の配線を推測しない
+    node = om.MFnDependencyNode(shape.m_obj)
+    connections: dict[str, DeformConnection] = {}
+    for plug in node.getConnections():
+        if not plug.isDestination:
+            continue
+        name = om.MFnAttribute(plug.attribute()).name
+        if name not in _INPUTS:
+            continue
+        source = plug.sourceWithConversion()
+        source_path = cast(
+            str,
+            source.partialName(
+                includeNonMandatoryIndices=True,
+                includeInstancedIndices=True,
+                useAlias=False,
+                useFullAttributePath=True,
+                useLongNames=True,
+            ),
+        )
+        source_node = source.node()
+        connections[name] = DeformConnection(
+            name,
+            om.MObjectHandle(source_node),
+            source_path,
+            om.MFnDependencyNode(source_node).absoluteName().removeprefix(":"),
+        )
+
+    # Maya の接続順によらず、親、各成分の順で比較できるようにする
+    return DeformationSettings(
+        shape.deformType.get(),
+        tuple(connections[key] for key in _INPUTS if key in connections),
+    )

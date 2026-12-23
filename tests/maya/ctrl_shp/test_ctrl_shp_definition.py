@@ -29,6 +29,23 @@ def test_shape_definitions_do_not_load_plugin(maya_cmds, monkeypatch):
         "Cube", "bdCtrlShp_Cube", "bdCtrlShp_DeformableCube"
     )
     assert ctrl_shp.definition_for_node_type(cube.node_type) is cube
+    assert cube.role == "main"
+    focus = ctrl_shp.FOCUS_DEFINITION
+    assert focus.name == "FocusBoundingBox" and focus.role == "focus"
+    assert focus.name not in names
+    for deformable in (False, True):
+        node_type = focus.node_type_for(deformable=deformable)
+        assert ctrl_shp.definition_for_node_type(node_type) is None
+        assert (
+            ctrl_shp.definition_for_node_type(node_type, include_focus=True)
+            is focus
+        )
+    assert (
+        ctrl_shp.definition_for_node_type(
+            "bdCtrlShp_Gallery", include_focus=True
+        )
+        is None
+    )
     with pytest.raises(FrozenInstanceError):
         setattr(cube, "name", "Sphere")
 
@@ -54,11 +71,15 @@ def test_all_main_node_types_match_plugin(maya_cmds, bd_util_nodes):
         assert definition.name == name
         assert definition.node_type == f"bdCtrlShp_{name}"
         assert definition.deformable_node_type == f"bdCtrlShp_Deformable{name}"
-        for node_type in (
-            definition.node_type,
-            definition.deformable_node_type,
-        ):
+        for deformable in (False, True):
+            node_type = definition.node_type_for(deformable=deformable)
             assert ctrl_shp.definition_for_node_type(node_type) is definition
+            assert (
+                ctrl_shp.definition_for_node_type(
+                    node_type, include_focus=True
+                )
+                is definition
+            )
             actual.add(node_type)
     assert actual == expected
 

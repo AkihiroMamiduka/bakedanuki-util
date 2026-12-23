@@ -1,12 +1,14 @@
 # coding: utf-8
-"""コントローラーの形状名と通常版・変形版のノード型を対応付ける。"""
+"""本体とフォーカス範囲を役割別に分け、通常版と変形版を対応付ける。"""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Literal
 
 __all__ = [
     "ShapeDefinition",
+    "FOCUS_DEFINITION",
     "shape_names",
     "shape_definition",
     "definition_for_node_type",
@@ -15,17 +17,31 @@ __all__ = [
 
 @dataclass(frozen=True, slots=True)
 class ShapeDefinition:
-    """本体の1形状に対応する通常版と変形版の定義。
+    """同じ役割と形状を持つ通常版と変形版の定義。
 
     Attributes:
         name: `Cube` などの両版で共通の形状名。
         node_type: 通常版の Maya ノード型名。
         deformable_node_type: 変形版の Maya ノード型名。
+        role: 本体は `main`、フォーカス範囲は `focus`。
     """
 
     name: str
     node_type: str
     deformable_node_type: str
+    role: Literal["main", "focus"] = "main"
+
+    def node_type_for(self, *, deformable: bool) -> str:
+        """`deformable` が真なら変形版、偽なら通常版のノード型名を返す。"""
+        return self.deformable_node_type if deformable else self.node_type
+
+
+FOCUS_DEFINITION = ShapeDefinition(
+    "FocusBoundingBox",
+    "bdCtrlShp_FocusBoundingBox",
+    "bdCtrlShp_DeformableFocusBoundingBox",
+    role="focus",
+)
 
 
 # 配布ノードの型 ID 順に、本体として扱う形状だけを列挙する
@@ -71,7 +87,7 @@ _BY_NAME = {
 }
 _BY_NODE_TYPE = {
     node_type: definition
-    for definition in _BY_NAME.values()
+    for definition in (*_BY_NAME.values(), FOCUS_DEFINITION)
     for node_type in (definition.node_type, definition.deformable_node_type)
 }
 
@@ -96,13 +112,19 @@ def shape_definition(name: str) -> ShapeDefinition:
         raise ValueError(f"未定義の形状名です: {name!r}") from None
 
 
-def definition_for_node_type(node_type: str) -> ShapeDefinition | None:
+def definition_for_node_type(
+    node_type: str, *, include_focus: bool = False
+) -> ShapeDefinition | None:
     """Maya ノード型名から通常版・変形版で共通の定義を取得する。
 
     Args:
         node_type: `bdCtrlShp_Cube` などの正確なノード型名。
+        include_focus: `True` で通常版と変形版のフォーカス範囲も照会する。
 
     Returns:
-        対応する本体の定義。補助シェイプや未定義の型は `None`。
+        対応する定義。対象外や未定義の型は `None`。
     """
-    return _BY_NODE_TYPE.get(node_type)
+    definition = _BY_NODE_TYPE.get(node_type)
+    if not include_focus and definition is FOCUS_DEFINITION:
+        return None
+    return definition

@@ -44,6 +44,7 @@ def check_ctrl_shp(bd_nodes: bdu.Nodes) -> None:
     assert_type(state.definition, ctrl_shp.ShapeDefinition | None)
     assert_type(state.shape_type, str | None)
     assert_type(state.deformable, bool | None)
+    assert_type(state.focus_deformable, bool | None)
     assert_type(state.has_focus_bounding_box, bool)
     assert_type(state.main_shapes, tuple[bdu.node_types.Shape, ...])
     assert_type(
@@ -83,13 +84,83 @@ def check_ctrl_shp(bd_nodes: bdu.Nodes) -> None:
         assert_type(focus.deformType.get(), int)
 
 
+def check_controller_settings() -> None:
+    """本体とフォーカスの設定を別々に辿り、変形入力を共通の型で扱える。"""
+    definition = assert_type(
+        ctrl_shp.FOCUS_DEFINITION, ctrl_shp.ShapeDefinition
+    )
+    assert_type(definition.role, Literal["main", "focus"])
+    node_type = assert_type(definition.node_type_for(deformable=True), str)
+    assert_type(
+        ctrl_shp.definition_for_node_type(node_type, include_focus=True),
+        ctrl_shp.ShapeDefinition | None,
+    )
+    assert_type(
+        ctrl_shp.attribute_groups(definition.name, deformable=True),
+        tuple[ctrl_shp.AttributeGroup, ...],
+    )
+    assert_type(
+        ctrl_shp.attribute_definition(
+            definition.name, "deformType", deformable=True
+        ),
+        ctrl_shp.AttributeDefinition,
+    )
+    focus = ctrl_shp.focus_bounding_box("arm")
+    if focus is not None:
+        assert_type(
+            ctrl_shp.capture_focus_settings(focus), ctrl_shp.FocusSettings
+        )
+        if isinstance(
+            focus, bdu.node_types.BdCtrlShpDeformableFocusBoundingBox
+        ):
+            assert_type(
+                ctrl_shp.capture_deformation_settings(focus),
+                ctrl_shp.DeformationSettings,
+            )
+    for item in assert_type(
+        ctrl_shp.capture_settings("arm", "hand"),
+        tuple[ctrl_shp.ControllerSettings, ...],
+    ):
+        assert_type(item.controller_path, str)
+        assert_type(item.main, ctrl_shp.CubeSettings | None)
+        assert_type(item.focus, ctrl_shp.FocusSettings | None)
+        for shape in (item.main, item.focus):
+            if shape is None:
+                continue
+            assert_type(shape.name, str)
+            assert_type(shape.deformable, bool)
+            assert_type(shape.node_type, str)
+            assert_type(
+                shape.values, tuple[tuple[str, ctrl_shp.AttributeValue], ...]
+            )
+            deform = assert_type(
+                shape.deformation, ctrl_shp.DeformationSettings | None
+            )
+            if deform is None:
+                continue
+            assert_type(deform.deform_type, int)
+            assert_type(
+                deform.connection_mode("deformScale"),
+                Literal["compound", "components", "mixed"] | None,
+            )
+            for connection in deform.connections:
+                assert_type(connection, ctrl_shp.DeformConnection)
+                assert_type(connection.source_node, om.MObjectHandle)
+                assert_type(connection.source_name, str)
+                assert_type(connection.source_path, str)
+                assert_type(connection.destination, str)
+
+
 def check_attribute_queries() -> None:
     """属性の所属と定義、実際の本体から得る末端の値の型を固定する。"""
     groups = assert_type(
         ctrl_shp.attribute_groups("Cube"), tuple[ctrl_shp.AttributeGroup, ...]
     )
     assert_type(groups[0].name, str)
-    assert_type(groups[0].category, Literal["shape", "draw", "color"])
+    assert_type(
+        groups[0].category,
+        Literal["shape", "draw", "color", "focus", "deform"],
+    )
     assert_type(groups[0].attributes, tuple[ctrl_shp.AttributeDefinition, ...])
     attr = assert_type(
         ctrl_shp.attribute_definition("Cube", "axis1"),

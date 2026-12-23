@@ -1,11 +1,11 @@
 # coding: utf-8
-"""通常版 Cube の色、形状、描画設定をノードから切り離して保持する。"""
+"""本体とフォーカス範囲の静的な設定と変形入力を役割ごとに取得する。"""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 from math import isfinite
-from typing import Protocol, cast
+from typing import ClassVar, Protocol, Self, cast
 
 from maya.api import OpenMaya as om
 
@@ -18,22 +18,39 @@ from .attributes import (
     attribute_definition,
     attribute_groups,
 )
+from .definition import (
+    FOCUS_DEFINITION,
+    ShapeDefinition,
+    definition_for_node_type,
+    shape_definition,
+)
+from .deformation import DeformationSettings, capture_deformation_settings
+from .inspection import ControllerInput, shape_state
 
 __all__ = [
     "CubeSettings",
+    "FocusSettings",
+    "ControllerSettings",
     "get_values",
     "capture_cube_settings",
+    "capture_focus_settings",
+    "capture_settings",
     "queue_cube_settings",
 ]
 
-# 既存の設定と同じ色、形状、描画の順で保持する
-_NAMES = tuple(
-    attr.name
-    for category in ("color", "shape", "draw")
-    for group in attribute_groups("Cube")
-    if group.category == category
-    for attr in group.attributes
-)
+_CUBE = shape_definition("Cube")
+
+# 設定の順序を両版で揃え、変形タイプと接続は別に保持する
+_STATIC_NAMES = {
+    definition.name: tuple(
+        attr.name
+        for category in ("color", "shape", "draw", "focus")
+        for group in attribute_groups(definition.name)
+        if group.category == category
+        for attr in group.attributes
+    )
+    for definition in (_CUBE, FOCUS_DEFINITION)
+}
 
 
 class ScalarPlug(Protocol):
@@ -53,7 +70,7 @@ class ScalarPlug(Protocol):
         ...
 
 
-def cube_plug(shape: BdCtrlShpCube, name: str) -> ScalarPlug:
+def _setting_plug(shape: Shape, name: str) -> ScalarPlug:
     """色の子属性も含め、検証済みのロングネームからプラグを取得する。"""
     owner = shape.overrideColorRGB if name in RGB_COMPONENTS else shape
     return cast(ScalarPlug, getattr(owner, name))
@@ -66,10 +83,10 @@ def in_range(attr: AttributeDefinition, value: AttributeValue) -> bool:
     )
 
 
-def validate_cube_value(
+def validate_setting_value(
     attr: AttributeDefinition, value: AttributeValue
 ) -> None:
-    """取得済みの Cube の属性定義に照らし、値の型と範囲を確認する。"""
+    """取得済みの属性定義に照らし、値の型と範囲を確認する。"""
     if type(value) is not type(attr.default_value):
         raise TypeError(f"属性の値の型が一致しません: {attr.name}")
     if (
@@ -84,16 +101,29 @@ def validate_cube_value(
 
 
 @dataclass(frozen=True, slots=True)
-class CubeSettings:
-    """シーンのノード参照を持たない通常版 Cube の設定。
+class _ShapeSettings:
+    """役割別の設定値と、変形版でのみ使用する変形設定。
 
     Attributes:
         name: ネームスペースを除いたシェイプの短名。
         values: 属性のロングネームと値の組。距離は cm、角度は度で保持する。
+        deformation: 変形タイプと接続。通常版は `None`。
     """
 
+    _definition: ClassVar[ShapeDefinition]
     name: str
     values: tuple[tuple[str, AttributeValue], ...]
+    deformation: DeformationSettings | None = None
+
+    @property
+    def deformable(self) -> bool:
+        """接続の有無によらず変形版なら `True` を返す。"""
+        return self.deformation is not None
+
+    @property
+    def node_type(self) -> str:
+        """役割と変形設定に対応する Maya ノード型名を返す。"""
+        return self._definition.node_type_for(deformable=self.deformable)
 
     def __post_init__(self) -> None:
         """復元先の親の名前空間に安全に配置できる名前と設定値を検証する。"""
@@ -104,6 +134,13 @@ class CubeSettings:
         ):
             raise ValueError(
                 f"シェイプの短名を指定してください: {self.name!r}"
+            )
+        if (
+            self.deformation is not None
+            and type(self.deformation) is not DeformationSettings
+        ):
+            raise TypeError(
+                "変形設定には DeformationSettings を指定してください"
             )
         if type(self.values) is not tuple:
             raise TypeError("設定値はタプルで指定してください")
@@ -116,63 +153,157 @@ class CubeSettings:
                 raise TypeError("属性名は文字列で指定してください")
             if name in seen:
                 raise ValueError(f"設定値の重複があります: {name}")
-            validate_cube_value(attribute_definition("Cube", name), value)
+            attr = attribute_definition(
+                self._definition.name, name, deformable=self.deformable
+            )
+            if name == "deformType":
+                raise ValueError("deformType は変形設定で指定してください")
+            validate_setting_value(attr, value)
             seen.add(name)
 
+    @classmethod
+    def capture(cls, shape: Shape) -> Self:
+        """対象の役割を検証し、名前と設定をノードから読み取る。"""
+        definition, deformable = _checked_shape(shape)
+        if definition is not cls._definition:
+            raise TypeError(f"{cls._definition.name} を指定してください")
+        return cls(
+            name=shape.name.rpartition(":")[2],
+            values=tuple(
+                (name, _setting_plug(shape, name).get())
+                for name in _STATIC_NAMES[definition.name]
+            ),
+            deformation=(
+                capture_deformation_settings(shape) if deformable else None
+            ),
+        )
 
-def _checked_cube(shape: Shape) -> BdCtrlShpCube:
-    """削除や置換で無効になった本体から値を取得しない。"""
-    if not isinstance(shape, BdCtrlShpCube):
-        raise TypeError("通常版 Cube の本体を指定してください")
+
+@dataclass(frozen=True, slots=True)
+class CubeSettings(_ShapeSettings):
+    """Cube の短名、色・形状・描画の設定値と、変形版の場合は変形設定。"""
+
+    _definition = _CUBE
+
+
+@dataclass(frozen=True, slots=True)
+class FocusSettings(_ShapeSettings):
+    """フォーカス範囲の短名、調整枠の表示・軸・面の距離と変形版の変形設定。"""
+
+    _definition = FOCUS_DEFINITION
+
+
+@dataclass(frozen=True, slots=True)
+class ControllerSettings:
+    """親ごとに本体とフォーカス範囲を分けた読み取り時点の設定。
+
+    Attributes:
+        controller_path: 照会時の親の DAG フルパス。
+        main: 本体の設定。本体がなければ `None`。
+        focus: フォーカス範囲の設定。なければ `None`。
+    """
+
+    controller_path: str
+    main: CubeSettings | None
+    focus: FocusSettings | None
+
+
+def _checked_shape(shape: object) -> tuple[ShapeDefinition, bool]:
+    """未対応の形状と、削除や置換で無効になったノードの読み取りを防ぐ。"""
+    if not isinstance(shape, Shape) or shape.NODE_TYPE is None:
+        raise TypeError("本体またはフォーカス範囲を指定してください")
+    definition = definition_for_node_type(shape.NODE_TYPE, include_focus=True)
+    if definition is None or definition.name not in _STATIC_NAMES:
+        raise TypeError(f"{shape.NODE_TYPE} の設定取得は未対応です")
     if not om.MObjectHandle(shape.m_obj).isValid():
-        raise ValueError("シーン内の有効な本体を指定してください")
-    return shape
+        raise ValueError("シーン内の有効なシェイプを指定してください")
+    return definition, shape.NODE_TYPE == definition.deformable_node_type
 
 
 def get_values(shape: Shape, *names: str) -> dict[str, AttributeValue]:
-    """指定した本体から、必要な末端属性の現在値だけを読み取る。
+    """本体またはフォーカス範囲から、指定した設定項目の現在値を読み取る。
 
     読み取り時にシーン、選択、Undo 履歴を変更しない。
 
     Args:
-        shape: `main_shape()` などで取得した既存の通常版 Cube。
-        *names: 末端属性のロングネーム。省略すると `CubeSettings` と同じ
-            順序ですべての設定値を取得する。
+        shape: 通常版・変形版の Cube またはフォーカス範囲。
+        *names: 末端属性のロングネーム。省略すると全設定値を取得する。
+            変形版では静的な設定値の後に `deformType` を含める。
+            接続用の変形入力は対象外。
 
     Returns:
         最初の指定順で重複を除いた属性名と値の辞書。距離は cm、角度は度。
 
     Raises:
-        TypeError: 通常版 Cube 以外を指定した場合。
-        ValueError: 本体が無効、または対象外の属性を指定した場合。
+        TypeError: 未対応の型を指定した場合。
+        ValueError: シェイプが無効、または対象外の属性を指定した場合。
     """
-    cube = _checked_cube(shape)
+    definition, deformable = _checked_shape(shape)
     if names:
         # 任意のプラグを解決する前に対象を設定項目に限定する
         names = tuple(dict.fromkeys(names))
         for name in names:
-            attribute_definition("Cube", name)
-    return {name: cube_plug(cube, name).get() for name in names or _NAMES}
+            attribute_definition(definition.name, name, deformable=deformable)
+    else:
+        names = _STATIC_NAMES[definition.name]
+        if deformable:
+            names += ("deformType",)
+    return {name: _setting_plug(shape, name).get() for name in names}
 
 
-def capture_cube_settings(shape: BdCtrlShpCube) -> CubeSettings:
-    """通常版 Cube の名前と現在の設定値を読み取り、変更履歴に影響させない。
+def capture_cube_settings(shape: Shape) -> CubeSettings:
+    """通常版・変形版 Cube の設定を取得する。選択や Undo 履歴は変更しない。
 
     Args:
-        shape: 既存の通常版 Cube の本体。
-
-    Returns:
-        現在の Maya の表示単位や名前空間に依存しない設定。
+        shape: `main_shape()` などで取得した Cube の本体。
 
     Raises:
-        TypeError: `shape` が通常版 Cube 以外の場合。
+        TypeError: `shape` が Cube 以外の場合。
         ValueError: `shape` が削除済みなどで無効な場合。
     """
-    _checked_cube(shape)
-    return CubeSettings(
-        name=shape.name.rpartition(":")[2],
-        values=tuple((name, cube_plug(shape, name).get()) for name in _NAMES),
-    )
+    return CubeSettings.capture(shape)
+
+
+def capture_focus_settings(shape: Shape) -> FocusSettings:
+    """通常版・変形版のフォーカス範囲を取得する。シーンは変更しない。
+
+    Args:
+        shape: `focus_bounding_box()` などで取得した補助シェイプ。
+
+    Raises:
+        TypeError: `shape` がフォーカス範囲以外の場合。
+        ValueError: `shape` が削除済みなどで無効な場合。
+    """
+    return FocusSettings.capture(shape)
+
+
+def capture_settings(
+    *controllers: ControllerInput,
+) -> tuple[ControllerSettings, ...]:
+    """親ごとに本体とフォーカス範囲の設定を一度の子の照会で取得する。
+
+    Args:
+        *controllers: `shape_state()` と同じ親の指定。順序と重複を保持する。
+
+    Returns:
+        親の指定順の設定。引数なしでは空のタプル。
+
+    Raises:
+        TypeError: 親の型や本体の形状が未対応の場合。
+        ValueError: 親を特定できない場合、または同じ役割の候補が複数ある場合。
+    """
+    result: list[ControllerSettings] = []
+    for controller in controllers:
+        state = shape_state(controller)
+        main, focus = state.main_shape, state.focus_bounding_box
+        result.append(
+            ControllerSettings(
+                state.controller_path,
+                capture_cube_settings(main) if main is not None else None,
+                capture_focus_settings(focus) if focus is not None else None,
+            )
+        )
+    return tuple(result)
 
 
 def queue_cube_settings(shape: BdCtrlShpCube, settings: CubeSettings) -> None:
@@ -181,5 +312,7 @@ def queue_cube_settings(shape: BdCtrlShpCube, settings: CubeSettings) -> None:
     名前は作成時に確定する。属性値は `shape.modifier_manager.do_it_dg()`
     の実行時にまとめて反映する。
     """
+    if settings.deformable:
+        raise ValueError("変形版の設定は通常版 Cube に復元できません")
     for name, value in settings.values:
-        cube_plug(shape, name).set(value)
+        _setting_plug(shape, name).set(value)

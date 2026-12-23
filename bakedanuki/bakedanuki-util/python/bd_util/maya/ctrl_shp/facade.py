@@ -54,7 +54,7 @@ def set_shape(
     Args:
         *controllers: `shape_state` と同じ親の指定。重複は除き、空なら何もしない。
         shape_type: `"Cube"` で新規作成、`None` で通常版 Cube を削除する。
-        cube_settings: 親の `controller_path` をキーにした再作成時の設定。
+        cube_settings: 親の `controller_path` をキーにした通常版 Cube の設定。
             指定がない親は既定値を使う。既存の本体には適用しない。
 
     Raises:
@@ -67,8 +67,21 @@ def set_shape(
     if not preview.would_change:
         return
 
-    # 作成時だけノードをロードし、削除時も共通の Undo 用コマンドを使う
+    # 変形設定を捨てて通常版を作らないよう、コマンドの準備前に対象を絞る
     deleting = shape_type is None
+    records: dict[str, tuple[str, tuple[tuple[str, AttributeValue], ...]]] = {}
+    if not deleting and cube_settings:
+        for change in preview.changes:
+            if change.action != "create":
+                continue
+            setting = cube_settings.get(change.controller_path)
+            if setting is None:
+                continue
+            if type(setting) is not CubeSettings or setting.deformable:
+                raise ValueError("通常版 Cube の設定を指定してください")
+            records[change.controller_path] = (setting.name, setting.values)
+
+    # 作成時だけノードをロードし、削除時も共通の Undo 用コマンドを使う
     command_type = (
         DeleteCtrlShpCubesCommand if deleting else CreateCtrlShpCubesCommand
     )
@@ -93,16 +106,9 @@ def set_shape(
 
     # Maya の引数では新規作成分の設定だけを文字列として渡す
     paths = tuple(change.controller_path for change in preview.changes)
-    if not deleting and cube_settings:
-        records = {
-            c.controller_path: (setting.name, setting.values)
-            for c in preview.changes
-            if c.action == "create"
-            and (setting := cube_settings.get(c.controller_path)) is not None
-        }
-        if records:
-            command(*paths, cubeSettings=json.dumps(records, allow_nan=False))
-            return
+    if records:
+        command(*paths, cubeSettings=json.dumps(records, allow_nan=False))
+        return
     command(*paths)
 
 

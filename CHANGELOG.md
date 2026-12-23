@@ -9,6 +9,11 @@
 
 ### Added
 
+- `bd_util.maya.ctrl_shp.capture_settings(*controllers)` で、通常版・変形版の Cube と
+  フォーカス範囲の設定を親ごとに取得できます。[設定取得の例](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#工程5-1-本体とフォーカス範囲の設定取得)
+  では、両者の同名属性と変形入力の直接接続を別々に参照できます。
+  従来の通常版 Cube の作成・編集方法はそのまま使えます。シーンや設定の移行は不要です。
+
 - [`bdCtrlShp_DeformableFocusBoundingBox`](bakedanuki/bakedanuki-util/README.md#フォーカス用バウンディングボックス)
   で、フォーカス範囲を行列、倍率、クォータニオン、オイラー回転で変形できます。
   `showShape` で変形した枠を確認できます。通常版は引き続き同じ型と属性で使えます。
