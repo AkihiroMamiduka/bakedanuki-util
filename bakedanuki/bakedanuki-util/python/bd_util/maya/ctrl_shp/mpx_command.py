@@ -1,5 +1,5 @@
 # coding: utf-8
-"""Cube の作成・属性編集と本体やフォーカスの削除を Maya の履歴に登録する。"""
+"""本体・フォーカスの作成、置換、削除や属性編集を Maya の履歴に登録する。"""
 
 from __future__ import annotations
 
@@ -10,9 +10,87 @@ from typing import cast
 from maya.api import OpenMaya as om
 
 from ..mpx_cmd.base import MPxCommandBase
+from ._build import BuildRequest, Settings, apply_build
 from .attribute_edit import Edits, apply_edits
-from .operation import DeleteScope, apply_create_cubes, apply_delete_shapes
-from .settings import CubeSettings
+from .deformation import DeformConnection, DeformationSettings
+from .operation import DeleteScope, ShapeRole, apply_delete_shapes
+from .settings import CubeSettings, FocusSettings
+
+
+def _source_identity(handle: om.MObjectHandle) -> tuple[str, str]:
+    """有効な接続元の現在のパスと UUID を同期コマンドに渡す。"""
+    if not handle.isValid():
+        return "", ""
+    obj = handle.object()
+    node = om.MFnDependencyNode(obj)
+    path = (
+        om.MFnDagNode(obj).fullPathName()
+        if obj.hasFn(om.MFn.kDagNode)
+        else node.absoluteName()
+    )
+    return path, node.uuid().asString()
+
+
+def _source_handle(path: str, uid: str) -> om.MObjectHandle:
+    """接続元の改名に対応し、消失した実体を同名の別ノードに置き換えない。"""
+    if path:
+        selection = om.MSelectionList()
+        try:
+            selection.add(path)
+            obj = selection.getDependNode(0)
+        except RuntimeError:
+            return om.MObjectHandle()
+        if om.MFnDependencyNode(obj).uuid().asString() == uid:
+            return om.MObjectHandle(obj)
+    return om.MObjectHandle()
+
+
+def encode_settings(settings: dict[str, Settings]) -> str:
+    """静的設定の後ろに変形版だけのタイプと接続を付ける。"""
+    records: dict[str, list[object]] = {}
+    for path, item in settings.items():
+        record: list[object] = [item.name, item.values]
+        if item.deformation is not None:
+            record.append(item.deformation.deform_type)
+            record.append(
+                [
+                    (
+                        link.destination,
+                        link.source_path,
+                        link.source_name,
+                        *_source_identity(link.source_node),
+                    )
+                    for link in item.deformation.connections
+                ]
+            )
+        records[path] = record
+    return json.dumps(records, allow_nan=False)
+
+
+def _decode_settings(raw: str, role: ShapeRole | None) -> dict[str, Settings]:
+    """各設定型の検証を通し、接続元は変更前の実体で保持する。"""
+    result: dict[str, Settings] = {}
+    for path, record in cast(dict[str, list[object]], json.loads(raw)).items():
+        name, values, *extra = record
+        deformation = None
+        if extra:
+            kind, links = extra
+            deformation = DeformationSettings(
+                cast(int, kind),
+                tuple(
+                    DeformConnection(dst, _source_handle(node, uid), attr, src)
+                    for dst, attr, src, node, uid in cast(
+                        list[tuple[str, str, str, str, str]], links
+                    )
+                ),
+            )
+        pairs = cast(list[tuple[str, bool | int | float]], values)
+        result[path] = (FocusSettings if role == "focus" else CubeSettings)(
+            cast(str, name),
+            tuple((key, value) for key, value in pairs),
+            deformation,
+        )
+    return result
 
 
 def _syntax() -> om.MSyntax:
@@ -23,45 +101,41 @@ def _syntax() -> om.MSyntax:
     return syntax
 
 
-@dataclass(frozen=True, slots=True)
-class _CreateParams:
-    """対象の親パスと、再作成する親だけの設定。"""
-
-    paths: tuple[str, ...]
-    settings: dict[str, CubeSettings]
-
-
-class CreateCtrlShpCubesCommand(MPxCommandBase[_CreateParams]):
-    """既存の親に通常版 Cube を追加し、全件をまとめて Undo／Redo する。"""
+class CreateCtrlShpCubesCommand(MPxCommandBase[BuildRequest]):
+    """本体の作成と本体・フォーカスの置換をまとめて Undo／Redo する。"""
 
     COMMAND_NAME = "bdCreateCtrlShpCubes"
 
     @classmethod
     def create_syntax(cls) -> om.MSyntax:
-        """親のパスと再作成時の設定を受け取る。"""
+        """親のパス、対象の役割、変形の有無と再作成時の設定を受け取る。"""
         syntax = _syntax()
         syntax.addFlag("-cs", "-cubeSettings", om.MSyntax.kString)
+        syntax.addFlag("-df", "-deformable", om.MSyntax.kBoolean)
+        syntax.addFlag("-er", "-existingRole", om.MSyntax.kString)
         return syntax
 
-    def parse_arguments(self, arg_database: om.MArgDatabase) -> _CreateParams:
-        """文字列で渡された属性を `CubeSettings` に戻して検証する。"""
+    def parse_arguments(self, arg_database: om.MArgDatabase) -> BuildRequest:
+        """役割と変形状態を検証し、一時保持情報だけをコマンド引数から戻す。"""
         paths = tuple(arg_database.getObjectStrings())
-        settings: dict[str, CubeSettings] = {}
+        role: ShapeRole | None = None
+        if arg_database.isFlagSet("-existingRole"):
+            value = arg_database.flagArgumentString("-existingRole", 0)
+            if value not in ("main", "focus"):
+                raise ValueError(f"未定義の役割です: {value!r}")
+            role = value
+        deformable = None
+        if arg_database.isFlagSet("-deformable"):
+            deformable = arg_database.flagArgumentBool("-deformable", 0)
+        settings: dict[str, Settings] = {}
         if arg_database.isFlagSet("-cubeSettings"):
             raw = arg_database.flagArgumentString("-cubeSettings", 0)
-            records = cast(
-                dict[str, tuple[str, list[tuple[str, bool | int | float]]]],
-                json.loads(raw),
-            )
-            for path, (name, values) in records.items():
-                settings[path] = CubeSettings(
-                    name, tuple((key, value) for key, value in values)
-                )
-        return _CreateParams(paths, settings)
+            settings = _decode_settings(raw, role)
+        return BuildRequest(paths, role, deformable, settings)
 
-    def execute(self, params: _CreateParams) -> None:
-        """本体の作成と設定の復元に同じ変更履歴を使う。"""
-        apply_create_cubes(self.nodes, params.paths, params.settings)
+    def execute(self, params: BuildRequest) -> None:
+        """実行直前に再検証し、置換と復元に同じ変更履歴を使う。"""
+        apply_build(self.nodes, params)
 
 
 @dataclass(frozen=True, slots=True)

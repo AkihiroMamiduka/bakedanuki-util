@@ -1,5 +1,5 @@
 # coding: utf-8
-"""本体とフォーカス範囲の設定照会・安全な削除、通常版 Cube の編集と復元。"""
+"""本体とフォーカス範囲の照会、通常版・変形版の置換と設定の復元。"""
 
 from .attribute_edit import (
     AttributeEditResult,
@@ -33,6 +33,7 @@ from .facade import (
     multiply_values,
     negate_values,
     reset_values,
+    set_deformable,
     set_shape,
     set_values,
 )
@@ -50,6 +51,8 @@ from .operation import (
     ShapeChange,
     ShapePreview,
     ShapeQuery,
+    ShapeRole,
+    preview_deformable,
     preview_delete_shapes,
     preview_shape,
 )
@@ -100,6 +103,9 @@ __all__ = [
     "ShapeChange",
     "ShapePreview",
     "ShapeQuery",
+    "ShapeRole",
+    "preview_deformable",
+    "set_deformable",
     "preview_shape",
     "preview_delete_shapes",
     "delete_shapes",

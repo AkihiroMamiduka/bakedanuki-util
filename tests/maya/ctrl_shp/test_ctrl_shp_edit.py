@@ -283,12 +283,16 @@ def test_preflight_reports_all_errors_and_aborts_batch(bd_util_nodes):
 
     preview = ctrl_shp.preview_shape(*names, shape_type="Cube")
     assert not preview.can_apply
-    assert [c.controller_name for c in preview.errors] == list(names[1:])
+    assert [c.controller_name for c in preview.errors] == [
+        "sphere",
+        "multiple",
+    ]
+    assert preview.changes[2].action == "unchanged"
     assert all(c.reason for c in preview.errors)
     assert preview.changes[1].action == "replace"
     with pytest.raises(ValueError) as error:
         ctrl_shp.set_shape(*names, shape_type="Cube")
-    assert all(name in str(error.value) for name in names[1:])
+    assert all(name in str(error.value) for name in ("sphere", "multiple"))
     assert cmds.ls(long=True) == before
     assert cmds.undoInfo(query=True, undoQueueEmpty=True)
 

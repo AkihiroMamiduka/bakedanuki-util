@@ -313,6 +313,24 @@ def check_shape_edit(bd_nodes: bdu.Nodes) -> None:
     assert_type(query.summaries, tuple[ctrl_shp.ShapeSummary, ...])
     assert_type(query.states, tuple[ctrl_shp.ShapeState, ...])
     assert_type(query.preview_shape(shape_type=None), ctrl_shp.ShapePreview)
+    assert_type(
+        query.preview_shape(shape_type="Cube", deformable=True),
+        ctrl_shp.ShapePreview,
+    )
+    assert_type(
+        ctrl_shp.preview_deformable(joint, role="focus", deformable=False),
+        ctrl_shp.ShapePreview,
+    )
+    assert_type(ctrl_shp.set_deformable("ctrl", joint, deformable=True), None)
+    assert_type(
+        ctrl_shp.set_deformable(
+            joint,
+            role="focus",
+            deformable=True,
+            settings={joint.full_path: ctrl_shp.FocusSettings("box", ())},
+        ),
+        None,
+    )
     preview = assert_type(
         ctrl_shp.preview_shape("ctrl", joint, joint.m_obj, shape_type="Cube"),
         ctrl_shp.ShapePreview,
@@ -338,6 +356,8 @@ def check_shape_edit(bd_nodes: bdu.Nodes) -> None:
         )
         assert_type(change.reason, str | None)
     assert_type(
-        ctrl_shp.set_shape("ctrl", joint, joint.m_obj, shape_type="Cube"),
+        ctrl_shp.set_shape(
+            "ctrl", joint, joint.m_obj, shape_type="Cube", deformable=False
+        ),
         None,
     )

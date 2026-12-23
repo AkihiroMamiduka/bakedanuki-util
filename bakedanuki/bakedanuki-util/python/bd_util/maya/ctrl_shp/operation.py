@@ -1,17 +1,15 @@
 # coding: utf-8
-"""コントローラーごとに必要な変更を判定し、本体とフォーカスを安全に削除する。"""
+"""本体とフォーカスの変更を判定し、置換・削除に共通の切断と削除を行う。"""
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable
 from dataclasses import dataclass, replace
 from typing import Literal
 
 from maya.api import OpenMaya as om
 
 from ..node.nodes import Nodes
-from ..node.operator.node.dag.shape.bd_ctrl_shp_cube import BdCtrlShpCube
-from ..node.operator.node.dag.transform._core import Transform
 from ._connections import (
     ShapeConnection,
     disconnect_error,
@@ -19,7 +17,7 @@ from ._connections import (
     shape_connections,
 )
 from ._user_attributes import user_attributes
-from .definition import ShapeDefinition, shape_definition
+from .definition import FOCUS_DEFINITION, ShapeDefinition, shape_definition
 from .inspection import (
     ControllerInput,
     ShapeState,
@@ -27,22 +25,23 @@ from .inspection import (
     make_shape_state,
     unique_controller_summaries,
 )
-from .settings import CubeSettings, queue_cube_settings
 
 __all__ = [
     "ShapeChange",
     "ShapePreview",
     "ShapeQuery",
+    "ShapeRole",
     "preview_shape",
+    "preview_deformable",
     "preview_delete_shapes",
-    "apply_create_cubes",
     "apply_delete_shapes",
 ]
 
 _Action = Literal["create", "replace", "delete", "unchanged"]
 _Target = tuple[om.MDagPath, ControllerInput, ShapeSummary]
 DeleteScope = Literal["all", "focus"]
-_Scope = Literal["cube", "all", "focus"]
+ShapeRole = Literal["main", "focus"]
+_Scope = Literal["cube", "all", "focus", "main"]
 _CUBE = shape_definition("Cube")
 
 
@@ -197,7 +196,7 @@ def _delete_change(
 
 
 @dataclass(frozen=True, slots=True)
-class _Deletion:
+class ShapePlan:
     """一度の事前確認で得た削除対象と、両端が対象の配線も一度だけ含む接続。"""
 
     preview: ShapePreview
@@ -205,7 +204,7 @@ class _Deletion:
     connections: tuple[ShapeConnection, ...]
 
 
-def _plan_deletion(targets: Iterable[_Target], scope: _Scope) -> _Deletion:
+def _plan_deletion(targets: Iterable[_Target], scope: _Scope) -> ShapePlan:
     """対象の確定後に配線を一括照会し、保護した親との直接接続も検証する。"""
     changes: list[ShapeChange] = []
     deleting: list[om.MObject] = []
@@ -214,7 +213,12 @@ def _plan_deletion(targets: Iterable[_Target], scope: _Scope) -> _Deletion:
     for path, _, state in targets:
         mains = tuple(main.m_obj for main in state.main_shapes)
         boxes = state.focus_bounding_boxes
-        shapes = boxes if scope == "focus" else mains + boxes
+        if scope == "focus":
+            shapes = boxes
+        elif scope == "main":
+            shapes = mains
+        else:
+            shapes = mains + boxes
         change = _delete_change(path, state, shapes, scope)
         if change.skipped:
             protected.update(om.MObjectHandle(obj) for obj in mains + boxes)
@@ -240,54 +244,104 @@ def _plan_deletion(targets: Iterable[_Target], scope: _Scope) -> _Deletion:
                 if node in owners:
                     index = owners[node]
                     changes[index] = replace(changes[index], reason=error)
-    return _Deletion(
+    return ShapePlan(
         ShapePreview(tuple(changes)), tuple(deleting), connections
     )
 
 
-def _change(
-    path: om.MDagPath, state: ShapeSummary, definition: ShapeDefinition
+def _build_change(
+    path: om.MDagPath,
+    state: ShapeSummary,
+    definition: ShapeDefinition,
+    deformable: bool | None,
+    existing_only: bool,
 ) -> ShapeChange:
-    """既存の本体を優先し、変更する親だけの編集可否を調べる。"""
+    """同型の再指定では独自の名前、追加属性や接続を含めそのまま残す。"""
     name, full_path = state.controller_name, state.controller_path
     if len(state.main_shapes) > 1:
-        return ShapeChange(
-            name,
-            full_path,
-            "replace",
-            "本体が複数あります。",
-        )
+        return ShapeChange(name, full_path, "replace", "本体が複数あります。")
+    if definition.role == "focus":
+        boxes = state.focus_bounding_boxes
+        if len(boxes) > 1:
+            return ShapeChange(
+                name, full_path, "replace", "FocusBoundingBox が複数あります。"
+            )
+        current = om.MFnDagNode(boxes[0]).typeName if boxes else None
+    else:
+        current = state.main_shapes[0].node_type if state.main_shapes else None
 
-    # 同型の再指定では独自の名前、属性、接続をそのまま残す
-    if state.main_shapes:
-        main = state.main_shapes[0]
-        if main.node_type == definition.node_type:
+    if current is None:
+        if existing_only:
             return ShapeChange(name, full_path, "unchanged")
-        return ShapeChange(
-            name,
-            full_path,
-            "replace",
-            f"{main.node_type} の置換は未対応です。",
+        reason = (
+            _parent_error(path)
+            if definition == _CUBE
+            else f"{definition.name} の作成は未対応です。"
         )
+        return ShapeChange(name, full_path, "create", reason)
 
-    reason = (
-        _parent_error(path)
-        if definition.name == "Cube"
-        else f"{definition.name} の作成は未対応です。"
-    )
-    return ShapeChange(name, full_path, "create", reason)
+    # 形状名だけで指定された場合、親ごとに通常版と変形版の区別を維持する
+    if current in (definition.node_type, definition.deformable_node_type):
+        if deformable is None or current == definition.node_type_for(
+            deformable=deformable
+        ):
+            return ShapeChange(name, full_path, "unchanged")
+    if definition not in (_CUBE, FOCUS_DEFINITION) or current not in (
+        definition.node_type,
+        definition.deformable_node_type,
+    ):
+        return ShapeChange(
+            name, full_path, "replace", f"{current} の置換は未対応です。"
+        )
+    return ShapeChange(name, full_path, "replace")
+
+
+def plan_build(
+    targets: Iterable[_Target],
+    definition: ShapeDefinition,
+    deformable: bool | None,
+    *,
+    existing_only: bool,
+) -> ShapePlan:
+    """全件を一度照会し、実際に置換する役割だけで削除可否と接続を調べる。"""
+    if (existing_only or deformable is not None) and type(
+        deformable
+    ) is not bool:
+        raise TypeError("deformable には bool を指定してください")
+    changes: list[ShapeChange] = []
+    replacing: list[_Target] = []
+    indices: list[int] = []
+    for target in targets:
+        path, _, state = target
+        change = _build_change(
+            path, state, definition, deformable, existing_only
+        )
+        if change.action == "replace" and not change.reason:
+            replacing.append(target)
+            indices.append(len(changes))
+        changes.append(change)
+
+    if not replacing:
+        return ShapePlan(ShapePreview(tuple(changes)), (), ())
+
+    # 追加属性で除外した親と全体を中止する親を、元の指定順へ戻す
+    plan = _plan_deletion(replacing, definition.role)
+    for index, change in zip(indices, plan.preview.changes, strict=True):
+        changes[index] = replace(change, action="replace")
+    return replace(plan, preview=ShapePreview(tuple(changes)))
 
 
 def _preview(
-    targets: Iterable[_Target], shape_type: str | None
+    targets: Iterable[_Target], shape_type: str | None, deformable: bool | None
 ) -> ShapePreview:
     """単独照会、表示中の各候補、実行直前の検証で同じ基準を使う。"""
     if shape_type is None:
+        if deformable is not None:
+            raise ValueError("削除時に deformable は指定できません")
         return _plan_deletion(targets, "cube").preview
-    definition = shape_definition(shape_type)
-    return ShapePreview(
-        tuple(_change(path, state, definition) for path, _, state in targets)
-    )
+    return plan_build(
+        targets, shape_definition(shape_type), deformable, existing_only=False
+    ).preview
 
 
 class ShapeQuery:
@@ -320,36 +374,72 @@ class ShapeQuery:
             )
         return self._states
 
-    def preview_shape(self, *, shape_type: str | None) -> ShapePreview:
-        """親直下を再走査せず、候補ごとに必要なロックや接続の確認を行う。
+    def preview_shape(
+        self, *, shape_type: str | None, deformable: bool | None = None
+    ) -> ShapePreview:
+        """親直下を再走査せず、形状・変形版の変更に必要な確認を行う。
 
         Args:
-            shape_type: 形状名。`None` は削除の事前確認。
+            shape_type: 形状名。`None` は従来の通常版 Cube の削除。
+            deformable: `None` では既存の変形状態を維持する。
 
         Raises:
-            ValueError: 形状名が未定義の場合。
+            ValueError: 形状名が未定義、または削除時に変形状態を指定した場合。
         """
-        return _preview(self._targets, shape_type)
+        return _preview(self._targets, shape_type, deformable)
 
 
 def preview_shape(
-    *controllers: ControllerInput, shape_type: str | None
+    *controllers: ControllerInput,
+    shape_type: str | None,
+    deformable: bool | None = None,
 ) -> ShapePreview:
     """プラグインをロードせず、シーン、選択、Undo 履歴を変えずに事前確認する。
 
     Args:
         *controllers: `shape_state` と同じ親の指定。省略時は対象なし。
-        shape_type: 形状名。`None` は削除の事前確認。通常版 Cube の
-            作成・削除に対応し、未対応の変更には理由を返す。
+        shape_type: `"Cube"` は作成・置換、`None` は通常版の削除。
+        deformable: `True` は変形版、`False` は通常版。省略時は既存の型を保つ。
 
     Returns:
-        最初に指定された親の順序で、必要な操作と実行できない理由をまとめた結果。
+        親の指定順で、必要な操作、除外や中止の理由をまとめた結果。
 
     Raises:
-        ValueError: 形状名が未定義、または親を一意に解決できない場合。
-        TypeError: 親が transform 系以外の場合。
+        ValueError: 形状や引数の組が不正、または親を一意に解決できない場合。
+        TypeError: 親が transform 系以外、または変形状態の型が不正な場合。
     """
-    return _preview(unique_controller_summaries(controllers), shape_type)
+    return _preview(
+        unique_controller_summaries(controllers), shape_type, deformable
+    )
+
+
+def preview_deformable(
+    *controllers: ControllerInput,
+    deformable: bool,
+    role: ShapeRole = "main",
+) -> ShapePreview:
+    """存在する本体またはフォーカスだけの通常版・変形版の切り替えを確認する。
+
+    Args:
+        *controllers: `shape_state` と同じ親の指定。重複は除く。
+        deformable: `True` は変形版、`False` は通常版。
+        role: `"main"` は本体、`"focus"` はフォーカス範囲。
+
+    Returns:
+        指定した役割がない親と同型の親は `unchanged` になる。
+
+    Raises:
+        ValueError: 役割が未定義、または親を一意に解決できない場合。
+        TypeError: 親または変形状態の型が不正な場合。
+    """
+    if role not in ("main", "focus"):
+        raise ValueError(f"未定義の役割です: {role!r}")
+    return plan_build(
+        unique_controller_summaries(controllers),
+        _CUBE if role == "main" else FOCUS_DEFINITION,
+        deformable,
+        existing_only=True,
+    ).preview
 
 
 def preview_delete_shapes(
@@ -375,49 +465,6 @@ def preview_delete_shapes(
     ).preview
 
 
-def apply_create_cubes(
-    bd_nodes: Nodes,
-    paths: tuple[str, ...],
-    cube_settings: Mapping[str, CubeSettings] | None = None,
-) -> None:
-    """全件を再検証し、新規作成した Cube にだけ保存済みの設定を反映する。"""
-    targets = tuple(unique_controller_summaries(paths))
-    preview = _preview(targets, "Cube")
-    preview.raise_for_errors()
-    if not preview.would_change:
-        return
-
-    # 親の改名を予約しないよう、joint や派生型も検証済みの実体で包む
-    restore: list[tuple[BdCtrlShpCube, CubeSettings]] = []
-    for (path, _, state), change in zip(targets, preview.changes, strict=True):
-        if change.action != "create":
-            continue
-        parent = Transform(
-            bd_nodes.modifier_manager,
-            m_obj=path.node(),
-            auto_add_attr=False,
-        )
-        settings = (
-            cube_settings.get(state.controller_path) if cube_settings else None
-        )
-        if settings is None:
-            name = f"{state.controller_name}BDMainShape"
-        else:
-            # 親の改名や名前空間の移動後も、本体の短名は保持する
-            namespace, separator, _ = state.controller_name.rpartition(":")
-            name = f"{namespace}{separator}{settings.name}"
-        cube = bd_nodes.create.bdCtrlShp_Cube(parent=parent, name=f":{name}")
-        if settings is not None:
-            restore.append((cube, settings))
-    bd_nodes.modifier_manager.do_it_dag()
-
-    # 生成後にプラグを取得し、作成と同じ Undo 履歴に値の変更を積む
-    if restore:
-        for cube, settings in restore:
-            queue_cube_settings(cube, settings)
-        bd_nodes.modifier_manager.do_it_dg()
-
-
 def apply_delete_shapes(
     bd_nodes: Nodes, paths: tuple[str, ...], scope: _Scope
 ) -> None:
@@ -427,6 +474,11 @@ def apply_delete_shapes(
     plan = _plan_deletion(unique_controller_summaries(paths), scope)
     plan.preview.warn_skipped()
     plan.preview.raise_for_errors()
+    delete_planned_shapes(bd_nodes, plan)
+
+
+def delete_planned_shapes(bd_nodes: Nodes, plan: ShapePlan) -> None:
+    """削除と置換に共通の、検証済みシェイプの切断・削除を確定する。"""
     if not plan.shapes:
         return
 

@@ -39,7 +39,8 @@ class ShapeConnection:
     """切断前のプラグと、切断後も参照できる両端の実体と属性パス。
 
     `source` と `destination` は切断を予約するまでに限り使用する。
-    比較と復元にはノードのハンドルと取得時の相対パスを使う。
+    復元先はノードのハンドルと相対パスで特定し、取得時の属性定義で
+    互換性を確認する。元のプラグ名は復元できなかった場合の警告用。
     """
 
     source: om.MPlug = field(compare=False, repr=False)
@@ -48,6 +49,10 @@ class ShapeConnection:
     source_path: str
     destination_node: om.MObjectHandle
     destination_path: str
+    source_attr: om.MObject = field(compare=False, repr=False)
+    destination_attr: om.MObject = field(compare=False, repr=False)
+    source_name: str = field(compare=False)
+    destination_name: str = field(compare=False)
 
     @classmethod
     def capture(
@@ -61,6 +66,10 @@ class ShapeConnection:
             plug_path(source),
             om.MObjectHandle(destination.node()),
             plug_path(destination),
+            source.attribute(),
+            destination.attribute(),
+            source.name(),
+            destination.name(),
         )
 
 

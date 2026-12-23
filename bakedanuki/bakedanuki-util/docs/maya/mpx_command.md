@@ -362,15 +362,19 @@ command単位package、共有plug-in loader、version別`plug-ins`へ同じ責�
 
 Maya 2025／2026／2027 の `bdUtilCommands.py` に3つのコマンドを登録します。
 呼び出し側は [`ctrl_shp.set_shape()`](ctrl_shp.md#通常版-cube-の一括作成)、
+[`ctrl_shp.set_deformable()`](ctrl_shp.md#工程5-3-通常版と変形版の切り替え)、
 [`ctrl_shp.delete_shapes()`](ctrl_shp.md#工程5-2-追加属性の保護と安全な削除) と
 [値操作 API](ctrl_shp.md#一括編集と復旧)（`set_values()`、`add_values()`、`multiply_values()`、
 `divide_values()`、`negate_values()`、`reset_values()`）を使います。
 明示された親のフルパスを全件再確認し、1つの `ModifierManager` に変更を記録します。
 コマンドが失敗した場合は `MPxCommandBase` が自身の変更だけを取り消します。
 
-- `bdCreateCtrlShpCubes` は通常版 Cube を作成します。再作成時は `-cs`／`-cubeSettings` に
-  親のパスごとの短名と属性値を JSON 文字列で渡し、作成と同じ Undo 履歴で復元します。
-  ファイルやシーンへの一時情報の保存は行いません。
+- `bdCreateCtrlShpCubes` は Cube を作成・置換します。`-df`／`-deformable` で変形状態を
+  指定できます。`-er`／`-existingRole` に `main` または `focus` を指定すると、
+  その役割が既にある親だけを切り替えます。`-cs`／`-cubeSettings` には親パスごとの短名・属性値と
+  任意の変形タイプ・直接接続を JSON 文字列で渡します。接続元は現在のパスと UUID で照合します。
+  元の全入出力はコマンド内で切断前に取得し、作成と同じ履歴で互換性のある接続を戻します。
+  ファイルやシーンに一時情報を保存しません。
 - `bdDeleteCtrlShpCubes` は指定なしなら親を残して未接続の通常版 Cube だけを削除します。
   `-ds`／`-deleteScope` に `all`（Cube とフォーカス）または `focus`（フォーカスのみ）を
   指定すると両版に対応し、全件の直接接続を先に `do_it_dg()` で切断します。

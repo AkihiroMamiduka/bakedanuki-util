@@ -26,17 +26,21 @@ from .mpx_command import (
     CreateCtrlShpCubesCommand,
     DeleteCtrlShpCubesCommand,
     EditCtrlShpAttributesCommand,
+    encode_settings,
 )
 from .operation import (
     DeleteScope,
     ShapePreview,
+    ShapeRole,
+    preview_deformable,
     preview_delete_shapes,
     preview_shape,
 )
-from .settings import CubeSettings
+from .settings import CubeSettings, FocusSettings
 
 __all__ = [
     "set_shape",
+    "set_deformable",
     "delete_shapes",
     "set_values",
     "add_values",
@@ -50,52 +54,94 @@ __all__ = [
 def set_shape(
     *controllers: ControllerInput,
     shape_type: str | None,
+    deformable: bool | None = None,
     cube_settings: Mapping[str, CubeSettings] | None = None,
 ) -> None:
-    """既存の親を維持して通常版 Cube を一括作成・削除する。
+    """既存の親を残し、本体の作成・置換・通常版の削除を1回の履歴にまとめる。
 
-    変更時だけ必要なプラグインをロードし、親の選択を保って1回の Undo で
-    戻せるようにする。追加属性付きの削除対象は親単位で警告して除外する。
-    接続の切断を伴う明示的な削除には `delete_shapes` を使う。
+    同じ版の本体は作り直さない。追加属性付きの置換・削除対象は親単位で
+    警告して除外する。接続を含めて削除する場合は `delete_shapes` を使う。
 
     Args:
         *controllers: `shape_state` と同じ親の指定。重複は除き、空なら何もしない。
-        shape_type: `"Cube"` で新規作成、`None` で通常版 Cube を削除する。
-        cube_settings: 親の `controller_path` をキーにした通常版 Cube の設定。
-            指定がない親は既定値を使う。既存の本体には適用しない。
+        shape_type: `"Cube"` で作成・置換、`None` で通常版 Cube を削除する。
+        deformable: `True` は変形版、`False` は通常版。省略時は既存の版を
+            保ち、新規なら保持した版または通常版を使う。削除時は指定しない。
+        cube_settings: 親のフルパスごとの設定。置換元にない情報だけ補う。
 
     Raises:
         ValueError: 形状や親が不正、または変更できない対象がある場合。
-        TypeError: 親が transform 系以外の場合。
+        TypeError: 親、設定、変形状態の型が不正な場合。
         RuntimeError: プラグインのロードや編集に失敗した場合。
     """
-    preview = preview_shape(*controllers, shape_type=shape_type)
+    preview = preview_shape(
+        *controllers, shape_type=shape_type, deformable=deformable
+    )
     if shape_type is None:
         _delete(preview, None)
         return
+    _build(preview, None, deformable, cube_settings)
+
+
+def set_deformable(
+    *controllers: ControllerInput,
+    deformable: bool,
+    role: ShapeRole = "main",
+    settings: Mapping[str, CubeSettings | FocusSettings] | None = None,
+) -> None:
+    """既存の本体またはフォーカスだけを通常版・変形版に切り替える。
+
+    指定した役割がない親と同型の親は変更しない。追加属性付きの置換対象は
+    警告して除外する。互換性のある入出力を戻し、元の名前と子の位置を保つ。
+
+    Args:
+        *controllers: `shape_state` と同じ親の指定。重複は除く。
+        deformable: `True` は変形版、`False` は通常版。
+        role: `"main"` は本体、`"focus"` はフォーカス範囲。
+        settings: 親フルパスごとの同じ役割の設定。変形版に戻す場合は
+            通常版へ切り替える前に取得した変形タイプと変形入力を復元できる。
+
+    Raises:
+        ValueError: 役割や親が不正、または変更できない対象がある場合。
+        TypeError: 親、設定、変形状態の型が不正な場合。
+        RuntimeError: プラグインのロードや置換・復元に失敗した場合。
+    """
+    preview = preview_deformable(
+        *controllers, deformable=deformable, role=role
+    )
+    _build(preview, role, deformable, settings)
+
+
+def _build(
+    preview: ShapePreview,
+    role: ShapeRole | None,
+    deformable: bool | None,
+    settings: Mapping[str, CubeSettings | FocusSettings] | None,
+) -> None:
+    """変更する親だけに絞って、同じ役割の一時保持情報をコマンドに渡す。"""
+    preview.warn_skipped()
     preview.raise_for_errors()
     if not preview.would_change:
         return
-
-    # 変形設定を捨てて通常版を作らないよう、コマンドの準備前に対象を絞る
-    records: dict[str, tuple[str, tuple[tuple[str, AttributeValue], ...]]] = {}
-    if cube_settings:
-        for change in preview.changes:
-            if change.action != "create":
-                continue
-            setting = cube_settings.get(change.controller_path)
-            if setting is None:
-                continue
-            if type(setting) is not CubeSettings or setting.deformable:
-                raise ValueError("通常版 Cube の設定を指定してください")
-            records[change.controller_path] = (setting.name, setting.values)
-
+    paths = tuple(
+        change.controller_path
+        for change in preview.changes
+        if change.action in ("create", "replace") and not change.skipped
+    )
+    flags: dict[str, str | bool] = {}
+    if role is not None:
+        flags["existingRole"] = role
+    if deformable is not None:
+        flags["deformable"] = deformable
+    if settings:
+        records = {path: settings[path] for path in paths if path in settings}
+        expected = FocusSettings if role == "focus" else CubeSettings
+        if any(type(setting) is not expected for setting in records.values()):
+            raise TypeError(f"{expected.__name__} の設定を指定してください")
+        if records:
+            flags["cubeSettings"] = encode_settings(records)
     command = _shape_command(preview, CreateCtrlShpCubesCommand)
-    paths = tuple(change.controller_path for change in preview.changes)
-    if records:
-        command(*paths, cubeSettings=json.dumps(records, allow_nan=False))
-        return
-    command(*paths)
+    command(*paths, **flags)
 
 
 def delete_shapes(*controllers: ControllerInput, scope: DeleteScope) -> None:

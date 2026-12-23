@@ -1,5 +1,5 @@
 # coding: utf-8
-"""本体とフォーカス範囲の静的な設定と変形入力を役割ごとに取得する。"""
+"""本体とフォーカス範囲の設定を取得し、同じ役割のシェイプに引き継ぐ。"""
 
 from __future__ import annotations
 
@@ -35,6 +35,7 @@ __all__ = [
     "capture_cube_settings",
     "capture_focus_settings",
     "capture_settings",
+    "queue_shape_settings",
     "queue_cube_settings",
 ]
 
@@ -306,6 +307,59 @@ def capture_settings(
     return tuple(result)
 
 
+def queue_shape_settings(
+    shape: Shape,
+    current: CubeSettings | FocusSettings | None,
+    saved: CubeSettings | FocusSettings | None = None,
+) -> None:
+    """新しいシェイプに、同じ役割の静的な値と変形タイプの引き継ぎを予約する。
+
+    Args:
+        shape: 作成済みの通常版・変形版の Cube またはフォーカス範囲。
+        current: 置換元の現在の設定。新規作成時は `None`。
+        saved: 現在の設定にない項目だけを補う一時保持値。
+
+    両方にない属性は作成時の初期値のままにする。変形入力の値は扱わず、
+    名前と接続の復元は呼び出し側で行う。
+    """
+    definition, deformable = _checked_shape(shape)
+    expected = CubeSettings if definition is _CUBE else FocusSettings
+    values: dict[str, AttributeValue] = {}
+    for settings in (current, saved):
+        if settings is None:
+            continue
+        if type(settings) is not expected:
+            raise TypeError(f"{definition.name} の設定を指定してください")
+
+        # 変形版へ戻す際は一時保持した変形タイプも候補に含める
+        candidates = settings.values
+        if deformable and settings.deformation is not None:
+            candidates += (("deformType", settings.deformation.deform_type),)
+
+        # 現在の値を優先し、子属性の親、単位を含む Maya 型、列挙項目を照合する
+        for name, value in candidates:
+            if name in values:
+                continue
+            source = attribute_definition(
+                definition.name, name, deformable=settings.deformable
+            )
+            target = attribute_definition(
+                definition.name, name, deformable=deformable
+            )
+            if (
+                source.attr_path != target.attr_path
+                or source.attr_type != target.attr_type
+                or source.enum_items != target.enum_items
+            ):
+                raise ValueError(f"属性の定義が一致しません: {name}")
+            validate_setting_value(target, value)
+            values[name] = value
+
+    # 全項目の検証後にまとめて同じ modifier に積む
+    for name, value in values.items():
+        _setting_plug(shape, name).set(value)
+
+
 def queue_cube_settings(shape: BdCtrlShpCube, settings: CubeSettings) -> None:
     """作成済みの通常版 Cube に属性値の復元を予約する。
 
@@ -314,5 +368,4 @@ def queue_cube_settings(shape: BdCtrlShpCube, settings: CubeSettings) -> None:
     """
     if settings.deformable:
         raise ValueError("変形版の設定は通常版 Cube に復元できません")
-    for name, value in settings.values:
-        _setting_plug(shape, name).set(value)
+    queue_shape_settings(shape, settings)

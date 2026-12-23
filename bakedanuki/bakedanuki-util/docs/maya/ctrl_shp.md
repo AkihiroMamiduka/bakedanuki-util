@@ -1,6 +1,6 @@
 # コントローラーシェイプの共通操作
 
-**工程5-2まで実装済み**　`bd_util.maya.ctrl_shp` は既存の `transform` や `joint` の直下にある
+**工程5-3まで実装済み**　`bd_util.maya.ctrl_shp` は既存の `transform` や `joint` の直下にある
 個別の `bdCtrlShp_` 系シェイプを調べます。Editor への登録や Qt の初期化は不要です。
 照会ではプラグインをロードせず、シーンの構成、選択、Undo 履歴を変更しません。
 [通常版 Cube の一括作成](#通常版-cube-の一括作成)と[削除・再作成](#通常版-cube-の削除と再作成)に対応しています。
@@ -8,7 +8,8 @@ Cube とフォーカス範囲の両版で[属性定義](#属性とグループ�
 [親ごとの設定と変形入力](#工程5-1-本体とフォーカス範囲の設定取得)を取得できます。
 通常版 Cube では[属性の一括編集と初期化](#一括編集と復旧)もできます。
 [配線を切断して削除する場合](#工程5-2-追加属性の保護と安全な削除)は `delete_shapes()` で範囲を明示します。
-変形版の編集、接続の復元と補助シェイプの作成は[第5段階の計画](#第5段階-変形とフォーカス範囲)です。
+[通常版と変形版の切り替え](#工程5-3-通常版と変形版の切り替え)では、互換性のある入出力を復元します。
+変形入力の個別編集とフォーカスの新規作成は[後続の工程](#第5段階-変形とフォーカス範囲)です。
 
 ## 既存のコントローラーを調べる
 
@@ -107,7 +108,7 @@ assert ctrl_shp.definition_for_node_type("bdCtrlShp_DeformableCube") == cube
 
 [開発工程](node_operator/roadmap.md#コントローラーシェイプの開発計画)は `bdCtrlShpEditor` と共有します。
 同じ親の指定は最初の1件にまとめ、本体のない親だけに [通常版 Cube](../../README.md#コントローラー用-cube)
-を追加します。通常版 Cube がすでにある親の名前や設定、ほかの子は変更しません。
+を追加します。変形状態を指定しなければ、既存の Cube は通常版・変形版ともに維持します。
 
 ```python
 from bd_util.maya import ctrl_shp
@@ -139,7 +140,7 @@ if preview.would_change:
 | `would_change` | 全体を実行でき、変更が1件以上あれば `True` |
 
 `action` は `create`（作成）、`replace`（置換）、`delete`（削除）、`unchanged`（変更不要）です。
-別の形状の作成や既存の本体の置換が必要な場合は、操作と
+Cube 以外の形状の作成や異なる形状間の置換が必要な場合は、操作と
 未対応の理由を返します。複数の本体がある場合も変更を止めます。ロック中、参照中、
 または複数の DAG パスを持つ親には新規作成できません。
 
@@ -227,7 +228,7 @@ if isinstance(main, node_types.BdCtrlShpCube):
   7項目を保持します。距離は cm、角度は度です。ユーザー追加属性などは復元しません。
 - `cube_settings` は作成時点の親の `controller_path` をキーにします。親の名前や階層が
   変わった場合はパスを取り直してください。指定のない親には既定値で作成し、
-  既存の本体には適用しません。作成と設定の復元は1回の Undo で取り消せます。
+  同型を再指定した本体には適用しません。作成と設定の復元は1回の Undo で取り消せます。
 
 ### 呼び出し側との分担
 
@@ -697,9 +698,9 @@ ctrl_shp.multiply_values(
 
 ## 第5段階 変形とフォーカス範囲
 
-**工程5-2まで実装済み**　[開発順](node_operator/roadmap.md#第5段階-変形とフォーカス範囲)と
+**工程5-3まで実装済み**　[開発順](node_operator/roadmap.md#第5段階-変形とフォーカス範囲)と
 [検証計画](node_operator/testing.md#第5段階-変形とフォーカス範囲の検証計画)を参照してください。
-現行の `set_shape()` には上記の通常版 Cube の制限が適用されます。
+`set_shape(shape_type=None)` には上記の通常版 Cube の削除制限が適用されます。
 第5段階の操作対象は次の2役で、それぞれ親の直下に最大1つです。形状の拡充は第6段階です。
 
 | 役割 | 通常版 | 変形版 |
@@ -769,8 +770,8 @@ for settings in ctrl_shp.capture_settings("Rig:L_arm_ctrl", "Rig:R_arm_ctrl"):
   保持します。`source_name` は取得時の表示用です。接続元の実体は参照前に `isValid()` を
   確認し、削除後に同名で作られた別ノードと区別します。シーン内で使う一時情報です。
 
-現行の `set_shape()` で通常版 Cube を新規作成する際、該当する親の `cube_settings` に
-変形版の設定を渡すと、作成前に `ValueError` を送出します。
+`set_shape()` で本体のない親に `cube_settings` を渡すと、変形の指定を省略したときに
+保存した版で再作成します。通常版に限定する場合は `deformable=False` を指定します。
 
 ### 工程5-2 追加属性の保護と安全な削除
 
@@ -808,17 +809,59 @@ if preview.would_change:
 - コマンド内でも再確認し、全対象の直接の入出力を重複なく切断して反映します。
   接続が残っていないことを確認してから削除を予約します。片方の子だけが残るような
   途中失敗では、確定した削除と切断をまとめて巻き戻します。
-- **明示的な削除で切った配線は、削除後の再作成では復元されません。** 1回の Maya の
+- **明示的な削除では配線を自動保存しません。** 1回の Maya の
   Undo でシェイプ・配線・子の並びを復旧し、Redo で削除を再現できます。
   Editor の `None` は、再作成時の接続復元に対応するまで従来の制限を維持します。
 
-以下は置換・復元など後続工程も含めた方針です。
+### 工程5-3 通常版と変形版の切り替え
+
+| 目的 | 事前確認 | 実行 |
+| --- | --- | --- |
+| 本体がなければ作成し、既存の Cube は指定した版に揃える | `preview_shape(*parents, shape_type="Cube", deformable=True)` | `set_shape(*parents, shape_type="Cube", deformable=True)` |
+| 既存の本体だけを通常版にする | `preview_deformable(*parents, deformable=False)` | `set_deformable(*parents, deformable=False)` |
+| 既存のフォーカスだけを変形版にする | `preview_deformable(*parents, role="focus", deformable=True)` | `set_deformable(*parents, role="focus", deformable=True)` |
+
+`deformable=True` は変形版、`False` は通常版です。`set_shape()` で指定を省略すると、
+既存の本体はそのまま残し、新規作成は退避した設定がなければ通常版になります。
+`set_deformable()` では指定が必須です。`role` は本体の `"main"` が既定で、
+対象の役割がない親と同型の親は `unchanged` です。フォーカスの新規作成と先頭配置は工程5-11で扱います。
+
+次の例では、変形版 Cube を通常版に切り替え、後で元の変形タイプと入力接続を戻します。
+通常版で調整した色や大きさは、変形版に戻した後も残ります。
+
+```python
+from bd_util.maya import ctrl_shp
+
+parents = ("Rig:L_arm_ctrl", "Rig:R_arm_ctrl")
+saved = {
+    item.controller_path: item.main
+    for item in ctrl_shp.capture_settings(*parents)
+    if item.main is not None and item.main.deformable
+}
+ctrl_shp.set_deformable(*saved, deformable=False)
+# ここで通常版の形状や色を編集できる
+ctrl_shp.set_deformable(*saved, deformable=True, settings=saved)
+```
+
+- 一時保持は呼び出し側の責務です。フォーカスの場合は `item.focus` を保持し、
+  `role="focus"` を指定します。親を改名・移動した場合は現在のフルパスをキーにします。
+- 同じ役割の現在の設定を優先し、不足する項目だけを退避情報、次に初期値から補います。
+  退避中に改名された接続元は実体を追跡し、消失時は同名の別ノードへつながず警告して
+  初期値を残します。未接続の変形入力の手入力値は復元しません。
+- 置換中は元のシェイプの名前空間、名前、子の位置を維持します。全親の作成後に
+  [互換性のある入出力](#削除前の保護と接続の復元)を復元し、対応しない配線は両端と理由を
+  Maya に警告します。`visibility` などの一般属性の配線は、その場の置換でのみ復元します。
+  `capture_settings()` に一般属性の配線は含まれません。
+- 追加属性のある置換対象は親ごとに除外します。処理途中で予定した接続を戻せない場合は、
+  新規作成も含めて全件を巻き戻します。成功した一括操作は1回で Undo／Redo できます。
+
+以下は後続工程も含めた方針です。
 
 ### 操作と一時保持の分担
 
 - `bd_util.maya.ctrl_shp` は Qt や Editor への登録に依存せず、親を可変長引数で受け取ります。
   役割とノード型の判定、変更の事前確認、設定・接続の取得、作成・置換・削除・復元を担当します。
-  Python と UI は同じ処理を使います。具体的な API 名と引数は実装時に確定します。
+  Python と UI は同じ処理を使います。
 - 形状指定だけなら親ごとの変形状態を保ち、同じ型は再利用します。初回は通常版を使い、
   変形の明示指定または保存した状態の復元時だけ変形版を作ります。本体の置換では Focus を維持します。
   既存の短名を尊重し、新規作成時は[役割別の命名](#命名)に従います。

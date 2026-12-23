@@ -184,17 +184,26 @@ def test_focus_settings_reject_invalid_values(bd_util_nodes, values):
         ctrl_shp.FocusSettings("box", values)
 
 
-def test_fixed_creation_rejects_deformation_before_changes(bd_util_nodes):
-    """通常版の作成で変形設定を捨てず、全件を変更前に中止する。"""
+def test_creation_uses_saved_variant_unless_specified(bd_util_nodes):
+    """版を省略すると親ごとの設定を使い、明示した場合はそちらを優先する。"""
     first = cmds.createNode("transform", name="arm")
     second = cmds.createNode("transform", name="hand")
     source = cmds.createNode("bdCtrlShp_DeformableCube")
     saved = ctrl_shp.capture_cube_settings(bdu.Nodes().existing(source))
     cmds.flushUndo()
-    with pytest.raises(ValueError):
-        ctrl_shp.set_shape(
-            first, second, shape_type="Cube", cube_settings={"|hand": saved}
-        )
+    ctrl_shp.set_shape(
+        first, second, shape_type="Cube", cube_settings={"|hand": saved}
+    )
+    assert ctrl_shp.shape_state(first).deformable is False
+    assert ctrl_shp.shape_state(second).deformable is True
+    cmds.undo()
     assert not cmds.listRelatives(first, shapes=True)
     assert not cmds.listRelatives(second, shapes=True)
     assert cmds.undoInfo(query=True, undoQueueEmpty=True)
+    ctrl_shp.set_shape(
+        second,
+        shape_type="Cube",
+        deformable=False,
+        cube_settings={"|hand": saved},
+    )
+    assert ctrl_shp.shape_state(second).deformable is False

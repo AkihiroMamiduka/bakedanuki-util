@@ -9,6 +9,13 @@
 
 ### Added
 
+- `bd_util.maya.ctrl_shp` に [`preview_deformable()` と `set_deformable()`](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#工程5-3-通常版と変形版の切り替え)
+  を追加しました。Cube と既存のフォーカスの通常版・変形版を切り替え、名前、子の順序、
+  設定と互換性のある入出力を引き継ぎます。`set_shape()` にも `deformable` を追加しました。
+  省略時は既存の変形版を維持し、新規作成時は退避した版を優先します。通常版を指定するには
+  `deformable=False` を渡してください。旧版の `bdUtilCommands.py` をロード済みなら
+  Maya を再起動してください。シーンや設定の移行は不要です。
+
 - `bd_util.maya.ctrl_shp` に [`preview_delete_shapes()` と `delete_shapes()`](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#工程5-2-追加属性の保護と安全な削除)
   を追加しました。通常版・変形版の Cube とフォーカス範囲を対象に、配線の切断と削除を
   1回で Undo できます。`set_shape(shape_type=None)` でも追加属性のある対象を親ごとに
