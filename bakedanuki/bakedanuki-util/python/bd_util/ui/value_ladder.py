@@ -9,6 +9,7 @@ from typing import TypeAlias, cast
 
 from ..py.value_ladder import AdditiveDrag, MultiplicativeDrag
 from . import qt
+from ._drag import DragAxis
 from ._ladder_text import candidate_texts, result_text
 
 __all__ = ["ValueDragInfo", "ValueLadder"]
@@ -17,6 +18,8 @@ _Drag: TypeAlias = AdditiveDrag[int] | AdditiveDrag[float] | MultiplicativeDrag
 _CURSOR_GAP = 14
 _POPUP_GAP = 6
 _BACKGROUND_OPACITY = 0.75
+_DIRECTION_COLOR = (112, 202, 255)
+_DIRECTION_WIDTH = 2
 _PADDING = 8
 _MIN_ROW_HEIGHT = 24
 
@@ -87,6 +90,7 @@ class ValueDragInfo(_DragPopup):
         self.setObjectName("bdValueDragInfo")
         self._current = ""
         self._result = ""
+        self._direction: DragAxis | None = None
         self._bold = qt.QFont()
         self._metrics = self.fontMetrics()
         self._bold_metrics = self._metrics
@@ -103,6 +107,22 @@ class ValueDragInfo(_DragPopup):
         """表示中の増減量または倍率を返す。"""
         return self._result
 
+    @property
+    def direction(self) -> DragAxis | None:
+        """枠で示しているドラッグ方向を返す。判定待ちでは `None`。"""
+        return self._direction
+
+    def set_direction(self, direction: DragAxis | None) -> None:
+        """値や位置を変えずに、ドラッグ方向を示す枠の強調を切り替える。
+
+        Args:
+            direction: `"horizontal"` は左右、`"vertical"` は上下の枠を強調する。
+                `None` で通常の枠に戻す。
+        """
+        if self._direction != direction:
+            self._direction = direction
+            self.update()
+
     def display(
         self,
         point: qt.QPoint,
@@ -110,6 +130,7 @@ class ValueDragInfo(_DragPopup):
         *,
         current: str = "",
         area: qt.QRect | None = None,
+        direction: DragAxis | None = None,
     ) -> None:
         """カーソルの下に現在値と変化量を表示し、画面からはみ出す分だけ戻す。
 
@@ -118,6 +139,7 @@ class ValueDragInfo(_DragPopup):
             result: 符号や単位を含めた変化量の文字列。
             current: 上段に強調して表示する現在値。省略時は変化量だけを示す。
             area: カーソルがある画面の作業領域。省略時は座標から取得する。
+            direction: 枠で強調する方向。省略時は通常の枠で表示する。
         """
         if area is None:
             area = _available_area(point, self)
@@ -130,13 +152,16 @@ class ValueDragInfo(_DragPopup):
             self._line_height = max(20, self._bold_metrics.height() + 2)
 
         # 数字の桁が減ったときも、その時点で幅が広い方の行に合わせる
-        if current != self._current or result != self._result:
+        changed = current != self._current or result != self._result
+        if changed:
             self._current = current
             self._result = result
             self._text_width = max(
                 self._bold_metrics.horizontalAdvance(current),
                 self._metrics.horizontalAdvance(result),
             )
+        if changed or direction != self._direction:
+            self._direction = direction
             self.update()
         width = min(area.width(), self._text_width + 2 * _PADDING)
         height = min(
@@ -164,11 +189,12 @@ class ValueDragInfo(_DragPopup):
         self.hide()
         self._current = ""
         self._result = ""
+        self._direction = None
         self._text_width = 0
         self._line_height = 0
 
     def paintEvent(self, event: qt.QtGui.QPaintEvent) -> None:
-        """半透明の背景に現在値を太字、変化量を通常の太さで描く。"""
+        """半透明の背景に現在値と変化量を描き、移動方向の両端を強調する。"""
         palette = self.palette()
         palette.setCurrentColorGroup(qt.QPalette.ColorGroup.Active)
         role = qt.QPalette.ColorRole
@@ -180,6 +206,18 @@ class ValueDragInfo(_DragPopup):
                 self.rect().adjusted(1, 1, -1, -1),
                 palette.color(role.Window),
             )
+
+            # 枠の強調は窓の内側に収め、方向が変わっても文字位置を保つ
+            if self._direction is not None:
+                color = qt.QColor(*_DIRECTION_COLOR)
+                w, h, line = self.width(), self.height(), _DIRECTION_WIDTH
+                if self._direction == "horizontal":
+                    painter.fillRect(0, 0, line, h, color)
+                    painter.fillRect(w - line, 0, line, h, color)
+                else:
+                    painter.fillRect(0, 0, w, line, color)
+                    painter.fillRect(0, h - line, w, line, color)
+
             row = qt.QRect(1, 4, self.width() - 2, self._line_height)
             align = qt.Qt.AlignmentFlag.AlignCenter
             painter.setPen(palette.color(role.WindowText))
@@ -351,6 +389,7 @@ class ValueLadder(_DragPopup):
         *,
         result: int | float | None = None,
         current: str = "",
+        direction: DragAxis | None = None,
     ) -> None:
         """ラダーの段とカーソルの高さを示す線を更新し、情報窓を追従させる。
 
@@ -358,6 +397,7 @@ class ValueLadder(_DragPopup):
             point: 現在のカーソルのグローバル座標。
             result: 制約適用後の増減量または倍率。省略時は操作元の計算結果。
             current: 単位を含めた操作元の現在値。省略時は変化量だけを表示する。
+            direction: 情報窓の枠で示すロック方向。判定待ちでは `None`。
         """
         drag = self._active_drag()
         multiply = isinstance(drag, MultiplicativeDrag)
@@ -387,7 +427,13 @@ class ValueLadder(_DragPopup):
         # 情報窓だけがカーソルと一緒に別の画面に移る
         if not self._info_area.contains(point):
             self._info_area = _available_area(point, self)
-        self._info.display(point, text, current=current, area=self._info_area)
+        self._info.display(
+            point,
+            text,
+            current=current,
+            area=self._info_area,
+            direction=direction,
+        )
 
     def finish(self) -> None:
         """両方の小窓を隠し、今回の候補と計算元を手放す。"""

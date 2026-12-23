@@ -88,12 +88,14 @@ def test_reuse(popup: ValueLadder, area: qt.QRect) -> None:
         assert window.testAttribute(attributes.WA_TransparentForMouseEvents)
         assert window.testAttribute(attributes.WA_TranslucentBackground)
         assert window.windowOpacity() == 1.0
-    popup.display(origin, result=25)
+    popup.display(origin, result=25, direction="horizontal")
     assert popup.result_text == popup.info.result_text == "+25"
+    assert popup.info.direction == "horizontal"
     assert popup.info.current_text == ""
     popup.finish()
     assert not popup.isVisible()
     assert not popup.info.isVisible()
+    assert popup.info.direction is None
 
     drag = MultiplicativeDrag()
     popup.begin(origin, drag)
@@ -218,6 +220,46 @@ def test_popup_opacity(popup: ValueLadder, area: qt.QRect) -> None:
     check_row(info, row.translated(0, row.height()))
     check_row(popup, popup.row_rect(0))
     check_row(popup, popup.row_rect(drag.index))
+
+
+def test_direction_frame(popup: ValueLadder, area: qt.QRect) -> None:
+    """値が同じでも方向に応じて左右・上下の枠だけを強調し、静止で戻す。"""
+    origin = area.center()
+    popup.begin(origin, MultiplicativeDrag(), current="12")
+    info = popup.info
+    geometry = info.geometry()
+    normal = info.grab().toImage()
+    color = qt.QColor(112, 202, 255)
+
+    def check_edges(horizontal: bool) -> None:
+        """各辺の中央で外側2論理pxの色と、内側の表示が変わらないことを確認する。"""
+        image = info.grab().toImage()
+        assert info.geometry() == geometry
+        width, height = image.width(), image.height()
+        scale = image.devicePixelRatio()
+        for offset in range(int(2 * scale)):
+            for x in (offset, width - offset - 1):
+                y = height // 2
+                expected = color if horizontal else normal.pixelColor(x, y)
+                assert image.pixelColor(x, y) == expected
+            for y in (offset, height - offset - 1):
+                x = width // 2
+                expected = normal.pixelColor(x, y) if horizontal else color
+                assert image.pixelColor(x, y) == expected
+        # 表示倍率による端数を除き、文字と背景への影響を検査する
+        inset = round(3 * scale)
+        inside = image.rect().adjusted(inset, inset, -inset, -inset)
+        assert image.copy(inside) == normal.copy(inside)
+
+    popup.display(origin, current="12", direction="horizontal")
+    assert info.direction == "horizontal"
+    check_edges(horizontal=True)
+    popup.display(origin, current="12", direction="vertical")
+    assert info.direction == "vertical"
+    check_edges(horizontal=False)
+    info.set_direction(None)
+    assert info.direction is None
+    assert info.grab().toImage() == normal
 
 
 def test_units_alignment(popup: ValueLadder, area: qt.QRect) -> None:
@@ -400,8 +442,8 @@ def test_cursor_height_and_thresholds(
     drag = MultiplicativeDrag() if multiply else AdditiveDrag(float_steps(1))
     start = drag.index
     popup.begin(origin, drag)
-    assert popup.row_rect(start).height() == 72
-    for distance, offset in ((0, 0), (35, 0), (36, 1), (31, 1), (30, 0)):
+    assert popup.row_rect(start).height() == 24
+    for distance, offset in ((0, 0), (11, 0), (12, 1), (10, 1), (9, 0)):
         point = origin - qt.QPoint(0, distance)
         assert drag.select(popup.selection_delta(point)) == start - offset
         popup.display(point)
@@ -429,7 +471,7 @@ def test_off_center_angle_rows(
 
     monkeypatch.setattr(value_ladder, "_available_area", available_area)
     origin = qt.QPoint(500, 320)
-    drag = AdditiveDrag(angle_steps(20))
+    drag = AdditiveDrag(angle_steps(20), row_height=72)
     popup.begin(origin, drag)
     first = popup.row_rect(drag.index)
     assert area.contains(popup.geometry())
@@ -457,3 +499,11 @@ def test_unchanged_display(
     popup.display(origin)
     popup.display(origin + qt.QPoint(3, 0))
     assert not updates
+
+    # 同じ方向では再描画せず、ロックと解除のときだけ枠を描き直す
+    popup.display(origin, direction="horizontal")
+    popup.display(origin, direction="horizontal")
+    assert len(updates) == 1
+    popup.info.set_direction(None)
+    popup.info.set_direction(None)
+    assert len(updates) == 2

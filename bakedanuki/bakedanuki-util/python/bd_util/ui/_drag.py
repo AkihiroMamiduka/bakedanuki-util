@@ -12,6 +12,8 @@ from . import qt
 from .binding.float._validation import require_float
 
 __all__ = [
+    "DragAxis",
+    "DragAxisLock",
     "DragController",
     "DragDirection",
     "DragState",
@@ -22,6 +24,7 @@ __all__ = [
 
 _Key = TypeVar("_Key")
 _SPINS = (qt.QSpinBox, qt.QDoubleSpinBox)
+DragAxis: TypeAlias = Literal["horizontal", "vertical"]
 ValueDragField: TypeAlias = (
     qt.QSpinBox | qt.QDoubleSpinBox | qt.QCheckBox | qt.QtWidgets.QComboBox
 )
@@ -48,13 +51,77 @@ class DragDirection:
         self._threshold = positive_distance(threshold, "threshold")
         self._ratio = positive_distance(horizontal_ratio, "horizontal_ratio")
 
-    def resolve(
-        self, dx: int, dy: int
-    ) -> Literal["horizontal", "vertical"] | None:
+    def resolve(self, dx: int, dy: int) -> DragAxis | None:
         """移動量がしきい値に届くまでは方向を決めない。"""
         if dx * dx + dy * dy < self._threshold * self._threshold:
             return None
         return "horizontal" if abs(dx) >= self._ratio * abs(dy) else "vertical"
+
+
+class DragAxisLock(qt.QObject):
+    """ドラッグの方向を一つに固定し、静止後は次の移動から判定し直す。"""
+
+    IDLE_MS = 200
+    STILL_RADIUS = 3
+    unlocked = qt.Signal()
+
+    def __init__(self, parent: qt.QObject, direction: DragDirection) -> None:
+        """方向の判定条件と、ロック中だけ使う単発タイマーを用意する。"""
+        super().__init__(parent)
+        self._direction = direction
+        self._axis: DragAxis | None = None
+        self._last = qt.QPoint()
+        self._anchor = qt.QPoint()
+        self._timer = qt.QTimer(self)
+        self._timer.setSingleShot(True)
+        self._timer.setTimerType(qt.Qt.TimerType.PreciseTimer)
+        self._timer.timeout.connect(self._unlock)
+
+    @property
+    def axis(self) -> DragAxis | None:
+        """ロックしている方向を返す。再判定待ちなら `None`。"""
+        return self._axis
+
+    def begin(self, origin: qt.QPoint) -> None:
+        """押下位置を基準に最初の方向を判定する。"""
+        self.finish()
+        self._last = origin
+
+    def move(self, point: qt.QPoint) -> int:
+        """方向を更新し、横に決まったときだけ判定前の距離を含めて返す。"""
+        # 描画などで解除通知より先に次の入力が届いた場合も、期限切れの方向を引き継がない
+        if self._axis is not None and self._timer.remainingTime() == 0:
+            self.finish()
+        dx = point.x() - self._last.x()
+        if self._axis is None:
+            self._axis = self._direction.resolve(
+                dx, point.y() - self._last.y()
+            )
+            if self._axis is None:
+                return 0
+            self._anchor = point
+            self._timer.start(self.IDLE_MS)
+        else:
+            # 直前の点ではなく、静止判定を始めた点からの距離で手ブレを区別する
+            x = point.x() - self._anchor.x()
+            y = point.y() - self._anchor.y()
+            if x * x + y * y > self.STILL_RADIUS**2:
+                self._anchor = point
+                self._timer.start(self.IDLE_MS)
+
+        # 縦移動中も基準を更新し、無視した横ずれを次の移動に持ち越さない
+        self._last = point
+        return dx if self._axis == "horizontal" else 0
+
+    def _unlock(self) -> None:
+        """最終位置を保ったまま待機に戻り、表示の更新だけを促す。"""
+        self._axis = None
+        self.unlocked.emit()
+
+    def finish(self) -> None:
+        """確定・中断時は次の操作に解除通知を残さない。"""
+        self._timer.stop()
+        self._axis = None
 
 
 @dataclass(frozen=True, slots=True)

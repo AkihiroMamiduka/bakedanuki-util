@@ -20,8 +20,8 @@ __all__ = [
     "int_steps",
 ]
 
-DEFAULT_ROW_HEIGHT: Final[int] = 72
-DEFAULT_HYSTERESIS: Final[int] = 6
+DEFAULT_ROW_HEIGHT: Final[int] = 24
+DEFAULT_HYSTERESIS: Final[int] = 3
 
 _T = TypeVar("_T", int, float)
 _MIN_STEP = 1e-323
@@ -231,9 +231,9 @@ class AdditiveDrag(_LadderDrag[_T]):
         Args:
             primary: 操作元の候補。
             *others: 同時に編集する各行の候補。開始段は行ごとに決める。
-            row_height: 1段の高さ。正の論理px数で、既定は72。
+            row_height: 1段の高さ。正の論理px数で、既定は24。
             hysteresis: 境界を戻るときの遊び。0以上、半段未満の論理px数で、
-                既定は6。
+                既定は3。
             pixels_per_step: 通常時に1 Step動かす正の論理px数。
             fine_pixels_per_step: 微調整時に1 Step動かす正の論理px数。
         """
@@ -324,9 +324,9 @@ class MultiplicativeDrag(_LadderDrag[int]):
         Args:
             minimum: 適用可能な倍率の下限。0より大きく1以下。
             maximum: 適用可能な倍率の上限。1以上の有限値。
-            row_height: 1段の高さ。正の論理px数で、既定は72。
+            row_height: 1段の高さ。正の論理px数で、既定は24。
             hysteresis: 境界を戻るときの遊び。0以上、半段未満の論理px数で、
-                既定は6。
+                既定は3。
             pixels_per_doubling: 通常時に選択段の倍率を掛ける正の論理px数。
             fine_pixels_per_doubling: 微調整時に同じ倍率を掛ける正の論理px数。
         """

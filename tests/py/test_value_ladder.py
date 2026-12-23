@@ -66,18 +66,18 @@ def test_invalid_steps() -> None:
     "multiply,direction", [(False, -1), (False, 1), (True, -1)]
 )
 def test_selection_hysteresis(multiply: bool, direction: int) -> None:
-    """上下とも36pxで切り替え、各境界から6px戻るまでは同じ段に留まる。"""
+    """上下とも12pxで切り替え、各境界から3px戻るまでは同じ段に留まる。"""
     drag = MultiplicativeDrag() if multiply else AdditiveDrag(float_steps(1))
-    assert drag.row_height == 72
+    assert drag.row_height == 24
     center = drag.index
-    assert drag.select(direction * 35) == center
-    assert drag.select(direction * 36) == center + direction
-    assert drag.select(direction * 107) == center + direction
-    assert drag.select(direction * 108) == center + 2 * direction
-    assert drag.select(direction * 103) == center + 2 * direction
-    assert drag.select(direction * 102) == center + direction
-    assert drag.select(direction * 31) == center + direction
-    assert drag.select(direction * 30) == center
+    assert drag.select(direction * 11) == center
+    assert drag.select(direction * 12) == center + direction
+    assert drag.select(direction * 35) == center + direction
+    assert drag.select(direction * 36) == center + 2 * direction
+    assert drag.select(direction * 34) == center + 2 * direction
+    assert drag.select(direction * 33) == center + direction
+    assert drag.select(direction * 10) == center + direction
+    assert drag.select(direction * 9) == center
 
     # 縦方向の移動だけでは増減量や倍率が変わらない
     if isinstance(drag, MultiplicativeDrag):

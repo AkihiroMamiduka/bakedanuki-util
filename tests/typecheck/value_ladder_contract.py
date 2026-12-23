@@ -1,7 +1,7 @@
 # coding: utf-8
 """ラダーの候補・変化量と共通UIの受け渡しを確認する。"""
 
-from typing import assert_type
+from typing import Literal, assert_type
 
 from bd_util.py.value_ladder import (
     DEFAULT_HYSTERESIS,
@@ -49,6 +49,9 @@ def check_popup(parent: qt.QWidget, point: qt.QPoint) -> None:
     assert_type(popup.info, ValueDragInfo)
     assert_type(popup.info.current_text, str)
     assert_type(popup.info.result_text, str)
+    assert_type(popup.info.direction, Literal["horizontal", "vertical"] | None)
+    assert_type(popup.info.set_direction(None), None)
+    assert_type(popup.display(point, direction="horizontal"), None)
     assert_type(popup.texts, tuple[str, ...])
     assert_type(popup.result_text, str)
     assert_type(popup.row_rect(add.index), qt.QRect)
@@ -62,6 +65,7 @@ def check_popup(parent: qt.QWidget, point: qt.QPoint) -> None:
     assert_type(popup.display(point, current="2°", result=1), None)
     info = ValueDragInfo(parent)
     assert_type(info.display(point, "+1", current="2"), None)
+    assert_type(info.display(point, "+1", direction="vertical"), None)
     assert_type(info.display(point, "+1", area=parent.rect()), None)
     assert_type(info.finish(), None)
 

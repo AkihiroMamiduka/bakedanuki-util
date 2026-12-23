@@ -33,7 +33,8 @@ class SampleWindow(qt.QDialog):
         layout.addWidget(
             qt.QLabel(
                 "属性名を左ドラッグで加減算、中ドラッグで倍率変更\n"
-                "上下で段を変更　Shiftで微調整　Escで取消"
+                "横で値を変更、縦で段を変更　方向転換は0.2秒静止\n"
+                "Shiftで微調整　Escで取消"
             ),
             0,
             0,

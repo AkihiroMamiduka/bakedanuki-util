@@ -16,6 +16,7 @@ from ..py.value_ladder import (
 )
 from . import qt
 from ._drag import (
+    DragAxisLock,
     DragController,
     DragDirection,
     DragState,
@@ -46,6 +47,7 @@ class ValueDrag(DragController):
 
     Step欄のある数値行では `started` の受信中に `set_step_ladders` または
     `enable_multiplier_ladder` を呼ぶと、今回の操作だけ上下で段を選べる。
+    ラダーでは横移動中は値だけ、縦移動中は段だけを変更し、静止後に方向を再判定する。
     加算ラダーは `steps_changed` に代えて `deltas_changed` で各行の
     累積増減量を渡す。乗算ラダーは `factor_changed` をそのまま使う。
     通知の受信中に操作元の値欄へ反映した値が情報窓の現在値になる。
@@ -75,7 +77,7 @@ class ValueDrag(DragController):
 
         Args:
             parent: 登録する行を含むウィジェット。
-            threshold: 左押下から方向を判定するまでの距離。
+            threshold: 左押下時とラダーの方向判定に必要な移動距離。
             horizontal_ratio: 横判定に必要な縦移動に対する横移動の比率。
             pixels_per_step: 数値または列挙を1段動かす距離。
             fine_pixels_per_step: Shift 中に1段動かす距離。
@@ -94,6 +96,8 @@ class ValueDrag(DragController):
             indicator_name="bdValueDragIndicator",
         )
         self._direction = DragDirection(threshold, horizontal_ratio)
+        self._axis_lock = DragAxisLock(self, self._direction)
+        self._axis_lock.unlocked.connect(self._clear_direction)
         self._step = positive_distance(pixels_per_step, "pixels_per_step")
         self._fine_step = positive_distance(
             fine_pixels_per_step, "fine_pixels_per_step"
@@ -159,9 +163,9 @@ class ValueDrag(DragController):
         Args:
             primary: 操作元の表示単位で作った候補。
             *others: 同じ型・単位で同時に動かす各行の候補。
-            row_height: 1段の標準高。正の論理px数で、既定は72。
+            row_height: 1段の標準高。正の論理px数で、既定は24。
             hysteresis: 境界を戻るときの遊び。0以上、半段未満の論理px数で、
-                既定は6。
+                既定は3。
             show_current: `False` で操作元の現在値を省き、増減量だけを表示する。
 
         Raises:
@@ -211,9 +215,9 @@ class ValueDrag(DragController):
         `set_factor_range` はこのメソッドの前後どちらでも指定できる。
 
         Args:
-            row_height: 1段の標準高。正の論理px数で、既定は72。
+            row_height: 1段の標準高。正の論理px数で、既定は24。
             hysteresis: 境界を戻るときの遊び。0以上、半段未満の論理px数で、
-                既定は6。
+                既定は3。
             show_current: `False` で操作元の現在値を省き、倍率だけを表示する。
 
         Raises:
@@ -286,6 +290,7 @@ class ValueDrag(DragController):
             smallest = self._ladder.ladder.values[-1]
             if smallest < 10.0 ** -field.decimals():
                 self._extra_decimals = 1 - floor(log10(smallest))
+        self._axis_lock.begin(drag.origin)
         self._popup.begin(
             drag.origin,
             self._ladder,
@@ -294,9 +299,19 @@ class ValueDrag(DragController):
             suffix=suffix,
         )
 
+    def _clear_direction(self) -> None:
+        """静止時は値や選択段を再計算せず、情報窓の枠を通常表示に戻す。"""
+        if (
+            self._ladder is not None
+            and self._popup is not None
+            and qt.isValid(self._popup)
+        ):
+            self._popup.info.set_direction(None)
+
     def _hide_indicator(self) -> None:
         """次回は通常操作に戻し、小窓だけを再利用する。"""
         if self._ladder is not None:
+            self._axis_lock.finish()
             self._ladder = None
             self._applied_delta = None
             if self._popup is not None and qt.isValid(self._popup):
@@ -379,16 +394,15 @@ class ValueDrag(DragController):
     def _update_ladder(
         self, drag: DragState, point: qt.QPoint, fine: bool
     ) -> None:
-        """直前の段で横移動を計算し、今回選んだ段を次の移動から使う。"""
+        """横方向では現在の段で値を計算し、縦方向では選択段だけを変更する。"""
         ladder = self._ladder
         popup = self._popup
         if ladder is None or popup is None:
             return
-        dx = point.x() - drag.last_x
-        drag.last_x = point.x()
+        dx = self._axis_lock.move(point)
         notified = False
 
-        # 縦移動だけなら値を計算せず、段とカーソルへの追従だけ更新する
+        # 横方向のロックがかかるまで値の計算と通知を行わない
         if dx:
             if isinstance(ladder, MultiplicativeDrag):
                 raw = ladder.move(dx, fine=fine)
@@ -411,7 +425,8 @@ class ValueDrag(DragController):
 
         # 通知先が行を差し替えたり編集を取り消した場合は再表示しない
         if self._drag is drag:
-            ladder.select(popup.selection_delta(point))
+            if self._axis_lock.axis == "vertical":
+                ladder.select(popup.selection_delta(point))
             result = (
                 drag.factor if drag.mode == "multiply" else self._applied_delta
             )
@@ -423,7 +438,12 @@ class ValueDrag(DragController):
                 if notified
                 else popup.info.current_text
             )
-            popup.display(point, result=result, current=current)
+            popup.display(
+                point,
+                result=result,
+                current=current,
+                direction=self._axis_lock.axis,
+            )
 
     def _update_bool(self, drag: DragState, point: qt.QPoint, dx: int) -> None:
         """中央へ戻ったら対象ごとの開始値を復元するよう通知する。"""
