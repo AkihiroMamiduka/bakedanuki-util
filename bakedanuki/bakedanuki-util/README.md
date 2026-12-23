@@ -2681,7 +2681,9 @@ mod.do_it_dg()
 
 ### フォーカス用バウンディングボックス
 
-`bdCtrlShp_FocusBoundingBox` は、選択したコントローラーを `F` キーでフレームする範囲を指定する shape です。
+`bdCtrlShp_FocusBoundingBox` と `bdCtrlShp_DeformableFocusBoundingBox` は、
+選択したコントローラーを `F` キーでフレームする範囲を指定する shape です。
+固定の範囲には通常版を、外部入力で範囲を動かす場合には変形版を使います。
 コントローラーの transform 直下に最初の shape として配置し、標準の `visibility` は ON のまま使用します。
 本体には `bdCtrlShp_Cube` や `nurbsCurve` などを配置できます。
 
@@ -2718,6 +2720,36 @@ Cube と同じ方法で端座標を求め、ローカル XYZ へ割り当てた�
 
 ノード作成時に `overrideEnabled` を OFF でロックし、チャンネルボックスでは
 `localPositionX/Y/Z` と `localScaleX/Y/Z` を非表示にします。
+
+#### 変形するフォーカス範囲
+
+`bdCtrlShp_DeformableFocusBoundingBox` は `deformType` で `Matrix`（既定）、`Scale`、
+`Quat`、`Rotate` を選びます。入力は変形版 Cube と共通です。次は、独立した transform の
+ローカル行列で枠を回転する例です。コントローラー自身の変換は親から適用されます。
+
+```python
+from maya import cmds
+
+cmds.loadPlugin("bdUtilNodes", quiet=True)
+ctrl = cmds.createNode("transform", name="box_ctrl")
+focus = cmds.createNode("bdCtrlShp_DeformableFocusBoundingBox",
+                        parent=ctrl, name=ctrl + "BDFocusBBShape")
+cmds.createNode("bdCtrlShp_Cube", parent=ctrl, name=ctrl + "BDMainShape")
+driver = cmds.createNode("transform", name="focus_driver")
+cmds.connectAttr(driver + ".matrix", focus + ".deformMatrix")
+cmds.setAttr(focus + ".offset1P", 2.0)
+cmds.setAttr(driver + ".rotateZ", 30)
+cmds.setAttr(focus + ".showShape", True)
+cmds.select(ctrl)
+```
+
+`showShape` を ON にすると元の箱の12辺が変形に追従します。`F` キーには変形後の8頂点を
+囲むローカル軸に平行な境界を使います。枠だけを隠すときは `showShape` を OFF に戻します。
+`visibility` を ON に保つことで、枠を隠した後も入力に合わせて範囲が変わります。
+NodeOperator から作成する場合は、親の名前を `bd_nodes.existing.transform(ctrl)` で
+`Transform` に変換してから `bd_nodes.create.bdCtrlShp_DeformableFocusBoundingBox` の
+`parent` に渡します。親も新しく作る場合は
+`bd_nodes.create.with_transform.bdCtrlShp_DeformableFocusBoundingBox()` を使えます。
 
 ### Wrap Existing Nodes
 
@@ -2869,6 +2901,7 @@ bakedanuki/
         NEbdCtrlShp_DeformableCircleArrowSpatialTemplate.xml
         NEbdCtrlShp_GearTemplate.xml
         NEbdCtrlShp_DeformableGearTemplate.xml
+        NEbdCtrlShp_DeformableFocusBoundingBoxTemplate.xml
         NEbdCtrlShp_CrossLineTemplate.xml
         NEbdCtrlShp_CrossLine3AxisTemplate.xml
         NEbdCtrlShp_DeformableCrossLineTemplate.xml
@@ -2901,6 +2934,8 @@ Gear・Cube・Octahedron・Sphere・Cylinder・Capsule・Square・Triangle・Dia
 `deformScale`、`deformQuat`、`deformRotate`、`deformRotateOrder` を表示します。変形版の ColorCube・ColorCornerCube・ColorCrossLine3Axis・ColorSphere では
 描画ポートの後に `deformScale` を表示します。
 `bdCtrlShp_FocusBoundingBox` はノード名だけを表示します。
+`bdCtrlShp_DeformableFocusBoundingBox` は `deformMatrix`、`deformScale`、`deformQuat`、
+`deformRotate`、`deformRotateOrder` の5入力を表示します。
 ユーザーの `prefs` に同名のテンプレートがある場合はそちらを優先し、
 テンプレート保存先と既定表示モードのpreferenceは変更しません。
 

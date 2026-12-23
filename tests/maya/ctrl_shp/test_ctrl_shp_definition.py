@@ -42,7 +42,11 @@ def test_all_main_node_types_match_plugin(maya_cmds, bd_util_nodes):
         node_type
         for node_type in registered
         if node_type.startswith("bdCtrlShp_")
-    } - {"bdCtrlShp_Gallery", "bdCtrlShp_FocusBoundingBox"}
+    } - {
+        "bdCtrlShp_Gallery",
+        "bdCtrlShp_FocusBoundingBox",
+        "bdCtrlShp_DeformableFocusBoundingBox",
+    }
 
     actual = set()
     for name in ctrl_shp.shape_names():
@@ -74,6 +78,7 @@ def test_undefined_shape_name(name):
         "Cube",
         "nurbsCurve",
         "bdCtrlShp_FocusBoundingBox",
+        "bdCtrlShp_DeformableFocusBoundingBox",
         "bdCtrlShp_Gallery",
         "bdCtrlShp_Cube1",
         "bdCtrlShp_DeformableUnknown",

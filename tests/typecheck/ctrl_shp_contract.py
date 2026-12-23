@@ -8,6 +8,11 @@ from maya.api import OpenMaya as om
 import bd_util as bdu
 from bd_util.maya import ctrl_shp
 
+_FocusBox = (
+    bdu.node_types.BdCtrlShpFocusBoundingBox
+    | bdu.node_types.BdCtrlShpDeformableFocusBoundingBox
+)
+
 
 def check_ctrl_shp(bd_nodes: bdu.Nodes) -> None:
     """リグ構築で使う名前と既存ノードから具体型を辿れることを確認する。"""
@@ -43,12 +48,12 @@ def check_ctrl_shp(bd_nodes: bdu.Nodes) -> None:
     assert_type(state.main_shapes, tuple[bdu.node_types.Shape, ...])
     assert_type(
         state.focus_bounding_boxes,
-        tuple[bdu.node_types.BdCtrlShpFocusBoundingBox, ...],
+        tuple[_FocusBox, ...],
     )
     assert_type(state.main_shape, bdu.node_types.Shape | None)
     assert_type(
         state.focus_bounding_box,
-        bdu.node_types.BdCtrlShpFocusBoundingBox | None,
+        _FocusBox | None,
     )
     main = ctrl_shp.main_shape("ctrl")
     assert_type(main, bdu.node_types.Shape | None)
@@ -70,10 +75,12 @@ def check_ctrl_shp(bd_nodes: bdu.Nodes) -> None:
         )
     focus = assert_type(
         ctrl_shp.focus_bounding_box(joint),
-        bdu.node_types.BdCtrlShpFocusBoundingBox | None,
+        _FocusBox | None,
     )
     if focus is not None:
         assert_type(focus.showShape.get(), bool)
+    if isinstance(focus, bdu.node_types.BdCtrlShpDeformableFocusBoundingBox):
+        assert_type(focus.deformType.get(), int)
 
 
 def check_attribute_queries() -> None:

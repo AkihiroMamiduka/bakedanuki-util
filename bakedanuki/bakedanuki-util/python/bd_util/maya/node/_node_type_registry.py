@@ -319,6 +319,7 @@ NODE_TYPE_BY_CLASS_NAME: dict[str, str] = {
     "BdCtrlShpDeformableDiamondArrowAxial": "bdCtrlShp_DeformableDiamondArrowAxial",
     "BdCtrlShpDeformableDiamondArrowPlanar": "bdCtrlShp_DeformableDiamondArrowPlanar",
     "BdCtrlShpDeformableDiamondArrowSpatial": "bdCtrlShp_DeformableDiamondArrowSpatial",
+    "BdCtrlShpDeformableFocusBoundingBox": "bdCtrlShp_DeformableFocusBoundingBox",
     "BdCtrlShpDeformableGear": "bdCtrlShp_DeformableGear",
     "BdCtrlShpDeformableLine": "bdCtrlShp_DeformableLine",
     "BdCtrlShpDeformableOctahedron": "bdCtrlShp_DeformableOctahedron",

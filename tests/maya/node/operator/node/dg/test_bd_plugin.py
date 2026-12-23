@@ -15,6 +15,8 @@ pytestmark = pytest.mark.maya
 _REGISTERED_NODE_ID_START = 0x00142680
 _REGISTERED_NODE_ID_END = 0x0014277F
 _FOCUS_BOX_TYPE = "bdCtrlShp_FocusBoundingBox"
+_DEFORMABLE_FOCUS_BOX_TYPE = "bdCtrlShp_DeformableFocusBoundingBox"
+_FOCUS_BOX_TYPES = (_FOCUS_BOX_TYPE, _DEFORMABLE_FOCUS_BOX_TYPE)
 _FIXED_CUBE_TYPE = "bdCtrlShp_Cube"
 _DEFORMABLE_CUBE_TYPE = "bdCtrlShp_DeformableCube"
 _CUBE_TYPES = (_FIXED_CUBE_TYPE, _DEFORMABLE_CUBE_TYPE)
@@ -345,7 +347,7 @@ def test_node_type_ids_are_unique_and_in_registered_block(maya_cmds, maya_om):
     plugin_name = _load_bd_util_nodes(maya_cmds)
     node_types = maya_cmds.pluginInfo(plugin_name, query=True, dependNode=True)
 
-    assert len(node_types) == 223
+    assert len(node_types) == 224
     assert {
         *_ARC_TYPE_IDS,
         *_ARROW_TYPES,
@@ -364,7 +366,7 @@ def test_node_type_ids_are_unique_and_in_registered_block(maya_cmds, maya_om):
         *_SQUARE_TYPES,
         *_SPHERE_TYPES,
         *_TRIANGLE_TYPES,
-        _FOCUS_BOX_TYPE,
+        *_FOCUS_BOX_TYPES,
         "bdCtrlShp_Gallery",
     }.issubset(node_types)
     assert {
@@ -428,7 +430,7 @@ def test_node_type_ids_are_unique_and_in_registered_block(maya_cmds, maya_om):
     "node_type",
     (
         "bdCtrlShp_Gallery",
-        _FOCUS_BOX_TYPE,
+        *_FOCUS_BOX_TYPES,
         *_ARC_TYPE_IDS,
         *_ARROW_TYPES,
         *_CIRCLE_TYPES,
@@ -2399,15 +2401,20 @@ def test_deformable_cube_guide_toggle_preserves_bounds(
         assert _local_bounds(maya_om, shape) == pytest.approx(expected)
 
 
-def test_deformable_cube_affine_bounds_duplicate_and_save(
-    maya_cmds, maya_om, new_scene, tmp_path
+@pytest.mark.parametrize(
+    ("node_type", "display_attr"),
+    (
+        (_DEFORMABLE_CUBE_TYPE, "guideLine"),
+        (_DEFORMABLE_FOCUS_BOX_TYPE, "showShape"),
+    ),
+)
+def test_deformable_box_affine_bounds_duplicate_and_save(
+    maya_cmds, maya_om, new_scene, tmp_path, node_type, display_attr
 ):
     """軸・寸法の後に行列を適用し、複製と保存でも同じ境界を復元する。"""
     _load_bd_util_nodes(maya_cmds)
     parent = maya_cmds.createNode("joint", name="deformCtrl")
-    shape = maya_cmds.createNode(
-        _DEFORMABLE_CUBE_TYPE, parent=parent, name="deformShape"
-    )
+    shape = maya_cmds.createNode(node_type, parent=parent, name="deformShape")
     maya_cmds.setAttr(f"{parent}.jointOrient", 23, 17, 11)
     parent_matrix = maya_cmds.getAttr(f"{parent}.worldMatrix[0]")
     maya_cmds.setAttr(f"{shape}.axis1", 4)
@@ -2425,7 +2432,8 @@ def test_deformable_cube_affine_bounds_duplicate_and_save(
         )
     )
     maya_cmds.setAttr(f"{shape}.deformMatrix", *list(matrix), type="matrix")
-    maya_cmds.setAttr(f"{shape}.guideLine", True)
+    maya_cmds.setAttr(f"{shape}.{display_attr}", True)
+    # 親の変換を含めず、符号付き軸で決めた箱の8頂点から境界を求める
     points = [
         maya_om.MPoint(*point) * matrix
         for point in product((-0.5, 0.5), (-0.5, 0.5), (-0.5, 1.25))
@@ -2443,12 +2451,14 @@ def test_deformable_cube_affine_bounds_duplicate_and_save(
         duplicate, shapes=True, fullPath=True
     )
     assert _local_bounds(maya_om, duplicate_shape) == pytest.approx(expected)
-    assert maya_cmds.getAttr(f"{duplicate_shape}.guideLine") is True
-    maya_cmds.setAttr(f"{duplicate_shape}.guideLine", False)
-    assert maya_cmds.getAttr(f"|{parent}|{shape}.guideLine") is True
+    original_plug = f"|{parent}|{shape}.{display_attr}"
+    duplicate_plug = f"{duplicate_shape}.{display_attr}"
+    assert maya_cmds.getAttr(duplicate_plug) is True
+    maya_cmds.setAttr(duplicate_plug, False)
+    assert maya_cmds.getAttr(original_plug) is True
     assert _local_bounds(maya_om, duplicate_shape) == pytest.approx(expected)
 
-    path = tmp_path / "deformable_cube.ma"
+    path = tmp_path / "deformable_box.ma"
     maya_cmds.file(rename=str(path))
     maya_cmds.file(save=True, type="mayaAscii", force=True)
     maya_cmds.file(str(path), open=True, force=True)
@@ -2456,8 +2466,8 @@ def test_deformable_cube_affine_bounds_duplicate_and_save(
         expected
     )
     assert _local_bounds(maya_om, duplicate_shape) == pytest.approx(expected)
-    assert maya_cmds.getAttr(f"|{parent}|{shape}.guideLine") is True
-    assert maya_cmds.getAttr(f"{duplicate_shape}.guideLine") is False
+    assert maya_cmds.getAttr(original_plug) is True
+    assert maya_cmds.getAttr(duplicate_plug) is False
 
 
 @pytest.mark.parametrize("draw_style", (0, 1), ids=("line", "filled"))
@@ -2546,13 +2556,16 @@ def test_deformable_cube_signed_scale_bounds_include_shape_additions(
 @pytest.mark.parametrize(
     "wire_children", (False, True), ids=("compound", "axes")
 )
-def test_deformable_cube_switches_connected_deform_inputs(
-    maya_cmds, maya_om, new_scene, tmp_path, wire_children
+@pytest.mark.parametrize(
+    "node_type", (_DEFORMABLE_CUBE_TYPE, _DEFORMABLE_FOCUS_BOX_TYPE)
+)
+def test_deformable_box_switches_connected_deform_inputs(
+    maya_cmds, maya_om, new_scene, tmp_path, wire_children, node_type
 ):
     """両方を接続したまま入力を切り替え、シーンを開き直しても接続を保持する。"""
     c = maya_cmds
     _load_bd_util_nodes(c)
-    shape = c.createNode(_DEFORMABLE_CUBE_TYPE, name="switchCubeShape")
+    shape = c.createNode(node_type, name="switchBoxShape")
     matrix_driver = c.createNode("transform", name="matrixDriver")
     scale_driver = c.createNode("transform", name="scaleDriver")
     to_ui = maya_om.MDistance.internalToUI
@@ -2595,7 +2608,7 @@ def test_deformable_cube_switches_connected_deform_inputs(
         c.setAttr(mode, 1)
         assert _local_bounds(maya_om, shape) == pytest.approx(scaled)
 
-    path = str(tmp_path / "deformable_cube_scale.ma")
+    path = str(tmp_path / "deformable_box_scale.ma")
     c.file(rename=path)
     c.file(save=True, type="mayaAscii", force=True)
     c.file(path, open=True, force=True)
@@ -2618,24 +2631,32 @@ def test_deformable_cube_switches_connected_deform_inputs(
         )
 
 
-@pytest.mark.parametrize("draw_style", (0, 1), ids=("line", "filled"))
+@pytest.mark.parametrize(
+    ("node_type", "draw_style"),
+    (
+        pytest.param(_DEFORMABLE_CUBE_TYPE, 0, id="line"),
+        pytest.param(_DEFORMABLE_CUBE_TYPE, 1, id="filled"),
+        pytest.param(_DEFORMABLE_FOCUS_BOX_TYPE, None, id="focus"),
+    ),
+)
 @pytest.mark.parametrize("individual", (False, True), ids=("compound", "axes"))
-def test_deformable_cube_connected_rotation_modes_follow_time_and_order(
-    maya_cmds, maya_om, new_scene, individual, draw_style
+def test_deformable_box_connected_rotation_modes_follow_time_and_order(
+    maya_cmds, maya_om, new_scene, individual, node_type, draw_style
 ):
     """同時接続中も Matrix、Quat、Rotate が選択された入力を使う。"""
     c = maya_cmds
     _load_bd_util_nodes(c)
     c.loadPlugin("quatNodes", quiet=True)
     c.currentUnit(linear="cm", angle="deg")
-    shape = c.createNode(_DEFORMABLE_CUBE_TYPE)
-    c.setAttr(f"{shape}.drawStyle", draw_style)
+    shape = c.createNode(node_type)
     c.setAttr(f"{shape}.offset1P", 1.25)
     c.setAttr(f"{shape}.offset2N", 0.62)
-    c.setAttr(f"{shape}.fin", True)
-    c.setAttr(f"{shape}.part", True)
-    c.setAttr(f"{shape}.offsetLine", True)
-    c.setAttr(f"{shape}.geoOffset", 0.2, -0.35, 0.41, type="double3")
+    if draw_style is not None:
+        c.setAttr(f"{shape}.drawStyle", draw_style)
+        c.setAttr(f"{shape}.fin", True)
+        c.setAttr(f"{shape}.part", True)
+        c.setAttr(f"{shape}.offsetLine", True)
+        c.setAttr(f"{shape}.geoOffset", 0.2, -0.35, 0.41, type="double3")
     driver = c.createNode("transform")
     converter = c.createNode("eulerToQuat")
     translate = (1.2, -0.65, 0.3)
@@ -2732,27 +2753,29 @@ def test_deformable_cube_authored_rotations_duplicate_and_reopen(
     )
 
 
+@pytest.mark.parametrize(
+    ("node_type", "type_id"),
+    ((_FOCUS_BOX_TYPE, 0x00142720), (_DEFORMABLE_FOCUS_BOX_TYPE, 0x00142761)),
+)
 def test_focus_shape_public_type_and_static_attributes(
-    maya_cmds, maya_om, new_scene
+    maya_cmds, maya_om, new_scene, node_type, type_id
 ):
+    """通常版と変形版の共通属性、変形入力、公開型を確認する。"""
     _load_bd_util_nodes(maya_cmds)
     mod = bdu.ModifierManager()
     bd_nodes = bdu.Nodes(modifier_manager=mod)
-    transform, shape = (
-        bd_nodes.create.with_transform.bdCtrlShp_FocusBoundingBox(
-            name="control", shape_name="focusShape"
-        )
+    transform, shape = getattr(bd_nodes.create.with_transform, node_type)(
+        name="control", shape_name="focusShape"
     )
     bd_nodes.create.bdCtrlShp_Cube(parent=transform, name="cubeShape")
     mod.do_it_dag()
 
-    assert maya_om.MNodeClass(_FOCUS_BOX_TYPE).typeId.id() == 0x00142720
-    assert maya_cmds.getClassification(_FOCUS_BOX_TYPE) == [
-        f"drawdb/geometry/{_FOCUS_BOX_TYPE}"
+    assert maya_om.MNodeClass(node_type).typeId.id() == type_id
+    assert maya_cmds.getClassification(node_type) == [
+        f"drawdb/geometry/{node_type}"
     ]
-    assert type(shape) is bdu.node_types.BdCtrlShpFocusBoundingBox
-    assert bdu.node_types.resolve(_FOCUS_BOX_TYPE) is type(shape)
-    existing = bd_nodes.existing.bdCtrlShp_FocusBoundingBox(shape.full_path)
+    assert bdu.node_types.resolve(node_type) is type(shape)
+    existing = getattr(bd_nodes.existing, node_type)(shape.full_path)
     assert existing.m_obj == shape.m_obj
     assert existing.visibility.get() is True
     assert existing.showShape.get() is False
@@ -2761,6 +2784,19 @@ def test_focus_shape_public_type_and_static_attributes(
             name, node=shape.full_path, exists=True
         )
         assert not hasattr(type(existing), name)
+
+    # 通常版の静的な9属性に、変形版だけが本体と同じ変形入力を加える
+    extra = set()
+    if node_type == _DEFORMABLE_FOCUS_BOX_TYPE:
+        assert (
+            type(shape) is bdu.node_types.BdCtrlShpDeformableFocusBoundingBox
+        )
+        assert shape.deformMatrix.get().matrix == maya_om.MMatrix()
+        extra = _assert_deformation_attributes(
+            maya_cmds, transform, shape, _FOCUS_BOX_TYPE, "_"
+        )
+    else:
+        assert type(shape) is bdu.node_types.BdCtrlShpFocusBoundingBox
 
     attrs: list[tuple[str, str, bool | int | float]] = [
         ("showShape", "bool", False),
@@ -2782,7 +2818,7 @@ def test_focus_shape_public_type_and_static_attributes(
     assert (
         set(maya_cmds.listAttr(shape.full_path))
         - set(maya_cmds.listAttr(locator))
-        == custom_names
+        == custom_names | extra
     )
     assert [
         name
@@ -2876,17 +2912,58 @@ def test_focus_shape_frames_follow_keyed_parent_at_current_time(
             assert _local_bounds(maya_om, focus) == pytest.approx(original)
 
 
-def test_focus_shape_hidden_edits_update_framing_through_undo_redo(
+def test_deformable_focus_frames_follow_connected_matrix(
     maya_cmds, maya_om, new_scene
 ):
+    """調整線の表示にかかわらず接続先の変形と親の移動を一度ずつ反映する。"""
+    c = maya_cmds
+    _load_bd_util_nodes(c)
+    ctrl = c.createNode("transform")
+    focus = c.createNode(_DEFORMABLE_FOCUS_BOX_TYPE, parent=ctrl)
+    c.createNode(_FIXED_CUBE_TYPE, parent=ctrl)
+    driver = c.createNode("transform")
+    to_ui = maya_om.MDistance.internalToUI
+    c.setAttr(f"{ctrl}.translateX", to_ui(3.0))
+    c.setAttr(f"{focus}.offset1N", to_ui(-1.0))
+    c.setAttr(f"{focus}.offset1P", to_ui(2.0))
+    c.connectAttr(f"{driver}.matrix", f"{focus}.deformMatrix")
+    frames = ((1, 4.0), (10, -2.0))
+    for frame, x in frames:
+        c.setKeyframe(f"{driver}.translateX", time=frame, value=to_ui(x))
+    c.select(ctrl)
+
+    # 境界の直接照会でキャッシュを更新する前にフォーカス先を検査する
+    for visible in (False, True, False):
+        c.setAttr(f"{focus}.showShape", visible)
+        for frame, x in (*frames, *frames):
+            c.currentTime(frame)
+            assert _framed_x(c, maya_om) == pytest.approx(3.0 + x + 1.5)
+            expected = (x + 1.0, -0.5, -0.5, x + 2.0, 0.5, 0.5)
+            assert _local_bounds(maya_om, focus) == pytest.approx(expected)
+
+    # 非アクティブな入力の変更は、方式を切り替えて初めて反映する
+    c.setAttr(f"{focus}.deformScaleX", -2.0)
+    assert _framed_x(c, maya_om) == pytest.approx(2.5)
+    c.setAttr(f"{focus}.deformType", 1)
+    assert _framed_x(c, maya_om) == pytest.approx(0.0)
+    c.currentTime(1)
+    assert _framed_x(c, maya_om) == pytest.approx(0.0)
+
+
+@pytest.mark.parametrize("node_type", _FOCUS_BOX_TYPES)
+def test_focus_shape_hidden_edits_update_framing_through_undo_redo(
+    maya_cmds, maya_om, new_scene, node_type
+):
+    """調整線を隠したまま軸と範囲の編集や取り消しを反映する。"""
     _load_bd_util_nodes(maya_cmds)
     ctrl = maya_cmds.createNode("transform")
-    focus = maya_cmds.createNode(_FOCUS_BOX_TYPE, parent=ctrl)
+    focus = maya_cmds.createNode(node_type, parent=ctrl)
     maya_cmds.createNode(_FIXED_CUBE_TYPE, parent=ctrl)
     maya_cmds.select(ctrl)
     assert maya_cmds.getAttr(f"{focus}.showShape") is False
 
     def assert_bounds_and_framing(bounds, center_x):
+        """履歴を進めず境界とフォーカス先を確認する。"""
         assert _local_bounds(maya_om, focus) == pytest.approx(bounds)
         recording = maya_cmds.undoInfo(query=True, state=True)
         maya_cmds.undoInfo(stateWithoutFlush=False)
@@ -2935,12 +3012,14 @@ def test_focus_shape_hidden_edits_update_framing_through_undo_redo(
         ),
     ],
 )
+@pytest.mark.parametrize("node_type", _FOCUS_BOX_TYPES)
 def test_focus_shape_bounds_stay_independent_of_preview_and_sibling(
-    maya_cmds, maya_om, new_scene, first, second, flat, expected
+    maya_cmds, maya_om, new_scene, first, second, flat, expected, node_type
 ):
+    """平面や符号付き軸の境界が調整線や本体の状態に依存しないことを確認する。"""
     _load_bd_util_nodes(maya_cmds)
     ctrl = maya_cmds.createNode("transform")
-    focus = maya_cmds.createNode(_FOCUS_BOX_TYPE, parent=ctrl)
+    focus = maya_cmds.createNode(node_type, parent=ctrl)
     body = maya_cmds.createNode(_FIXED_CUBE_TYPE, parent=ctrl)
 
     assert _local_bounds(maya_om, focus) == pytest.approx(_CUBE_BOUNDS)
@@ -2982,11 +3061,13 @@ def test_focus_shape_bounds_stay_independent_of_preview_and_sibling(
     assert maya_cmds.getAttr(f"{duplicated_focus}.showShape")
 
 
+@pytest.mark.parametrize("node_type", _FOCUS_BOX_TYPES)
 def test_focus_shape_rejects_incoming_connections_and_keys(
-    maya_cmds, new_scene
+    maya_cmds, new_scene, node_type
 ):
+    """静的な調整線と距離の属性への接続やキーを拒否する。"""
     _load_bd_util_nodes(maya_cmds)
-    focus = maya_cmds.createNode(_FOCUS_BOX_TYPE)
+    focus = maya_cmds.createNode(node_type)
     source = maya_cmds.createNode("network")
     for attribute, kind in (
         ("showShape", "bool"),
@@ -3004,12 +3085,14 @@ def test_focus_shape_rejects_incoming_connections_and_keys(
         )
 
 
+@pytest.mark.parametrize("node_type", _FOCUS_BOX_TYPES)
 def test_fixed_shape_channel_box_and_focus_override_defaults(
-    maya_cmds, new_scene
+    maya_cmds, new_scene, node_type
 ):
+    """ロケーター属性の表示とフォーカスの描画上書きのロックを確認する。"""
     _load_bd_util_nodes(maya_cmds)
     cube = maya_cmds.createNode(_FIXED_CUBE_TYPE)
-    focus = maya_cmds.createNode(_FOCUS_BOX_TYPE)
+    focus = maya_cmds.createNode(node_type)
     locator = maya_cmds.createNode("locator")
 
     for attribute in ("localPosition", "localScale"):
@@ -3031,12 +3114,14 @@ def test_fixed_shape_channel_box_and_focus_override_defaults(
         assert not maya_cmds.getAttr(f"{shape}.overrideEnabled", lock=True)
 
 
+@pytest.mark.parametrize("node_type", _FOCUS_BOX_TYPES)
 def test_focus_shape_frames_first_visible_sibling(
-    maya_cmds, maya_om, new_scene
+    maya_cmds, maya_om, new_scene, node_type
 ):
+    """先頭の可視シェイプからフォーカス先が決まることを確認する。"""
     _load_bd_util_nodes(maya_cmds)
     ctrl = maya_cmds.createNode("transform")
-    focus = maya_cmds.createNode(_FOCUS_BOX_TYPE, parent=ctrl)
+    focus = maya_cmds.createNode(node_type, parent=ctrl)
     body = maya_cmds.createNode(_FIXED_CUBE_TYPE, parent=ctrl)
     to_ui = maya_om.MDistance.internalToUI
     maya_cmds.setAttr(f"{ctrl}.translateX", to_ui(3.0))

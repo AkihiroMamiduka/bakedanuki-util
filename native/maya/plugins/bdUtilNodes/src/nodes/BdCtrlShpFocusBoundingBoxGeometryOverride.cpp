@@ -77,21 +77,21 @@ public:
 
     bool requiresGeometryUpdate() const override {
         return buffersDirty_.load(std::memory_order_relaxed) ||
-            previewNeedsUpdate(previewRevision_.load(std::memory_order_acquire));
+            previewNeedsUpdate(previewRevision_);
     }
     bool requiresUpdateRenderItems(const MDagPath&) const override {
-        return previewNeedsUpdate(itemsRevision_.load(std::memory_order_acquire));
+        return previewNeedsUpdate(itemsRevision_);
     }
 
     void updateDG() override {
-        if (!previewNeedsUpdate(previewRevision_.load(std::memory_order_relaxed))) return;
+        if (!previewNeedsUpdate(previewRevision_)) return;
         const auto geometry = node_->previewGeometry();
         if (!geometry.visible || !geometry_.visible ||
             std::memcmp(geometry.vertices, geometry_.vertices, sizeof(geometry.vertices)) != 0) {
             buffersDirty_.store(geometry.visible, std::memory_order_relaxed);
         }
         geometry_ = geometry;
-        previewRevision_.store(geometry_.revision, std::memory_order_release);
+        previewRevision_.store(geometry_);
     }
     void cleanUp() override {}
 
@@ -110,7 +110,7 @@ public:
                 const int index = list.indexOf(itemName());
                 if (index >= 0 && !list.removeAt(index)) return;
             }
-            itemsRevision_.store(geometry_.revision, std::memory_order_release);
+            itemsRevision_.store(geometry_);
             return;
         }
 
@@ -122,7 +122,7 @@ public:
             buffersDirty_.store(true, std::memory_order_relaxed);
         }
         if (item->setBoundingBox(geometry_.bounds)) {
-            itemsRevision_.store(geometry_.revision, std::memory_order_release);
+            itemsRevision_.store(geometry_);
         }
 
         const auto status = MGeometryUtilities::displayStatus(path);
@@ -169,14 +169,25 @@ public:
     }
 
 private:
-    bool previewNeedsUpdate(std::uint64_t revision) const {
-        return node_ && node_->previewNeedsUpdate(revision);
+    struct Revision {
+        std::atomic<std::uint64_t> shape{0};
+        std::atomic<std::uint64_t> deformation{0};
+
+        void store(const Node::Geometry& geometry) {
+            deformation.store(geometry.deformation, std::memory_order_relaxed);
+            shape.store(geometry.revision, std::memory_order_release);
+        }
+    };
+
+    bool previewNeedsUpdate(const Revision& revision) const {
+        if (!node_) return false;
+        const auto shape = revision.shape.load(std::memory_order_acquire);
+        return node_->previewNeedsUpdate(shape, revision.deformation.load(std::memory_order_relaxed));
     }
 
     Node* node_;
     Node::Geometry geometry_;
-    std::atomic<std::uint64_t> previewRevision_{0};
-    std::atomic<std::uint64_t> itemsRevision_{0};
+    Revision previewRevision_, itemsRevision_;
     std::atomic<bool> buffersDirty_{false};
 };
 

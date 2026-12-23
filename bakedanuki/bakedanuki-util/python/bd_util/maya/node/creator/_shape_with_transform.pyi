@@ -134,6 +134,9 @@ from ..operator.node.dag.shape.bd_ctrl_shp_deformable_diamond_arrow_planar impor
 from ..operator.node.dag.shape.bd_ctrl_shp_deformable_diamond_arrow_spatial import (
     BdCtrlShpDeformableDiamondArrowSpatial,
 )
+from ..operator.node.dag.shape.bd_ctrl_shp_deformable_focus_bounding_box import (
+    BdCtrlShpDeformableFocusBoundingBox,
+)
 from ..operator.node.dag.shape.bd_ctrl_shp_deformable_gear import (
     BdCtrlShpDeformableGear,
 )
@@ -802,6 +805,15 @@ class ShapeWithTransformCreator:
         parent: DAG | None = None,
         namespace: str | None = None,
     ) -> tuple[Transform, BdCtrlShpDeformableDiamondArrowSpatial]: ...
+    def bdCtrlShp_DeformableFocusBoundingBox(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        shape_name: str | None = None,
+        parent: DAG | None = None,
+        namespace: str | None = None,
+    ) -> tuple[Transform, BdCtrlShpDeformableFocusBoundingBox]: ...
     def bdCtrlShp_DeformableGear(
         self,
         name: str | None = None,

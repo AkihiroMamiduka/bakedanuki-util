@@ -48,7 +48,7 @@ for state in ctrl_shp.shape_states(*ctrls):
 | 全候補のタプル | 単一取得 | 1つある場合の戻り値 |
 | --- | --- | --- |
 | `state.main_shapes` | `state.main_shape` | `Shape` を継承する個別の本体。通常版 Cube なら `BdCtrlShpCube` |
-| `state.focus_bounding_boxes` | `state.focus_bounding_box` | `BdCtrlShpFocusBoundingBox` |
+| `state.focus_bounding_boxes` | `state.focus_bounding_box` | `BdCtrlShpFocusBoundingBox` または `BdCtrlShpDeformableFocusBoundingBox` |
 
 単一取得は該当する役割の候補がなければ `None` を返し、複数あれば親パスと候補名を含む
 `ValueError` を送出します。本体が1つなら `state.definition` で形状定義、
@@ -93,7 +93,7 @@ assert ctrl_shp.definition_for_node_type("bdCtrlShp_DeformableCube") == cube
 | --- | --- |
 | `bdCtrlShp_Cube` | 本体。形状は `Cube`、通常版（`deformable=False`） |
 | `bdCtrlShp_DeformableCube` | 本体。形状は `Cube`、変形版（`deformable=True`） |
-| `bdCtrlShp_FocusBoundingBox` | フォーカス範囲を決める補助シェイプ。本体の数に含めない |
+| `bdCtrlShp_FocusBoundingBox`、`bdCtrlShp_DeformableFocusBoundingBox` | フォーカス範囲を決める補助シェイプ。本体の数に含めない |
 | `bdCtrlShp_Gallery`、`nurbsCurve`、`locator` など | 管理対象外。どちらの候補にも含めない |
 
 ## 通常版 Cube の一括作成
@@ -687,7 +687,7 @@ ctrl_shp.multiply_values(
 
 ## 第5段階 変形とフォーカス範囲
 
-**合意済み・未実装**　[開発順](node_operator/roadmap.md#第5段階-変形とフォーカス範囲)と
+**工程5-0まで実装済み**　[開発順](node_operator/roadmap.md#第5段階-変形とフォーカス範囲)と
 [検証計画](node_operator/testing.md#第5段階-変形とフォーカス範囲の検証計画)を参照してください。
 現行の `set_shape()` には上記の通常版 Cube の制限が適用されます。
 第5段階の操作対象は次の2役で、それぞれ親の直下に最大1つです。形状の拡充は第6段階です。
@@ -695,19 +695,29 @@ ctrl_shp.multiply_values(
 | 役割 | 通常版 | 変形版 |
 | --- | --- | --- |
 | 本体（Main） | `bdCtrlShp_Cube` | `bdCtrlShp_DeformableCube` |
-| フォーカス範囲（Focus） | `bdCtrlShp_FocusBoundingBox` | `bdCtrlShp_DeformableFocusBoundingBox`（新設予定） |
+| フォーカス範囲（Focus） | `bdCtrlShp_FocusBoundingBox` | `bdCtrlShp_DeformableFocusBoundingBox` |
 
 ### 工程5-0 フォーカス範囲の変形版
 
-既存の通常版の機能と性能を保ち、変形が必要な親だけで新しい型を使います。
+`bdCtrlShp_DeformableFocusBoundingBox`（`0x00142761`）を追加しました。
+変形が必要な親だけで新しい型を使います。通常版の型 ID は `0x00142720` のままです。
 両版とも Axis・Offset の8属性と調整用の線を制御する `showShape` を持ち、
 変形版には本体と同じ[変形入力](#変形入力と接続方式)を追加します。
 本体と Focus の通常版・変形版は独立に選べます。
 
 Axis と Offset が決めるローカルの箱に選択中の変形を一度適用し、変形した8頂点を含む
 境界を返します。回転や負の倍率も考慮し、`showShape` が OFF でもフォーカス範囲は更新します。
-OFF 時は調整用の線の描画データ生成を省きます。変形入力の既存処理を共用できる範囲、
-描画方式、キャッシュの更新方法、新しい型の ID と性能比較の詳細は工程5-0で決めます。
+ON 時は元の箱の8頂点を変形して12辺を表示するので、回転後の向きや傾きも確認できます。
+OFF 時は調整用の線の描画データ生成を省きます。両版は Geometry Override を共用し、
+変形版だけが既存の変形入力と評価キャッシュを使います。
+
+[Maya での作成例](../../README.md#変形するフォーカス範囲)のほか、
+`bd_nodes.create.bdCtrlShp_DeformableFocusBoundingBox` と `bd_nodes.existing.bdCtrlShp_DeformableFocusBoundingBox`
+から利用できます。`ctrl_shp.shape_state()` では両版を補助シェイプとして認識します。
+`state.deformable` は本体の状態です。現行の `set_shape(..., shape_type=None)` は
+両版とも Focus がある親からの本体削除を中止します。
+
+以下は後続工程の計画です。
 
 ### 操作と一時保持の分担
 

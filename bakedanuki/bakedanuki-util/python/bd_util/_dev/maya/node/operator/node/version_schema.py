@@ -87,6 +87,7 @@ BASELINE_ADDITIONAL_NODE_TYPES = (
     "bdCtrlShp_DeformableDiamondArrowAxial",
     "bdCtrlShp_DeformableDiamondArrowPlanar",
     "bdCtrlShp_DeformableDiamondArrowSpatial",
+    "bdCtrlShp_DeformableFocusBoundingBox",
     "bdCtrlShp_DeformableGear",
     "bdCtrlShp_DeformableLine",
     "bdCtrlShp_DeformableOctahedron",

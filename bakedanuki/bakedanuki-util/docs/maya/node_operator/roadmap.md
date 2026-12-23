@@ -1162,7 +1162,7 @@ bdCtrlShpEditorとbdChannelBoxに次の順で導入した。ツール固有の�
 util はネイティブノード、シーン操作、[共通 UI](../../ui/README.md#第5段階-ノードと属性の選択)を担当します。
 部品名は案です。tools の工程も順番を確認できるように併記します。
 
-- [ ] **5-0（util）**　`bdCtrlShp_DeformableFocusBoundingBox` の詳細設計・開発・性能検証
+- [x] **5-0（util）**　[`bdCtrlShp_DeformableFocusBoundingBox`](../ctrl_shp.md#工程5-0-フォーカス範囲の変形版) の詳細設計・開発・性能検証
 - [ ] **5-1（util）**　本体・フォーカスの通常版／変形版の定義と設定情報の共通化
 - [ ] **5-2（util）**　追加属性の保護、全接続の事前切断と安全な削除
 - [ ] **5-3（util）**　通常版と変形版の作成・置換・削除、互換性のある入出力の復元

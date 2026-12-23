@@ -59,6 +59,7 @@ CREATABLE_SHAPE_NODE_TYPES = frozenset(
         "bdCtrlShp_DeformableDiamondArrowAxial",
         "bdCtrlShp_DeformableDiamondArrowPlanar",
         "bdCtrlShp_DeformableDiamondArrowSpatial",
+        "bdCtrlShp_DeformableFocusBoundingBox",
         "bdCtrlShp_DeformableGear",
         "bdCtrlShp_DeformableLine",
         "bdCtrlShp_DeformableOctahedron",

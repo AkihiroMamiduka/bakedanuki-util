@@ -517,6 +517,9 @@ from .operator.node.dag.shape.bd_ctrl_shp_deformable_diamond_arrow_planar import
 from .operator.node.dag.shape.bd_ctrl_shp_deformable_diamond_arrow_spatial import (
     BdCtrlShpDeformableDiamondArrowSpatial,
 )
+from .operator.node.dag.shape.bd_ctrl_shp_deformable_focus_bounding_box import (
+    BdCtrlShpDeformableFocusBoundingBox,
+)
 from .operator.node.dag.shape.bd_ctrl_shp_deformable_gear import (
     BdCtrlShpDeformableGear,
 )
@@ -4003,6 +4006,12 @@ class ExistingNode:
         modifier_manager: ModifierManager | None = None,
         auto_add_attr: bool = False,
     ) -> BdCtrlShpDeformableDiamondArrowSpatial: ...
+    @staticmethod
+    def bdCtrlShp_DeformableFocusBoundingBox(
+        node: str | om.MObject,
+        modifier_manager: ModifierManager | None = None,
+        auto_add_attr: bool = False,
+    ) -> BdCtrlShpDeformableFocusBoundingBox: ...
     @staticmethod
     def bdCtrlShp_DeformableGear(
         node: str | om.MObject,

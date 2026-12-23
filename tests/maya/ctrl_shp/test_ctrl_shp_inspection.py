@@ -85,6 +85,25 @@ def test_only_managed_direct_children(bd_util_nodes):
     assert cmds.listRelatives(parent, children=True) == before
 
 
+def test_deformable_focus_protects_existing_controller(bd_util_nodes):
+    """変形版も補助として照会し、未対応の構成で本体だけを削除させない。"""
+    parent = cmds.createNode("transform", name="arm")
+    focus = cmds.createNode(
+        "bdCtrlShp_DeformableFocusBoundingBox", parent=parent
+    )
+    main = cmds.createNode("bdCtrlShp_Cube", parent=parent)
+    state = ctrl_shp.shape_state(parent)
+    assert state.shape_type == "Cube"
+    assert state.deformable is False
+    box = state.focus_bounding_box
+    assert isinstance(box, bdu.node_types.BdCtrlShpDeformableFocusBoundingBox)
+    assert box.name == focus
+    assert box.deformType.get() == box.deformType.MATRIX
+    with pytest.raises(ValueError, match="FocusBoundingBox"):
+        ctrl_shp.set_shape(parent, shape_type=None)
+    assert cmds.listRelatives(parent, shapes=True) == [focus, main]
+
+
 def test_duplicate_candidates_remain_available(bd_util_nodes):
     """本体と補助の候補を別々に列挙し、一意に取れない役割だけ例外にする。"""
     parent = cmds.createNode("transform", name="hand")
@@ -103,7 +122,9 @@ def test_duplicate_candidates_remain_available(bd_util_nodes):
     with pytest.raises(ValueError, match="本体"):
         ctrl_shp.main_shape(parent)
 
-    cmds.createNode("bdCtrlShp_FocusBoundingBox", name="boxB", parent=parent)
+    cmds.createNode(
+        "bdCtrlShp_DeformableFocusBoundingBox", name="boxB", parent=parent
+    )
     state = ctrl_shp.shape_state(parent)
     assert [s.name for s in state.focus_bounding_boxes] == ["boxA", "boxB"]
     summary = ctrl_shp.shape_summary(parent)

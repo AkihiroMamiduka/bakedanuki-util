@@ -13,6 +13,9 @@ from ..node._selection import node_selection
 from ..node.nodes import Nodes
 from ..node.operator.node._core import NodeOperator
 from ..node.operator.node.dag.shape._core import Shape
+from ..node.operator.node.dag.shape.bd_ctrl_shp_deformable_focus_bounding_box import (
+    BdCtrlShpDeformableFocusBoundingBox,
+)
 from ..node.operator.node.dag.shape.bd_ctrl_shp_focus_bounding_box import (
     BdCtrlShpFocusBoundingBox,
 )
@@ -30,6 +33,13 @@ __all__ = [
 ]
 
 ControllerInput: TypeAlias = str | om.MObject | NodeOperator
+_FocusBox: TypeAlias = (
+    BdCtrlShpFocusBoundingBox | BdCtrlShpDeformableFocusBoundingBox
+)
+_FOCUS_TYPES = (
+    BdCtrlShpFocusBoundingBox.NODE_TYPE,
+    BdCtrlShpDeformableFocusBoundingBox.NODE_TYPE,
+)
 _Shape = TypeVar("_Shape", bound=Shape)
 
 
@@ -83,7 +93,7 @@ class ShapeState:
     controller_path: str
     controller_name: str
     main_shapes: tuple[Shape, ...]
-    focus_bounding_boxes: tuple[BdCtrlShpFocusBoundingBox, ...]
+    focus_bounding_boxes: tuple[_FocusBox, ...]
 
     @property
     def main_shape(self) -> Shape | None:
@@ -91,7 +101,7 @@ class ShapeState:
         return _single(self.main_shapes, self.controller_path, "本体")
 
     @property
-    def focus_bounding_box(self) -> BdCtrlShpFocusBoundingBox | None:
+    def focus_bounding_box(self) -> _FocusBox | None:
         """補助シェイプがなければ `None`、複数なら `ValueError` とする。"""
         return _single(
             self.focus_bounding_boxes, self.controller_path, "FocusBoundingBox"
@@ -203,7 +213,7 @@ def controller_shapes(
             continue
         node_type = om.MFnDependencyNode(child).typeName
         if definition_for_node_type(node_type) is not None or (
-            include_focus and node_type == BdCtrlShpFocusBoundingBox.NODE_TYPE
+            include_focus and node_type in _FOCUS_TYPES
         ):
             yield child, node_type
 
@@ -214,7 +224,7 @@ def _inspect(path: om.MDagPath) -> ShapeSummary:
     mains: list[ShapeNode] = []
     boxes: list[om.MObject] = []
     for child, node_type in controller_shapes(parent, include_focus=True):
-        if node_type == BdCtrlShpFocusBoundingBox.NODE_TYPE:
+        if node_type in _FOCUS_TYPES:
             boxes.append(child)
         else:
             mains.append(ShapeNode(child, node_type))
@@ -234,7 +244,7 @@ def make_shape_state(
 ) -> ShapeState:
     """直下を再走査せず、親ごとの変更履歴で本体と補助シェイプを包む。"""
     mains: list[Shape] = []
-    boxes: tuple[BdCtrlShpFocusBoundingBox, ...] = ()
+    boxes: list[_FocusBox] = []
     if summary.main_shapes or summary.focus_bounding_boxes:
         manager = (
             controller.modifier_manager
@@ -247,12 +257,18 @@ def make_shape_state(
             if not isinstance(main, Shape):
                 raise TypeError(f"{child.node_type} はShapeではありません")
             mains.append(main)
-        boxes = tuple(
-            bd_nodes.existing.bdCtrlShp_FocusBoundingBox(box)
-            for box in summary.focus_bounding_boxes
-        )
+        for child_object in summary.focus_bounding_boxes:
+            box = bd_nodes.existing(child_object)
+            if not isinstance(box, _FocusBox):
+                raise TypeError(
+                    f"{box.NODE_TYPE} はフォーカス範囲ではありません"
+                )
+            boxes.append(box)
     return ShapeState(
-        summary.controller_path, summary.controller_name, tuple(mains), boxes
+        summary.controller_path,
+        summary.controller_name,
+        tuple(mains),
+        tuple(boxes),
     )
 
 
@@ -268,6 +284,6 @@ def main_shape(controller: ControllerInput) -> Shape | None:
 
 def focus_bounding_box(
     controller: ControllerInput,
-) -> BdCtrlShpFocusBoundingBox | None:
+) -> _FocusBox | None:
     """直下のフォーカス範囲を返す。該当なしは `None`、複数は `ValueError` とする。"""
     return shape_state(controller).focus_bounding_box

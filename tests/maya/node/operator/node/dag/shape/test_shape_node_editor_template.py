@@ -98,6 +98,7 @@ _SHAPE_PORTS = {
     "bdCtrlShp_DeformableColorSphere": (*_DRAW_PORTS, _DEFORM_SCALE),
     "bdCtrlShp_DeformableColorCube": (*_DRAW_PORTS, _DEFORM_SCALE),
     _FOCUS_BOX_TYPE: (),
+    "bdCtrlShp_DeformableFocusBoundingBox": _DEFORM_PORTS,
 }
 
 

@@ -8,6 +8,7 @@
 #include <array>
 #include <cmath>
 
+#include <maya/MAngle.h>
 #include <maya/MCacheSchema.h>
 #include <maya/MDataBlock.h>
 #include <maya/MDataHandle.h>

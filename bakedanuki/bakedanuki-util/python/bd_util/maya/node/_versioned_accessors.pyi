@@ -765,6 +765,9 @@ from .operator.node.dag.shape.bd_ctrl_shp_deformable_diamond_arrow_planar import
 from .operator.node.dag.shape.bd_ctrl_shp_deformable_diamond_arrow_spatial import (
     BdCtrlShpDeformableDiamondArrowSpatial as _BdCtrlShpDeformableDiamondArrowSpatial,
 )
+from .operator.node.dag.shape.bd_ctrl_shp_deformable_focus_bounding_box import (
+    BdCtrlShpDeformableFocusBoundingBox as _BdCtrlShpDeformableFocusBoundingBox,
+)
 from .operator.node.dag.shape.bd_ctrl_shp_deformable_gear import (
     BdCtrlShpDeformableGear as _BdCtrlShpDeformableGear,
 )
@@ -3825,6 +3828,15 @@ class _ShapeWithTransformCreatorCommon:
         parent: DAG | None = None,
         namespace: str | None = None,
     ) -> tuple[Transform, _BdCtrlShpDeformableDiamondArrowSpatial]: ...
+    def bdCtrlShp_DeformableFocusBoundingBox(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        shape_name: str | None = None,
+        parent: DAG | None = None,
+        namespace: str | None = None,
+    ) -> tuple[Transform, _BdCtrlShpDeformableFocusBoundingBox]: ...
     def bdCtrlShp_DeformableGear(
         self,
         name: str | None = None,
@@ -8165,6 +8177,14 @@ class _NodeCreatorCommon:
         parent: Transform,
         namespace: str | None = None,
     ) -> _BdCtrlShpDeformableDiamondArrowSpatial: ...
+    def bdCtrlShp_DeformableFocusBoundingBox(
+        self,
+        name: str | None = None,
+        auto_add_attr: bool = DEFAULT_VALUE_AUTO_ADD_ATTR,
+        *,
+        parent: Transform,
+        namespace: str | None = None,
+    ) -> _BdCtrlShpDeformableFocusBoundingBox: ...
     def bdCtrlShp_DeformableGear(
         self,
         name: str | None = None,
@@ -22816,6 +22836,11 @@ class _ExistingNodeAccessorCommon:
         node: str | om.MObject,
         auto_add_attr: bool = False,
     ) -> _BdCtrlShpDeformableDiamondArrowSpatial: ...
+    def bdCtrlShp_DeformableFocusBoundingBox(
+        self,
+        node: str | om.MObject,
+        auto_add_attr: bool = False,
+    ) -> _BdCtrlShpDeformableFocusBoundingBox: ...
     def bdCtrlShp_DeformableGear(
         self,
         node: str | om.MObject,

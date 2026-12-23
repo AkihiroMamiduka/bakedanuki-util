@@ -1302,6 +1302,14 @@ BdCtrlShpDeformableDiamondArrowSpatial: TypeAlias = (
     _BdCtrlShpDeformableDiamondArrowSpatial
 )
 
+from ..maya.node._versioned_accessors import (
+    _BdCtrlShpDeformableFocusBoundingBox,
+)
+
+BdCtrlShpDeformableFocusBoundingBox: TypeAlias = (
+    _BdCtrlShpDeformableFocusBoundingBox
+)
+
 from ..maya.node._versioned_accessors import _BdCtrlShpDeformableGear
 
 BdCtrlShpDeformableGear: TypeAlias = _BdCtrlShpDeformableGear

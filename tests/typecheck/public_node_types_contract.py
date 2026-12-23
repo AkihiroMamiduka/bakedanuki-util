@@ -1062,6 +1062,51 @@ def focus_bounding_box_public_node_contract() -> None:
     assert_type(shape, bdu.node_types.maya2027.BdCtrlShpFocusBoundingBox)
 
 
+def deformable_focus_bounding_box_public_node_contract() -> None:
+    """変形版フォーカスの生成、取得と変形入力の補完型を確認する。"""
+    bd_nodes = bdu.Nodes()
+    transform, paired_shape = (
+        bd_nodes.create.with_transform.bdCtrlShp_DeformableFocusBoundingBox()
+    )
+    assert_type(transform, bdu.node_types.Transform)
+    assert_type(
+        paired_shape, bdu.node_types.BdCtrlShpDeformableFocusBoundingBox
+    )
+    shape = bd_nodes.create.bdCtrlShp_DeformableFocusBoundingBox(
+        parent=transform
+    )
+    assert_type(shape, bdu.node_types.BdCtrlShpDeformableFocusBoundingBox)
+    assert_type(
+        bd_nodes.existing.bdCtrlShp_DeformableFocusBoundingBox("focusShape"),
+        bdu.node_types.BdCtrlShpDeformableFocusBoundingBox,
+    )
+    assert_type(
+        shape, bdu.node_types.maya2025.BdCtrlShpDeformableFocusBoundingBox
+    )
+    assert_type(
+        shape, bdu.node_types.maya2026.BdCtrlShpDeformableFocusBoundingBox
+    )
+    assert_type(
+        shape, bdu.node_types.maya2027.BdCtrlShpDeformableFocusBoundingBox
+    )
+
+    # 通常版と共通の範囲設定と、変形入力の親・子属性を確認する
+    assert_type(shape.showShape, BoolPlugOperator)
+    shape.axis1.set(shape.axis1.MINUS_Z)
+    shape.axis2.set(shape.axis2.PLUS_Y)
+    assert_type(shape.offset1P, DoubleLinearPlugOperator)
+    assert_type(shape.offset3N, DoubleLinearPlugOperator)
+    shape.deformType.set(shape.deformType.ROTATE)
+    assert_type(shape.deformMatrix, DataMatrixPlugOperator)
+    assert_type(shape.deformScale.get(), bdu.Double3)
+    assert_type(shape.deformScale.deformScaleY, DoublePlugOperator)
+    assert_type(shape.deformQuat.get(), bdu.Quat)
+    assert_type(shape.deformQuatW, DoublePlugOperator)
+    assert_type(shape.deformRotate.get(), bdu.DoubleAngle3)
+    assert_type(shape.deformRotate.deformRotateZ, DoubleAnglePlugOperator)
+    shape.deformRotateOrder.set(shape.deformRotateOrder.ZYX)
+
+
 def gallery_face_scale_compound_contract() -> None:
     _, shape = bdu.Nodes().create.with_transform.bdCtrlShp_Gallery()
     assert_type(

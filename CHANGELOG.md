@@ -9,6 +9,13 @@
 
 ### Added
 
+- [`bdCtrlShp_DeformableFocusBoundingBox`](bakedanuki/bakedanuki-util/README.md#フォーカス用バウンディングボックス)
+  で、フォーカス範囲を行列、倍率、クォータニオン、オイラー回転で変形できます。
+  `showShape` で変形した枠を確認できます。通常版は引き続き同じ型と属性で使えます。
+  新しい型を含むシーンを開く環境では、対応する Maya 版の `bdUtilNodes.mll` を更新してください。
+  `ctrl_shp.focus_bounding_box()` と `ShapeState` のフォーカス範囲には変形版も含まれます。
+  変形入力を使う場合は `isinstance(box, bdu.node_types.BdCtrlShpDeformableFocusBoundingBox)`
+  で判定できます。補助シェイプ付きの本体は両版とも削除を保留します。
 - [`bd_util.ui.FieldTextSelection`](bakedanuki/bakedanuki-util/docs/ui/README.md#tab移動と入力欄からの範囲選択)
   で、入力元にフォーカスを保ちながら他の編集対象の文字を全選択できます。
   数値・Step・文字欄に対応し、一時入力欄にも監視を引き継げます。

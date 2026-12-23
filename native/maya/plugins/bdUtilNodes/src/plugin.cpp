@@ -268,8 +268,8 @@ namespace triangle = bdUtilNodes::triangleShape;
 namespace line = bdUtilNodes::lineShape;
 namespace colorCube = bdUtilNodes::colorCube;
 
-const std::array<DrawOverrideRegistration, 66>& drawOverrides() {
-    static const std::array<DrawOverrideRegistration, 66> overrides = {{
+const std::array<DrawOverrideRegistration, 67>& drawOverrides() {
+    static const std::array<DrawOverrideRegistration, 67> overrides = {{
         {
             BdControllerShapeNode::drawClassification,
             BdControllerShapeNode::drawRegistrantId,
@@ -279,6 +279,11 @@ const std::array<DrawOverrideRegistration, 66>& drawOverrides() {
         {
             BdCtrlShpFocusBoundingBoxNode::drawClassification,
             BdCtrlShpFocusBoundingBoxNode::drawRegistrantId,
+            BdCtrlShpFocusBoundingBoxNode::createGeometryOverride,
+        },
+        {
+            bdUtilNodes::deformableFocus::drawClassification,
+            bdUtilNodes::deformableFocus::drawRegistrantId,
             BdCtrlShpFocusBoundingBoxNode::createGeometryOverride,
         },
         {unified::fixedClassification, unified::registrant, BdShpLCubeNode::createGeometryOverride},
@@ -381,8 +386,8 @@ const std::array<DrawOverrideRegistration, 66>& drawOverrides() {
     return overrides;
 }
 
-const std::array<NodeRegistration, 223>& nodeRegistrations() {
-    static const std::array<NodeRegistration, 223> registrations = {{
+const std::array<NodeRegistration, 224>& nodeRegistrations() {
+    static const std::array<NodeRegistration, 224> registrations = {{
         {
             unified::fixedName, unified::fixedId, unified::createFixed, unified::initializeFixed,
             MPxNode::kLocatorNode, &unified::fixedClassification,
@@ -657,6 +662,14 @@ const std::array<NodeRegistration, 223>& nodeRegistrations() {
             BdCtrlShpFocusBoundingBoxNode::initialize,
             MPxNode::kLocatorNode,
             &BdCtrlShpFocusBoundingBoxNode::drawClassification,
+        },
+        {
+            bdUtilNodes::deformableFocus::typeName,
+            bdUtilNodes::deformableFocus::typeId,
+            bdUtilNodes::deformableFocus::creator,
+            bdUtilNodes::deformableFocus::initialize,
+            MPxNode::kLocatorNode,
+            &bdUtilNodes::deformableFocus::drawClassification,
         },
         {
             BdControllerShapeNode::typeName,

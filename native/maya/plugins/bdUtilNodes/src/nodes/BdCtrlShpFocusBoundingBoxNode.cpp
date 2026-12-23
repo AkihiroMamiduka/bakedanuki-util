@@ -2,6 +2,7 @@
 #include "bdUtilNodes/draw/FixedCubeGeometry.h"
 #include "bdUtilNodes/nodes/FixedCubeBaseSpace.h"
 #include "bdUtilNodes/nodes/LocatorChannelBox.h"
+#include "PlanarDeformationNode.h"
 
 #include <maya/MFnAttribute.h>
 #include <maya/MFnDependencyNode.h>
@@ -16,16 +17,26 @@ const MTypeId BdCtrlShpFocusBoundingBoxNode::typeId(0x00142720);
 const MString BdCtrlShpFocusBoundingBoxNode::drawClassification("drawdb/geometry/bdCtrlShp_FocusBoundingBox");
 const MString BdCtrlShpFocusBoundingBoxNode::drawRegistrantId("bdCtrlShpFocusBoundingBoxGeometryOverride");
 
-MObject BdCtrlShpFocusBoundingBoxNode::showShape;
-bdUtilNodes::fixedCube::BaseSpaceAttributes BdCtrlShpFocusBoundingBoxNode::baseSpace;
+// 同じ表示・境界の処理を使い、属性のハンドルは Maya の登録型ごとに保持する。
+struct BdCtrlShpFocusBoundingBoxNode::Attributes {
+    MObject showShape;
+    bdUtilNodes::fixedCube::BaseSpaceAttributes baseSpace;
 
-BdCtrlShpFocusBoundingBoxNode::BdCtrlShpFocusBoundingBoxNode() {
+    bool contains(const MObject& attribute) const {
+        return attribute == showShape || baseSpace.contains(attribute);
+    }
+};
+
+BdCtrlShpFocusBoundingBoxNode::Attributes BdCtrlShpFocusBoundingBoxNode::fixedAttributes_;
+
+BdCtrlShpFocusBoundingBoxNode::BdCtrlShpFocusBoundingBoxNode(const Attributes& attributes)
+    : attributes_(attributes) {
     preview_.bounds = bdUtilNodes::fixedCube::bounds();
     preview_.revision = previewRevision_.load(std::memory_order_relaxed);
 }
 
 void* BdCtrlShpFocusBoundingBoxNode::creator() {
-    return new BdCtrlShpFocusBoundingBoxNode;
+    return new BdCtrlShpFocusBoundingBoxNode(fixedAttributes_);
 }
 
 void BdCtrlShpFocusBoundingBoxNode::postConstructor() {
@@ -47,6 +58,14 @@ void BdCtrlShpFocusBoundingBoxNode::copyInternalData(MPxNode* source) {
 }
 
 MStatus BdCtrlShpFocusBoundingBoxNode::initialize() {
+    return initializeAttributes(fixedAttributes_, nullptr);
+}
+
+MStatus BdCtrlShpFocusBoundingBoxNode::initializeAttributes(
+    Attributes& attributes, MStatus (*initializeMode)(const char*)
+) {
+    auto& showShape = attributes.showShape;
+    auto& baseSpace = attributes.baseSpace;
     MStatus status;
     MFnNumericAttribute numericFn;
     showShape = numericFn.create("showShape", "showShape", MFnNumericData::kBoolean, false, &status);
@@ -72,6 +91,10 @@ MStatus BdCtrlShpFocusBoundingBoxNode::initialize() {
     status = registerPreviewAttribute(showShape, false);
     if (!status) return status;
 
+    if (initializeMode) {
+        status = initializeMode("_");
+        if (!status) return status;
+    }
     status = baseSpace.create();
     if (!status) return status;
     for (const auto& axis : {baseSpace.firstAxis, baseSpace.secondAxis}) {
@@ -87,14 +110,10 @@ MStatus BdCtrlShpFocusBoundingBoxNode::initialize() {
     return MS::kSuccess;
 }
 
-bool BdCtrlShpFocusBoundingBoxNode::isPreviewAttribute(const MObject& attribute) {
-    return attribute == showShape || baseSpace.contains(attribute);
-}
-
 bool BdCtrlShpFocusBoundingBoxNode::setInternalValue(const MPlug& plug, const MDataHandle& data) {
     const auto attribute = plug.attribute();
-    if (isPreviewAttribute(attribute)) {
-        dirtyPreview(attribute == showShape);
+    if (attributes_.contains(attribute)) {
+        dirtyPreview(attribute == attributes_.showShape);
         // Maya に値の保存を委ね、編集後の再描画だけを要求する。
         return false;
     }
@@ -104,7 +123,7 @@ bool BdCtrlShpFocusBoundingBoxNode::setInternalValue(const MPlug& plug, const MD
 MStatus BdCtrlShpFocusBoundingBoxNode::legalConnection(
     const MPlug& plug, const MPlug& otherPlug, bool asSrc, bool& isLegal
 ) const {
-    if (!asSrc && isPreviewAttribute(plug.attribute())) {
+    if (!asSrc && attributes_.contains(plug.attribute())) {
         isLegal = false;
         return MS::kSuccess;
     }
@@ -126,12 +145,12 @@ BdCtrlShpFocusBoundingBoxNode::Preview BdCtrlShpFocusBoundingBoxNode::preview() 
 
     MStatus status;
     const auto object = thisMObject();
-    const bool visible = MPlug(object, showShape).asBool(&status);
+    const bool visible = MPlug(object, attributes_.showShape).asBool(&status);
     if (!status) return previous;
 
     short first, second;
     double endpoints[3][2];
-    if (!baseSpace.read(object, first, second, endpoints)) return previous;
+    if (!attributes_.baseSpace.read(object, first, second, endpoints)) return previous;
     const auto axes = bdUtilNodes::resolveSignedShapeAxes(first, second);
     const auto firstVector = axes.first.vector();
     const auto secondVector = axes.second.vector();
@@ -150,19 +169,29 @@ BdCtrlShpFocusBoundingBoxNode::Preview BdCtrlShpFocusBoundingBoxNode::preview() 
 }
 
 BdCtrlShpFocusBoundingBoxNode::Geometry BdCtrlShpFocusBoundingBoxNode::previewGeometry() const {
-    const auto base = preview();
+    return geometry(preview(), nullptr);
+}
+
+BdCtrlShpFocusBoundingBoxNode::Geometry BdCtrlShpFocusBoundingBoxNode::geometry(
+    const Preview& base, const MMatrix* deformation
+) {
     Geometry geometry;
     geometry.visible = base.visible;
     geometry.revision = base.revision;
     if (!base.visible) return geometry;
 
-    geometry.bounds = base.bounds;
+    if (!deformation) geometry.bounds = base.bounds;
     const auto lower = base.bounds.min();
     const auto upper = base.bounds.max();
     for (unsigned int index = 0; index < VertexCount; ++index) {
         const auto& unit = bdUtilNodes::fixedCube::vertices[index];
-        const MPoint point(unit[0] < 0 ? lower.x : upper.x, unit[1] < 0 ? lower.y : upper.y,
+        MPoint point(unit[0] < 0 ? lower.x : upper.x, unit[1] < 0 ? lower.y : upper.y,
             unit[2] < 0 ? lower.z : upper.z);
+        // ローカル境界で枠を作り直さず、元の12辺のつながりを保つ。
+        if (deformation) {
+            point *= *deformation;
+            geometry.bounds.expand(point);
+        }
         for (unsigned int axis = 0; axis < 3; ++axis) {
             geometry.vertices[index][axis] = static_cast<float>(point[axis]);
         }
@@ -190,7 +219,57 @@ void BdCtrlShpFocusBoundingBoxNode::getCacheSetup(
 ) const {
     MPxLocatorNode::getCacheSetup(evalNode, disablingInfo, cacheSetupInfo, monitoredAttributes);
     // プレビュー表示中は、キャッシュから親の姿勢を復元するフレームでも描画更新する。
-    monitoredAttributes.append(showShape);
+    monitoredAttributes.append(attributes_.showShape);
     cacheSetupInfo.setPreference(MNodeCacheSetupInfo::kWantToCacheByDefault,
-        MPlug(thisMObject(), showShape).asBool());
+        MPlug(thisMObject(), attributes_.showShape).asBool());
 }
+
+namespace bdUtilNodes::deformableFocus {
+
+const MString typeName("bdCtrlShp_DeformableFocusBoundingBox");
+const MTypeId typeId(0x00142761);
+const MString drawClassification("drawdb/geometry/bdCtrlShp_DeformableFocusBoundingBox");
+const MString drawRegistrantId("bdCtrlShpDeformableFocusBoundingBoxGeometryOverride");
+
+using Base = deform::PlanarDeformationNode<BdCtrlShpFocusBoundingBoxNode>;
+
+class Node final : public Base {
+public:
+    Node() : Base(deformableAttributes_) {}
+
+    static MStatus initialize() {
+        const auto status = initializeAttributes(deformableAttributes_, initializeMode);
+        return status ? initializeInputs() : status;
+    }
+
+    MBoundingBox boundingBox() const override {
+        auto bounds = preview().bounds;
+        const auto revision = deformationRevision();
+        if (hasIdentityDeformation(revision)) return bounds;
+        const auto sample = readDeformation(revision);
+        // 表示の有無によらず、変形した8頂点のローカル境界を返す。
+        if (!sample.identity) bounds.transformUsing(sample.value);
+        return bounds;
+    }
+
+    Geometry previewGeometry() const override {
+        const auto base = preview();
+        if (!base.visible) return geometry(base, nullptr);
+        const auto revision = deformationRevision();
+        const auto sample = readDeformation(revision);
+        auto result = geometry(base, sample.identity ? nullptr : &sample.value);
+        // 読み取り中に時刻や入力が変わった場合は、次の更新でもう一度評価する。
+        if (sample.revision != revision) result.revision = 0;
+        result.deformation = sample.revision;
+        return result;
+    }
+
+private:
+    std::uint64_t deformationStamp() const override { return deformationRevision(); }
+    inline static Attributes deformableAttributes_;
+};
+
+void* creator() { return new Node; }
+MStatus initialize() { return Node::initialize(); }
+
+}  // namespace bdUtilNodes::deformableFocus
