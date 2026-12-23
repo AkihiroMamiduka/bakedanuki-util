@@ -27,11 +27,17 @@ from .mpx_command import (
     DeleteCtrlShpCubesCommand,
     EditCtrlShpAttributesCommand,
 )
-from .operation import preview_shape
+from .operation import (
+    DeleteScope,
+    ShapePreview,
+    preview_delete_shapes,
+    preview_shape,
+)
 from .settings import CubeSettings
 
 __all__ = [
     "set_shape",
+    "delete_shapes",
     "set_values",
     "add_values",
     "multiply_values",
@@ -49,7 +55,8 @@ def set_shape(
     """既存の親を維持して通常版 Cube を一括作成・削除する。
 
     変更時だけ必要なプラグインをロードし、親の選択を保って1回の Undo で
-    戻せるようにする。途中で失敗した場合は全件を巻き戻す。
+    戻せるようにする。追加属性付きの削除対象は親単位で警告して除外する。
+    接続の切断を伴う明示的な削除には `delete_shapes` を使う。
 
     Args:
         *controllers: `shape_state` と同じ親の指定。重複は除き、空なら何もしない。
@@ -63,14 +70,16 @@ def set_shape(
         RuntimeError: プラグインのロードや編集に失敗した場合。
     """
     preview = preview_shape(*controllers, shape_type=shape_type)
+    if shape_type is None:
+        _delete(preview, None)
+        return
     preview.raise_for_errors()
     if not preview.would_change:
         return
 
     # 変形設定を捨てて通常版を作らないよう、コマンドの準備前に対象を絞る
-    deleting = shape_type is None
     records: dict[str, tuple[str, tuple[tuple[str, AttributeValue], ...]]] = {}
-    if not deleting and cube_settings:
+    if cube_settings:
         for change in preview.changes:
             if change.action != "create":
                 continue
@@ -81,35 +90,77 @@ def set_shape(
                 raise ValueError("通常版 Cube の設定を指定してください")
             records[change.controller_path] = (setting.name, setting.values)
 
-    # 作成時だけノードをロードし、削除時も共通の Undo 用コマンドを使う
-    command_type = (
-        DeleteCtrlShpCubesCommand if deleting else CreateCtrlShpCubesCommand
+    command = _shape_command(preview, CreateCtrlShpCubesCommand)
+    paths = tuple(change.controller_path for change in preview.changes)
+    if records:
+        command(*paths, cubeSettings=json.dumps(records, allow_nan=False))
+        return
+    command(*paths)
+
+
+def delete_shapes(*controllers: ControllerInput, scope: DeleteScope) -> None:
+    """指定した役割の全入出力を切断し、親を残してシェイプを削除する。
+
+    追加属性のある削除対象は親単位で警告して除外する。他の中止理由があれば
+    全件を変更しない。接続を含む復旧は Maya の Undo で行う。再作成用の
+    一時情報は保存しない。変更した全件を1回で Undo／Redo できる。
+
+    Args:
+        *controllers: `shape_state` と同じ親の指定。重複は最初の指定だけを使う。
+        scope: `"all"` は Cube とフォーカスの両方、`"focus"` はフォーカスのみ。
+            通常版と変形版を区別せず対象にする。
+
+    Raises:
+        ValueError: 範囲、親、削除対象または切断する接続に問題がある場合。
+        TypeError: 親が transform 系以外の場合。
+        RuntimeError: プラグインのロードや切断・削除に失敗した場合。
+    """
+    _delete(preview_delete_shapes(*controllers, scope=scope), scope)
+
+
+def _delete(preview: ShapePreview, scope: DeleteScope | None) -> None:
+    """保護した親は一度だけ警告し、変更対象だけをコマンド内で再検証する。"""
+    preview.warn_skipped()
+    preview.raise_for_errors()
+    if not preview.would_change:
+        return
+    paths = tuple(
+        change.controller_path
+        for change in preview.changes
+        if change.action == "delete" and not change.skipped
     )
+    command = _shape_command(preview, DeleteCtrlShpCubesCommand)
+    if scope is None:
+        command(*paths)
+    else:
+        command(*paths, deleteScope=scope)
+
+
+def _shape_command(
+    preview: ShapePreview,
+    command_type: (
+        type[CreateCtrlShpCubesCommand] | type[DeleteCtrlShpCubesCommand]
+    ),
+) -> Callable[..., object]:
+    """作成時だけノードをロードし、使用する Undo 対応コマンドを返す。"""
     try:
-        if not deleting and not cmds.pluginInfo(
+        if command_type is CreateCtrlShpCubesCommand and not cmds.pluginInfo(
             "bdUtilNodes", query=True, loaded=True
         ):
             cmds.loadPlugin("bdUtilNodes.mll", quiet=True)
         ensure_util_commands_plugin_loaded()
-        command = cast(
+        return cast(
             Callable[..., object], getattr(cmds, command_type.COMMAND_NAME)
         )
     except (RuntimeError, AttributeError) as error:
         names = ", ".join(
             c.controller_name
             for c in preview.changes
-            if c.action != "unchanged"
+            if c.action != "unchanged" and not c.skipped
         )
         raise RuntimeError(
-            f"{names} の Cube 編集に必要なプラグインを準備できません。{error}"
+            f"{names} のシェイプ編集に必要なプラグインを準備できません。{error}"
         ) from error
-
-    # Maya の引数では新規作成分の設定だけを文字列として渡す
-    paths = tuple(change.controller_path for change in preview.changes)
-    if records:
-        command(*paths, cubeSettings=json.dumps(records, allow_nan=False))
-        return
-    command(*paths)
 
 
 def set_values(

@@ -321,7 +321,15 @@ def check_shape_edit(bd_nodes: bdu.Nodes) -> None:
     assert_type(preview.would_change, bool)
     assert_type(preview.changes, tuple[ctrl_shp.ShapeChange, ...])
     assert_type(preview.errors, tuple[ctrl_shp.ShapeChange, ...])
+    assert_type(preview.skipped, tuple[ctrl_shp.ShapeChange, ...])
+    assert_type(preview.warn_skipped(), None)
+    assert_type(
+        ctrl_shp.preview_delete_shapes("ctrl", joint, scope="all"),
+        ctrl_shp.ShapePreview,
+    )
+    assert_type(ctrl_shp.delete_shapes(joint.m_obj, scope="focus"), None)
     for change in preview.changes:
+        assert_type(change.skipped, bool)
         assert_type(change.controller_name, str)
         assert_type(change.controller_path, str)
         assert_type(

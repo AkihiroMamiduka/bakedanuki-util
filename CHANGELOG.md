@@ -9,6 +9,12 @@
 
 ### Added
 
+- `bd_util.maya.ctrl_shp` に [`preview_delete_shapes()` と `delete_shapes()`](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#工程5-2-追加属性の保護と安全な削除)
+  を追加しました。通常版・変形版の Cube とフォーカス範囲を対象に、配線の切断と削除を
+  1回で Undo できます。`set_shape(shape_type=None)` でも追加属性のある対象を親ごとに
+  警告して残します。呼び出し側で除外分を確認する場合は `preview.skipped` を参照してください。
+  旧版の `bdUtilCommands.py` をロード済みなら Maya を再起動してください。シーン移行は不要です。
+
 - `bd_util.maya.ctrl_shp.capture_settings(*controllers)` で、通常版・変形版の Cube と
   フォーカス範囲の設定を親ごとに取得できます。[設定取得の例](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#工程5-1-本体とフォーカス範囲の設定取得)
   では、両者の同名属性と変形入力の直接接続を別々に参照できます。

@@ -361,7 +361,8 @@ command単位package、共有plug-in loader、version別`plug-ins`へ同じ責�
 ## bdUtilCommands のコントローラーシェイプ編集
 
 Maya 2025／2026／2027 の `bdUtilCommands.py` に3つのコマンドを登録します。
-呼び出し側は [`ctrl_shp.set_shape()`](ctrl_shp.md#通常版-cube-の一括作成) と
+呼び出し側は [`ctrl_shp.set_shape()`](ctrl_shp.md#通常版-cube-の一括作成)、
+[`ctrl_shp.delete_shapes()`](ctrl_shp.md#工程5-2-追加属性の保護と安全な削除) と
 [値操作 API](ctrl_shp.md#一括編集と復旧)（`set_values()`、`add_values()`、`multiply_values()`、
 `divide_values()`、`negate_values()`、`reset_values()`）を使います。
 明示された親のフルパスを全件再確認し、1つの `ModifierManager` に変更を記録します。
@@ -370,9 +371,12 @@ Maya 2025／2026／2027 の `bdUtilCommands.py` に3つのコマンドを登録�
 - `bdCreateCtrlShpCubes` は通常版 Cube を作成します。再作成時は `-cs`／`-cubeSettings` に
   親のパスごとの短名と属性値を JSON 文字列で渡し、作成と同じ Undo 履歴で復元します。
   ファイルやシーンへの一時情報の保存は行いません。
-- `bdDeleteCtrlShpCubes` は親を残して通常版 Cube だけを削除します。
-  `deleteNode` の予約時点で本体が DAG から外れるため、1件ずつ `do_it_dag()` で確定し、
-  途中の失敗時にそれまでの削除も取り消せるようにします。
+- `bdDeleteCtrlShpCubes` は指定なしなら親を残して未接続の通常版 Cube だけを削除します。
+  `-ds`／`-deleteScope` に `all`（Cube とフォーカス）または `focus`（フォーカスのみ）を
+  指定すると両版に対応し、全件の直接接続を先に `do_it_dg()` で切断します。
+  どちらの経路でも追加属性を持つ削除対象は親単位で除外します。全件の切断を確認した後、
+  `deleteNode` の予約時点で子が DAG から外れるため、1件ずつ `do_it_dag()` で確定します。
+  途中の失敗時には切断も含めて操作全体を取り消します。
 - `bdEditCtrlShpAttributes` は実際に変更する属性だけを扱います。親のパスと属性名ごとの
   変更前後の値を JSON 文字列で受け取り、本体、ロック、入力接続、変更前の値を再確認します。
   変更を予約してから `do_it_dg()` を1回だけ実行します。加算・乗除算・正負反転でも

@@ -1,5 +1,5 @@
 # coding: utf-8
-"""通常版 Cube の作成・設定の復元・削除・属性編集を Maya の Undo 履歴に登録する。"""
+"""Cube の作成・属性編集と本体やフォーカスの削除を Maya の履歴に登録する。"""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from maya.api import OpenMaya as om
 
 from ..mpx_cmd.base import MPxCommandBase
 from .attribute_edit import Edits, apply_edits
-from .operation import apply_create_cubes, apply_delete_cubes
+from .operation import DeleteScope, apply_create_cubes, apply_delete_shapes
 from .settings import CubeSettings
 
 
@@ -64,25 +64,39 @@ class CreateCtrlShpCubesCommand(MPxCommandBase[_CreateParams]):
         apply_create_cubes(self.nodes, params.paths, params.settings)
 
 
-class DeleteCtrlShpCubesCommand(MPxCommandBase[tuple[str, ...]]):
-    """複数の親から通常版 Cube だけを削除し、まとめて Undo／Redo する。"""
+@dataclass(frozen=True, slots=True)
+class _DeleteParams:
+    """親のパスと、明示的な切断を許可した場合の削除範囲。"""
+
+    paths: tuple[str, ...]
+    scope: DeleteScope | None
+
+
+class DeleteCtrlShpCubesCommand(MPxCommandBase[_DeleteParams]):
+    """本体とフォーカスの切断・削除をまとめて Undo／Redo する。"""
 
     COMMAND_NAME = "bdDeleteCtrlShpCubes"
 
     @classmethod
     def create_syntax(cls) -> om.MSyntax:
-        """本体を削除する親のパスを明示して受け取る。"""
-        return _syntax()
+        """親を明示し、削除範囲の省略時は従来の通常版専用の制限を保つ。"""
+        syntax = _syntax()
+        syntax.addFlag("-ds", "-deleteScope", om.MSyntax.kString)
+        return syntax
 
-    def parse_arguments(
-        self, arg_database: om.MArgDatabase
-    ) -> tuple[str, ...]:
-        """呼び出し元が指定した順で親のパスを取得する。"""
-        return tuple(arg_database.getObjectStrings())
+    def parse_arguments(self, arg_database: om.MArgDatabase) -> _DeleteParams:
+        """親のパスと削除範囲を取得し、未定義の範囲を拒否する。"""
+        paths = tuple(arg_database.getObjectStrings())
+        if not arg_database.isFlagSet("-deleteScope"):
+            return _DeleteParams(paths, None)
+        scope = arg_database.flagArgumentString("-deleteScope", 0)
+        if scope not in ("all", "focus"):
+            raise ValueError(f"未定義の削除範囲です: {scope!r}")
+        return _DeleteParams(paths, scope)
 
-    def execute(self, params: tuple[str, ...]) -> None:
-        """削除と失敗時の復旧に同じ変更履歴を使う。"""
-        apply_delete_cubes(self.nodes, params)
+    def execute(self, params: _DeleteParams) -> None:
+        """実行直前の再検証、切断、削除と失敗時の復旧をまとめる。"""
+        apply_delete_shapes(self.nodes, params.paths, params.scope or "cube")
 
 
 class EditCtrlShpAttributesCommand(MPxCommandBase[Edits]):

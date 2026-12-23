@@ -1,12 +1,13 @@
 # コントローラーシェイプの共通操作
 
-**工程5-1まで実装済み**　`bd_util.maya.ctrl_shp` は既存の `transform` や `joint` の直下にある
+**工程5-2まで実装済み**　`bd_util.maya.ctrl_shp` は既存の `transform` や `joint` の直下にある
 個別の `bdCtrlShp_` 系シェイプを調べます。Editor への登録や Qt の初期化は不要です。
 照会ではプラグインをロードせず、シーンの構成、選択、Undo 履歴を変更しません。
 [通常版 Cube の一括作成](#通常版-cube-の一括作成)と[削除・再作成](#通常版-cube-の削除と再作成)に対応しています。
 Cube とフォーカス範囲の両版で[属性定義](#属性とグループの定義)と
 [親ごとの設定と変形入力](#工程5-1-本体とフォーカス範囲の設定取得)を取得できます。
 通常版 Cube では[属性の一括編集と初期化](#一括編集と復旧)もできます。
+[配線を切断して削除する場合](#工程5-2-追加属性の保護と安全な削除)は `delete_shapes()` で範囲を明示します。
 変形版の編集、接続の復元と補助シェイプの作成は[第5段階の計画](#第5段階-変形とフォーカス範囲)です。
 
 ## 既存のコントローラーを調べる
@@ -131,9 +132,10 @@ if preview.would_change:
 
 | 項目 | 内容 |
 | --- | --- |
-| `changes` | 指定順の `ShapeChange` のタプル。各項目には `controller_name`、`controller_path`、`action`、`reason` がある |
-| `errors` | `reason` に実行できない理由がある項目。実行できる項目の `reason` は `None` |
-| `can_apply` | 実行できない項目がなければ `True` |
+| `changes` | 指定順の `ShapeChange` のタプル。各項目には `controller_name`、`controller_path`、`action`、`reason`、`skipped` がある |
+| `skipped` | 追加属性による除外。各項目の `skipped` が `True` で、`reason` に保護対象が入る |
+| `errors` | 操作全体を中止する項目。`reason` に中止理由が入る。除外した親は含めない |
+| `can_apply` | 中止理由がなく、変更対象の全件が除外されていなければ `True`。変更不要だけなら `True` |
 | `would_change` | 全体を実行でき、変更が1件以上あれば `True` |
 
 `action` は `create`（作成）、`replace`（置換）、`delete`（削除）、`unchanged`（変更不要）です。
@@ -141,7 +143,7 @@ if preview.would_change:
 未対応の理由を返します。複数の本体がある場合も変更を止めます。ロック中、参照中、
 または複数の DAG パスを持つ親には新規作成できません。
 
-`set_shape()` は単独で呼べます。実行時に再確認し、問題があれば全件の変更を中止します。
+`set_shape()` は単独で呼べます。実行時に再確認し、`errors` があれば全件の変更を中止します。
 `preview.raise_for_errors()` と同様に該当する親と理由をまとめて `ValueError` で示します。
 変更不要ならプラグインをロードせず、Undo 履歴を増やしません。戻り値は `None` です。
 
@@ -195,7 +197,8 @@ for candidate in ("Cube", None):
 管理対象外の子や親の選択を維持します。削除されたシェイプ自体の選択は Undo 後も戻りません。
 本体も補助シェイプもない場合は `unchanged` です。
 
-本体が複数、通常版 Cube 以外、FocusBoundingBox がある、本体に入出力接続がある場合は
+ユーザー追加属性のある削除対象は親単位で警告して残します。残りの対象に
+複数の本体、通常版 Cube 以外の本体、FocusBoundingBox、本体の入出力接続がある場合は
 削除を中止します。親または本体がロック中、参照中、複数の DAG パスを持つ場合も同様です。
 `preview_shape(*ctrls, shape_type=None)` で削除できない親と理由を事前に確認できます。
 
@@ -694,7 +697,7 @@ ctrl_shp.multiply_values(
 
 ## 第5段階 変形とフォーカス範囲
 
-**工程5-1まで実装済み**　[開発順](node_operator/roadmap.md#第5段階-変形とフォーカス範囲)と
+**工程5-2まで実装済み**　[開発順](node_operator/roadmap.md#第5段階-変形とフォーカス範囲)と
 [検証計画](node_operator/testing.md#第5段階-変形とフォーカス範囲の検証計画)を参照してください。
 現行の `set_shape()` には上記の通常版 Cube の制限が適用されます。
 第5段階の操作対象は次の2役で、それぞれ親の直下に最大1つです。形状の拡充は第6段階です。
@@ -769,7 +772,47 @@ for settings in ctrl_shp.capture_settings("Rig:L_arm_ctrl", "Rig:R_arm_ctrl"):
 現行の `set_shape()` で通常版 Cube を新規作成する際、該当する親の `cube_settings` に
 変形版の設定を渡すと、作成前に `ValueError` を送出します。
 
-以下は後続工程の計画です。
+### 工程5-2 追加属性の保護と安全な削除
+
+`preview_delete_shapes()` で削除範囲を確認し、`delete_shapes()` で削除します。
+いずれも `scope` の指定が必須です。親の指定形式は `shape_state()` と同じです。
+重複する親は最初の指定だけを使い、引数に親がなければ何もしません。
+
+| `scope` | 削除する子 | 残すもの |
+| --- | --- | --- |
+| `"all"` | 本体の Cube とフォーカス範囲。各役割とも通常版・変形版に対応 | 親と管理外の子 |
+| `"focus"` | フォーカス範囲のみ。通常版・変形版に対応 | 本体、親と管理外の子 |
+
+```python
+from bd_util.maya import ctrl_shp
+
+controllers = ("Rig:L_arm_ctrl", "Rig:R_arm_ctrl")
+preview = ctrl_shp.preview_delete_shapes(*controllers, scope="focus")
+for item in preview.changes:
+    print(item.controller_path, item.action, item.reason)
+
+if preview.would_change:
+    ctrl_shp.delete_shapes(*controllers, scope="focus")
+```
+
+- 事前確認は読み取り専用です。削除予定の子にユーザー追加属性があれば、
+  未接続・非表示・ロック中でも親ごと `skipped` に入ります。`"all"` では片方にだけ
+  追加属性があっても両方を残します。`"focus"` では残す本体の追加属性は対象外です。
+- 実行すると除外した親、シェイプと属性名を Maya に警告し、残りをまとめて処理します。
+  全件除外や変更不要で Undo 履歴は増えません。通常版用の `set_shape(shape_type=None)`
+  にも同じ保護が適用されます。呼び出し側が除外分を先に取り分けるときは
+  `preview.warn_skipped()` で同じ形式の警告を出せます。
+- ロック・参照・共有インスタンス・役割の重複、切断先のロックなどは `errors` に入ります。
+  保護により除外した親のシェイプと削除予定のシェイプが直接つながる場合も、
+  保護側の配線を残すため全体を中止します。`"all"` で Cube 以外の本体は削除できません。
+- コマンド内でも再確認し、全対象の直接の入出力を重複なく切断して反映します。
+  接続が残っていないことを確認してから削除を予約します。片方の子だけが残るような
+  途中失敗では、確定した削除と切断をまとめて巻き戻します。
+- **明示的な削除で切った配線は、削除後の再作成では復元されません。** 1回の Maya の
+  Undo でシェイプ・配線・子の並びを復旧し、Redo で削除を再現できます。
+  Editor の `None` は、再作成時の接続復元に対応するまで従来の制限を維持します。
+
+以下は置換・復元など後続工程も含めた方針です。
 
 ### 操作と一時保持の分担
 

@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Literal, cast
+from typing import Literal
 
 from maya.api import OpenMaya as om
 
@@ -15,6 +15,7 @@ from ..node.operator.node.dag.shape.bd_ctrl_shp_deformable_cube import (
 from ..node.operator.node.dag.shape.bd_ctrl_shp_deformable_focus_bounding_box import (
     BdCtrlShpDeformableFocusBoundingBox,
 )
+from ._connections import plug_path
 
 __all__ = [
     "DeformConnection",
@@ -155,21 +156,11 @@ def capture_deformation_settings(shape: Shape) -> DeformationSettings:
         if name not in _INPUTS:
             continue
         source = plug.sourceWithConversion()
-        source_path = cast(
-            str,
-            source.partialName(
-                includeNonMandatoryIndices=True,
-                includeInstancedIndices=True,
-                useAlias=False,
-                useFullAttributePath=True,
-                useLongNames=True,
-            ),
-        )
         source_node = source.node()
         connections[name] = DeformConnection(
             name,
             om.MObjectHandle(source_node),
-            source_path,
+            plug_path(source),
             om.MFnDependencyNode(source_node).absoluteName().removeprefix(":"),
         )
 
