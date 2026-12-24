@@ -57,6 +57,7 @@ from bd_util.ui import (
     use_row_context_menu,
     CollapsibleGroup,
     GroupBox,
+    SearchableComboBox,
     PathLineEdit,
     add_menu_section,
     add_path_actions,
@@ -259,6 +260,13 @@ assert_type(
 )
 facade_combo = qt.QComboBox(parent=None)
 assert_type(facade_combo, qt.QComboBox)
+search_combo = SearchableComboBox(parent=None)
+assert_type(search_combo.search_edit, qt.QLineEdit)
+assert_type(search_combo.results_view, qt.QListView)
+assert_type(search_combo.currentIndex(), int)
+assert_type(search_combo.currentText(), str)
+assert_type(search_combo.showPopup(), None)
+assert_type(search_combo.hidePopup(), None)
 assert_type(facade_combo.maxVisibleItems(), int)
 assert_type(facade_combo.setMaxVisibleItems(12), None)
 assert_type(standard_control_height(facade_combo), int)

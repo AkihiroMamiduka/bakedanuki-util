@@ -9,6 +9,9 @@
 
 ### Added
 
+- [`bd_util.ui.SearchableComboBox`](bakedanuki/bakedanuki-util/docs/ui/README.md#候補の検索と確定)
+  を追加しました。部分一致検索と候補移動の間は確定値を保ち、クリックか Enter で
+  選んだ項目の元の行番号を受け取れます。
 - [`bd_util.maya.ui.NodePicker`](bakedanuki/bakedanuki-util/docs/ui/README.md#ノードの指定)
   を追加しました。名前入力、選択の取得、Outliner からのドロップを1つの欄で扱えます。
   改名と削除に追従し、次の選択を待つ操作は利用側で有効にできます。

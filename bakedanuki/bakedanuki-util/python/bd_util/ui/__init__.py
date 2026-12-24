@@ -106,6 +106,7 @@ from .binding import (
 )
 from .settings_path import SettingsPath
 from .group_box import GroupBox
+from .searchable_combo_box import SearchableComboBox
 from .collapsible_group import CollapsibleGroup
 from .menu import add_menu_section
 from .path import PathLineEdit, add_path_actions
@@ -154,6 +155,7 @@ __all__ = [
     "apply_standard_control_style",
     "standard_control_height",
     "GroupBox",
+    "SearchableComboBox",
     "CollapsibleGroup",
     "PathLineEdit",
     "add_menu_section",
