@@ -31,10 +31,12 @@ from .facade import (
     add_values,
     delete_shapes,
     divide_values,
+    move_focus_first,
     multiply_values,
     negate_values,
     reset_values,
     set_deformable,
+    set_focus,
     set_shape,
     set_values,
 )
@@ -55,6 +57,8 @@ from .operation import (
     ShapeRole,
     preview_deformable,
     preview_delete_shapes,
+    preview_focus,
+    preview_move_focus_first,
     preview_shape,
 )
 from .settings import (
@@ -107,6 +111,10 @@ __all__ = [
     "ShapeRole",
     "preview_deformable",
     "set_deformable",
+    "preview_focus",
+    "set_focus",
+    "preview_move_focus_first",
+    "move_focus_first",
     "preview_shape",
     "preview_delete_shapes",
     "delete_shapes",

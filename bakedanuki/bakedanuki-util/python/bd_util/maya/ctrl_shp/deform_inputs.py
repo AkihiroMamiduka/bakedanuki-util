@@ -12,9 +12,14 @@ from maya.api import OpenMaya as om
 from ..node._selection import node_selection
 from ..node.operator.node.dag.shape._core import Shape
 from ._connections import same_plug
-from ._deform_command import commit_inputs
-from ._deform_edit import InputEdit, mixed_inputs, prepare_input_edit
+from ._deform_edit import (
+    InputEdit,
+    apply_input_edits,
+    mixed_inputs,
+    prepare_input_edit,
+)
 from ._deform_state import Draft, Memory, Mode, ModeState
+from ._edit_command import DEFORM_COMMAND, commit_edit
 from .definition import FOCUS_DEFINITION, shape_definition
 from .deformation import (
     COMPONENTS,
@@ -293,7 +298,16 @@ class DeformInputs:
                 for item in mixed:
                     item.refresh()
 
-        commit_inputs(batch, update)
+        if batch:
+            commit_edit(
+                DEFORM_COMMAND,
+                lambda bd_nodes: apply_input_edits(
+                    bd_nodes.modifier_manager, batch
+                ),
+                update,
+            )
+        else:
+            update(True)
         for warning in warnings:
             om.MGlobal.displayWarning(warning)
 

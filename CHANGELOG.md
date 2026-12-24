@@ -9,6 +9,12 @@
 
 ### Added
 
+- [フォーカスの作成・削除・先頭移動](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#工程5-11-フォーカスの作成削除先頭移動)に
+  `ctrl_shp.set_focus()` と `move_focus_first()` を追加しました。変更前に各操作を確認でき、
+  `ShapeState.focus_is_first` で管理外のシェイプも含めた位置を判定できます。
+  Maya 2025／2026／2027 の `bdUtilCommands.py` に `bdEditCtrlShpFocus` を追加しました。
+  旧版をロード済みの場合はシーンを保存して Maya を再起動してください。設定やシーンの移行は不要です。
+
 - 変形入力の `DeformInputs.states()` で選択中のシェイプの配線、方式、再接続候補をまとめて取得し、
   `set_sources()` で複数の成分を一度に変更できます。`DeformConnection.source_plug()` で
   単位変換の手前の接続元を取得できます。`NodePicker.set_missing()` は消失した接続元の名前を

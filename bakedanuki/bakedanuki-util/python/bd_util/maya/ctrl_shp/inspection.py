@@ -60,6 +60,8 @@ class ShapeSummary:
         controller_name: ネームスペース付きの短名。
         main_shapes: 直下の本体を子の順に並べた候補。
         focus_bounding_boxes: 直下の補助シェイプの実体を子の順に並べた候補。
+        first_shape_index: 管理外も含む最初のシェイプの子番号。なければ `None`。
+        focus_is_first: 唯一のフォーカスが最初のシェイプか。一意でなければ `None`。
     """
 
     controller: om.MObject
@@ -67,6 +69,8 @@ class ShapeSummary:
     controller_name: str
     main_shapes: tuple[ShapeNode, ...]
     focus_bounding_boxes: tuple[om.MObject, ...]
+    first_shape_index: int | None = None
+    focus_is_first: bool | None = None
 
 
 def _single(
@@ -94,6 +98,7 @@ class ShapeState:
     controller_name: str
     main_shapes: tuple[Shape, ...]
     focus_bounding_boxes: tuple[_FocusBox, ...]
+    _focus_is_first: bool | None = None
 
     @property
     def main_shape(self) -> Shape | None:
@@ -111,6 +116,15 @@ class ShapeState:
     def has_focus_bounding_box(self) -> bool:
         """本体の有無にかかわらず、フォーカス範囲があるかを返す。"""
         return bool(self.focus_bounding_boxes)
+
+    @property
+    def focus_is_first(self) -> bool | None:
+        """最初のシェイプがフォーカスかを返す。なしは `None`、複数は `ValueError`。"""
+        return (
+            self._focus_is_first
+            if self.focus_bounding_box is not None
+            else None
+        )
 
     @property
     def definition(self) -> ShapeDefinition | None:
@@ -211,15 +225,21 @@ def unique_controller_summaries(
         yield path, controller, _inspect(path)
 
 
+def _shape_children(
+    parent: om.MFnDagNode,
+) -> Iterator[tuple[int, om.MObject, str]]:
+    """管理対象外のシェイプも含め、全ての子に対する位置とともに返す。"""
+    for index in range(parent.childCount()):
+        child = parent.child(index)
+        if child.hasFn(om.MFn.kShape):
+            yield index, child, om.MFnDependencyNode(child).typeName
+
+
 def controller_shapes(
     parent: om.MFnDagNode, *, include_focus: bool
 ) -> Iterator[tuple[om.MObject, str, ShapeDefinition]]:
-    """直下の個別形状を子の順に返し、形状照会時だけ補助シェイプも含める。"""
-    for index in range(parent.childCount()):
-        child = parent.child(index)
-        if not child.hasFn(om.MFn.kShape):
-            continue
-        node_type = om.MFnDependencyNode(child).typeName
+    """直下の個別形状を子の順に返す。"""
+    for _, child, node_type in _shape_children(parent):
         definition = definition_for_node_type(
             node_type, include_focus=include_focus
         )
@@ -232,11 +252,17 @@ def _inspect(path: om.MDagPath) -> ShapeSummary:
     parent = om.MFnDagNode(path)
     mains: list[ShapeNode] = []
     boxes: list[om.MObject] = []
-    for child, node_type, definition in controller_shapes(
-        parent, include_focus=True
-    ):
+    first_index = None
+    focus_first = None
+    for index, child, node_type in _shape_children(parent):
+        if first_index is None:
+            first_index = index
+        definition = definition_for_node_type(node_type, include_focus=True)
+        if definition is None:
+            continue
         if definition.role == "focus":
             boxes.append(child)
+            focus_first = first_index == index
         else:
             mains.append(ShapeNode(child, node_type))
 
@@ -247,6 +273,8 @@ def _inspect(path: om.MDagPath) -> ShapeSummary:
         controller_name=cast(str, parent.absoluteName()).removeprefix(":"),
         main_shapes=tuple(mains),
         focus_bounding_boxes=tuple(boxes),
+        first_shape_index=first_index,
+        focus_is_first=focus_first if len(boxes) == 1 else None,
     )
 
 
@@ -280,6 +308,7 @@ def make_shape_state(
         summary.controller_name,
         tuple(mains),
         tuple(boxes),
+        summary.focus_is_first,
     )
 
 

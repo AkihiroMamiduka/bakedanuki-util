@@ -18,6 +18,7 @@ from ._connections import (
 )
 from ._user_attributes import user_attributes
 from .definition import FOCUS_DEFINITION, ShapeDefinition, shape_definition
+from .deformation import INPUTS
 from .inspection import (
     ControllerInput,
     ShapeState,
@@ -33,11 +34,13 @@ __all__ = [
     "ShapeRole",
     "preview_shape",
     "preview_deformable",
+    "preview_focus",
+    "preview_move_focus_first",
     "preview_delete_shapes",
     "apply_delete_shapes",
 ]
 
-_Action = Literal["create", "replace", "delete", "unchanged"]
+_Action = Literal["create", "replace", "delete", "reorder", "unchanged"]
 _Target = tuple[om.MDagPath, ControllerInput, ShapeSummary]
 DeleteScope = Literal["all", "focus"]
 ShapeRole = Literal["main", "focus"]
@@ -52,7 +55,7 @@ class ShapeChange:
     Attributes:
         controller_name: ネームスペース付きの短名。
         controller_path: 事前確認時の DAG フルパス。
-        action: 作成、置換、削除、変更不要のいずれか。
+        action: 作成、置換、削除、先頭移動、変更不要のいずれか。
         reason: 中止または除外の理由。問題がなければ `None`。
         skipped: 追加属性を保護するため、この親だけを除外する場合に `True`。
     """
@@ -141,13 +144,13 @@ def _protection_reason(shapes: tuple[om.MFnDagNode, ...]) -> str | None:
 
 
 def _shape_error(shape: om.MFnDagNode) -> str | None:
-    """親がローカルでも削除できないシェイプを検出する。"""
+    """親がローカルでも削除や並べ替えができないシェイプを検出する。"""
     if shape.isFromReferencedFile:
-        return f"リファレンスされた {shape.name()} は削除できません。"
+        return f"リファレンスされた {shape.name()} は変更できません。"
     if shape.isLocked:
         return f"{shape.name()} がロックされています。"
     if shape.isInstanced(True):
-        return f"複数の親で共有する {shape.name()} は削除できません。"
+        return f"複数の親で共有する {shape.name()} は変更できません。"
     return None
 
 
@@ -271,11 +274,13 @@ def _build_change(
         current = state.main_shapes[0].node_type if state.main_shapes else None
 
     if current is None:
-        if existing_only:
+        if existing_only or (
+            definition.role == "focus" and not state.main_shapes
+        ):
             return ShapeChange(name, full_path, "unchanged")
         reason = (
             _parent_error(path)
-            if definition == _CUBE
+            if definition in (_CUBE, FOCUS_DEFINITION)
             else f"{definition.name} の作成は未対応です。"
         )
         return ShapeChange(name, full_path, "create", reason)
@@ -358,6 +363,43 @@ def _preview_deformable(
     ).preview
 
 
+def _preview_focus(targets: Iterable[_Target], enabled: bool) -> ShapePreview:
+    """既存の版を保つ作成と、フォーカス単独の安全な削除を使い分ける。"""
+    if type(enabled) is not bool:
+        raise TypeError("enabled には bool を指定してください")
+    if not enabled:
+        return _plan_deletion(targets, "focus").preview
+    return plan_build(
+        targets, FOCUS_DEFINITION, None, existing_only=False
+    ).preview
+
+
+def _move_change(path: om.MDagPath, state: ShapeSummary) -> ShapeChange:
+    """既存の子を移動するため、追加属性や接続を切断対象に含めない。"""
+    name, full_path = state.controller_name, state.controller_path
+    count = len(state.focus_bounding_boxes)
+    if count == 0:
+        return ShapeChange(name, full_path, "unchanged")
+    if count > 1:
+        reason = "FocusBoundingBox が複数あります。"
+    elif len(state.main_shapes) > 1:
+        reason = "本体が複数あります。"
+    elif state.focus_is_first:
+        return ShapeChange(name, full_path, "unchanged")
+    else:
+        reason = _parent_error(path) or _shape_error(
+            om.MFnDagNode(state.focus_bounding_boxes[0])
+        )
+    return ShapeChange(name, full_path, "reorder", reason)
+
+
+def preview_order(targets: Iterable[_Target]) -> ShapePreview:
+    """全親の移動可否を、照会時と実行直前に同じ条件で検証する。"""
+    return ShapePreview(
+        tuple(_move_change(path, state) for path, _, state in targets)
+    )
+
+
 class ShapeQuery:
     """1回の表示更新で、親直下の形状と複数の変更候補を照会する。
 
@@ -415,6 +457,35 @@ class ShapeQuery:
             指定した役割がない親と同型の親は `unchanged` になる。
         """
         return _preview_deformable(self._targets, deformable, role)
+
+    def preview_focus(self, *, enabled: bool) -> ShapePreview:
+        """照会済みの親について、フォーカスの作成または単独削除を確認する。"""
+        return _preview_focus(self._targets, enabled)
+
+    def preview_move_focus_first(self) -> ShapePreview:
+        """照会時の子の順序を使い、先頭への移動が必要な親と変更可否を返す。"""
+        return preview_order(self._targets)
+
+
+def preview_focus(
+    *controllers: ControllerInput, enabled: bool
+) -> ShapePreview:
+    """シーンを変更せずフォーカスの作成・削除を確認する。
+
+    Args:
+        *controllers: 対象の親。重複は最初の指定だけを使う。
+        enabled: `True` なら本体がありフォーカスがない場合だけ作成する。
+            `False` なら既存のフォーカスだけを削除する。
+    """
+    return _preview_focus(unique_controller_summaries(controllers), enabled)
+
+
+def preview_move_focus_first(*controllers: ControllerInput) -> ShapePreview:
+    """既存のフォーカスを最初のシェイプにできるか調べる。
+
+    対象のない親と、既に最初のシェイプである親は `unchanged` とする。
+    """
+    return preview_order(unique_controller_summaries(controllers))
 
 
 def preview_shape(
@@ -489,7 +560,11 @@ def preview_delete_shapes(
 
 
 def apply_delete_shapes(
-    bd_nodes: Nodes, paths: tuple[str, ...], scope: _Scope
+    bd_nodes: Nodes,
+    paths: tuple[str, ...],
+    scope: _Scope,
+    *,
+    warn_unmanaged: bool = False,
 ) -> None:
     """コマンド内で全件を再確認し、切断と削除を同じ履歴に順に確定する。"""
     if scope not in ("cube", "all", "focus"):
@@ -497,7 +572,23 @@ def apply_delete_shapes(
     plan = _plan_deletion(unique_controller_summaries(paths), scope)
     plan.preview.warn_skipped()
     plan.preview.raise_for_errors()
+    # フォーカスの OFF では設定に含まれない配線を削除前に区別する
+    omitted: list[str] = []
+    if warn_unmanaged:
+        removed = {om.MObjectHandle(obj) for obj in plan.shapes}
+        for link in plan.connections:
+            if (
+                link.destination_node in removed
+                and om.MFnAttribute(link.destination_attr).name in INPUTS
+            ):
+                continue
+            omitted.append(f"{link.source_name} → {link.destination_name}")
     delete_planned_shapes(bd_nodes, plan)
+    for endpoints in omitted:
+        om.MGlobal.displayWarning(
+            f"{endpoints} は変形入力以外の接続のため、フォーカスの再作成では"
+            "復元されません。接続を戻すには削除を Undo してください。"
+        )
 
 
 def delete_planned_shapes(bd_nodes: Nodes, plan: ShapePlan) -> None:

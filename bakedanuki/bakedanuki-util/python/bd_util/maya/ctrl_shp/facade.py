@@ -8,10 +8,13 @@ from collections.abc import Callable, Iterable, Mapping
 from typing import cast
 
 from maya import cmds
+from maya.api import OpenMaya as om
 
 from ..mpx_cmd.round_transform._plugin import (
     ensure_util_commands_plugin_loaded,
 )
+from ._build import BuildRequest, apply_build, apply_move_focus_first
+from ._edit_command import FOCUS_COMMAND, commit_edit
 from .attribute_edit import (
     AttributeEditResult,
     EditOperation,
@@ -32,8 +35,11 @@ from .operation import (
     DeleteScope,
     ShapePreview,
     ShapeRole,
+    apply_delete_shapes,
     preview_deformable,
     preview_delete_shapes,
+    preview_focus,
+    preview_move_focus_first,
     preview_shape,
 )
 from .settings import CubeSettings, FocusSettings
@@ -41,6 +47,8 @@ from .settings import CubeSettings, FocusSettings
 __all__ = [
     "set_shape",
     "set_deformable",
+    "set_focus",
+    "move_focus_first",
     "delete_shapes",
     "set_values",
     "add_values",
@@ -142,6 +150,98 @@ def _build(
             flags["cubeSettings"] = encode_settings(records)
     command = _shape_command(preview, CreateCtrlShpCubesCommand)
     command(*paths, **flags)
+
+
+def set_focus(
+    *controllers: ControllerInput,
+    enabled: bool,
+    settings: Mapping[str, FocusSettings] | None = None,
+    originals: Mapping[str, om.MObjectHandle] | None = None,
+    on_deleted: Callable[[bool], None] | None = None,
+) -> None:
+    """フォーカスだけを作成または削除し、複数の親を一度に Undo できるようにする。
+
+    初回は通常版を最初のシェイプとして作る。本体のない親には作らず、
+    既存のフォーカスの版や位置は変えない。削除時は追加属性を持つ対象を
+    親ごとに除外し、全ての接続を切ってから削除する。変形入力以外の
+    接続は両端を警告し、削除の Undo でのみ復旧する。
+
+    Args:
+        *controllers: 対象の親。重複する指定は最初の1つにまとめる。
+        enabled: 作成なら `True`、削除なら `False`。
+        settings: 作成時に使う親のフルパスごとの設定。変形版の設定なら
+            変形版を作り、変形入力の接続も復元する。
+        originals: 現在の親のフルパスと削除したフォーカスの実体の対応。
+            同時に復元するフォーカス同士の変形接続を新しい実体に結び直す。
+        on_deleted: 削除時の一時記録を更新する関数。成功時と Redo 後は
+            `True`、Undo 後は `False` を渡す。シーンは変更しないこと。
+
+    Raises:
+        ValueError: 操作に合わない引数を指定した場合や変更できない親がある場合。
+        TypeError: 親、設定、引数の型が不正な場合。
+        RuntimeError: 作成、配置、接続の復元または削除に失敗した場合。
+    """
+    preview = preview_focus(*controllers, enabled=enabled)
+    if not enabled and (settings is not None or originals is not None):
+        raise ValueError("削除時に復元用の設定は指定できません。")
+    if on_deleted is not None:
+        if enabled:
+            raise ValueError("作成時に on_deleted は指定できません。")
+        if not callable(on_deleted):
+            raise TypeError("on_deleted には関数を指定してください。")
+    preview.warn_skipped()
+    preview.raise_for_errors()
+    if not preview.would_change:
+        return
+    paths = tuple(
+        c.controller_path
+        for c in preview.changes
+        if not c.skipped and c.action != "unchanged"
+    )
+    if not enabled:
+        commit_edit(
+            FOCUS_COMMAND,
+            lambda bd_nodes: apply_delete_shapes(
+                bd_nodes, paths, "focus", warn_unmanaged=True
+            ),
+            on_deleted,
+        )
+        return
+
+    # 作成対象だけに情報を限定し、対になる実体は名前では照合しない
+    saved = {p: settings[p] for p in paths if settings and p in settings}
+    if any(type(item) is not FocusSettings for item in saved.values()):
+        raise TypeError("FocusSettings の設定を指定してください")
+    old = {p: originals[p] for p in saved if originals and p in originals}
+    if any(type(handle) is not om.MObjectHandle for handle in old.values()):
+        raise TypeError(
+            "削除したフォーカスの MObjectHandle を指定してください"
+        )
+    request = BuildRequest(paths, "focus", False, None, saved, old)
+    commit_edit(FOCUS_COMMAND, lambda bd_nodes: apply_build(bd_nodes, request))
+
+
+def move_focus_first(*controllers: ControllerInput) -> None:
+    """既存のフォーカスだけを最初のシェイプに移し、他の子の相対順を保つ。
+
+    フォーカスのない親と移動不要の親は省き、変更全体を1回で Undo できる。
+    対象の追加属性や接続、調整用の枠の表示状態は変更しない。
+
+    Raises:
+        ValueError: 同じ役割のシェイプが複数ある場合や、移動できない親がある場合。
+        RuntimeError: シェイプの移動に失敗した場合。
+    """
+    preview = preview_move_focus_first(*controllers)
+    preview.raise_for_errors()
+    if not preview.would_change:
+        return
+    paths = tuple(
+        c.controller_path for c in preview.changes if c.action == "reorder"
+    )
+    commit_edit(
+        FOCUS_COMMAND,
+        lambda bd_nodes: apply_move_focus_first(bd_nodes, paths),
+    )
 
 
 def delete_shapes(*controllers: ControllerInput, scope: DeleteScope) -> None:

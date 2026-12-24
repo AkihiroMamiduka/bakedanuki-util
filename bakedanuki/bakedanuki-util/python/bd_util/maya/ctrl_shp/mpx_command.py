@@ -12,7 +12,7 @@ from maya.api import OpenMaya as om
 
 from ..mpx_cmd.base import MPxCommandBase
 from ._build import BuildRequest, Settings, apply_build
-from ._deform_command import COMMAND_NAME as _DEFORM_COMMAND, InputRequest
+from ._edit_command import DEFORM_COMMAND, FOCUS_COMMAND, EditRequest
 from .attribute_edit import Edits, apply_edits
 from .deformation import DeformConnection, DeformationSettings
 from .operation import DeleteScope, ShapeRole, apply_delete_shapes
@@ -133,7 +133,9 @@ class CreateCtrlShpCubesCommand(MPxCommandBase[BuildRequest]):
         if arg_database.isFlagSet("-cubeSettings"):
             raw = arg_database.flagArgumentString("-cubeSettings", 0)
             settings = _decode_settings(raw, role)
-        return BuildRequest(paths, role, deformable, settings)
+        return BuildRequest(
+            paths, role or "main", role is not None, deformable, settings
+        )
 
     def execute(self, params: BuildRequest) -> None:
         """実行直前に再検証し、置換と復元に同じ変更履歴を使う。"""
@@ -196,11 +198,10 @@ class EditCtrlShpAttributesCommand(MPxCommandBase[Edits]):
         apply_edits(self.nodes, params)
 
 
-class EditCtrlShpDeformationCommand(MPxCommandBase[InputRequest]):
-    """変形設定の変更を実行し、Undo／Redo 時には一時保持した方式も戻す。"""
+class _EditCommand(MPxCommandBase[EditRequest]):
+    """変形入力とフォーカスの編集に共通の一時情報を履歴に同期する。"""
 
-    COMMAND_NAME = _DEFORM_COMMAND
-    _update: Callable[[bool], None]
+    _update: Callable[[bool], None] | None
 
     @classmethod
     def create_syntax(cls) -> om.MSyntax:
@@ -209,24 +210,39 @@ class EditCtrlShpDeformationCommand(MPxCommandBase[InputRequest]):
         syntax.addArg(om.MSyntax.kString)
         return syntax
 
-    def parse_arguments(self, arg_database: om.MArgDatabase) -> InputRequest:
+    def parse_arguments(self, arg_database: om.MArgDatabase) -> EditRequest:
         """プラグイン登録後にパッケージを再読み込みしても現在の要求を使う。"""
-        from ._deform_command import take_request
+        from ._edit_command import take_request
 
         return take_request(arg_database.commandArgumentString(0))
 
-    def execute(self, params: InputRequest) -> None:
+    def execute(self, params: EditRequest) -> None:
         """全件正常に確定した後に一時保持の変更を反映する。"""
-        params.apply(self.modifier_manager)
+        params.apply(self.nodes)
         self._update = params.update
-        self._update(True)
+        if self._update is not None:
+            self._update(True)
 
     def undoIt(self) -> None:
-        """配線を元に戻し、操作前の方式と切断候補を復旧する。"""
+        """シーンを元に戻してから、操作前の一時情報を復旧する。"""
         super().undoIt()
-        self._update(False)
+        if self._update is not None:
+            self._update(False)
 
     def redoIt(self) -> None:
-        """初回に確定した配線と一時情報を再適用する。"""
+        """初回に確定した変更と一時情報を再適用する。"""
         super().redoIt()
-        self._update(True)
+        if self._update is not None:
+            self._update(True)
+
+
+class EditCtrlShpDeformationCommand(_EditCommand):
+    """変形入力の編集と接続方式・切断候補の変更をまとめる。"""
+
+    COMMAND_NAME = DEFORM_COMMAND
+
+
+class EditCtrlShpFocusCommand(_EditCommand):
+    """フォーカスの作成・配置・削除と削除時の設定の退避をまとめる。"""
+
+    COMMAND_NAME = FOCUS_COMMAND

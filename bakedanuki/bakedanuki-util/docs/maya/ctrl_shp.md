@@ -1,6 +1,6 @@
 # コントローラーシェイプの共通操作
 
-**工程5-6まで実装済み**　`bd_util.maya.ctrl_shp` は既存の `transform` や `joint` の直下にある
+**工程5-11まで実装済み**　`bd_util.maya.ctrl_shp` は既存の `transform` や `joint` の直下にある
 個別の `bdCtrlShp_` 系シェイプを調べます。Editor への登録や Qt の初期化は不要です。
 照会ではプラグインをロードせず、シーンの構成、選択、Undo 履歴を変更しません。
 [通常版 Cube の一括作成](#通常版-cube-の一括作成)と[削除・再作成](#通常版-cube-の削除と再作成)に対応しています。
@@ -11,7 +11,7 @@ Cube とフォーカス範囲の両版で[属性定義](#属性とグループ�
 [通常版と変形版の切り替え](#工程5-3-通常版と変形版の切り替え)では、互換性のある入出力を復元します。
 [変形入力の編集](#工程5-4-変形入力の編集)は `DeformInputs` で行います。
 [変形版に戻した後の候補](#工程5-5-変形版に戻した後の候補)も同じインスタンスに保持できます。
-フォーカスの新規作成は工程5-11で扱います。
+[フォーカスの作成・削除・先頭移動](#工程5-11-フォーカスの作成削除先頭移動)は本体の設定や位置関係を保ちます。
 
 ## 既存のコントローラーを調べる
 
@@ -249,7 +249,7 @@ if isinstance(main, node_types.BdCtrlShpCube):
 ### 命名
 
 `ctrl_shp` から新規作成する場合は親と同じネームスペースに置きます。
-親の名前に役割ごとの接尾辞を付けます。補助シェイプの作成と任意名の指定は今後の予定です。
+初回は親の名前に役割ごとの接尾辞を付けます。再作成時は退避した設定の短名を優先します。
 
 | 役割 | 接尾辞 | 親が `Rig:L_arm_ctrl` の場合 |
 | --- | --- | --- |
@@ -701,7 +701,7 @@ ctrl_shp.multiply_values(
 
 ## 第5段階 変形とフォーカス範囲
 
-**工程5-6まで実装済み**　[開発順](node_operator/roadmap.md#第5段階-変形とフォーカス範囲)と
+**工程5-11まで実装済み**　[開発順](node_operator/roadmap.md#第5段階-変形とフォーカス範囲)と
 [検証計画](node_operator/testing.md#第5段階-変形とフォーカス範囲の検証計画)を参照してください。
 `set_shape(shape_type=None)` には上記の通常版 Cube の削除制限が適用されます。
 第5段階の操作対象は次の2役で、それぞれ親の直下に最大1つです。形状の拡充は第6段階です。
@@ -827,7 +827,7 @@ if preview.would_change:
 `deformable=True` は変形版、`False` は通常版です。`set_shape()` で指定を省略すると、
 既存の本体はそのまま残し、新規作成は退避した設定がなければ通常版になります。
 `set_deformable()` では指定が必須です。`role` は本体の `"main"` が既定で、
-対象の役割がない親と同型の親は `unchanged` です。フォーカスの新規作成と先頭配置は工程5-11で扱います。
+対象の役割がない親と同型の親は `unchanged` です。フォーカスの新規作成には [`set_focus()`](#工程5-11-フォーカスの作成削除先頭移動) を使います。
 
 次の例では、変形版 Cube を通常版に切り替え、後で元の変形タイプと入力接続を戻します。
 通常版で調整した色や大きさは、変形版に戻した後も残ります。
@@ -1004,6 +1004,59 @@ if saved is not None and saved.deformation is not None:
 型・単位・列挙項目をノード型ごとに一度照合します。変形版の `get_values()` に含まれる
 `deformType` や接続専用の変形入力は対象外です。これらは [`DeformInputs`](#工程5-4-変形入力の編集)
 で操作します。
+
+### 工程5-11 フォーカスの作成・削除・先頭移動
+
+本体のある親に対し、フォーカスだけを変更します。既にあるフォーカスの位置を
+直す場合は、明示的に `move_focus_first()` を実行します。対象を省略した場合、
+全件が変更不要の場合、全件が保護対象の場合は履歴を増やしません。
+
+| 目的 | 事前確認 | 実行 |
+| --- | --- | --- |
+| 本体にフォーカスを追加 | `preview_focus(*parents, enabled=True)` | `set_focus(*parents, enabled=True)` |
+| フォーカスだけを削除 | `preview_focus(*parents, enabled=False)` | `set_focus(*parents, enabled=False)` |
+| 既存のフォーカスを最初のシェイプに移動 | `preview_move_focus_first(*parents)` | `move_focus_first(*parents)` |
+
+- 新規作成時は通常版を作り、既存のシェイプの前に置きます。シェイプより前の transform は
+  そのままです。管理外の子を含め、他の子の相対順を保ちます。既存の役割・版・名前・順序は
+  再度 ON にしても変わりません。本体のない親には追加しません。
+- `ShapeQuery` でも上の事前確認を使えます。`ShapeSummary.first_shape_index` は全ての子を
+  基準にした最初のシェイプの位置（0始まり）です。`ShapeState.focus_is_first` は先頭なら
+  `True`、後ろなら `False`、フォーカスなしなら `None`、複数なら `ValueError` です。
+  移動が必要な場合の `ShapeChange.action` は `"reorder"` です。移動では削除を伴わないため、
+  追加属性や接続を持つフォーカスも同じ実体のまま移動できます。
+- OFF では[削除前の保護](#工程5-2-追加属性の保護と安全な削除)を適用し、
+  追加属性のあるフォーカスを親単位で除外します。残す本体の追加属性は対象外です。
+  変形入力以外の接続は設定に含まれないため、両端を Maya に警告します。
+  削除を Undo すると、これらの配線も含めて元に戻ります。
+
+共通 API では再作成に使う `FocusSettings` を呼び出し側で保持します。以下は
+対象の両方に本体がある場合の例です。3つの操作はそれぞれ1回で Undo できます。
+
+```python
+from bd_util.maya import ctrl_shp
+
+parents = ("L_arm_ctrl", "R_arm_ctrl")
+ctrl_shp.set_focus(*parents, enabled=True)
+saved = {
+    record.controller_path: record.focus
+    for record in ctrl_shp.capture_settings(*parents)
+    if record.focus is not None
+}
+ctrl_shp.set_focus(*parents, enabled=False)
+ctrl_shp.set_focus(*parents, enabled=True, settings=saved)
+```
+
+設定のキーには作成時点の親のフルパスを使います。短名、軸、6面の距離、調整枠の表示と、
+変形版では変形タイプと全タイプの入力接続を戻します。作成対象同士に直接の変形接続がある場合は、
+削除前に取得した各フォーカスの `MObjectHandle` も同じキーで `originals` に渡します。
+削除前の実体を Undo 履歴で識別できる間は、同時に作成した新しい実体同士で接続します。
+接続元が失われた場合は初期値を維持して警告し、同名の別ノードを使いません。
+
+削除時の `on_deleted` では、一時記録を更新する関数に実行後と Redo 後は `True`、
+Undo 後は `False` を渡します。ここではシーンを編集せず、破棄済みの呼び出し側を保持しないようにします。
+これらの操作は `bdUtilCommands.py` の `bdEditCtrlShpFocus` で実行します。
+旧版をロード済みのときは作業中のシーンを保存し、Maya を再起動してください。
 
 以下は後続工程も含めた方針です。
 

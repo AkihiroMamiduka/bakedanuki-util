@@ -8,6 +8,7 @@ from bd_util.maya.ctrl_shp.mpx_command import (
     DeleteCtrlShpCubesCommand,
     EditCtrlShpAttributesCommand,
     EditCtrlShpDeformationCommand,
+    EditCtrlShpFocusCommand,
 )
 from bd_util.maya.mpx_cmd import deregister_commands, register_commands
 from bd_util.maya.mpx_cmd.round_transform.mpx_command import (
@@ -40,6 +41,7 @@ COMMAND_TYPES = (
     DeleteCtrlShpCubesCommand,
     EditCtrlShpAttributesCommand,
     EditCtrlShpDeformationCommand,
+    EditCtrlShpFocusCommand,
 )
 
 

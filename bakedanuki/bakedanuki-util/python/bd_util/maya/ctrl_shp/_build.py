@@ -3,7 +3,8 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, field
 
 from maya.api import OpenMaya as om
 
@@ -15,7 +16,12 @@ from ._reconnect import reconnect_shapes
 from .definition import FOCUS_DEFINITION, shape_definition
 from .deformation import DeformationSettings
 from .inspection import ShapeSummary, unique_controller_summaries
-from .operation import ShapeRole, delete_planned_shapes, plan_build
+from .operation import (
+    ShapeRole,
+    delete_planned_shapes,
+    plan_build,
+    preview_order,
+)
 from .settings import CubeSettings, FocusSettings, queue_shape_settings
 
 Settings = CubeSettings | FocusSettings
@@ -23,12 +29,16 @@ Settings = CubeSettings | FocusSettings
 
 @dataclass(frozen=True, slots=True)
 class BuildRequest:
-    """既存の役割だけを切り替えるか、本体の新規作成も許可するかを指定する。"""
+    """作成・置換する役割と、同時に復元する各親の設定・旧実体。"""
 
     paths: tuple[str, ...]
-    existing_role: ShapeRole | None
+    role: ShapeRole
+    existing_only: bool
     deformable: bool | None
-    settings: dict[str, Settings]
+    settings: Mapping[str, Settings]
+    originals: Mapping[str, om.MObjectHandle] = field(
+        default_factory=dict[str, om.MObjectHandle]
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -76,7 +86,8 @@ def _create(
         namespace, sep, _ = state.controller_name.rpartition(":")
         name = f":{namespace}{sep}{saved.name}"
     else:
-        name = f":{state.controller_name}BDMainShape"
+        suffix = "BDFocusBBShape" if focus else "BDMainShape"
+        name = f":{state.controller_name}{suffix}"
 
     create = bd_nodes.create
     if focus:
@@ -90,15 +101,35 @@ def _create(
     return create.bdCtrlShp_Cube(parent=parent, name=name)
 
 
+def _place_first(
+    bd_nodes: Nodes, state: ShapeSummary, shape: om.MObject
+) -> None:
+    """先行する transform を動かさず、最初のシェイプの位置に移す。"""
+    index = state.first_shape_index
+    if index is None:
+        raise RuntimeError(f"{state.controller_path} にシェイプがありません。")
+    restore_child_order(bd_nodes.modifier_manager, shape, index)
+
+
+def apply_move_focus_first(bd_nodes: Nodes, paths: tuple[str, ...]) -> None:
+    """全件の再確認を済ませてから、位置の違うフォーカスだけを移動する。"""
+    targets = tuple(unique_controller_summaries(paths))
+    preview = preview_order(targets)
+    preview.raise_for_errors()
+    for (_, _, state), change in zip(targets, preview.changes, strict=True):
+        if change.action == "reorder":
+            _place_first(bd_nodes, state, state.focus_bounding_boxes[0])
+
+
 def apply_build(bd_nodes: Nodes, request: BuildRequest) -> None:
     """全件の設定と接続を切断前に取得し、作成後に値、順序、接続を戻す。"""
-    focus = request.existing_role == "focus"
+    focus = request.role == "focus"
     targets = tuple(unique_controller_summaries(request.paths))
     plan = plan_build(
         targets,
         FOCUS_DEFINITION if focus else shape_definition("Cube"),
         request.deformable,
-        existing_only=request.existing_role is not None,
+        existing_only=request.existing_only,
     )
     plan.preview.warn_skipped()
     plan.preview.raise_for_errors()
@@ -123,24 +154,29 @@ def apply_build(bd_nodes: Nodes, request: BuildRequest) -> None:
 
     delete_planned_shapes(bd_nodes, plan)
     manager = bd_nodes.modifier_manager
-    created: list[tuple[Shape, _Original | None, Settings | None]] = []
+    created: list[Shape] = []
     saved_inputs: list[tuple[om.MObject, DeformationSettings]] = []
     for state, original, saved in records:
         deformable = request.deformable
         if deformable is None:
             deformable = saved is not None and saved.deformable
         shape = _create(bd_nodes, state, original, saved, focus, deformable)
-        created.append((shape, original, saved))
+        created.append(shape)
         if deformable and saved is not None and saved.deformation is not None:
             saved_inputs.append((shape.m_obj, saved.deformation))
     manager.do_it_dag()
 
     # 値を戻してから両端の新旧対応を使い、対象間の接続も一度だけ復元する
     replacements: dict[om.MObjectHandle, om.MObject] = {}
-    for shape, original, saved in created:
+    for shape, (state, original, saved) in zip(created, records, strict=True):
         if original is not None:
             restore_child_order(manager, shape.m_obj, original.index)
             replacements[original.handle] = shape.m_obj
+        elif focus:
+            _place_first(bd_nodes, state, shape.m_obj)
+            old = request.originals.get(state.controller_path)
+            if old is not None and old.isAlive() and not old.isValid():
+                replacements[old] = shape.m_obj
         if original is not None or saved is not None:
             queue_shape_settings(
                 shape, original.settings if original else None, saved

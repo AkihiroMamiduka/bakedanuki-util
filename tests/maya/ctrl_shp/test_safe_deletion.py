@@ -46,6 +46,32 @@ def _pair(parent, main_flex=True, focus_flex=True):
     return main, focus
 
 
+def test_focus_off_warns_only_for_unmanaged_links(bd_util_nodes, warnings):
+    """変形入力と区別して再作成では戻らない配線を示し、Undo では全て戻す。"""
+    main, focus = _pair("arm")
+    cmds.connectAttr("arm.scale", focus + ".deformScale")
+    cmds.connectAttr("arm.visibility", focus + ".visibility")
+    cmds.connectAttr(focus + ".showShape", main + ".visibility")
+    cmds.flushUndo()
+    history = []
+    ctrl_shp.set_focus("arm", enabled=False, on_deleted=history.append)
+    assert history == [True]
+    assert len(warnings) == 2
+    assert any(
+        "arm.visibility" in w and "armBox.visibility" in w for w in warnings
+    )
+    assert any(
+        "armBox.showShape" in w and "armBody.visibility" in w for w in warnings
+    )
+    cmds.undo()
+    assert history == [True, False]
+    assert cmds.isConnected("arm.scale", focus + ".deformScale")
+    assert cmds.isConnected("arm.visibility", focus + ".visibility")
+    assert cmds.isConnected(focus + ".showShape", main + ".visibility")
+    cmds.redo()
+    assert history == [True, False, True]
+
+
 @pytest.mark.parametrize("main_flex", (False, True))
 @pytest.mark.parametrize("focus_flex", (False, True))
 def test_delete_both_roles_with_history(bd_util_nodes, main_flex, focus_flex):

@@ -94,6 +94,8 @@ def check_ctrl_shp(bd_nodes: bdu.Nodes) -> None:
     assert_type(summary.controller_path, str)
     assert_type(summary.main_shapes, tuple[ctrl_shp.ShapeNode, ...])
     assert_type(summary.focus_bounding_boxes, tuple[om.MObject, ...])
+    assert_type(summary.first_shape_index, int | None)
+    assert_type(summary.focus_is_first, bool | None)
     for node in summary.main_shapes:
         assert_type(node.m_obj, om.MObject)
         assert_type(node.node_type, str)
@@ -108,6 +110,7 @@ def check_ctrl_shp(bd_nodes: bdu.Nodes) -> None:
     assert_type(state.shape_type, str | None)
     assert_type(state.deformable, bool | None)
     assert_type(state.focus_deformable, bool | None)
+    assert_type(state.focus_is_first, bool | None)
     assert_type(state.has_focus_bounding_box, bool)
     assert_type(state.main_shapes, tuple[bdu.node_types.Shape, ...])
     assert_type(
@@ -379,6 +382,26 @@ def check_shape_edit(bd_nodes: bdu.Nodes) -> None:
     assert_type(query.summaries, tuple[ctrl_shp.ShapeSummary, ...])
     assert_type(query.states, tuple[ctrl_shp.ShapeState, ...])
     assert_type(query.preview_shape(shape_type=None), ctrl_shp.ShapePreview)
+    assert_type(query.preview_focus(enabled=True), ctrl_shp.ShapePreview)
+    assert_type(query.preview_move_focus_first(), ctrl_shp.ShapePreview)
+    assert_type(
+        ctrl_shp.preview_focus("ctrl", joint, enabled=False),
+        ctrl_shp.ShapePreview,
+    )
+    assert_type(
+        ctrl_shp.set_focus(
+            joint,
+            enabled=True,
+            settings={joint.full_path: ctrl_shp.FocusSettings("box", ())},
+        ),
+        None,
+    )
+    assert_type(
+        ctrl_shp.preview_move_focus_first(joint.m_obj, "ctrl"),
+        ctrl_shp.ShapePreview,
+    )
+    assert_type(ctrl_shp.move_focus_first("ctrl", joint), None)
+    assert_type(ctrl_shp.set_focus(joint.m_obj, enabled=False), None)
     assert_type(
         query.preview_shape(shape_type="Cube", deformable=True),
         ctrl_shp.ShapePreview,
@@ -425,7 +448,7 @@ def check_shape_edit(bd_nodes: bdu.Nodes) -> None:
         assert_type(change.controller_path, str)
         assert_type(
             change.action,
-            Literal["create", "replace", "delete", "unchanged"],
+            Literal["create", "replace", "delete", "reorder", "unchanged"],
         )
         assert_type(change.reason, str | None)
     assert_type(
