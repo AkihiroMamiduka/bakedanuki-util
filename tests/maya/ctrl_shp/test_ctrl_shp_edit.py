@@ -135,6 +135,13 @@ def test_shape_query_inspects_each_parent_once(bd_util_nodes):
         kind: ctrl_shp.preview_shape(*targets, shape_type=kind)
         for kind in ("Cube", None, "Sphere")
     }
+    switches = {
+        (role, enabled): ctrl_shp.preview_deformable(
+            *targets, role=role, deformable=enabled
+        )
+        for role in ("main", "focus")
+        for enabled in (False, True)
+    }
     scan = mock.Mock(wraps=inspection._inspect)
     create = mock.Mock(wraps=inspection.Nodes)
     with mock.patch.multiple(inspection, _inspect=scan, Nodes=create):
@@ -145,6 +152,14 @@ def test_shape_query_inspects_each_parent_once(bd_util_nodes):
         assert blank.controller_name == arm and not blank.main_shapes
         for kind, preview in expected.items():
             assert query.preview_shape(shape_type=kind) == preview
+        for (role, enabled), preview in switches.items():
+            assert (
+                query.preview_deformable(role=role, deformable=enabled)
+                == preview
+            )
+        assert query.preview_deformable(deformable=True).would_change
+        with pytest.raises(ValueError, match="role"):
+            query.preview_deformable(role="bad_role", deformable=True)
         with pytest.raises(ValueError):
             query.preview_shape(shape_type="unknown")
         create.assert_not_called()

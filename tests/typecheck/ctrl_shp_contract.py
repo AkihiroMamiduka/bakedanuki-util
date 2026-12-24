@@ -361,6 +361,13 @@ def check_shape_edit(bd_nodes: bdu.Nodes) -> None:
         ctrl_shp.ShapePreview,
     )
     assert_type(
+        query.preview_deformable(deformable=True), ctrl_shp.ShapePreview
+    )
+    assert_type(
+        query.preview_deformable(role="focus", deformable=False),
+        ctrl_shp.ShapePreview,
+    )
+    assert_type(
         ctrl_shp.preview_deformable(joint, role="focus", deformable=False),
         ctrl_shp.ShapePreview,
     )

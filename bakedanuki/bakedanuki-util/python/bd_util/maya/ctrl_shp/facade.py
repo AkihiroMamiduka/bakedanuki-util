@@ -214,10 +214,11 @@ def set_values(
     values: Mapping[str, AttributeValue],
     linked_values: Mapping[str, AttributeValue] | None = None,
 ) -> AttributeEditResult:
-    """通常版 Cube の指定属性に、親ごとに一度ずつ絶対値を設定する。
+    """通常版・変形版 Cube の共通属性に、親ごとに一度ずつ絶対値を設定する。
 
     ロックや入力接続はそのまま残し、編集できる対象の値をすべて検証して
-    から変更する。全件同値または除外なら履歴を追加しない。
+    から変更する。全件同値または除外なら履歴を追加しない。`deformType`
+    と変形入力の操作には `DeformInputs` を使用する。
 
     Args:
         *controllers: `shape_state` と同じ親の指定。省略時は対象なし。
@@ -242,7 +243,7 @@ def add_values(
     values: Mapping[str, int | float],
     linked_values: Mapping[str, AttributeValue] | None = None,
 ) -> AttributeEditResult:
-    """通常版 Cube の各本体の現在値に属性ごとの指定量を加算する。
+    """通常版・変形版 Cube の各本体の現在値に属性ごとの指定量を加算する。
 
     Args:
         *controllers: `set_values` と同じ親の指定。
@@ -266,7 +267,7 @@ def multiply_values(
     values: Mapping[str, int | float],
     linked_values: Mapping[str, AttributeValue] | None = None,
 ) -> AttributeEditResult:
-    """通常版 Cube の各本体の現在値に属性ごとの倍率を掛ける。
+    """通常版・変形版 Cube の各本体の現在値に属性ごとの倍率を掛ける。
 
     Args:
         *controllers: `set_values` と同じ親の指定。
@@ -290,7 +291,7 @@ def divide_values(
     values: Mapping[str, int | float],
     linked_values: Mapping[str, AttributeValue] | None = None,
 ) -> AttributeEditResult:
-    """通常版 Cube の各本体の現在値を属性ごとの除数で割る。
+    """通常版・変形版 Cube の各本体の現在値を属性ごとの除数で割る。
 
     Args:
         *controllers: `set_values` と同じ親の指定。
@@ -313,7 +314,7 @@ def divide_values(
 def negate_values(
     *controllers: ControllerInput, names: Iterable[str]
 ) -> AttributeEditResult:
-    """通常版 Cube の数値の正負を反転し、範囲外になる項目だけを除外する。
+    """通常版・変形版 Cube の数値の正負を反転し、範囲外になる項目だけを除外する。
 
     Args:
         *controllers: `set_values` と同じ親の指定。
@@ -370,7 +371,7 @@ def reset_values(
     names: Iterable[str] = (),
     groups: Iterable[str] = (),
 ) -> AttributeEditResult:
-    """通常版 Cube の指定した属性とグループを既定値に戻す。
+    """通常版・変形版 Cube に共通の属性とグループを既定値に戻す。
 
     Args:
         *controllers: `set_values` と同じ親の指定。

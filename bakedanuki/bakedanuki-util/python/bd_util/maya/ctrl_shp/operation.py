@@ -344,6 +344,20 @@ def _preview(
     ).preview
 
 
+def _preview_deformable(
+    targets: Iterable[_Target], deformable: bool, role: ShapeRole
+) -> ShapePreview:
+    """単独照会と表示用の照会で、既存の役割だけを切り替える条件を共有する。"""
+    if role not in ("main", "focus"):
+        raise ValueError(f"未定義の役割です: {role!r}")
+    return plan_build(
+        targets,
+        _CUBE if role == "main" else FOCUS_DEFINITION,
+        deformable,
+        existing_only=True,
+    ).preview
+
+
 class ShapeQuery:
     """1回の表示更新で、親直下の形状と複数の変更候補を照会する。
 
@@ -387,6 +401,20 @@ class ShapeQuery:
             ValueError: 形状名が未定義、または削除時に変形状態を指定した場合。
         """
         return _preview(self._targets, shape_type, deformable)
+
+    def preview_deformable(
+        self, *, deformable: bool, role: ShapeRole = "main"
+    ) -> ShapePreview:
+        """親直下を再走査せず、指定した役割の切り替え可否を返す。
+
+        Args:
+            deformable: `True` は変形版、`False` は通常版。
+            role: `"main"` は本体、`"focus"` はフォーカス範囲。
+
+        Returns:
+            指定した役割がない親と同型の親は `unchanged` になる。
+        """
+        return _preview_deformable(self._targets, deformable, role)
 
 
 def preview_shape(
@@ -432,14 +460,9 @@ def preview_deformable(
         ValueError: 役割が未定義、または親を一意に解決できない場合。
         TypeError: 親または変形状態の型が不正な場合。
     """
-    if role not in ("main", "focus"):
-        raise ValueError(f"未定義の役割です: {role!r}")
-    return plan_build(
-        unique_controller_summaries(controllers),
-        _CUBE if role == "main" else FOCUS_DEFINITION,
-        deformable,
-        existing_only=True,
-    ).preview
+    return _preview_deformable(
+        unique_controller_summaries(controllers), deformable, role
+    )
 
 
 def preview_delete_shapes(

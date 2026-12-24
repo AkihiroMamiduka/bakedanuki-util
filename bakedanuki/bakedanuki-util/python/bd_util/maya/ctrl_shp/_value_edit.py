@@ -1,5 +1,5 @@
 # coding: utf-8
-"""通常版 Cube の属性編集で開始値からの仮反映と差分の確定を共有する。"""
+"""Cube の共通属性の編集で開始値からの仮反映と差分の確定を共有する。"""
 
 from __future__ import annotations
 

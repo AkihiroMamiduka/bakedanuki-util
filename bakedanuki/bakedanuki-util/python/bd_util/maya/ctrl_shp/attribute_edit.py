@@ -1,5 +1,5 @@
 # coding: utf-8
-"""通常版 Cube の編集対象を解決し、属性ごとの変更を検証する。"""
+"""通常版・変形版 Cube の編集対象を解決し、共通属性の変更を検証する。"""
 
 from __future__ import annotations
 
@@ -14,7 +14,6 @@ from maya.api import OpenMaya as om
 from ...py.arithmetic import calculate_arithmetic
 from ..attr.query import get_attribute_type_name_from_attr
 from ..node.nodes import Nodes
-from ..node.operator.node.dag.shape.bd_ctrl_shp_cube import BdCtrlShpCube
 from ._edit_plug import queue_value, read_value
 from .attributes import (
     AttributeDefinition,
@@ -115,8 +114,8 @@ def _resolve_cube(
         return None, "本体がありません。"
     if next(shapes, None) is not None:
         return None, "本体が複数あります。"
-    node, node_type, _ = main
-    if node_type != BdCtrlShpCube.NODE_TYPE:
+    node, node_type, definition = main
+    if definition.name != "Cube":
         return None, f"{node_type} の属性編集は未対応です。"
     cube = om.MFnDagNode(node)
     if parent.isFromReferencedFile or cube.isFromReferencedFile:
@@ -214,28 +213,38 @@ def iter_targets(
             validate_setting_value(attribute_definition("Cube", name), value)
         keys = (*names, *linked_values)
     attrs = tuple(attribute_definition("Cube", n) for n in keys)
-    errors: dict[str, str | None] = {}
+    errors_by_type: dict[str, dict[str, str | None]] = {}
     for path, _ in unique_controller_paths(controllers):
         parent = om.MFnDagNode(path)
         controller_name = parent.absoluteName().removeprefix(":")
         controller_path = path.fullPathName()
         cube, error = _resolve_cube(parent)
-        if cube is not None and not errors:
-            node_class = om.MNodeClass("bdCtrlShp_Cube")
-            errors = {
+        if cube is None:
+            for name in names:
+                yield AttributeTarget(
+                    controller_name, controller_path, name, error
+                ), None
+            continue
+
+        # 同名の共通属性でも、実際の定義との照合は版ごとに一度行う
+        node_type = cube.typeName
+        if node_type not in errors_by_type:
+            node_class = om.MNodeClass(node_type)
+            errors_by_type[node_type] = {
                 a.name: _definition_error(node_class.attribute(a.name), a)
                 for a in attrs
             }
+        errors = errors_by_type[node_type]
 
         # 主属性と連動属性で同じ本体の照会結果を使う
         linked = None
-        if linked_values and cube is not None:
+        if linked_values:
             linked, error = _linked_plugs(cube, errors, linked_values)
         editable = False
         for name in names:
             plug = None
             reason = error or errors[name]
-            if cube is not None and reason is None:
+            if reason is None:
                 plug = cube.findPlug(name, False)
                 reason = plug_error(plug)
                 if reason is None:

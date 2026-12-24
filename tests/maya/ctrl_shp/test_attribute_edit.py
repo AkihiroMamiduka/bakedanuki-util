@@ -1,5 +1,5 @@
 # coding: utf-8
-"""通常版 Cube の一括編集・初期化と変更履歴を実ノードで検証する。"""
+"""通常版・変形版 Cube の一括編集・初期化と変更履歴を実ノードで検証する。"""
 
 import math
 
@@ -20,11 +20,15 @@ def _cube(parent, kind="transform"):
     )
 
 
-def test_all_attributes_and_group_defaults_in_another_namespace(bd_util_nodes):
-    """別リグの同名ノードを維持し、全区画を変更・初期化できる。"""
+@pytest.mark.parametrize("deformable", [False, True])
+def test_all_attributes_and_group_defaults_in_another_namespace(
+    bd_util_nodes, deformable
+):
+    """別リグの同名ノードを維持し、通常版・変形版の全共通区画を変更・初期化する。"""
     for ns in ("A", "B"):
         cmds.namespace(add=ns)
         _cube(ns + ":arm")
+    ctrl_shp.set_deformable("B:arm", deformable=deformable)
     left = ctrl_shp.main_shape("A:arm")
     right = ctrl_shp.main_shape("B:arm")
     defaults = ctrl_shp.get_values(left)
@@ -49,20 +53,22 @@ def test_all_attributes_and_group_defaults_in_another_namespace(bd_util_nodes):
     try:
         cmds.namespace(relativeNames=True)
         cmds.flushUndo()
+        original = ctrl_shp.get_values(right)
+        expected = {**original, **values}
         edit = ctrl_shp.set_values(":B:arm", values=values)
         assert len(edit.changed) == 77
         assert all(item.controller_name == "B:arm" for item in edit.changed)
-        assert ctrl_shp.get_values(right) == pytest.approx(values)
+        assert ctrl_shp.get_values(right) == pytest.approx(expected)
         reset = ctrl_shp.reset_values(
             ":B:arm", groups=(g.name for g in groups)
         )
         assert reset.changed == edit.changed
-        assert ctrl_shp.get_values(right) == defaults
+        assert ctrl_shp.get_values(right) == original
         assert ctrl_shp.get_values(left) == defaults
         cmds.undo()
-        assert ctrl_shp.get_values(right) == pytest.approx(values)
+        assert ctrl_shp.get_values(right) == pytest.approx(expected)
         cmds.undo()
-        assert ctrl_shp.get_values(right) == defaults
+        assert ctrl_shp.get_values(right) == original
         assert cmds.undoInfo(query=True, undoQueueEmpty=True)
     finally:
         cmds.namespace(relativeNames=False)
@@ -326,10 +332,10 @@ def test_mixed_controllers_only_edit_cube_with_focus(bd_util_nodes, tmp_path):
     cmds.createNode("transform", name="empty")
     _cube("multiple")
     cmds.createNode("bdCtrlShp_Cube", parent="multiple")
-    for kind in ("DeformableCube", "Sphere"):
+    for kind in ("DeformableSphere", "Sphere"):
         parent = cmds.createNode("transform", name=kind)
         cmds.createNode(f"bdCtrlShp_{kind}", parent=parent)
-    excluded = ("ref:arm", "empty", "multiple", "DeformableCube", "Sphere")
+    excluded = ("ref:arm", "empty", "multiple", "DeformableSphere", "Sphere")
     children = cmds.listRelatives("arm", children=True)
     cmds.flushUndo()
 
@@ -345,6 +351,48 @@ def test_mixed_controllers_only_edit_cube_with_focus(bd_util_nodes, tmp_path):
     assert not ctrl_shp.preview_shape("arm", shape_type=None).can_apply
     cmds.undo()
     assert cmds.getAttr(body + ".axis1") == 0
+    assert cmds.undoInfo(query=True, undoQueueEmpty=True)
+
+
+def test_mixed_cube_drags_keep_deformation_inputs(bd_util_nodes):
+    """両版をまとめてドラッグし、変形接続やロック付きの属性を維持する。"""
+    arm = _cube("arm")
+    _cube("hand")
+    ctrl_shp.set_deformable("hand", deformable=True)
+    hand = ctrl_shp.main_shape("hand").name
+    driver = cmds.createNode("transform", name="driver")
+    incoming = (driver + ".scale", hand + ".deformScale")
+    cmds.connectAttr(*incoming)
+    cmds.setAttr(hand + ".deformType", 1)
+    cmds.setAttr(hand + ".drawWidth", lock=True)
+    cmds.setAttr(hand + ".size", 2)
+    cmds.flushUndo()
+
+    drag = ctrl_shp.ValueDragEdit("arm", "hand", names=("size", "drawWidth"))
+    drag.preview_deltas({"size": 1, "drawWidth": 1})
+    assert cmds.getAttr(hand + ".size") == 3
+    assert cmds.getAttr(hand + ".drawWidth") == 1
+    assert cmds.getAttr(arm + ".drawWidth") == 2
+    drag.cancel()
+    assert cmds.getAttr(arm + ".drawWidth") == 1
+    scale = ctrl_shp.ValueScaleEdit("hand", "arm", names="size")
+    scale.preview(2)
+    assert len(scale.commit().changed) == 2
+    assert cmds.getAttr(hand + ".size") == 4
+    assert cmds.getAttr(arm + ".size") == 2
+    cmds.undo()
+    assert cmds.getAttr(hand + ".size") == 2
+    assert cmds.getAttr(arm + ".size") == 1
+
+    # 変形専用の項目を含むときは共通属性も変更しない
+    for name in ("deformType", "deformScaleX"):
+        with pytest.raises(ValueError, match=name):
+            ctrl_shp.set_values("hand", values={"size": 3, name: 0})
+    with pytest.raises(ValueError, match="Deform"):
+        ctrl_shp.reset_values("hand", groups="Deform")
+    assert cmds.getAttr(hand + ".size") == 2
+    assert cmds.getAttr(hand + ".deformType") == 1
+    assert cmds.isConnected(*incoming)
     assert cmds.undoInfo(query=True, undoQueueEmpty=True)
 
 

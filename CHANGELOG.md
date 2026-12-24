@@ -9,6 +9,11 @@
 
 ### Added
 
+- [`ShapeQuery.preview_deformable()`](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#工程5-6-変形可能状態の照会と共通属性の編集)
+  を追加しました。形状表示と同じ親子情報で本体・フォーカスの切り替えを事前確認できます。
+  属性の一括編集、初期化、ドラッグは変形版 Cube も対象にします。通常版だけを編集したい場合は
+  `shape_state(parent).deformable is False` の親に絞ってください。シーンや設定の移行は不要です。
+
 - [`DeformInputs.remember_restored()`](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#工程5-5-変形版に戻した後の候補)
   を追加しました。通常版から変形版に戻した直後に呼ぶと、復元できなかった配線の候補と
   接続方式を記憶できます。`DeformInputs.remap_sources()` と `DeformConnection.remap_source()`

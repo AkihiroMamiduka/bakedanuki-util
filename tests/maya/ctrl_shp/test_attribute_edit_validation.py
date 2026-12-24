@@ -1,5 +1,5 @@
 # coding: utf-8
-"""通常版 Cube の一括編集の境界値、除外、全件の検証と復旧を確認する。"""
+"""Cube の一括編集の境界値、除外、全件の検証と復旧を確認する。"""
 
 from dataclasses import replace
 
@@ -308,6 +308,30 @@ def test_missing_or_incompatible_definitions_are_skipped(
         assert cube.size.get() == 1.0
         assert cube.drawWidth.get() == 1.0 and cube.geoRotateX.get() == 0.0
         assert cube.drawStyle.get() == 0 and cube.fin.get()
+
+
+def test_mixed_definitions_checked_once_per_node_type(
+    bd_util_nodes, monkeypatch
+):
+    """一方の版だけに定義の違いがあっても、同じ版の親にだけ判定を適用する。"""
+    first, second = _create_pair()
+    third, fourth = _create_pair()
+    ctrl_shp.set_deformable(second, fourth, deformable=True)
+    size = om.MNodeClass("bdCtrlShp_DeformableCube").attribute("size")
+    checked = []
+
+    def check_definition(obj, attr):
+        """変形版の size だけが非互換な状態を再現する。"""
+        checked.append(obj)
+        return "型が不一致" if obj == size else None
+
+    monkeypatch.setattr(attribute_edit, "_definition_error", check_definition)
+    result = ctrl_shp.set_values(
+        first, second, third, fourth, values={"size": 3}
+    )
+    assert len(checked) == 2
+    assert [i.controller_name for i in result.changed] == [first, third]
+    assert [i.controller_name for i in result.skipped] == [second, fourth]
 
 
 def test_locked_and_instanced_bodies_are_excluded(bd_util_nodes):

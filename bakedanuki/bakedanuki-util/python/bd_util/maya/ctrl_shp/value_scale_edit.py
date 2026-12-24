@@ -1,5 +1,5 @@
 # coding: utf-8
-"""通常版 Cube の数値属性を開始値からプレビューし、差分だけを確定する。"""
+"""通常版・変形版 Cube の数値属性を開始値からプレビューし、差分だけを確定する。"""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ __all__ = ["ValueScaleEdit"]
 
 
 class ValueScaleEdit(ValueEdit):
-    """通常版 Cube の数値を同じ正の倍率で仮反映し、最後に1回で確定する。
+    """Cube の共通属性に同じ正の倍率を仮反映し、最後に1回で確定する。
 
     開始時の本体と属性を固定する。`preview()` は Maya の Undo 履歴を
     使わずにシーンを更新するため、必ず `commit()` または `cancel()` で
