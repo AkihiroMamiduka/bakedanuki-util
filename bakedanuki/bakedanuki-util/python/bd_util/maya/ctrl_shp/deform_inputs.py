@@ -15,6 +15,7 @@ from ._connections import same_plug
 from ._deform_edit import (
     InputEdit,
     apply_input_edits,
+    check_copy_dependencies,
     mixed_inputs,
     prepare_input_edit,
 )
@@ -30,6 +31,7 @@ from .deformation import (
 )
 from .inspection import (
     ControllerInput,
+    ShapeState,
     make_shape_state,
     unique_controller_summaries,
 )
@@ -105,6 +107,28 @@ class DeformInputState:
         return link.remap_source() if link is not None else None
 
 
+@dataclass(frozen=True, slots=True)
+class _Target:
+    """親の実体と両シェイプの照会結果を、同じ編集の中で使い回す。"""
+
+    parent: om.MObjectHandle
+    state: ShapeState
+    shape: Shape
+
+
+def _deformable_shape(state: ShapeState, role: ShapeRole) -> Shape | None:
+    """指定した役割で変形入力を編集できるシェイプだけを返す。"""
+    focus = role == "focus"
+    definition = FOCUS_DEFINITION if focus else shape_definition("Cube")
+    shape = state.focus_bounding_box if focus else state.main_shape
+    if (
+        shape is not None
+        and shape.NODE_TYPE == definition.deformable_node_type
+    ):
+        return shape
+    return None
+
+
 class DeformInputs:
     """本体またはフォーカスの変形入力を親ごとに編集する。
 
@@ -123,25 +147,20 @@ class DeformInputs:
         """
         if role not in ("main", "focus"):
             raise ValueError(f"未定義の役割です: {role!r}")
-        self._role = role
+        self._role: ShapeRole = role
         self._memory: dict[om.MObjectHandle, Memory] = {}
 
     def _targets(
         self, controllers: tuple[ControllerInput, ...]
-    ) -> Iterator[tuple[om.MObjectHandle, str, Shape]]:
+    ) -> Iterator[_Target]:
         """役割が一致する変形版だけを、親の実体とフルパス付きで返す。"""
-        focus = self._role == "focus"
-        definition = FOCUS_DEFINITION if focus else shape_definition("Cube")
         for _, controller, summary in unique_controller_summaries(controllers):
             state = make_shape_state(summary, controller)
-            shape = state.focus_bounding_box if focus else state.main_shape
-            if (
-                shape is not None
-                and shape.NODE_TYPE == definition.deformable_node_type
-            ):
-                yield om.MObjectHandle(
-                    summary.controller
-                ), state.controller_path, shape
+            shape = _deformable_shape(state, self._role)
+            if shape is not None:
+                yield _Target(
+                    om.MObjectHandle(summary.controller), state, shape
+                )
 
     def states(
         self, *controllers: ControllerInput
@@ -157,11 +176,11 @@ class DeformInputs:
         # 編集では毎回作業用コピーと差し替えるため、取得時の記録を参照できる
         return tuple(
             DeformInputState(
-                shape.m_obj,
-                capture_deformation_settings(shape),
-                self._memory.get(handle, Memory()),
+                target.shape.m_obj,
+                capture_deformation_settings(target.shape),
+                self._memory.get(target.parent, Memory()),
             )
-            for handle, _, shape in self._targets(controllers)
+            for target in self._targets(controllers)
         )
 
     def mode(
@@ -237,12 +256,13 @@ class DeformInputs:
                 指定のない親は記録を変更しない。
         """
         updates: dict[om.MObjectHandle, Memory] = {}
-        for handle, path, shape in self._targets(controllers):
+        for target in self._targets(controllers):
+            path = target.state.controller_path
             if path not in settings:
                 continue
             saved = settings[path]
-            current = capture_deformation_settings(shape)
-            memory = self._memory.get(handle, Memory()).copy()
+            current = capture_deformation_settings(target.shape)
+            memory = self._memory.get(target.parent, Memory()).copy()
 
             # 実際に接続された入力は以前の候補が再び現れないようにする
             for link in saved.connections:
@@ -255,7 +275,7 @@ class DeformInputs:
                 )
                 if mode in ("compound", "components"):
                     memory.selected[group] = mode
-            updates[handle] = memory
+            updates[target.parent] = memory
 
         # 全件の照合に成功してから、操作履歴が参照する以前の記録と入れ替える
         self._memory.update(updates)
@@ -263,29 +283,40 @@ class DeformInputs:
     def _apply(
         self,
         controllers: tuple[ControllerInput, ...],
-        change: Callable[[Draft, str, Shape], None],
+        change: Callable[[Draft, _Target], None],
+        *,
+        check_dependencies: bool = False,
     ) -> None:
         """全件を検証し、成功した場合に限り一時記録も同じ履歴で更新する。"""
         edits: list[InputEdit] = []
         warnings: list[str] = []
         changes: dict[om.MObjectHandle, tuple[Memory, Memory]] = {}
-        for handle, path, shape in self._targets(controllers):
-            before = capture_deformation_settings(shape)
-            original = self._memory.get(handle, Memory())
+        for target in self._targets(controllers):
+            before = capture_deformation_settings(target.shape)
+            original = self._memory.get(target.parent, Memory())
             draft = Draft(before, original)
-            change(draft, path, shape)
+            change(draft, target)
             edit = prepare_input_edit(
-                shape, before, draft.settings(), draft.reset_names, draft.fresh
+                target.shape,
+                before,
+                draft.settings(),
+                draft.reset_names,
+                draft.fresh,
             )
             if edit is not None:
                 edits.append(edit)
             if draft.memory != original:
-                changes[handle] = original, draft.memory
-            warnings.extend(f"{path}  {msg}" for msg in draft.warnings)
+                changes[target.parent] = original, draft.memory
+            warnings.extend(
+                f"{target.state.controller_path}  {msg}"
+                for msg in draft.warnings
+            )
 
         # 履歴を残したまま Editor を閉じても呼び出し元を保持しない
         owner = ref(self)
         batch = tuple(edits)
+        if check_dependencies:
+            check_copy_dependencies(batch)
         mixed = mixed_inputs(batch)
 
         def update(forward: bool) -> None:
@@ -322,7 +353,7 @@ class DeformInputs:
         """
         DeformationSettings(deform_type)
 
-        def change(draft: Draft, path: str, shape: Shape) -> None:
+        def change(draft: Draft, target: _Target) -> None:
             """既存の設定のうちタイプだけを変更する。"""
             draft.kind = deform_type
 
@@ -346,7 +377,7 @@ class DeformInputs:
                 f"未対応の変形入力または接続方式です: {group}, {mode}"
             )
         self._apply(
-            controllers, lambda draft, path, shape: draft.switch(group, mode)
+            controllers, lambda draft, target: draft.switch(group, mode)
         )
 
     def connect(
@@ -409,9 +440,9 @@ class DeformInputs:
                 source = f"{source}.rotateOrder"
             resolved[destination] = None if source is None else _source(source)
 
-        def change(draft: Draft, path: str, shape: Shape) -> None:
+        def change(draft: Draft, target: _Target) -> None:
             """方式の切り替えと接続を先に済ませてから、明示された欄を消去する。"""
-            node = om.MFnDependencyNode(shape.m_obj)
+            node = om.MFnDependencyNode(target.shape.m_obj)
             for name, src in resolved.items():
                 if src is None:
                     continue
@@ -441,7 +472,7 @@ class DeformInputs:
         _destination(destination)
         self._apply(
             controllers,
-            lambda draft, path, shape: draft.disconnect(destination),
+            lambda draft, target: draft.disconnect(destination),
         )
 
     def reconnect(
@@ -456,7 +487,7 @@ class DeformInputs:
         _destination(destination)
         self._apply(
             controllers,
-            lambda draft, path, shape: draft.reconnect(destination),
+            lambda draft, target: draft.reconnect(destination),
         )
 
     def reset(
@@ -471,7 +502,7 @@ class DeformInputs:
         if destination is not None:
             _destination(destination)
         self._apply(
-            controllers, lambda draft, path, shape: draft.reset(destination)
+            controllers, lambda draft, target: draft.reset(destination)
         )
 
     def restore(
@@ -489,9 +520,52 @@ class DeformInputs:
             ValueError: 一括と成分別の混在を新たに作る設定を渡した場合。
         """
 
-        def change(draft: Draft, path: str, shape: Shape) -> None:
+        def change(draft: Draft, target: _Target) -> None:
             """指定した親にだけ設定を復元する。"""
+            path = target.state.controller_path
             if path in settings:
                 draft.restore(settings[path])
 
         self._apply(controllers, change)
+
+    def copy_from_main(
+        self, *controllers: ControllerInput, source: DeformInputs
+    ) -> None:
+        """同じ親の本体からフォーカスへ、変形設定を一度だけコピーする。
+
+        両方が変形版の親に対し、全タイプの直接接続を同じ接続元に結ぶ。
+        未接続の入力は初期化し、フォーカスの範囲と軸は維持する。接続方式、
+        別方式の配線、手動切断後の候補は独立して保持する。シーンの変更と
+        一時情報は一度の Undo で戻せる。一時情報だけの変更は履歴に残さない。
+
+        Args:
+            *controllers: コピー対象の親。重複した親は最初の指定を使う。
+            source: 本体の編集に使用している `role="main"` のインスタンス。
+
+        Raises:
+            ValueError: コピーの向きが不正、接続方式の混在、循環またはロック。
+            RuntimeError: 配線の変更に失敗した場合。全件を元に戻す。
+        """
+        if self._role != "focus" or source._role != "main":
+            raise ValueError(
+                "本体からフォーカスへのコピーを指定してください。"
+            )
+
+        def change(draft: Draft, target: _Target) -> None:
+            """通常版の本体は飛ばし、同じ親で保持している情報だけを使う。"""
+            main = _deformable_shape(target.state, "main")
+            if main is None:
+                return
+            settings = capture_deformation_settings(main)
+            for shape, inputs in (
+                (main, settings),
+                (target.shape, draft.before),
+            ):
+                for group in COMPONENTS:
+                    if inputs.connection_mode(group) == "mixed":
+                        raise ValueError(
+                            f"{shape.name}.{group} の一括と成分別が混在しています。"
+                        )
+            draft.restore(settings, memory=source._memory.get(target.parent))
+
+        self._apply(controllers, change, check_dependencies=True)

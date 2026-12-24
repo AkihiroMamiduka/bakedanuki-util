@@ -175,6 +175,89 @@ def _expected_bounds(first, second, limits, matrix=None):
     return (*tuple(bounds.min)[:3], *tuple(bounds.max)[:3])
 
 
+@pytest.mark.skipif(RESEARCH_PLUGIN, reason="標準 Cube 専用の照会")
+@pytest.mark.parametrize("style", [0, 1], ids=["Line", "Fill"])
+def test_base_bounds_exclude_deformation_and_parent(style):
+    """変形入力を保ったまま通常版と同じローカル境界を cm で得る。"""
+    parent, fixed = _create_cube()
+    moving = cmds.createNode("bdCtrlShp_DeformableCube", parent=parent)
+    driver = cmds.createNode("transform")
+    cmds.setAttr(f"{parent}.translateX", -42)
+    cmds.setAttr(f"{driver}.translateY", 50)
+    source = f"{driver}.worldMatrix[0]"
+    target = f"{moving}.deformMatrix"
+    cmds.connectAttr(source, target)
+    for shape in (fixed, moving):
+        _set_base_space(shape, ASYMMETRIC_LIMITS)
+        cmds.setAttr(f"{shape}.drawStyle", style)
+        cmds.setAttr(f"{shape}.part", True)
+        cmds.setAttr(f"{shape}.partOffset", 3)
+        cmds.setAttr(f"{shape}.fin", True)
+        cmds.setAttr(f"{shape}.offsetLine", True)
+        cmds.setAttr(f"{shape}.geoOffsetX", 7)
+
+    expected = _bounds(fixed)
+    assert _bounds(moving) != pytest.approx(expected)
+    cmds.currentUnit(linear="m")
+    cmds.select(driver)
+    cmds.flushUndo()
+    for shape in (fixed, moving):
+        path = _dag_path(shape).fullPathName()
+        assert cmds.bdCtrlShpBaseBounds(path) == pytest.approx(expected)
+    assert cmds.isConnected(source, target)
+    assert cmds.ls(selection=True) == [driver]
+    assert cmds.undoInfo(query=True, undoQueueEmpty=True)
+
+    # 表示していない本体も、静的な調整後は新しい頂点で計算する。
+    for shape in (fixed, moving):
+        cmds.setAttr(f"{shape}.visibility", False)
+        cmds.setAttr(f"{shape}.geoOffsetX", -0.15)
+    assert _bounds(fixed) != pytest.approx(expected)
+    assert cmds.bdCtrlShpBaseBounds(moving) == pytest.approx(_bounds(fixed))
+
+
+@pytest.mark.skipif(RESEARCH_PLUGIN, reason="標準 Cube 専用の照会")
+def test_base_bounds_resolve_full_path_in_another_namespace():
+    """相対名前空間でもフルパスで指定した本体だけを参照する。"""
+    cmds.namespace(add="Rig")
+    cmds.namespace(add="Other")
+    _, shape = _create_cube(name="Rig:arm")
+    dag_path = _dag_path(shape)
+    expected = _bounds(shape)
+    cmds.namespace(set=":Other")
+    try:
+        cmds.namespace(relativeNames=True)
+        path = dag_path.fullPathName()
+        assert cmds.bdCtrlShpBaseBounds(path) == pytest.approx(expected)
+    finally:
+        cmds.namespace(relativeNames=False)
+        cmds.namespace(set=":")
+
+
+@pytest.mark.skipif(RESEARCH_PLUGIN, reason="標準 Cube 専用の照会")
+def test_base_bounds_require_one_unambiguous_cube_shape():
+    """選択に依存せず、欠損、曖昧、対象外の指定を拒否する。"""
+    parent, shape = _create_cube()
+    other = cmds.createNode("transform")
+    cmds.createNode(CUBE_TYPE, parent=other, name=shape)
+    focus = cmds.createNode("bdCtrlShp_FocusBoundingBox", parent=parent)
+    path = f"|{parent}|{shape}"
+    cmds.select(path)
+    for args in (
+        (),
+        ("missingShape",),
+        (shape,),
+        (parent,),
+        (focus,),
+        (path, path),
+        (path + ".offset1P",),
+        (path + "*",),
+    ):
+        with pytest.raises(RuntimeError):
+            cmds.bdCtrlShpBaseBounds(*args)
+    assert cmds.bdCtrlShpBaseBounds(path) == pytest.approx(_bounds(path))
+
+
 def test_identity_and_attributes():
     """固有 ID と各属性の型・既定値・編集仕様を検証する。"""
     _, shape = _create_cube()

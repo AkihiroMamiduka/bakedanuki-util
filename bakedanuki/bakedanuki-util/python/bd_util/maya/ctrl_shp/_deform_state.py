@@ -193,11 +193,16 @@ class Draft:
             return
         self.clear_input(name)
 
-    def restore(self, settings: DeformationSettings) -> None:
+    def restore(
+        self, settings: DeformationSettings, *, memory: Memory | None = None
+    ) -> None:
         """全タイプの設定を適用し、未接続入力は手入力値も含めて初期化する。"""
         if any(settings.connection_mode(g) == "mixed" for g in COMPONENTS):
             raise ValueError("一括と成分別が混在する設定は適用できません。")
         self.reset(None)
+        # コピー時も実際の接続を優先し、既につながっている入力の旧候補は消す
+        if memory is not None:
+            self.memory = memory.copy()
         self.kind = settings.deform_type
         for link in settings.connections:
             group = _GROUP.get(link.destination)

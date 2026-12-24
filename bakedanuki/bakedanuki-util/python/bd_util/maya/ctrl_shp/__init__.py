@@ -40,6 +40,7 @@ from .facade import (
     set_shape,
     set_values,
 )
+from .focus_range import FocusFitMode, base_bounds, fit_focus
 from .inspection import (
     ShapeNode,
     ShapeState,
@@ -113,6 +114,9 @@ __all__ = [
     "set_deformable",
     "preview_focus",
     "set_focus",
+    "FocusFitMode",
+    "base_bounds",
+    "fit_focus",
     "preview_move_focus_first",
     "move_focus_first",
     "preview_shape",

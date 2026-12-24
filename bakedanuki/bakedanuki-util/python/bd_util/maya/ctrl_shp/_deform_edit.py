@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from graphlib import CycleError, TopologicalSorter
 
 from maya import cmds
 from maya.api import OpenMaya as om
@@ -122,6 +123,37 @@ def _require_source(link: DeformConnection) -> om.MPlug:
             f"処理中に接続元を失いました。{link.source_name}.{link.source_path}"
         )
     return plug
+
+
+def check_copy_dependencies(edits: tuple[InputEdit, ...]) -> None:
+    """上流にあるコピー先を調べ、複数の親を経由する循環も変更前に拒否する。"""
+    targets = {om.MObjectHandle(e.shape.m_obj) for e in edits if e.add}
+    graph: TopologicalSorter[om.MObjectHandle] = TopologicalSorter()
+    for edit in edits:
+        for link in edit.add:
+            # 変換ノードや演算ノードの入力まで、実際の接続元プラグから辿る
+            src = _require_source(link)
+            upstream = om.MItDependencyGraph(
+                src,
+                om.MFn.kInvalid,
+                om.MItDependencyGraph.kUpstream,
+                om.MItDependencyGraph.kBreadthFirst,
+                om.MItDependencyGraph.kPlugLevel,
+                om.MItDependencyGraph.kDependsOn,
+            )
+            upstream.traversingOverWorldSpaceDependents = True
+            while not upstream.isDone():
+                node = om.MObjectHandle(upstream.currentPlug().node())
+                if node in targets:
+                    graph.add(om.MObjectHandle(edit.shape.m_obj), node)
+                    upstream.prune()
+                upstream.next()
+    try:
+        graph.prepare()
+    except CycleError as error:
+        raise ValueError(
+            "コピー先を経由する循環接続は作成できません。"
+        ) from error
 
 
 def _check_editable(node: om.MFnDagNode, names: set[str]) -> None:

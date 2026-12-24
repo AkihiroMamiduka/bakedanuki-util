@@ -5,13 +5,18 @@
 #include "bdUtilNodes/nodes/BdShpLDeformableCubeNode.h"
 #include "bdUtilNodes/nodes/FixedCubeShape.h"
 
+#include <string_view>
 #include <type_traits>
 #include <utility>
 
+#include <maya/MArgList.h>
 #include <maya/MDataHandle.h>
+#include <maya/MDoubleArray.h>
 #include <maya/MFnDependencyNode.h>
 #include <maya/MFnEnumAttribute.h>
 #include <maya/MPlug.h>
+#include <maya/MPxCommand.h>
+#include <maya/MSelectionList.h>
 #include <maya/MViewport2Renderer.h>
 
 namespace bdUtilNodes::unifiedCube {
@@ -23,6 +28,7 @@ const MString deformableClassification("drawdb/subscene/bdCtrlShp_DeformableCube
 const MString registrant("bdCtrlShpCubeOverride");
 const MTypeId fixedId(0x00142721);
 const MTypeId deformableId(0x00142722);
+const MString baseBoundsCommandName("bdCtrlShpBaseBounds");
 
 StyleState::StyleState(const MPxLocatorNode& owner, const fixedCube::ShapeAttributes& attributes,
     const std::atomic<std::uint64_t>& shapeRevision)
@@ -144,8 +150,55 @@ private:
 using FixedNode = UnifiedNode<BdShpLCubeNode>;
 using DeformableNode = UnifiedNode<BdShpLDeformableCubeNode>;
 
+// 変形入力や親の行列を評価せず、通常版の boundingBox と同じ範囲を取り出す。
+MBoundingBox baseBounds(const DeformableNode& node) {
+    if (node.isFill()) {
+        filledCube::ShapeSample sample;
+        if (node.readFillGeometry(sample) && sample.geometry) return sample.geometry->box;
+    }
+    return fixedCube::staticLineBounds(node.baseDrawGeometry());
 }
 
+class BaseBoundsCommand final : public MPxCommand {
+public:
+    MStatus doIt(const MArgList& args) override {
+        // 暗黙の選択、パターンや属性指定からのノード解決を許可しない。
+        if (args.length() != 1) return MS::kInvalidParameter;
+        const auto name = args.asString(0);
+        if (!name.length() || std::string_view(name.asChar()).find_first_of("*?.[]") != std::string_view::npos) {
+            return MS::kInvalidParameter;
+        }
+        MSelectionList matches;
+        MObject object;
+        if (!matches.add(name) || matches.length() != 1 || !matches.getDependNode(0, object)) {
+            return MS::kInvalidParameter;
+        }
+
+        MStatus status;
+        const MFnDependencyNode fn(object, &status);
+        if (!status) return status;
+        const auto* node = fn.userNode();
+        MBoundingBox bounds;
+        if (const auto* fixed = dynamic_cast<const FixedNode*>(node)) {
+            bounds = fixed->boundingBox();
+        } else if (const auto* deformable = dynamic_cast<const DeformableNode*>(node)) {
+            bounds = baseBounds(*deformable);
+        } else {
+            return MS::kInvalidParameter;
+        }
+
+        // Maya の表示単位によらずローカル座標の cm 値を返す。
+        const auto minimum = bounds.min();
+        const auto maximum = bounds.max();
+        const double values[] = {minimum.x, minimum.y, minimum.z, maximum.x, maximum.y, maximum.z};
+        setResult(MDoubleArray(values, 6));
+        return MS::kSuccess;
+    }
+};
+
+}
+
+void* createBaseBoundsCommand() { return new BaseBoundsCommand; }
 void* createFixed() { return new FixedNode; }
 void* createDeformable() { return new DeformableNode; }
 MStatus initializeFixed() { return FixedNode::initialize(); }

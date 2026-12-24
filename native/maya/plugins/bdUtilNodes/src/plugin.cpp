@@ -1677,11 +1677,8 @@ MStatus initializePlugin(MObject pluginObject) {
     }
 
     const auto& overrides = drawOverrides();
-    for (std::size_t index = 0; index < overrides.size(); ++index) {
-        status = overrides[index].registerCreator();
-        if (status) continue;
-        status.perror(MString("Failed to register draw override: ") + overrides[index].classification);
-        for (std::size_t count = index; count > 0; --count) {
+    const auto rollback = [&](std::size_t overrideCount) {
+        for (std::size_t count = overrideCount; count > 0; --count) {
             const auto cleanupStatus = overrides[count - 1].deregisterCreator();
             if (!cleanupStatus) cleanupStatus.perror("Failed to roll back draw override");
         }
@@ -1689,6 +1686,18 @@ MStatus initializePlugin(MObject pluginObject) {
             const auto nodeStatus = plugin.deregisterNode(registrations[count - 1].typeId);
             if (!nodeStatus) nodeStatus.perror("Failed to roll back node registration");
         }
+    };
+    for (std::size_t index = 0; index < overrides.size(); ++index) {
+        status = overrides[index].registerCreator();
+        if (status) continue;
+        status.perror(MString("Failed to register draw override: ") + overrides[index].classification);
+        rollback(index);
+        return status;
+    }
+    status = plugin.registerCommand(unified::baseBoundsCommandName, unified::createBaseBoundsCommand);
+    if (!status) {
+        status.perror("Failed to register bdCtrlShpBaseBounds");
+        rollback(overrides.size());
         return status;
     }
 
@@ -1753,6 +1762,13 @@ MStatus uninitializePlugin(MObject pluginObject) {
         status.perror("Failed to release controller drawing resources");
         return status;
     }
+    status = plugin.deregisterCommand(unified::baseBoundsCommandName);
+    if (!status) {
+        restoreDrawOverrides(0);
+        BdControllerShapeNode::resumeWirePlaybackNotification();
+        status.perror("Failed to deregister bdCtrlShpBaseBounds");
+        return status;
+    }
     for (std::size_t index = registrations.size(); index > 0; --index) {
         const NodeRegistration& registration = registrations[index - 1];
         status = plugin.deregisterNode(registration.typeId);
@@ -1769,6 +1785,10 @@ MStatus uninitializePlugin(MObject pluginObject) {
                 );
                 if (!restoreStatus) restoreStatus.perror("Failed to restore node registration");
             }
+            const auto commandStatus = plugin.registerCommand(
+                unified::baseBoundsCommandName, unified::createBaseBoundsCommand
+            );
+            if (!commandStatus) commandStatus.perror("Failed to restore bdCtrlShpBaseBounds");
             restoreDrawOverrides(0);
             BdControllerShapeNode::resumeWirePlaybackNotification();
             return status;

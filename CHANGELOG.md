@@ -9,6 +9,13 @@
 
 ### Added
 
+- [変形前の範囲取得と変形設定のコピー](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#工程5-13-範囲取得と変形設定のコピー)に
+  `ctrl_shp.base_bounds()`、`fit_focus()`、`DeformInputs.copy_from_main()` を追加しました。
+  通常版と変形版の Cube の境界を取得し、同じ親のフォーカスに反映できます。
+  Maya 2025／2026／2027 の `bdUtilNodes.mll` に照会専用の `bdCtrlShpBaseBounds` を追加しました。
+  シーンを保存して Maya を終了し、使用する版のプラグインと Python を一緒に更新してください。
+  既存の設定やシーンの移行は不要です。
+
 - [フォーカスの属性編集](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#工程5-12-フォーカスの属性編集)に
   `role="focus"` を追加しました。本体と同名の軸・距離を別々に操作し、調整枠の表示も変更できます。
   属性の編集可否、初期化、演算、ドラッグにも同じ指定を使えます。省略時は従来どおり本体を対象とし、

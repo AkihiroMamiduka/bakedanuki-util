@@ -396,6 +396,11 @@ Maya 2025／2026／2027 の `bdUtilCommands.py` に4つのコマンドを登録�
   Undo／Redo 時には弱参照で生存中の呼び出し元の一時情報を戻します。
   混在の解消を取り消した際は、復元した配線で優先される値が変わった場合だけ再評価します。
 
+[本体からの範囲取得とコピー](ctrl_shp.md#工程5-13-範囲取得と変形設定のコピー)では、
+距離の確定に `bdEditCtrlShpFocus`、配線の複製に `bdEditCtrlShpDeformation` を使います。
+境界の照会だけを行う `bdCtrlShpBaseBounds` は静的形状を直接参照するため、
+`bdUtilNodes.mll` で登録・解除します。照会自体は Undo 履歴を作りません。
+
 ## bdUtilCommands の回転・移動値の丸め
 
 正式なPython plug-in `bdUtilCommands.py`は、Maya 2025／2026／2027の

@@ -74,6 +74,15 @@ def check_ctrl_shp(bd_nodes: bdu.Nodes) -> None:
     assert_type(inputs.reset(joint, destination="deformScale"), None)
     assert_type(inputs.remap_sources({}), None)
     assert_type(
+        inputs.copy_from_main(joint, "ctrl", source=ctrl_shp.DeformInputs()),
+        None,
+    )
+    assert_type(ctrl_shp.base_bounds(joint), om.MBoundingBox)
+    assert_type(
+        ctrl_shp.fit_focus(joint, "ctrl", mode="center"),
+        ctrl_shp.AttributeEditResult,
+    )
+    assert_type(
         inputs.remember_restored(
             joint,
             "ctrl",
