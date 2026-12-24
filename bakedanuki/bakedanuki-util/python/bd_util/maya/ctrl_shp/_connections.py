@@ -14,6 +14,7 @@ from ..node.modifier import ModifierManager
 __all__ = [
     "ShapeConnection",
     "plug_path",
+    "same_plug",
     "shape_connections",
     "disconnect_error",
     "disconnect_shapes",
@@ -31,6 +32,16 @@ def plug_path(plug: om.MPlug) -> str:
             useFullAttributePath=True,
             useLongNames=True,
         ),
+    )
+
+
+def same_plug(actual: om.MPlug, expected: om.MPlug) -> bool:
+    """MPlug の等値比較で区別できない配列番号も含め、同じ入力元か調べる。"""
+    return (
+        not actual.isNull
+        and not expected.isNull
+        and actual.node() == expected.node()
+        and plug_path(actual) == plug_path(expected)
     )
 
 

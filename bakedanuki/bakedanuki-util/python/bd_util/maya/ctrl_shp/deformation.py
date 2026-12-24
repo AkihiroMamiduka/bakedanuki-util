@@ -17,6 +17,7 @@ from ..node.operator.node.dag.shape.bd_ctrl_shp_deformable_focus_bounding_box im
     BdCtrlShpDeformableFocusBoundingBox,
 )
 from ._connections import plug_path
+from ._reconnect import resolve_plug
 
 __all__ = [
     "COMPONENTS",
@@ -65,6 +66,32 @@ class DeformConnection:
     _previous: tuple[om.MObjectHandle, ...] = field(
         default=(), compare=False, repr=False, kw_only=True
     )
+
+    def source_plug(self, *, skip_conversion: bool = True) -> om.MPlug | None:
+        """接続元を実体と相対パスで取得する。手動切断中の候補にも使える。
+
+        Args:
+            skip_conversion: 既定では単位変換前のプラグを返す。
+                `False` なら配線復元に使う直接の接続元を返す。
+
+        Returns:
+            指定された接続元。ノードや属性の消失、変換元の欠落時は `None`。
+        """
+        if not self.source_node.isValid():
+            return None
+        node = self.source_node.object()
+        plug = resolve_plug(node, self.source_path)
+        if (
+            skip_conversion
+            and plug is not None
+            and node.hasFn(om.MFn.kUnitConversion)
+            and self.source_path == "output"
+        ):
+            upstream = (
+                om.MFnDependencyNode(node).findPlug("input", False).source()
+            )
+            return None if upstream.isNull else upstream
+        return plug
 
     def remap_source(
         self,

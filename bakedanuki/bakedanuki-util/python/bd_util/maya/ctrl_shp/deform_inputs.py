@@ -4,12 +4,14 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Iterator, Mapping
+from dataclasses import dataclass, field
 from weakref import ref
 
 from maya.api import OpenMaya as om
 
 from ..node._selection import node_selection
 from ..node.operator.node.dag.shape._core import Shape
+from ._connections import same_plug
 from ._deform_command import commit_inputs
 from ._deform_edit import InputEdit, mixed_inputs, prepare_input_edit
 from ._deform_state import Draft, Memory, Mode, ModeState
@@ -28,13 +30,20 @@ from .inspection import (
 )
 from .operation import ShapeRole
 
-__all__ = ["DeformInputs"]
+__all__ = ["DeformInputs", "DeformInputState"]
 
 
 def _destination(name: str) -> None:
     """変形入力以外の属性は変更させない。"""
     if name not in INPUTS:
         raise ValueError(f"変形入力を指定してください: {name!r}")
+
+
+def _required_source(value: object) -> str | om.MPlug:
+    """単独の connect に誤って渡された None を明示消去として扱わない。"""
+    if not isinstance(value, (str, om.MPlug)):
+        raise TypeError("接続元には属性名またはプラグを指定してください。")
+    return value
 
 
 def _source(value: str | om.MPlug) -> om.MPlug:
@@ -57,6 +66,38 @@ def _source(value: str | om.MPlug) -> om.MPlug:
         return selection.getPlug(0)
     except (RuntimeError, TypeError) as error:
         raise ValueError(f"接続元を取得できません: {value}") from error
+
+
+@dataclass(frozen=True, slots=True)
+class DeformInputState:
+    """変形入力の配線と一時保持情報を、同じ照会時点でまとめた結果。
+
+    `DeformInputs.states()` から取得し、シーンや設定の変更後は取り直す。
+
+    Attributes:
+        shape: 対象の変形版シェイプの実体。
+        settings: 変形タイプと全タイプの直接接続。
+    """
+
+    shape: om.MObject
+    settings: DeformationSettings
+    _memory: Memory = field(repr=False)
+
+    def mode(self, group: str) -> ModeState:
+        """複合入力の接続方式を返す。未接続なら前回の選択または一括。"""
+        return self.settings.connection_mode(
+            group
+        ) or self._memory.selected.get(group, "compound")
+
+    def candidate(self, destination: str) -> DeformConnection | None:
+        """手動切断後などの候補を返す。直接接続中や候補なしなら `None`。"""
+        _destination(destination)
+        if any(
+            c.destination == destination for c in self.settings.connections
+        ):
+            return None
+        link = self._memory.candidates.get(destination)
+        return link.remap_source() if link is not None else None
 
 
 class DeformInputs:
@@ -97,6 +138,27 @@ class DeformInputs:
                     summary.controller
                 ), state.controller_path, shape
 
+    def states(
+        self, *controllers: ControllerInput
+    ) -> tuple[DeformInputState, ...]:
+        """変形版ごとに一度の配線照会で接続方式と再接続候補を取得する。
+
+        Args:
+            *controllers: 指定順に照会する親。重複時は先頭だけを使う。
+
+        Returns:
+            指定した役割の変形版がある親だけの結果。指定がなければ空。
+        """
+        # 編集では毎回作業用コピーと差し替えるため、取得時の記録を参照できる
+        return tuple(
+            DeformInputState(
+                shape.m_obj,
+                capture_deformation_settings(shape),
+                self._memory.get(handle, Memory()),
+            )
+            for handle, _, shape in self._targets(controllers)
+        )
+
     def mode(
         self, controller: ControllerInput, *, group: str
     ) -> ModeState | None:
@@ -112,14 +174,8 @@ class DeformInputs:
         """
         if group not in COMPONENTS:
             raise ValueError(f"複合の変形入力を指定してください: {group}")
-        for handle, _, shape in self._targets((controller,)):
-            current = capture_deformation_settings(shape).connection_mode(
-                group
-            )
-            return current or self._memory.get(handle, Memory()).selected.get(
-                group, "compound"
-            )
-        return None
+        states = self.states(controller)
+        return states[0].mode(group) if states else None
 
     def candidate(
         self, controller: ControllerInput, *, destination: str
@@ -134,16 +190,8 @@ class DeformInputs:
             退避中の接続元の情報。直接接続中、未指定または対象なしは `None`。
         """
         _destination(destination)
-        for handle, _, shape in self._targets((controller,)):
-            current = capture_deformation_settings(shape)
-            if not any(
-                c.destination == destination for c in current.connections
-            ):
-                link = self._memory.get(handle, Memory()).candidates.get(
-                    destination
-                )
-                return link.remap_source() if link is not None else None
-        return None
+        states = self.states(controller)
+        return states[0].candidate(destination) if states else None
 
     def remap_sources(
         self, replacements: Mapping[om.MObjectHandle, om.MObjectHandle]
@@ -305,24 +353,65 @@ class DeformInputs:
             ValueError: 接続元や入力が不正、ロック中、または方式が混在している場合。
             RuntimeError: 接続に失敗した場合。実行済みの変更を戻す。
         """
-        _destination(destination)
-        if (
-            destination == "deformRotateOrder"
-            and isinstance(source, str)
-            and "." not in source
-        ):
-            source = f"{source}.rotateOrder"
-        src = _source(source)
+        self.set_sources(
+            *controllers, sources={destination: _required_source(source)}
+        )
+
+    def set_sources(
+        self,
+        *controllers: ControllerInput,
+        sources: Mapping[str, str | om.MPlug | None],
+    ) -> None:
+        """複数入力を同じ操作で接続または消去し、一度の Undo で戻せるようにする。
+
+        Args:
+            *controllers: 同じ指定を適用する親。
+            sources: 入力のロングネームと `connect()` と同じ接続元の対応。
+                `None` はその入力の接続と再接続候補を消し、値を初期化する。
+                反対の方式の退避情報は維持する。未指定の入力は変更しないが、
+                方式をまたぐ接続時は従来どおり反対の方式の接続を退避する。
+
+        Raises:
+            ValueError: 同じ親と子の同時指定、不正な属性や接続方式、ロック。
+            RuntimeError: 接続の失敗。実行した変更は全件を戻す。
+        """
+        if not sources:
+            return
+        for group, children in COMPONENTS.items():
+            if group in sources and any(name in sources for name in children):
+                raise ValueError(
+                    f"{group} の一括と成分別は同時に指定できません。"
+                )
+
+        # 全ての対象へ渡す前に、接続元の指定を一度だけ解決する
+        resolved: dict[str, om.MPlug | None] = {}
+        for destination, source in sources.items():
+            _destination(destination)
+            if (
+                destination == "deformRotateOrder"
+                and isinstance(source, str)
+                and "." not in source
+            ):
+                source = f"{source}.rotateOrder"
+            resolved[destination] = None if source is None else _source(source)
 
         def change(draft: Draft, path: str, shape: Shape) -> None:
-            """変換ノードを介した同じ入力の再指定は新しい変換を作らない。"""
-            if destination in draft.links:
-                dst = om.MFnDependencyNode(shape.m_obj).findPlug(
-                    destination, False
-                )
-                if dst.source() == src or dst.sourceWithConversion() == src:
-                    return
-            draft.connect(destination, src)
+            """方式の切り替えと接続を先に済ませてから、明示された欄を消去する。"""
+            node = om.MFnDependencyNode(shape.m_obj)
+            for name, src in resolved.items():
+                if src is None:
+                    continue
+                # 変換ノードを介した同じ入力の再指定は新しい変換を作らない
+                if name in draft.links:
+                    dst = node.findPlug(name, False)
+                    if same_plug(dst.source(), src) or same_plug(
+                        dst.sourceWithConversion(), src
+                    ):
+                        continue
+                draft.connect(name, src)
+            for name, src in resolved.items():
+                if src is None:
+                    draft.clear_input(name)
 
         self._apply(controllers, change)
 

@@ -885,8 +885,10 @@ inputs.reconnect(*parents, destination="deformScaleY")
 
 | 操作 | 対象と動作 |
 | --- | --- |
+| `states(*parents)` | 指定順で対象の変形版ごとに1回ずつ、実際の配線と方式・再接続候補をまとめて取得 |
 | `set_type(*parents, deform_type=...)` | Matrix は 0、Scale は 1、Quat は 2、Rotate は 3。他タイプの入力・配線は維持 |
 | `connect(*parents, destination=..., source=...)` | 直接入力を新規接続・差し替え。指定に応じて一括または成分別に切り替え、同じ接続の再指定は変更なし |
+| `set_sources(*parents, sources=...)` | 複数の入力を1回の操作で変更。`None` を指定した欄は配線と再接続候補を消去して初期化 |
 | `disconnect(*parents, destination=...)` | 指定した直接接続を切断し、未接続になった入力だけ初期化。手入力だけの属性は維持 |
 | `candidate(parent, destination=...)` | 手動切断・欠損時の候補を `DeformConnection` で取得。直接接続中や候補なしは `None` |
 | `reconnect(*parents, destination=...)` | 候補があり未接続なら元の変換経路を復元。消失した接続元は警告し、初期値と候補を維持 |
@@ -909,6 +911,28 @@ inputs.reconnect(*parents, destination="deformScaleY")
 `priority` は同型・同単位が 0、単位変換不要の互換型が 1、変換を伴う型が 2 です。
 同じ優先度では属性の定義順を維持します。新規接続と同じ型判定を使いますが、ロックや
 ノード固有の制約までは調べません。例えば `worldMatrix` は実在するインスタンスの番号を使います。
+
+工程5-10の接続欄では `states()` の結果を複数の行で共有します。各 `DeformInputState` の
+`shape` は変形版の実体、`settings` は照会時の変形設定です。方式を切り替えた後は再取得します。
+`mode(group)` は直接接続がない場合もその親の方式を返します。`candidate(destination)`
+は未接続の入力に残した候補を返します。配線と候補のどちらも `DeformConnection.source_plug()`
+で単位変換前のプラグを参照できます。消失時は `None`、`skip_conversion=False` では
+変換ノードを含む直接の接続元を返します。
+
+```python
+inputs.set_sources(
+    *parents,
+    sources={"deformScaleX": "driver.sx", "deformScaleY": None},
+)
+for state in inputs.states(*parents):
+    print(state.mode("deformScale"))
+    for link in state.settings.connections:
+        print(link.destination, link.source_plug())
+```
+
+この例では X を接続し、Y を初期化して、成分別の Z は維持します。一括から切り替わる場合は
+一括接続を退避し、既に保存済みの成分別の設定があれば引き継ぎます。指定を消去しても
+反対の方式の記録は維持します。一括の属性とその子を同時に指定すると全件を変更前に拒否します。
 
 ```python
 saved = {

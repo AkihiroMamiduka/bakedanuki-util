@@ -13,7 +13,7 @@ from ..node.operator.node.dag.shape._core import Shape
 from ._connections import plug_path
 from ._deform_defaults import is_default, reset_inputs
 from ._deform_source import connect_sources, validate_source
-from ._reconnect import reconnect_shapes, resolve_plug
+from ._reconnect import reconnect_shapes
 from .deformation import (
     COMPONENTS,
     INPUTS,
@@ -33,7 +33,7 @@ class InputEdit:
     remove: tuple[DeformConnection, ...]
     add: tuple[DeformConnection, ...]
     reset: tuple[str, ...]
-    fresh: str | None
+    fresh: frozenset[str]
 
     def check_editable(self) -> None:
         """事前確認と実行直前に同じ変更箇所のロックを検証する。"""
@@ -114,16 +114,9 @@ def mixed_inputs(edits: tuple[InputEdit, ...]) -> list[MixedInput]:
     return result
 
 
-def source_plug(link: DeformConnection) -> om.MPlug | None:
-    """改名後も同一の実体に限定し、失われた接続元は未指定と区別する。"""
-    if not link.source_node.isValid():
-        return None
-    return resolve_plug(link.source_node.object(), link.source_path)
-
-
 def _require_source(link: DeformConnection) -> om.MPlug:
     """退避中の消失と、操作の途中で失った接続元を区別する。"""
-    plug = source_plug(link)
+    plug = link.source_plug(skip_conversion=False)
     if plug is None:
         raise RuntimeError(
             f"処理中に接続元を失いました。{link.source_name}.{link.source_path}"
@@ -153,7 +146,7 @@ def prepare_input_edit(
     before: DeformationSettings,
     after: DeformationSettings,
     reset_names: set[str],
-    fresh: str | None,
+    fresh: set[str],
 ) -> InputEdit | None:
     """新規指定と元の直接接続の復元を区別し、操作全体の変更前に検証する。"""
     node = om.MFnDagNode(shape.m_obj)
@@ -163,7 +156,7 @@ def prepare_input_edit(
         src = _require_source(link)
         if src.node() == shape.m_obj:
             raise ValueError("変形するシェイプ自身は接続元にできません。")
-        if link.destination == fresh:
+        if link.destination in fresh:
             validate_source(src, node.findPlug(link.destination, False))
 
     # 親を切った後は全成分を検討し、残す接続や復元予定の成分には書き込まない
@@ -192,7 +185,9 @@ def prepare_input_edit(
         and before.deform_type == after.deform_type
     ):
         return None
-    edit = InputEdit(shape, before, after, remove, add, reset, fresh)
+    edit = InputEdit(
+        shape, before, after, remove, add, reset, frozenset(fresh)
+    )
     edit.check_editable()
     return edit
 
@@ -225,7 +220,7 @@ def apply_input_edits(
         defaults.extend(node.findPlug(name, False) for name in edit.reset)
         direct: list[DeformConnection] = []
         for link in edit.add:
-            if link.destination == edit.fresh:
+            if link.destination in edit.fresh:
                 src = _require_source(link)
                 fresh.append((src, node.findPlug(link.destination, False)))
             else:
@@ -266,7 +261,7 @@ def apply_input_edits(
             or any(
                 c not in actual.connections
                 for c in edit.after.connections
-                if c.destination != edit.fresh
+                if c.destination not in edit.fresh
             )
         ):
             raise RuntimeError(

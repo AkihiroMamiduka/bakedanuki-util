@@ -9,6 +9,7 @@ from maya.api import OpenMaya as om
 
 from ..attr.connection import UNITLESS, connection_priority, in_compound_array
 from ..node.modifier import ModifierManager
+from ._connections import same_plug
 
 __all__ = ["UNITLESS", "validate_source", "connect_sources"]
 
@@ -59,5 +60,5 @@ def connect_sources(
         manager.dg_mod.connect(src, dst)
     manager.do_it_dg()
     for src, dst in pending:
-        if dst.source() != src:
+        if not same_plug(dst.source(), src):
             raise RuntimeError(f"接続できません。{src.name()} → {dst.name()}")

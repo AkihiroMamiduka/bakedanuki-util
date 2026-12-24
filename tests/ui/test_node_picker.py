@@ -133,6 +133,24 @@ def test_selection_and_duplicate_paths(picker: NodePicker) -> None:
     assert names == [picker.node_name]
 
 
+def test_missing_source_keeps_name_without_resolving(
+    picker: NodePicker,
+) -> None:
+    """失われた接続元と同じ名前のノードが存在しても、明示指定まで解決しない。"""
+    name = cmds.createNode("transform", name="newDriver")
+    picker.set_node(name)
+    commits: list[str] = []
+    picker.committed.connect(lambda: commits.append(picker.node_name))
+    picker.set_missing(name, "元の接続元がありません")
+    assert picker.node_name == name and picker.node is None
+    assert (
+        picker.error == picker.line_edit.toolTip() == "元の接続元がありません"
+    )
+    picker.set_node(name)
+    assert picker.node is not None and not picker.error
+    assert not commits
+
+
 def test_tracking_follows_identity_through_undo(picker: NodePicker) -> None:
     """消失したノードを同名の別実体に置き換えず、Undoで元の実体に戻す。"""
     names: list[str] = []

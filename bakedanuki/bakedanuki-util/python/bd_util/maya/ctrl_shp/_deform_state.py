@@ -10,7 +10,6 @@ from maya.api import OpenMaya as om
 
 from ._connections import plug_path
 from ._deform_convert import convert_connections
-from ._deform_edit import source_plug
 from .deformation import (
     COMPONENTS,
     INPUTS,
@@ -57,7 +56,7 @@ class Draft:
         self.links = {c.destination: c for c in before.connections}
         self.reset_names: set[str] = set()
         self.warnings: list[str] = []
-        self.fresh: str | None = None
+        self.fresh: set[str] = set()
 
     def settings(self) -> DeformationSettings:
         """入力の宣言順を維持して接続済みの設定だけを返す。"""
@@ -69,7 +68,7 @@ class Draft:
         """失われた入力は初期化し、警告用の指定を未接続のまま残す。"""
         link = link.remap_source()
         name = link.destination
-        if source_plug(link) is None:
+        if link.source_plug(skip_conversion=False) is None:
             self.reset_names.update(COMPONENTS.get(name, (name,)))
             self.memory.candidates[name] = link
             self.warnings.append(
@@ -82,7 +81,8 @@ class Draft:
 
     def switch(self, group: str, mode: Mode, *, convert: bool = True) -> None:
         """混在は選んだ側を残し、初めての切り替えでだけ自動変換する。"""
-        current = self.before.connection_mode(group)
+        # 複数成分をまとめて指定しても、退避した方式を復元するのは初回だけ
+        current = self.settings().connection_mode(group)
         active = current or self.memory.selected.get(group, "compound")
         self.memory.selected[group] = mode
         if active == mode:
@@ -129,7 +129,7 @@ class Draft:
     def connect(self, name: str, source: om.MPlug) -> None:
         """新規の接続は指定した入力だけに適用し、単位変換を Maya に任せる。"""
         self._select_input(name)
-        self.fresh = name
+        self.fresh.add(name)
         self.memory.candidates.pop(name, None)
         node = om.MFnDependencyNode(source.node())
         self.links[name] = DeformConnection(
@@ -138,6 +138,24 @@ class Draft:
             plug_path(source),
             node.absoluteName().removeprefix(":"),
         )
+
+    def clear_input(self, name: str) -> None:
+        """指定欄の消去では反対の方式の配線と他の成分の記録を残す。"""
+        group = _GROUP.get(name)
+        if group is not None:
+            mode: Mode = "compound" if name == group else "components"
+            current = self.settings().connection_mode(group)
+            if current is not None and current != mode:
+                raise ValueError(f"{group} の接続方式を先に選択してください。")
+            if current is not None:
+                self.memory.selected[group] = mode
+            saved = self.memory.saved.get((group, mode), ())
+            self.memory.saved[group, mode] = tuple(
+                link for link in saved if link.destination != name
+            )
+        self.links.pop(name, None)
+        self.memory.candidates.pop(name, None)
+        self.reset_names.update(COMPONENTS.get(name, (name,)))
 
     def disconnect(self, name: str) -> None:
         """直接の接続だけを手動切断し、同じ方式に戻っても自動接続しない。"""
@@ -169,21 +187,11 @@ class Draft:
             for child in COMPONENTS[name]:
                 self.links.pop(child, None)
                 self.memory.candidates.pop(child, None)
-        elif (group := _GROUP.get(name)) is not None:
-            if group in self.links:
-                raise ValueError(
-                    f"{group} の一括接続中は成分を初期化できません。"
-                )
-            # 最後の1成分を消した場合も、再切り替え時に補完しない
-            if self.before.connection_mode(group) == "components":
-                self.memory.selected[group] = "components"
-            previous = self.memory.saved.get((group, "components"), ())
-            self.memory.saved[group, "components"] = tuple(
-                c for c in previous if c.destination != name
-            )
-        self.links.pop(name, None)
-        self.memory.candidates.pop(name, None)
-        self.reset_names.update(COMPONENTS.get(name, (name,)))
+            self.links.pop(name, None)
+            self.memory.candidates.pop(name, None)
+            self.reset_names.update(COMPONENTS[name])
+            return
+        self.clear_input(name)
 
     def restore(self, settings: DeformationSettings) -> None:
         """全タイプの設定を適用し、未接続入力は手入力値も含めて初期化する。"""

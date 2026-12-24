@@ -9,6 +9,12 @@
 
 ### Added
 
+- 変形入力の `DeformInputs.states()` で選択中のシェイプの配線、方式、再接続候補をまとめて取得し、
+  `set_sources()` で複数の成分を一度に変更できます。`DeformConnection.source_plug()` で
+  単位変換の手前の接続元を取得できます。`NodePicker.set_missing()` は消失した接続元の名前を
+  同名ノードに解決せず表示します。既存の設定やシーンの移行は不要です。
+- [`bd_util.ui.StatusIndicator`](bakedanuki/bakedanuki-util/docs/ui/README.md#接続状態の表示)
+  を追加しました。状態を示す円の色と直径を変更できます。設定やシーンの移行は不要です。
 - [`bd_util.maya.ui.AttributePicker`](bakedanuki/bakedanuki-util/docs/ui/README.md#属性とインデックスの指定)
   を追加しました。指定した入力に合う属性を検索し、単一階層の配列では論理番号も指定できます。
   候補は UI を使わずに `bd_util.maya.attr.connection.source_candidates()` でも取得できます。
@@ -290,6 +296,9 @@
   API・scene・保存設定の移行は不要。
 
 ### Changed
+
+- 変形入力で同じ配列内の別の要素を指定したとき、論理番号まで照合して接続を変更します。
+  番号の異なる入力が以前のままの場合は、目的の番号を指定し直してください。
 
 - [ラダーの方向ロック](bakedanuki/bakedanuki-util/docs/ui/README.md#ラダーの方向ロック)を追加しました。
   `ValueDrag` のラダー使用時は横で値、縦で段を操作し、半径3論理px内で0.2秒静止すると方向を選び直せます。

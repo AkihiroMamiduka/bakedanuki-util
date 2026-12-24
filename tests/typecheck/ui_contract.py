@@ -60,6 +60,7 @@ from bd_util.ui import (
     CollapsibleGroup,
     GroupBox,
     SearchableComboBox,
+    StatusIndicator,
     PathLineEdit,
     add_menu_section,
     add_path_actions,
@@ -262,6 +263,11 @@ assert_type(
 )
 facade_combo = qt.QComboBox(parent=None)
 assert_type(facade_combo, qt.QComboBox)
+indicator = StatusIndicator(facade_combo, color="#00A496", diameter=8)
+assert_type(indicator.color, str)
+assert_type(indicator.diameter, int)
+assert_type(indicator.set_color("#D65C5C"), None)
+assert_type(indicator.set_diameter(10), None)
 search_combo = SearchableComboBox(parent=None)
 assert_type(search_combo.search_edit, qt.QLineEdit)
 assert_type(search_combo.results_view, qt.QListView)
@@ -489,6 +495,7 @@ assert_type(node_picker.error, str)
 assert_type(node_picker.is_picking, bool)
 assert_type(node_picker.set_node(node_picker.node), None)
 assert_type(node_picker.set_node("rig:driver"), None)
+assert_type(node_picker.set_missing("rig:driver", "接続元なし"), None)
 assert_type(node_picker.start_pick(), None)
 assert_type(node_picker.cancel_pick(), None)
 attribute_picker = AttributePicker(

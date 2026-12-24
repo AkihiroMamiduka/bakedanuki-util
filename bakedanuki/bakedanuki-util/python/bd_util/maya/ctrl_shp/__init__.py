@@ -21,7 +21,7 @@ from .definition import (
     shape_definition,
     shape_names,
 )
-from .deform_inputs import DeformInputs
+from .deform_inputs import DeformInputs, DeformInputState
 from .deformation import (
     DeformConnection,
     DeformationSettings,
@@ -116,6 +116,7 @@ __all__ = [
     "ControllerSettings",
     "DeformationSettings",
     "DeformInputs",
+    "DeformInputState",
     "DeformConnection",
     "capture_cube_settings",
     "capture_focus_settings",

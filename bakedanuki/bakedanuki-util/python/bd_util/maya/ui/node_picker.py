@@ -130,11 +130,30 @@ class NodePicker(qt.QWidget):
         self.cancel_pick()
         self._assign(value)
 
-    def _assign(self, value: str | om.MObject | None) -> None:
+    def set_missing(self, name: str, reason: str) -> None:
+        """退避中に失われた指定を、同名の別ノードに解決せず表示する。
+
+        Args:
+            name: 元の接続元などの最後に分かっている名前。
+            reason: 指定を利用できない理由。ツールチップに表示する。
+
+        `set_node()` と同様、表示だけを同期し、確定は通知しない。
+        """
+        if not name or not reason:
+            raise ValueError("元の名前と利用できない理由を指定してください")
+        self.cancel_pick()
+        self._assign(None, missing=(name, reason))
+
+    def _assign(
+        self,
+        value: str | om.MObject | None,
+        *,
+        missing: tuple[str, str] | None = None,
+    ) -> None:
         """明示的に指定されたときだけ名前を解決し、以後は実体に追従する。"""
         if self._callbacks.is_disposed:
             return
-        name, error = "", ""
+        name, error = missing or ("", "")
         if isinstance(value, str):
             name = value.strip()
             try:

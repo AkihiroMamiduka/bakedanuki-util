@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
+from typing import TYPE_CHECKING
 
 from maya.api import OpenMaya as om
 
@@ -13,8 +14,10 @@ from ..attr.query import (
 )
 from ..node._attribute_lookup import find_attribute_plug
 from ..node.modifier import ModifierManager
-from ._connections import ShapeConnection, plug_path
-from .deformation import DeformationSettings
+from ._connections import ShapeConnection, plug_path, same_plug
+
+if TYPE_CHECKING:
+    from .deformation import DeformationSettings
 
 __all__ = ["resolve_plug", "reconnect_shapes"]
 
@@ -222,7 +225,7 @@ def reconnect_shapes(
             manager.dg_mod.connect(src, dst)
         manager.do_it_dg()
         for src, dst in pending:
-            if dst.sourceWithConversion() != src:
+            if not same_plug(dst.sourceWithConversion(), src):
                 raise RuntimeError(
                     f"接続を復元できません。{src.name()} → {dst.name()}"
                 )

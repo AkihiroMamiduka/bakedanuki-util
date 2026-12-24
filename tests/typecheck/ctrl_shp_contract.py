@@ -28,6 +28,29 @@ def check_ctrl_shp(bd_nodes: bdu.Nodes) -> None:
     inputs = assert_type(
         ctrl_shp.DeformInputs(role="focus"), ctrl_shp.DeformInputs
     )
+    for entry in assert_type(
+        inputs.states(joint, "ctrl"), tuple[ctrl_shp.DeformInputState, ...]
+    ):
+        assert_type(entry.shape, om.MObject)
+        assert_type(entry.settings, ctrl_shp.DeformationSettings)
+        assert_type(
+            entry.mode("deformScale"),
+            Literal["compound", "components", "mixed"],
+        )
+        candidate = assert_type(
+            entry.candidate("deformScaleX"), ctrl_shp.DeformConnection | None
+        )
+        if candidate is not None:
+            assert_type(candidate.source_plug(), om.MPlug | None)
+            assert_type(
+                candidate.source_plug(skip_conversion=False), om.MPlug | None
+            )
+    assert_type(
+        inputs.set_sources(
+            joint, sources={"deformScaleX": "driver.sx", "deformScaleY": None}
+        ),
+        None,
+    )
     assert_type(
         inputs.mode(joint, group="deformRotate"),
         Literal["compound", "components", "mixed"] | None,
