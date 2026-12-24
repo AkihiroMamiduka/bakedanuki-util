@@ -360,13 +360,14 @@ command単位package、共有plug-in loader、version別`plug-ins`へ同じ責�
 
 ## bdUtilCommands のコントローラーシェイプ編集
 
-Maya 2025／2026／2027 の `bdUtilCommands.py` に3つのコマンドを登録します。
+Maya 2025／2026／2027 の `bdUtilCommands.py` に4つのコマンドを登録します。
 呼び出し側は [`ctrl_shp.set_shape()`](ctrl_shp.md#通常版-cube-の一括作成)、
 [`ctrl_shp.set_deformable()`](ctrl_shp.md#工程5-3-通常版と変形版の切り替え)、
-[`ctrl_shp.delete_shapes()`](ctrl_shp.md#工程5-2-追加属性の保護と安全な削除) と
+[`ctrl_shp.delete_shapes()`](ctrl_shp.md#工程5-2-追加属性の保護と安全な削除)、
+[`ctrl_shp.DeformInputs`](ctrl_shp.md#工程5-4-変形入力の編集) と
 [値操作 API](ctrl_shp.md#一括編集と復旧)（`set_values()`、`add_values()`、`multiply_values()`、
 `divide_values()`、`negate_values()`、`reset_values()`）を使います。
-明示された親のフルパスを全件再確認し、1つの `ModifierManager` に変更を記録します。
+明示された対象を全件再確認し、1つの `ModifierManager` に変更を記録します。
 コマンドが失敗した場合は `MPxCommandBase` が自身の変更だけを取り消します。
 
 - `bdCreateCtrlShpCubes` は Cube を作成・置換します。`-df`／`-deformable` で変形状態を
@@ -385,6 +386,11 @@ Maya 2025／2026／2027 の `bdUtilCommands.py` に3つのコマンドを登録�
   変更前後の値を JSON 文字列で受け取り、本体、ロック、入力接続、変更前の値を再確認します。
   変更を予約してから `do_it_dg()` を1回だけ実行します。加算・乗除算・正負反転でも
   Redo 時には最初に確定した値を復元します。
+- `bdEditCtrlShpDeformation` は本体またはフォーカスの変形タイプ、切断、初期化、
+  保存済みの直接接続、新規接続を一つの履歴にまとめます。`DeformInputs` から同期呼び出し中だけ
+  `ContextVar` で検証済みの実体を渡し、コマンドは一致する要求を一度だけ受け取ります。
+  Undo／Redo 時には弱参照で生存中の呼び出し元の一時情報を戻します。
+  混在の解消を取り消した際は、復元した配線で優先される値が変わった場合だけ再評価します。
 
 ## bdUtilCommands の回転・移動値の丸め
 

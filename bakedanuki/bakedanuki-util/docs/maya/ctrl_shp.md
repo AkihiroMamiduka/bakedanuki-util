@@ -1,6 +1,6 @@
 # コントローラーシェイプの共通操作
 
-**工程5-3まで実装済み**　`bd_util.maya.ctrl_shp` は既存の `transform` や `joint` の直下にある
+**工程5-4まで実装済み**　`bd_util.maya.ctrl_shp` は既存の `transform` や `joint` の直下にある
 個別の `bdCtrlShp_` 系シェイプを調べます。Editor への登録や Qt の初期化は不要です。
 照会ではプラグインをロードせず、シーンの構成、選択、Undo 履歴を変更しません。
 [通常版 Cube の一括作成](#通常版-cube-の一括作成)と[削除・再作成](#通常版-cube-の削除と再作成)に対応しています。
@@ -9,7 +9,8 @@ Cube とフォーカス範囲の両版で[属性定義](#属性とグループ�
 通常版 Cube では[属性の一括編集と初期化](#一括編集と復旧)もできます。
 [配線を切断して削除する場合](#工程5-2-追加属性の保護と安全な削除)は `delete_shapes()` で範囲を明示します。
 [通常版と変形版の切り替え](#工程5-3-通常版と変形版の切り替え)では、互換性のある入出力を復元します。
-変形入力の個別編集とフォーカスの新規作成は[後続の工程](#第5段階-変形とフォーカス範囲)です。
+[変形入力の編集](#工程5-4-変形入力の編集)は `DeformInputs` で行います。
+フォーカスの新規作成は工程5-11で扱います。
 
 ## 既存のコントローラーを調べる
 
@@ -698,7 +699,7 @@ ctrl_shp.multiply_values(
 
 ## 第5段階 変形とフォーカス範囲
 
-**工程5-3まで実装済み**　[開発順](node_operator/roadmap.md#第5段階-変形とフォーカス範囲)と
+**工程5-4まで実装済み**　[開発順](node_operator/roadmap.md#第5段階-変形とフォーカス範囲)と
 [検証計画](node_operator/testing.md#第5段階-変形とフォーカス範囲の検証計画)を参照してください。
 `set_shape(shape_type=None)` には上記の通常版 Cube の削除制限が適用されます。
 第5段階の操作対象は次の2役で、それぞれ親の直下に最大1つです。形状の拡充は第6段階です。
@@ -854,6 +855,70 @@ ctrl_shp.set_deformable(*saved, deformable=True, settings=saved)
   `capture_settings()` に一般属性の配線は含まれません。
 - 追加属性のある置換対象は親ごとに除外します。処理途中で予定した接続を戻せない場合は、
   新規作成も含めて全件を巻き戻します。成功した一括操作は1回で Undo／Redo できます。
+
+### 工程5-4 変形入力の編集
+
+`DeformInputs()` は本体、`DeformInputs(role="focus")` はフォーカスを編集します。
+同じインスタンスを使う間、親の実体ごとに接続方式と未使用の配線、手動切断した候補を覚えます。
+ツールの登録情報やシーン、外部ファイルには記録しません。
+
+```python
+from bd_util.maya import ctrl_shp
+
+parents = ("L_arm_ctrl", "R_arm_ctrl")
+ctrl_shp.set_shape(*parents, shape_type="Cube", deformable=True)
+inputs = ctrl_shp.DeformInputs()
+inputs.set_type(*parents, deform_type=1)
+inputs.connect(*parents, destination="deformScale", source="driver.scale")
+inputs.set_mode(*parents, group="deformScale", mode="components")
+inputs.disconnect(*parents, destination="deformScaleY")
+
+# 一括に戻して再び成分別を選んでも、Y は未接続で初期値 1 のまま
+inputs.set_mode(*parents, group="deformScale", mode="compound")
+inputs.set_mode(*parents, group="deformScale", mode="components")
+print(inputs.mode(parents[0], group="deformScale"))
+print(inputs.candidate(parents[0], destination="deformScaleY"))
+inputs.reconnect(*parents, destination="deformScaleY")
+```
+
+| 操作 | 対象と動作 |
+| --- | --- |
+| `set_type(*parents, deform_type=...)` | Matrix は 0、Scale は 1、Quat は 2、Rotate は 3。他タイプの入力・配線は維持 |
+| `connect(*parents, destination=..., source=...)` | 直接入力を新規接続・差し替え。指定に応じて一括または成分別に切り替え、同じ接続の再指定は変更なし |
+| `disconnect(*parents, destination=...)` | 指定した直接接続を切断し、未接続になった入力だけ初期化。手入力だけの属性は維持 |
+| `candidate(parent, destination=...)` | 手動切断・欠損時の候補を `DeformConnection` で取得。直接接続中や候補なしは `None` |
+| `reconnect(*parents, destination=...)` | 候補があり未接続なら元の変換経路を復元。消失した接続元は警告し、初期値と候補を維持 |
+| `reset(*parents, destination=...)` | 接続を外し、手入力値と候補も初期化。複合親は各子を含み、省略時は全入力を初期化。変形タイプは維持 |
+| `mode(parent, group=...)` | 一括 `"compound"`、成分別 `"components"`、既存の混在 `"mixed"` を照会。対象なしは `None` |
+| `set_mode(*parents, group=..., mode=...)` | Scale・Quat・Rotate の一括／成分別を親ごとに切り替え。初回だけ[自動変換](#変形入力と接続方式)を試みる |
+| `restore(*parents, settings=...)` | 現在の親フルパスをキーに `DeformationSettings` を指定し、タイプと全入力を復元。未接続の入力は初期値、指定のない親は維持 |
+
+接続先には下表のロングネームを使います。接続元は `driver.worldMatrix[0]` のような
+ノード名付きの属性名か `MPlug` です。`deformRotateOrder` はノード名だけでも
+`rotateOrder` を選びます。回転順序には項目名と番号が合う `rotateOrder` だけを許可します。
+数値入力は整数・浮動小数・角度・距離を受け付け、Bool・Enum・Time を除外します。
+配列は単独の要素を指定します。複合配列は既存配線の保持に限定します。
+
+```python
+saved = {
+    item.controller_path: item.main.deformation
+    for item in ctrl_shp.capture_settings(*parents)
+    if item.main is not None and item.main.deformation is not None
+}
+inputs.reset(*parents)
+inputs.restore(*parents, settings=saved)
+```
+
+`capture_settings()` から復元できるのはシーン上の変形タイプと直接接続です。
+`reset()` で破棄した非アクティブな方式や手動切断の候補は含みません。
+既に混在する配線は照会してから `set_mode()` で選択してください。
+`restore()` では新たに混在する配線を作れません。
+
+対象の変形版がない親はスキップし、重複する指定は先頭だけを使います。
+ロック・共有・参照などで編集できない対象や不正な接続先があれば、変更前に全体を中止します。
+1操作で複数の親をまとめて Undo／Redo できます。シーンに変更がない方式の選択は
+インスタンス内だけに反映され、Undo 履歴を増やしません。
+旧版の `bdUtilCommands.py` がロード済みの場合は、Maya を再起動してください。
 
 以下は後続工程も含めた方針です。
 

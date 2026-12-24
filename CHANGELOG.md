@@ -9,6 +9,12 @@
 
 ### Added
 
+- [`bd_util.maya.ctrl_shp.DeformInputs`](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#工程5-4-変形入力の編集)
+  を追加しました。変形版の Cube とフォーカスの入力、変形タイプ、一括・成分別の接続を
+  複数の親でまとめて変更できます。同じインスタンス内で切断した候補や方式ごとの配線を保持します。
+  シーンや設定の移行は不要です。新しいコマンドを登録するため、旧版の `bdUtilCommands.py` を
+  ロード済みの場合は Maya を再起動してください。
+
 - `bd_util.maya.ctrl_shp` に [`preview_deformable()` と `set_deformable()`](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#工程5-3-通常版と変形版の切り替え)
   を追加しました。Cube と既存のフォーカスの通常版・変形版を切り替え、名前、子の順序、
   設定と互換性のある入出力を引き継ぎます。`set_shape()` にも `deformable` を追加しました。

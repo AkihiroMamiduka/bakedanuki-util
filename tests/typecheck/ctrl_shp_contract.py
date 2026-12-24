@@ -25,6 +25,37 @@ def check_ctrl_shp(bd_nodes: bdu.Nodes) -> None:
         ctrl_shp.ShapeDefinition | None,
     )
     joint = bd_nodes.existing.joint("joint")
+    inputs = assert_type(
+        ctrl_shp.DeformInputs(role="focus"), ctrl_shp.DeformInputs
+    )
+    assert_type(
+        inputs.mode(joint, group="deformRotate"),
+        Literal["compound", "components", "mixed"] | None,
+    )
+    assert_type(
+        inputs.candidate(joint.m_obj, destination="deformScaleX"),
+        ctrl_shp.DeformConnection | None,
+    )
+    assert_type(inputs.set_type("ctrl", joint, deform_type=3), None)
+    assert_type(
+        inputs.set_mode(joint, group="deformScale", mode="components"), None
+    )
+    assert_type(
+        inputs.connect(
+            joint, destination="deformScaleX", source="driver.scaleX"
+        ),
+        None,
+    )
+    assert_type(inputs.disconnect(joint, destination="deformScaleX"), None)
+    assert_type(inputs.reconnect(joint, destination="deformScaleX"), None)
+    assert_type(inputs.reset(joint, destination="deformScale"), None)
+    assert_type(
+        inputs.restore(
+            joint,
+            settings={joint.full_path: ctrl_shp.DeformationSettings(0)},
+        ),
+        None,
+    )
     summary = assert_type(ctrl_shp.shape_summary(joint), ctrl_shp.ShapeSummary)
     assert_type(summary.controller, om.MObject)
     assert_type(summary.controller_name, str)

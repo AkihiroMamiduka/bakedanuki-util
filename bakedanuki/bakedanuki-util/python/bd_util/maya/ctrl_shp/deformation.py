@@ -18,12 +18,14 @@ from ..node.operator.node.dag.shape.bd_ctrl_shp_deformable_focus_bounding_box im
 from ._connections import plug_path
 
 __all__ = [
+    "COMPONENTS",
+    "INPUTS",
     "DeformConnection",
     "DeformationSettings",
     "capture_deformation_settings",
 ]
 
-_COMPONENTS = {
+COMPONENTS = {
     name: tuple(f"{name}{axis}" for axis in axes)
     for name, axes in (
         ("deformScale", "XYZ"),
@@ -31,11 +33,11 @@ _COMPONENTS = {
         ("deformRotate", "XYZ"),
     )
 }
-_INPUTS = (
+INPUTS = (
     "deformMatrix",
     *(
         key
-        for name, children in _COMPONENTS.items()
+        for name, children in COMPONENTS.items()
         for key in (name, *children)
     ),
     "deformRotateOrder",
@@ -62,7 +64,7 @@ class DeformConnection:
 
     def __post_init__(self) -> None:
         """未対応の入力や接続元の欠落を拒否する。"""
-        if self.destination not in _INPUTS:
+        if self.destination not in INPUTS:
             raise ValueError(f"変形入力の対象外です: {self.destination!r}")
         if type(self.source_node) is not om.MObjectHandle:
             raise TypeError("接続元の MObjectHandle を指定してください")
@@ -115,10 +117,10 @@ class DeformationSettings:
         Raises:
             ValueError: 対応する複合属性以外を指定した場合。
         """
-        if name not in _COMPONENTS:
+        if name not in COMPONENTS:
             raise ValueError(f"変形入力の複合属性を指定してください: {name!r}")
         destinations = {item.destination for item in self.connections}
-        has_children = not destinations.isdisjoint(_COMPONENTS[name])
+        has_children = not destinations.isdisjoint(COMPONENTS[name])
         if name in destinations:
             return "mixed" if has_children else "compound"
         return "components" if has_children else None
@@ -153,7 +155,7 @@ def capture_deformation_settings(shape: Shape) -> DeformationSettings:
         if not plug.isDestination:
             continue
         name = om.MFnAttribute(plug.attribute()).name
-        if name not in _INPUTS:
+        if name not in INPUTS:
             continue
         source = plug.sourceWithConversion()
         source_node = source.node()
@@ -167,5 +169,5 @@ def capture_deformation_settings(shape: Shape) -> DeformationSettings:
     # Maya の接続順によらず、親、各成分の順で比較できるようにする
     return DeformationSettings(
         shape.deformType.get(),
-        tuple(connections[key] for key in _INPUTS if key in connections),
+        tuple(connections[key] for key in INPUTS if key in connections),
     )

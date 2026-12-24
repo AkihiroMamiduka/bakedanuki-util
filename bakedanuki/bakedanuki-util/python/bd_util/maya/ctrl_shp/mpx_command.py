@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import cast
 
@@ -11,6 +12,7 @@ from maya.api import OpenMaya as om
 
 from ..mpx_cmd.base import MPxCommandBase
 from ._build import BuildRequest, Settings, apply_build
+from ._deform_command import COMMAND_NAME as _DEFORM_COMMAND, InputRequest
 from .attribute_edit import Edits, apply_edits
 from .deformation import DeformConnection, DeformationSettings
 from .operation import DeleteScope, ShapeRole, apply_delete_shapes
@@ -192,3 +194,39 @@ class EditCtrlShpAttributesCommand(MPxCommandBase[Edits]):
     def execute(self, params: Edits) -> None:
         """コマンドが管理する変更履歴に編集をまとめる。"""
         apply_edits(self.nodes, params)
+
+
+class EditCtrlShpDeformationCommand(MPxCommandBase[InputRequest]):
+    """変形設定の変更を実行し、Undo／Redo 時には一時保持した方式も戻す。"""
+
+    COMMAND_NAME = _DEFORM_COMMAND
+    _update: Callable[[bool], None]
+
+    @classmethod
+    def create_syntax(cls) -> om.MSyntax:
+        """実行中の要求を識別する文字列だけを受け取る。"""
+        syntax = om.MSyntax()
+        syntax.addArg(om.MSyntax.kString)
+        return syntax
+
+    def parse_arguments(self, arg_database: om.MArgDatabase) -> InputRequest:
+        """プラグイン登録後にパッケージを再読み込みしても現在の要求を使う。"""
+        from ._deform_command import take_request
+
+        return take_request(arg_database.commandArgumentString(0))
+
+    def execute(self, params: InputRequest) -> None:
+        """全件正常に確定した後に一時保持の変更を反映する。"""
+        params.apply(self.modifier_manager)
+        self._update = params.update
+        self._update(True)
+
+    def undoIt(self) -> None:
+        """配線を元に戻し、操作前の方式と切断候補を復旧する。"""
+        super().undoIt()
+        self._update(False)
+
+    def redoIt(self) -> None:
+        """初回に確定した配線と一時情報を再適用する。"""
+        super().redoIt()
+        self._update(True)
