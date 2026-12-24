@@ -9,6 +9,10 @@
 
 ### Added
 
+- [`bd_util.maya.ui.AttributePicker`](bakedanuki/bakedanuki-util/docs/ui/README.md#属性とインデックスの指定)
+  を追加しました。指定した入力に合う属性を検索し、単一階層の配列では論理番号も指定できます。
+  候補は UI を使わずに `bd_util.maya.attr.connection.source_candidates()` でも取得できます。
+  変形入力の新規接続でも多段配列の末端要素を除外します。既存の配線や設定の移行は不要です。
 - [`bd_util.ui.SearchableComboBox`](bakedanuki/bakedanuki-util/docs/ui/README.md#候補の検索と確定)
   を追加しました。部分一致検索と候補移動の間は確定値を保ち、クリックか Enter で
   選んだ項目の元の行番号を受け取れます。

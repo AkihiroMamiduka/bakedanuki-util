@@ -5,6 +5,7 @@ from maya.api import OpenMaya as om
 from PySide6 import QtGui, QtWidgets
 
 from bd_util import Nodes
+from bd_util.maya.attr.connection import SourceCandidate, source_candidates
 from bd_util.maya.node.operator.attr.define.std.at.scalar.numeric.bool import (
     BoolPlugOperator,
 )
@@ -15,6 +16,7 @@ from bd_util._sample.maya.ui.bool_sample.bool_views import (
     VisibilityData,
 )
 from bd_util.maya.ui import (
+    AttributePicker,
     MayaAttributeBinding,
     MayaAttributeEdit,
     MayaAttributeRow,
@@ -489,6 +491,30 @@ assert_type(node_picker.set_node(node_picker.node), None)
 assert_type(node_picker.set_node("rig:driver"), None)
 assert_type(node_picker.start_pick(), None)
 assert_type(node_picker.cancel_pick(), None)
+attribute_picker = AttributePicker(
+    callback_owner, destination="target.offsetParentMatrix"
+)
+assert_type(attribute_picker.combo_box, SearchableComboBox)
+assert_type(attribute_picker.index_spin_box, QtWidgets.QSpinBox)
+assert_type(attribute_picker.candidates, tuple[SourceCandidate, ...])
+assert_type(attribute_picker.destination, om.MPlug | None)
+assert_type(attribute_picker.source, om.MPlug | None)
+assert_type(attribute_picker.attribute_name, str)
+assert_type(attribute_picker.logical_index, int | None)
+assert_type(attribute_picker.attribute_path, str)
+assert_type(attribute_picker.unavailable_path, str)
+assert_type(attribute_picker.set_node(node_picker.node), None)
+assert_type(attribute_picker.set_attribute("worldMatrix", index=2), None)
+assert_type(
+    attribute_picker.set_destination(attribute_picker.destination), None
+)
+if node_picker.node is not None and attribute_picker.destination is not None:
+    assert_type(
+        source_candidates(node_picker.node, attribute_picker.destination),
+        tuple[SourceCandidate, ...],
+    )
+assert_type(attribute_picker.refresh(), None)
+assert_type(attribute_picker.dispose(), None)
 assert_type(node_picker.dispose(), None)
 callback_registry = MayaCallbackRegistry(callback_owner)
 assert_type(callback_registry.remove_many((1, 2)), int)

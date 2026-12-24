@@ -901,6 +901,15 @@ inputs.reconnect(*parents, destination="deformScaleY")
 数値入力は整数・浮動小数・角度・距離を受け付け、Bool・Enum・Time を除外します。
 配列は単独の要素を指定します。複合配列は既存配線の保持に限定します。
 
+接続元の候補を調べるには、`bd_util.maya.attr.connection.source_candidates(node, destination)`
+へ接続元ノードの `MObject` と接続先の `MPlug` を渡します。
+[`AttributePicker`](../ui/README.md#属性とインデックスの指定) と同じ順の
+`tuple[SourceCandidate, ...]` が返ります。候補の `name` はロングネームで、同名の属性が
+複数ある場合は親を区別できる相対パスです。`is_array` が真なら接続時に番号も指定します。
+`priority` は同型・同単位が 0、単位変換不要の互換型が 1、変換を伴う型が 2 です。
+同じ優先度では属性の定義順を維持します。新規接続と同じ型判定を使いますが、ロックや
+ノード固有の制約までは調べません。例えば `worldMatrix` は実在するインスタンスの番号を使います。
+
 ```python
 saved = {
     item.controller_path: item.main.deformation

@@ -7,75 +7,10 @@ from collections.abc import Iterable
 
 from maya.api import OpenMaya as om
 
-from ..attr.query import (
-    get_data_type_name_from_attr,
-    get_numeric_attribute_type_name,
-    get_unit_attribute_type_name,
-)
+from ..attr.connection import UNITLESS, connection_priority, in_compound_array
 from ..node.modifier import ModifierManager
 
 __all__ = ["UNITLESS", "validate_source", "connect_sources"]
-
-UNITLESS = frozenset(
-    ("byte", "char", "short", "long", "long long int", "float", "double")
-)
-
-
-def _numeric(plug: om.MPlug) -> bool:
-    """単位なし数値、距離、角度の単一成分に絞る。"""
-    attr = plug.attribute()
-    return not plug.isArray and (
-        get_numeric_attribute_type_name(attr) in UNITLESS
-        or get_unit_attribute_type_name(attr)
-        in ("doubleLinear", "doubleAngle")
-    )
-
-
-def _rotate_order(src: om.MObject, dst: om.MObject) -> bool:
-    """回転順序は属性名と全項目の番号・名前が合致する場合だけ許容する。"""
-    if not src.hasFn(om.MFn.kEnumAttribute):
-        return False
-    order = om.MFnEnumAttribute(src)
-    expected = om.MFnEnumAttribute(dst)
-    if (
-        order.name != "rotateOrder"
-        or order.getMin() != expected.getMin()
-        or order.getMax() != expected.getMax()
-    ):
-        return False
-    try:
-        return all(
-            order.fieldName(i) == expected.fieldName(i)
-            for i in range(expected.getMin(), expected.getMax() + 1)
-        )
-    except RuntimeError:
-        # 番号に欠けがある同名の追加属性も除外する
-        return False
-
-
-def _compatible(src: om.MPlug, dst: om.MPlug) -> bool:
-    """Maya が許容する接続のうち、入力の役割と成分数が合うものを選ぶ。"""
-    source = om.MFnAttribute(src.attribute())
-    target = om.MFnAttribute(dst.attribute())
-    if not (
-        source.readable
-        and source.connectable
-        and target.acceptsAttribute(source)
-    ):
-        return False
-    if target.name == "deformMatrix":
-        return src.attribute().hasFn(om.MFn.kMatrixAttribute) or (
-            get_data_type_name_from_attr(src.attribute()) == "matrix"
-        )
-    if target.name == "deformRotateOrder":
-        return _rotate_order(src.attribute(), dst.attribute())
-    if dst.isCompound:
-        return (
-            src.isCompound
-            and src.numChildren() == dst.numChildren()
-            and all(_numeric(src.child(i)) for i in range(src.numChildren()))
-        )
-    return _numeric(src)
 
 
 def validate_source(src: om.MPlug, dst: om.MPlug) -> None:
@@ -90,15 +25,9 @@ def validate_source(src: om.MPlug, dst: om.MPlug) -> None:
     """
     if src == dst:
         raise ValueError(f"同じ属性には接続できません。{src.name()}")
-    # 複合配列の子から始めた場合も、配列を含む祖先を判定する
-    current = src
-    while True:
-        if current.isArray or (current.isElement and current.isCompound):
-            raise ValueError(f"新規接続できない配列です。{src.name()}")
-        if not current.isChild:
-            break
-        current = current.parent()
-    if not _compatible(src, dst):
+    if src.isArray or in_compound_array(src):
+        raise ValueError(f"新規接続できない配列です。{src.name()}")
+    if connection_priority(src, dst) is None:
         raise ValueError(
             f"変形入力に接続できません。{src.name()} → {dst.name()}"
         )

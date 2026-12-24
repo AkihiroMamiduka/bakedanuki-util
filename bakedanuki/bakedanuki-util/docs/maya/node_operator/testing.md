@@ -1555,8 +1555,20 @@ Maya 2025／2026／2027 で追加4件を含む各363件が通りました。
 - Esc・Tab・再表示、候補なし、明示的な空欄、無効な行、モデルと表示列の差し替え、
   表示件数の上限を確認します。
 
-**共通 UI（5-9～5-10）**　[部品ごとの仕様](../../ui/README.md#第5段階-ノードと属性の選択)に対し、
-型と単位による候補順、Multi のインデックス、接続状態とツールチップを確認します。
+**属性とインデックスの指定（5-9）**　接続候補の照合と
+[`AttributePicker`](../../ui/README.md#属性とインデックスの指定) を個別に確認します。
+
+```powershell
+.\scripts\test-pytest-maya2025.cmd tests\maya\ctrl_shp\test_source_candidates.py tests\maya\ctrl_shp\test_deform_source.py
+.\scripts\test-ui-maya2025.cmd -Target qt -TestPath tests\ui\test_attribute_picker.py
+```
+
+- 型・単位による優先度と定義順、成分数、非一意名、回転順序、複合配列と多段配列の除外を確認します。
+- ノード欄との連動、検索・空欄の確定、論理番号の初期値と変更、既存配線の表示、属性の改名と
+  削除、Undo を確認します。未使用番号の照会で要素を作らず、接続や履歴も変えないことを確認します。
+
+**接続状態の表示（5-10）**　[部品ごとの仕様](../../ui/README.md#第5段階-ノードと属性の選択)に対し、
+接続状態とツールチップを確認します。
 
 ### DAG traversal変更時の検証
 

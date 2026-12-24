@@ -1020,8 +1020,8 @@ Enter（テンキーも含む）で確定すると、`committed` の通知後に
 
 ## 第5段階 ノードと属性の選択
 
-工程5-7と5-8で [変形とフォーカス範囲](../maya/ctrl_shp.md#第5段階-変形とフォーカス範囲)に使う
-ノード欄と検索可能なコンボボックスを実装しました。属性欄と接続状態の表示は今後の計画です。
+工程5-7～5-9で [変形とフォーカス範囲](../maya/ctrl_shp.md#第5段階-変形とフォーカス範囲)に使う
+ノード欄、検索可能なコンボボックス、属性欄を実装しました。接続状態の表示は工程5-10で扱います。
 共通部品は指定の確定や取消を通知し、接続の変更と一時保持は利用側で扱います。
 
 ### ノードの指定
@@ -1103,15 +1103,46 @@ combo.show()
 
 ### 属性とインデックスの指定
 
-`bd_util.maya.ui` の `AttributePicker` はこの部品に接続可能な属性を表示します。
-有効なノードを指定するまでは無効です。接続先と型・単位が同じ候補、単位変換が不要な互換候補、
-単位変換を伴う候補の順に並べます。
+`bd_util.maya.ui.AttributePicker` は、接続元の属性を検索して選ぶ欄です。
+接続先の入力と接続元ノードが揃うまで無効です。例えば Maya の標準カメラを使って
+行列を選ぶ操作を試せます。選択を確定してもシーンの配線や Undo 履歴は変わりません。
+
+```python
+from bd_util.maya.ui import AttributePicker
+
+picker = AttributePicker(destination="persp.offsetParentMatrix")
+picker.set_node("top")
+picker.set_attribute("worldMatrix")
+picker.committed.connect(lambda: print(picker.attribute_path))
+picker.show()
+```
+
+`set_destination()` には配列を含まない接続先の `MPlug` か `"node.attribute"`、
+`set_node()` には接続元の名前か `MObject` を渡します。`NodePicker` と組み合わせる場合は
+`node_picker.changed.connect(lambda: picker.set_node(node_picker.node))` で同期できます。
+どちらも `None` で解除できます。既存の接続元を指定すると、単位変換をたどって元の属性と
+番号を表示します。別ノードへの変更では、同名の互換属性があれば引き継ぎます。
+
+候補は `candidates` から取得できます。接続先と型・単位が同じ候補、単位変換が不要な
+互換候補、単位変換を伴う候補の順です。同じ優先度ではノード上の定義順を保ちます。
 
 - 変形用の数値入力では整数・浮動小数・距離・角度の互換候補を扱い、Bool・Enum・Timeは除外します。
   回転順序は別に扱い、互換性のある `rotateOrder` をノード指定時に自動選択します。
 - 通常属性、Compoundとその子、単一階層のMulti属性に対応します。`worldMatrix[0]` のような
   Multi属性では右に0以上の整数欄を表示し、初期値は0、既存接続では実際の論理インデックスを使います。
-  CompoundのMultiや多段Multiは初期の新規指定対象から外し、既存接続は可能な限り保持します。
+  CompoundのMultiや多段Multiは新規指定できません。対応外の既存接続は番号を含むパスを
+  `unavailable_path` に保持し、読み取り専用で表示します。
+
+`set_attribute("worldMatrix", index=0)` で候補を指定し、`set_attribute(None)` で空欄にします。
+`attribute_name` は番号を除いた名前、`logical_index` は配列の番号（通常は `None`）、
+`attribute_path` は番号を含む相対パスです。`source` は接続元の `MPlug` です。未指定、
+消失、対応外の場合は `None` です。属性の追加・改名・削除、Undo／Redo には自動で追従します。
+
+`changed` はプログラムからの指定や表示の同期でも通知します。`committed` はユーザーが
+候補や空欄を選び直すか、番号の変更を確定したときに通知します。どちらも引数はありません。
+検索中や上下移動中には確定しません。実際の接続や切断は利用側で行います。
+親ウィジェットの破棄時に Maya の監視は解除されます。単独使用を終えるときは
+`picker.dispose()` と `picker.deleteLater()` を呼びます。
 
 ### 接続状態の表示
 
