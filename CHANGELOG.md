@@ -9,6 +9,11 @@
 
 ### Added
 
+- [フォーカスの属性編集](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#工程5-12-フォーカスの属性編集)に
+  `role="focus"` を追加しました。本体と同名の軸・距離を別々に操作し、調整枠の表示も変更できます。
+  属性の編集可否、初期化、演算、ドラッグにも同じ指定を使えます。省略時は従来どおり本体を対象とし、
+  既存の設定やシーンの移行は不要です。
+
 - [フォーカスの作成・削除・先頭移動](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#工程5-11-フォーカスの作成削除先頭移動)に
   `ctrl_shp.set_focus()` と `move_focus_first()` を追加しました。変更前に各操作を確認でき、
   `ShapeState.focus_is_first` で管理外のシェイプも含めた位置を判定できます。

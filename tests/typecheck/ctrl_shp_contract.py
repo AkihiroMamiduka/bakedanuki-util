@@ -252,6 +252,49 @@ def check_attribute_queries() -> None:
         )
 
 
+def check_focus_attribute_edit() -> None:
+    """フォーカスの指定を一括編集・履歴付きドラッグの両方で受け付ける。"""
+    assert_type(
+        ctrl_shp.attribute_editability(
+            "ctrl", names="showShape", role="focus"
+        ),
+        tuple[ctrl_shp.AttributeTarget, ...],
+    )
+    assert_type(
+        ctrl_shp.can_negate_values("ctrl", names="offset1P", role="focus"),
+        bool,
+    )
+    assert_type(
+        ctrl_shp.set_values("ctrl", values={"showShape": True}, role="focus"),
+        ctrl_shp.AttributeEditResult,
+    )
+    for edit in (
+        ctrl_shp.add_values,
+        ctrl_shp.multiply_values,
+        ctrl_shp.divide_values,
+    ):
+        assert_type(
+            edit("ctrl", values={"offset1P": 2.0}, role="focus"),
+            ctrl_shp.AttributeEditResult,
+        )
+    assert_type(
+        ctrl_shp.negate_values("ctrl", names="offset1P", role="focus"),
+        ctrl_shp.AttributeEditResult,
+    )
+    assert_type(
+        ctrl_shp.reset_values("ctrl", groups="Axis", role="focus"),
+        ctrl_shp.AttributeEditResult,
+    )
+    assert_type(
+        ctrl_shp.ValueDragEdit("ctrl", names="axis1", role="focus"),
+        ctrl_shp.ValueDragEdit,
+    )
+    assert_type(
+        ctrl_shp.ValueScaleEdit("ctrl", names="offset1P", role="focus"),
+        ctrl_shp.ValueScaleEdit,
+    )
+
+
 def check_attribute_edit(bd_nodes: bdu.Nodes) -> None:
     """属性単位の除外理由と編集結果を Python から辿れることを確認する。"""
     joint = bd_nodes.existing.joint("joint")

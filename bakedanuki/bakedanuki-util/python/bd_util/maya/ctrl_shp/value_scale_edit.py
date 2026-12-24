@@ -1,5 +1,5 @@
 # coding: utf-8
-"""通常版・変形版 Cube の数値属性を開始値からプレビューし、差分だけを確定する。"""
+"""本体とフォーカスの数値属性を開始値からプレビューし、差分だけを確定する。"""
 
 from __future__ import annotations
 
@@ -10,14 +10,15 @@ from ...py.arithmetic import calculate_arithmetic
 from ._value_edit import ValueEdit
 from .attributes import AttributeValue
 from .inspection import ControllerInput
+from .operation import ShapeRole
 
 __all__ = ["ValueScaleEdit"]
 
 
 class ValueScaleEdit(ValueEdit):
-    """Cube の共通属性に同じ正の倍率を仮反映し、最後に1回で確定する。
+    """指定したシェイプの共通属性に同じ正の倍率を仮反映し、最後に1回で確定する。
 
-    開始時の本体と属性を固定する。`preview()` は Maya の Undo 履歴を
+    開始時のシェイプと属性を固定する。`preview()` は Maya の Undo 履歴を
     使わずにシーンを更新するため、必ず `commit()` または `cancel()` で
     操作を終了する。Qt や Maya の選択には依存しない。
     """
@@ -27,6 +28,7 @@ class ValueScaleEdit(ValueEdit):
         *controllers: ControllerInput,
         names: Iterable[str],
         linked_values: Mapping[str, AttributeValue] | None = None,
+        role: ShapeRole = "main",
     ) -> None:
         """編集できる各実値を取得し、全対象に共通する倍率の範囲を求める。
 
@@ -34,13 +36,14 @@ class ValueScaleEdit(ValueEdit):
             *controllers: `shape_state` と同じ親の指定。重複は除く。
             names: 数値属性のロングネーム、またはその列。
             linked_values: 主属性の変更中だけ、倍率を掛けずに設定する属性と値。
+            role: 既定の `"main"` は本体、`"focus"` はフォーカス。
 
         Raises:
             ValueError: 親や属性名が不正、または開始値が範囲外の場合。
             TypeError: 親の型が不正、または bool や enum を指定した場合。
         """
         super().__init__(
-            *controllers, names=names, linked_values=linked_values
+            *controllers, names=names, linked_values=linked_values, role=role
         )
         self._limits = FactorLimits()
         for item in self._values:

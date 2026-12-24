@@ -243,6 +243,6 @@ class EditCtrlShpDeformationCommand(_EditCommand):
 
 
 class EditCtrlShpFocusCommand(_EditCommand):
-    """フォーカスの作成・配置・削除と削除時の設定の退避をまとめる。"""
+    """フォーカスの作成・配置・属性編集・削除と削除時の設定の退避をまとめる。"""
 
     COMMAND_NAME = FOCUS_COMMAND

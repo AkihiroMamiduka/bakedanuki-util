@@ -1,12 +1,13 @@
 # コントローラーシェイプの共通操作
 
-**工程5-11まで実装済み**　`bd_util.maya.ctrl_shp` は既存の `transform` や `joint` の直下にある
+**工程5-12まで実装済み**　`bd_util.maya.ctrl_shp` は既存の `transform` や `joint` の直下にある
 個別の `bdCtrlShp_` 系シェイプを調べます。Editor への登録や Qt の初期化は不要です。
 照会ではプラグインをロードせず、シーンの構成、選択、Undo 履歴を変更しません。
 [通常版 Cube の一括作成](#通常版-cube-の一括作成)と[削除・再作成](#通常版-cube-の削除と再作成)に対応しています。
 Cube とフォーカス範囲の両版で[属性定義](#属性とグループの定義)と
 [親ごとの設定と変形入力](#工程5-1-本体とフォーカス範囲の設定取得)を取得できます。
-通常版・変形版の Cube で[共通属性の一括編集と初期化](#一括編集と復旧)もできます。
+通常版・変形版ともに [Cube の共通属性](#一括編集と復旧)と
+[フォーカスの属性](#工程5-12-フォーカスの属性編集)をそれぞれ一括編集・初期化できます。
 [配線を切断して削除する場合](#工程5-2-追加属性の保護と安全な削除)は `delete_shapes()` で範囲を明示します。
 [通常版と変形版の切り替え](#工程5-3-通常版と変形版の切り替え)では、互換性のある入出力を復元します。
 [変形入力の編集](#工程5-4-変形入力の編集)は `DeformInputs` で行います。
@@ -701,7 +702,7 @@ ctrl_shp.multiply_values(
 
 ## 第5段階 変形とフォーカス範囲
 
-**工程5-11まで実装済み**　[開発順](node_operator/roadmap.md#第5段階-変形とフォーカス範囲)と
+**工程5-12まで実装済み**　[開発順](node_operator/roadmap.md#第5段階-変形とフォーカス範囲)と
 [検証計画](node_operator/testing.md#第5段階-変形とフォーカス範囲の検証計画)を参照してください。
 `set_shape(shape_type=None)` には上記の通常版 Cube の削除制限が適用されます。
 第5段階の操作対象は次の2役で、それぞれ親の直下に最大1つです。形状の拡充は第6段階です。
@@ -1057,6 +1058,33 @@ ctrl_shp.set_focus(*parents, enabled=True, settings=saved)
 Undo 後は `False` を渡します。ここではシーンを編集せず、破棄済みの呼び出し側を保持しないようにします。
 これらの操作は `bdUtilCommands.py` の `bdEditCtrlShpFocus` で実行します。
 旧版をロード済みのときは作業中のシーンを保存し、Maya を再起動してください。
+
+### 工程5-12 フォーカスの属性編集
+
+[本体の一括編集](#一括編集と復旧)に `role="focus"` を指定すると、親直下にある
+通常版・変形版フォーカスだけを編集します。指定を省略した場合は `role="main"` で、
+先頭にフォーカスがあっても本体を編集します。`get_values()` は引き続きシェイプそのものを受け取ります。
+
+```python
+from bd_util.maya import ctrl_shp
+
+parents = ("L_arm_ctrl", "R_arm_ctrl")
+ctrl_shp.set_values(*parents, role="focus", values={"showShape": True, "offset1P": 2.5})
+focus = ctrl_shp.focus_bounding_box(parents[0])
+if focus is not None:
+    print(ctrl_shp.get_values(focus, "showShape", "offset1P"))
+ctrl_shp.reset_values(*parents, role="focus", groups=("Axis", "Offset"))
+```
+
+- `attribute_groups("FocusBoundingBox")` の `Display`（`showShape`）、`Axis`（2軸）、
+  `Offset`（6面、cm）の9項目が対象です。調整枠の表示を切り替えても `visibility` や
+  変形設定は変わりません。`deformType` と変形入力は [DeformInputs](#工程5-4-変形入力の編集) を使います。
+- `attribute_editability()`、`set_values()`、`reset_values()`、`add_values()`、`multiply_values()`、
+  `divide_values()`、`can_negate_values()`、`negate_values()`、`ValueDragEdit`、`ValueScaleEdit` で
+  同じ `role` を指定できます。フォーカスのない親やフォーカスが複数の親は編集から除外し、
+  本体の同名属性には書き込みません。
+- 複数の親・属性をまとめた操作は1回の Undo で戻せます。ロックや入力接続は維持し、
+  全件が同値または除外なら履歴を増やしません。
 
 以下は後続工程も含めた方針です。
 

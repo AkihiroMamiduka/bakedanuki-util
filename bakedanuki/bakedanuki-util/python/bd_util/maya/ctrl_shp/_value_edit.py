@@ -1,5 +1,5 @@
 # coding: utf-8
-"""Cube の共通属性の編集で開始値からの仮反映と差分の確定を共有する。"""
+"""本体とフォーカスの属性編集で開始値からの仮反映と差分の確定を共有する。"""
 
 from __future__ import annotations
 
@@ -14,6 +14,7 @@ from .attribute_edit import (
     AttributeEditResult,
     AttributeTarget,
     Edits,
+    edit_shape_type,
     iter_targets,
     plug_error,
     stored_value,
@@ -26,6 +27,7 @@ from .attributes import (
 )
 from .facade import commit_edits
 from .inspection import ControllerInput
+from .operation import ShapeRole
 from .settings import validate_setting_value
 
 __all__ = ["ValueEdit"]
@@ -33,7 +35,7 @@ __all__ = ["ValueEdit"]
 
 @dataclass(slots=True)
 class _Value:
-    """押下時の本体と開始値を維持し、外部からの上書きを識別する。"""
+    """押下時のシェイプと開始値を維持し、外部からの上書きを識別する。"""
 
     target: AttributeTarget
     attr: AttributeDefinition
@@ -46,7 +48,7 @@ class _Value:
     requested: AttributeValue
 
     def available(self) -> bool:
-        """削除された本体や、直前の仮反映から状態が変わった値を除く。"""
+        """削除されたシェイプや、直前の仮反映から状態が変わった値を除く。"""
         return (
             self.handle.isValid()
             and not self.shape.isLocked
@@ -55,7 +57,7 @@ class _Value:
         )
 
     def check(self) -> None:
-        """本体や入力状態が変わったら、別の対象に操作を引き継がない。"""
+        """シェイプや入力状態が変わったら、別の対象に操作を引き継がない。"""
         if (
             not self.available()
             or self.shape.isInstanced(True)
@@ -78,37 +80,43 @@ class _Value:
 
 
 class ValueEdit:
-    """各本体の開始値を基準に仮反映し、確定時に差分を1回の履歴にまとめる。"""
+    """各シェイプの開始値を基準に仮反映し、確定時に差分を1回の履歴にまとめる。"""
 
     def __init__(
         self,
         *controllers: ControllerInput,
         names: Iterable[str],
         linked_values: Mapping[str, AttributeValue] | None = None,
+        role: ShapeRole = "main",
     ) -> None:
-        """編集できる本体と属性を固定し、開始時の各実値を取得する。
+        """編集できるシェイプと属性を固定し、開始時の各実値を取得する。
 
         Args:
             *controllers: `shape_state` と同じ親の指定。重複は除く。
             names: 末端属性のロングネーム、またはその列。
             linked_values: 主属性の変更中だけ同時に設定する別の属性と絶対値。
-                連動属性を指定値にできない本体はまとめて除外する。
+                連動属性を指定値にできないシェイプはまとめて除外する。
+            role: 既定の `"main"` は本体、`"focus"` はフォーカス。
 
         Raises:
             ValueError: 親や属性名が不正、または開始値が範囲外の場合。
             TypeError: 親が transform 系以外の場合。
         """
+        self._role = role
+        shape_type = edit_shape_type(role)
         self._manager = ModifierManager()
         self._values: list[_Value] = []
         self._linked: list[tuple[_Value, AttributeValue]] = []
         self._closed = False
         skipped: list[AttributeTarget] = []
         keys = unique_names(names)
-        for target, plug in iter_targets(controllers, keys, linked_values):
+        for target, plug in iter_targets(
+            controllers, keys, role, linked_values
+        ):
             if plug is None:
                 skipped.append(target)
                 continue
-            attr = attribute_definition("Cube", target.name)
+            attr = attribute_definition(shape_type, target.name)
             value = read_value(plug, attr.attr_type)
             validate_setting_value(attr, value)
             angle = plug.asMAngle() if attr.unit == "deg" else None
@@ -170,7 +178,7 @@ class ValueEdit:
             if value != item.requested:
                 changes.append((item, value))
 
-        # 開始位置に戻した場合は、各本体で異なる連動属性の開始値も戻す
+        # 開始位置に戻した場合は、各シェイプで異なる連動属性の開始値も戻す
         for item, fixed in self._linked:
             item.check()
             value = fixed if modified else item.original
@@ -200,7 +208,7 @@ class ValueEdit:
     def cancel(self) -> None:
         """仮反映中の値を復元する。終了済みなら何もしない。
 
-        削除済みの本体や、外部で変更・ロック・入力接続された属性は上書きしない。
+        削除済みのシェイプや、外部で変更・ロック・入力接続された属性は上書きしない。
         """
         if self._closed:
             return
@@ -243,7 +251,7 @@ class ValueEdit:
             self.cancel()
 
         # 既存の属性編集コマンドでも変更前の値と接続状態を再確認する
-        commit_edits(edits)
+        commit_edits(edits, self._role)
         return AttributeEditResult(
             tuple(changed), tuple(unchanged), self.skipped
         )

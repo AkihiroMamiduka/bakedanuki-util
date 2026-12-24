@@ -19,6 +19,7 @@ from .attribute_edit import (
     AttributeEditResult,
     EditOperation,
     Edits,
+    apply_edits,
     default_values,
     prepare_edits,
     unique_names,
@@ -313,8 +314,9 @@ def set_values(
     *controllers: ControllerInput,
     values: Mapping[str, AttributeValue],
     linked_values: Mapping[str, AttributeValue] | None = None,
+    role: ShapeRole = "main",
 ) -> AttributeEditResult:
-    """通常版・変形版 Cube の共通属性に、親ごとに一度ずつ絶対値を設定する。
+    """本体またはフォーカスの共通属性に、親ごとに一度ずつ絶対値を設定する。
 
     ロックや入力接続はそのまま残し、編集できる対象の値をすべて検証して
     から変更する。全件同値または除外なら履歴を追加しない。`deformType`
@@ -324,8 +326,9 @@ def set_values(
         *controllers: `shape_state` と同じ親の指定。省略時は対象なし。
         values: 末端属性のロングネームと値の対応。距離は cm、角度は度。
             enum は整数の番号、bool は `True` または `False` を指定する。
-        linked_values: 編集可能な主属性がある本体で同時に設定する別の属性と絶対値。
-            連動属性を指定値にできない本体はまとめて除外する。
+        linked_values: 編集可能な主属性があるシェイプで同時に設定する別の属性と絶対値。
+            連動属性を指定値にできないシェイプはまとめて除外する。
+        role: 既定の `"main"` は本体、`"focus"` はフォーカス。
 
     Returns:
         変更、同値、除外ごとの対象と除外理由。変更分は1回で Undo できる。
@@ -335,21 +338,23 @@ def set_values(
         TypeError: 親や値の型が不正な場合。
         RuntimeError: コマンドの準備や編集に失敗した場合。
     """
-    return _edit_values(controllers, values, "set", linked_values)
+    return _edit_values(controllers, values, "set", linked_values, role)
 
 
 def add_values(
     *controllers: ControllerInput,
     values: Mapping[str, int | float],
     linked_values: Mapping[str, AttributeValue] | None = None,
+    role: ShapeRole = "main",
 ) -> AttributeEditResult:
-    """通常版・変形版 Cube の各本体の現在値に属性ごとの指定量を加算する。
+    """本体またはフォーカスの現在値に属性ごとの指定量を加算する。
 
     Args:
         *controllers: `set_values` と同じ親の指定。
         values: 末端属性名と加算量の対応。距離は cm、角度は度、整数属性は
             整数で指定する。減算する場合は負数を指定する。
         linked_values: 演算せずに同時に設定する属性と値。`set_values` と同じ。
+        role: 既定の `"main"` は本体、`"focus"` はフォーカス。
 
     Returns:
         `set_values` と同じ結果。範囲外の結果があれば全件を変更しない。
@@ -359,21 +364,23 @@ def add_values(
         TypeError: 親や加算量の型が不正、または bool や enum を指定した場合。
         RuntimeError: コマンドの準備や編集に失敗した場合。
     """
-    return _edit_values(controllers, values, "add", linked_values)
+    return _edit_values(controllers, values, "add", linked_values, role)
 
 
 def multiply_values(
     *controllers: ControllerInput,
     values: Mapping[str, int | float],
     linked_values: Mapping[str, AttributeValue] | None = None,
+    role: ShapeRole = "main",
 ) -> AttributeEditResult:
-    """通常版・変形版 Cube の各本体の現在値に属性ごとの倍率を掛ける。
+    """本体またはフォーカスの現在値に属性ごとの倍率を掛ける。
 
     Args:
         *controllers: `set_values` と同じ親の指定。
         values: 末端属性名と単位のない倍率の対応。0倍と負の倍率も指定できる。
             整数属性では積を四捨五入し、ちょうど中間なら 0 から遠い方を取る。
         linked_values: 演算せずに同時に設定する属性と値。`set_values` と同じ。
+        role: 既定の `"main"` は本体、`"focus"` はフォーカス。
 
     Returns:
         `set_values` と同じ結果。範囲外の結果があれば全件を変更しない。
@@ -383,21 +390,23 @@ def multiply_values(
         TypeError: 親や倍率の型が不正、または bool や enum を指定した場合。
         RuntimeError: コマンドの準備や編集に失敗した場合。
     """
-    return _edit_values(controllers, values, "multiply", linked_values)
+    return _edit_values(controllers, values, "multiply", linked_values, role)
 
 
 def divide_values(
     *controllers: ControllerInput,
     values: Mapping[str, int | float],
     linked_values: Mapping[str, AttributeValue] | None = None,
+    role: ShapeRole = "main",
 ) -> AttributeEditResult:
-    """通常版・変形版 Cube の各本体の現在値を属性ごとの除数で割る。
+    """本体またはフォーカスの現在値を属性ごとの除数で割る。
 
     Args:
         *controllers: `set_values` と同じ親の指定。
         values: 末端属性名と単位のない除数の対応。負の除数も指定できる。
             整数属性では商を四捨五入し、ちょうど中間なら 0 から遠い方を取る。
         linked_values: 演算せずに同時に設定する属性と値。`set_values` と同じ。
+        role: 既定の `"main"` は本体、`"focus"` はフォーカス。
 
     Returns:
         `set_values` と同じ結果。範囲外の結果があれば全件を変更しない。
@@ -408,17 +417,20 @@ def divide_values(
         TypeError: 親や除数の型が不正、または bool や enum を指定した場合。
         RuntimeError: コマンドの準備や編集に失敗した場合。
     """
-    return _edit_values(controllers, values, "divide", linked_values)
+    return _edit_values(controllers, values, "divide", linked_values, role)
 
 
 def negate_values(
-    *controllers: ControllerInput, names: Iterable[str]
+    *controllers: ControllerInput,
+    names: Iterable[str],
+    role: ShapeRole = "main",
 ) -> AttributeEditResult:
-    """通常版・変形版 Cube の数値の正負を反転し、範囲外になる項目だけを除外する。
+    """本体またはフォーカスの数値の正負を反転し、範囲外になる項目だけを除外する。
 
     Args:
         *controllers: `set_values` と同じ親の指定。
         names: 数値属性のロングネーム、またはその列。
+        role: 既定の `"main"` は本体、`"focus"` はフォーカス。
 
     Returns:
         `set_values` と同じ結果。反転できない値の理由は `skipped` に含める。
@@ -429,7 +441,10 @@ def negate_values(
         RuntimeError: コマンドの準備や編集に失敗した場合。
     """
     return _edit_values(
-        controllers, dict.fromkeys(unique_names(names), -1), "negate"
+        controllers,
+        dict.fromkeys(unique_names(names), -1),
+        "negate",
+        role=role,
     )
 
 
@@ -438,18 +453,27 @@ def _edit_values(
     values: Mapping[str, AttributeValue],
     operation: EditOperation,
     linked_values: Mapping[str, AttributeValue] | None = None,
+    role: ShapeRole = "main",
 ) -> AttributeEditResult:
     """全件を検証してから、差分だけを1回の Undo にまとめて書き込む。"""
     result, edits = prepare_edits(
-        controllers, values, operation, linked_values
+        controllers, values, operation, role, linked_values
     )
-    commit_edits(edits)
+    commit_edits(edits, role)
     return result
 
 
-def commit_edits(edits: Edits) -> None:
+def commit_edits(edits: Edits, role: ShapeRole) -> None:
     """検証済みの変更前後の値を1件の Maya コマンドで確定する。"""
     if not edits:
+        return
+
+    # 本体用の既存のコマンドにフォーカスの同名属性を渡さない
+    if role == "focus":
+        commit_edit(
+            FOCUS_COMMAND,
+            lambda bd_nodes: apply_edits(bd_nodes, edits, role=role),
+        )
         return
 
     # 照会や同値の再指定ではコマンドをロードしない
@@ -470,13 +494,15 @@ def reset_values(
     *controllers: ControllerInput,
     names: Iterable[str] = (),
     groups: Iterable[str] = (),
+    role: ShapeRole = "main",
 ) -> AttributeEditResult:
-    """通常版・変形版 Cube に共通の属性とグループを既定値に戻す。
+    """本体またはフォーカスの属性とグループを既定値に戻す。
 
     Args:
         *controllers: `set_values` と同じ親の指定。
         names: 末端属性のロングネーム、またはその列。
         groups: `Axis` などの属性グループ名、またはその列。
+        role: 既定の `"main"` は本体、`"focus"` はフォーカス。
 
     Returns:
         `set_values` と同じ結果。指定の重複を除き、両方が空なら何もしない。
@@ -486,4 +512,6 @@ def reset_values(
         TypeError: 親が transform 系以外の場合。
         RuntimeError: コマンドの準備や編集に失敗した場合。
     """
-    return set_values(*controllers, values=default_values(names, groups))
+    return set_values(
+        *controllers, values=default_values(names, groups, role), role=role
+    )

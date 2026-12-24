@@ -1,5 +1,5 @@
 # coding: utf-8
-"""通常版・変形版 Cube の数値・列挙・真偽値を開始時の各実値から編集する。"""
+"""本体とフォーカスの数値・列挙・真偽値を開始時の各実値から編集する。"""
 
 from __future__ import annotations
 
@@ -30,7 +30,7 @@ def _move_number(
     amounts: Mapping[str, int | float],
     steps: int | None = None,
 ) -> int | float:
-    """累積増減量または刻み幅と段数を開始値に適用し、各本体の範囲に収める。"""
+    """累積増減量または刻み幅と段数を開始値に適用し、各シェイプの範囲に収める。"""
     if attr.enum_items or attr.attr_type == "bool":
         raise TypeError(f"数値属性を指定してください: {attr.name}")
     if attr.name not in amounts:
@@ -54,7 +54,7 @@ def _move_number(
 
 
 class ValueDragEdit(ValueEdit):
-    """Cube の共通属性に数値の増減・列挙の移動・真偽値の切替を仮反映する。
+    """指定したシェイプの共通属性に数値の増減・列挙の移動・真偽値の切替を仮反映する。
 
     同時に編集する属性は数値・列挙・真偽値のいずれか一種類に揃える。
     毎回の仮反映は Undo の履歴を増やさずにシーンを更新するため、必ず
@@ -62,7 +62,7 @@ class ValueDragEdit(ValueEdit):
     """
 
     def preview_deltas(self, deltas: Mapping[str, int | float]) -> None:
-        """属性ごとの累積増減量を各本体の開始値に加え、個別の上下限で止める。
+        """属性ごとの累積増減量を各シェイプの開始値に加え、個別の上下限で止める。
 
         Args:
             deltas: 編集可能な数値属性のロングネームごとの符号付き増減量。

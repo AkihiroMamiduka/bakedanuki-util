@@ -1,5 +1,5 @@
 # coding: utf-8
-"""通常版・変形版 Cube の編集対象を解決し、共通属性の変更を検証する。"""
+"""本体とフォーカスを分けて解決し、通常版・変形版の共通属性の変更を検証する。"""
 
 from __future__ import annotations
 
@@ -21,11 +21,13 @@ from .attributes import (
     attribute_definition,
     attribute_groups,
 )
+from .definition import FOCUS_DEFINITION
 from .inspection import (
     ControllerInput,
     controller_shapes,
     unique_controller_paths,
 )
+from .operation import ShapeRole
 from .settings import in_range, validate_setting_value
 
 __all__ = [
@@ -61,7 +63,7 @@ class AttributeTarget:
 
     @property
     def editable(self) -> bool:
-        """本体と属性の両方が編集条件を満たすかを返す。"""
+        """シェイプと属性の両方が編集条件を満たすかを返す。"""
         return self.reason is None
 
 
@@ -87,18 +89,30 @@ def unique_names(items: Iterable[str]) -> tuple[str, ...]:
     return tuple(dict.fromkeys(items))
 
 
+def edit_shape_type(role: ShapeRole) -> str:
+    """同名の属性でも指定した役割の定義だけを使い、未知の役割を拒否する。"""
+    if role == "main":
+        return "Cube"
+    if role == "focus":
+        return FOCUS_DEFINITION.name
+    raise ValueError(f"未定義の役割です: {role!r}")
+
+
 def default_values(
-    names: Iterable[str], groups: Iterable[str]
+    names: Iterable[str], groups: Iterable[str], role: ShapeRole
 ) -> dict[str, AttributeValue]:
     """個別の指定に、各グループの属性を表示順に追加して初期値を返す。"""
+    shape_type = edit_shape_type(role)
     values = {
-        name: attribute_definition("Cube", name).default_value
+        name: attribute_definition(shape_type, name).default_value
         for name in unique_names(names)
     }
-    by_name = {g.name: g for g in attribute_groups("Cube")}
+    by_name = {g.name: g for g in attribute_groups(shape_type)}
     for name in unique_names(groups):
         if name not in by_name:
-            raise ValueError(f"Cube に未定義の属性グループです: {name}")
+            raise ValueError(
+                f"{shape_type} に未定義の属性グループです: {name}"
+            )
         for attr in by_name[name].attributes:
             values[attr.name] = attr.default_value
     return values
@@ -117,14 +131,37 @@ def _resolve_cube(
     node, node_type, definition = main
     if definition.name != "Cube":
         return None, f"{node_type} の属性編集は未対応です。"
-    cube = om.MFnDagNode(node)
-    if parent.isFromReferencedFile or cube.isFromReferencedFile:
-        return None, "リファレンスされた親または本体です。"
-    if cube.isLocked:
-        return None, "本体がロックされています。"
-    if cube.isInstanced(True):
-        return None, "複数の DAG パスを持つ本体です。"
-    return cube, None
+    return _editable_shape(parent, node, "本体")
+
+
+def _resolve_focus(
+    parent: om.MFnDagNode,
+) -> tuple[om.MFnDagNode | None, str | None]:
+    """子の順序に依存せず、フォーカスだけを一意に解決する。"""
+    focus = None
+    for node, _, definition in controller_shapes(parent, include_focus=True):
+        if definition.role != "focus":
+            continue
+        if focus is not None:
+            return None, "フォーカスが複数あります。"
+        focus = node
+    if focus is None:
+        return None, "フォーカスがありません。"
+    return _editable_shape(parent, focus, "フォーカス")
+
+
+def _editable_shape(
+    parent: om.MFnDagNode, node: om.MObject, label: str
+) -> tuple[om.MFnDagNode | None, str | None]:
+    """照会と実行で同じ編集制限を適用する。"""
+    shape = om.MFnDagNode(node)
+    if parent.isFromReferencedFile or shape.isFromReferencedFile:
+        return None, f"リファレンスされた親または{label}です。"
+    if shape.isLocked:
+        return None, f"{label}がロックされています。"
+    if shape.isInstanced(True):
+        return None, f"複数の DAG パスを持つ{label}です。"
+    return shape, None
 
 
 def _definition_error(
@@ -174,22 +211,23 @@ def plug_error(plug: om.MPlug) -> str | None:
 
 
 def _linked_plugs(
-    cube: om.MFnDagNode,
+    shape: om.MFnDagNode,
+    shape_type: str,
     errors: Mapping[str, str | None],
     values: Mapping[str, AttributeValue],
 ) -> tuple[dict[str, om.MPlug], str | None]:
-    """指定値に揃えられない連動属性があれば、この本体の編集を見送る。"""
+    """指定値に揃えられない連動属性があれば、このシェイプの編集を見送る。"""
     plugs: dict[str, om.MPlug] = {}
     for name, value in values.items():
         reason = errors[name]
         if reason is None:
-            plug = cube.findPlug(name, False)
+            plug = shape.findPlug(name, False)
             reason = plug_error(plug)
             if reason is None:
                 plugs[name] = plug
                 continue
             # ロックや入力接続があっても、既に指定値なら書き込む必要がない
-            attr = attribute_definition("Cube", name)
+            attr = attribute_definition(shape_type, name)
             current = read_value(plug, attr.attr_type)
             if current == stored_value(attr, current, value):
                 continue
@@ -200,9 +238,12 @@ def _linked_plugs(
 def iter_targets(
     controllers: tuple[ControllerInput, ...],
     names: tuple[str, ...],
+    role: ShapeRole,
     linked_values: Mapping[str, AttributeValue] | None = None,
 ) -> Iterator[tuple[AttributeTarget, om.MPlug | None]]:
-    """親ごとに本体を調べ、編集できる属性は検証に使ったプラグをそのまま返す。"""
+    """親ごとに指定した役割を調べ、編集できる属性の検証済みプラグを返す。"""
+    shape_type = edit_shape_type(role)
+    resolve = _resolve_cube if role == "main" else _resolve_focus
     if not names:
         return
     keys = names
@@ -210,16 +251,18 @@ def iter_targets(
         for name, value in linked_values.items():
             if name in names:
                 raise ValueError(f"編集対象と連動属性が重複しています: {name}")
-            validate_setting_value(attribute_definition("Cube", name), value)
+            validate_setting_value(
+                attribute_definition(shape_type, name), value
+            )
         keys = (*names, *linked_values)
-    attrs = tuple(attribute_definition("Cube", n) for n in keys)
+    attrs = tuple(attribute_definition(shape_type, n) for n in keys)
     errors_by_type: dict[str, dict[str, str | None]] = {}
     for path, _ in unique_controller_paths(controllers):
         parent = om.MFnDagNode(path)
         controller_name = parent.absoluteName().removeprefix(":")
         controller_path = path.fullPathName()
-        cube, error = _resolve_cube(parent)
-        if cube is None:
+        shape, error = resolve(parent)
+        if shape is None:
             for name in names:
                 yield AttributeTarget(
                     controller_name, controller_path, name, error
@@ -227,7 +270,7 @@ def iter_targets(
             continue
 
         # 同名の共通属性でも、実際の定義との照合は版ごとに一度行う
-        node_type = cube.typeName
+        node_type = shape.typeName
         if node_type not in errors_by_type:
             node_class = om.MNodeClass(node_type)
             errors_by_type[node_type] = {
@@ -236,16 +279,18 @@ def iter_targets(
             }
         errors = errors_by_type[node_type]
 
-        # 主属性と連動属性で同じ本体の照会結果を使う
+        # 主属性と連動属性で同じシェイプの照会結果を使う
         linked = None
         if linked_values:
-            linked, error = _linked_plugs(cube, errors, linked_values)
+            linked, error = _linked_plugs(
+                shape, shape_type, errors, linked_values
+            )
         editable = False
         for name in names:
             plug = None
             reason = error or errors[name]
             if reason is None:
-                plug = cube.findPlug(name, False)
+                plug = shape.findPlug(name, False)
                 reason = plug_error(plug)
                 if reason is None:
                     editable = True
@@ -263,32 +308,40 @@ def iter_targets(
 
 
 def attribute_editability(
-    *controllers: ControllerInput, names: Iterable[str]
+    *controllers: ControllerInput,
+    names: Iterable[str],
+    role: ShapeRole = "main",
 ) -> tuple[AttributeTarget, ...]:
     """親と属性の指定順で編集可否を調べる。選択や変更履歴は変更しない。
 
     Args:
         *controllers: `shape_state` と同じ親の指定。省略時は対象なし。
         names: 末端属性のロングネーム、またはその列。
+        role: 既定の `"main"` は本体、`"focus"` はフォーカス。
 
     Returns:
-        親の実体と属性名の重複を除いた結果。本体がなくても除外理由を返す。
+        親の実体と属性名の重複を除いた結果。該当するシェイプがなくても除外理由を返す。
 
     Raises:
         ValueError: 親を一意に解決できない、または属性が定義外の場合。
         TypeError: 親が transform 系以外の場合。
     """
-    return tuple(t for t, _ in iter_targets(controllers, unique_names(names)))
+    return tuple(
+        t for t, _ in iter_targets(controllers, unique_names(names), role)
+    )
 
 
 def can_negate_values(
-    *controllers: ControllerInput, names: Iterable[str]
+    *controllers: ControllerInput,
+    names: Iterable[str],
+    role: ShapeRole = "main",
 ) -> bool:
     """正負の反転で値を変更できる項目が1つでもあるかを返す。
 
     Args:
         *controllers: `shape_state` と同じ親の指定。省略時は対象なし。
         names: 末端属性のロングネーム、またはその列。
+        role: 既定の `"main"` は本体、`"focus"` はフォーカス。
 
     Returns:
         編集可能で、反転結果が範囲内に収まる 0 以外の数値があれば `True`。
@@ -299,10 +352,11 @@ def can_negate_values(
         TypeError: 親が transform 系以外の場合。
     """
     # メニューの表示時は、最初に変更可能な値が見つかった時点で照会を終える
-    for target, plug in iter_targets(controllers, unique_names(names)):
+    shape_type = edit_shape_type(role)
+    for target, plug in iter_targets(controllers, unique_names(names), role):
         if plug is None:
             continue
-        attr = attribute_definition("Cube", target.name)
+        attr = attribute_definition(shape_type, target.name)
         if attr.enum_items or attr.attr_type == "bool":
             continue
         value = read_value(plug, attr.attr_type)
@@ -334,7 +388,7 @@ def _calculate_value(
     value: AttributeValue,
     operation: EditOperation,
 ) -> AttributeValue:
-    """各本体の実値から編集後の値を求め、整数属性の積と商を四捨五入する。"""
+    """各シェイプの実値から編集後の値を求め、整数属性の積と商を四捨五入する。"""
     if operation != "set" and (attr.enum_items or attr.attr_type == "bool"):
         raise TypeError(f"演算できない属性です: {attr.name}")
     if operation in ("multiply", "divide", "negate"):
@@ -377,6 +431,7 @@ def prepare_edits(
     controllers: tuple[ControllerInput, ...],
     values: Mapping[str, AttributeValue],
     operation: EditOperation,
+    role: ShapeRole,
     linked_values: Mapping[str, AttributeValue] | None = None,
 ) -> tuple[AttributeEditResult, Edits]:
     """全対象を検証し、シーンを変更せずに実際に異なる値だけをまとめる。"""
@@ -384,14 +439,15 @@ def prepare_edits(
     unchanged: list[AttributeTarget] = []
     skipped: list[AttributeTarget] = []
     edits: Edits = {}
+    shape_type = edit_shape_type(role)
     for target, plug in iter_targets(
-        controllers, tuple(values), linked_values
+        controllers, tuple(values), role, linked_values
     ):
         if plug is None:
             skipped.append(target)
             continue
         name = target.name
-        attr = attribute_definition("Cube", name)
+        attr = attribute_definition(shape_type, name)
         current = read_value(plug, attr.attr_type)
         try:
             if linked_values and name in linked_values:
@@ -422,18 +478,22 @@ def prepare_edits(
     return result, edits
 
 
-def apply_edits(bd_nodes: Nodes, edits: Edits) -> None:
+def apply_edits(
+    bd_nodes: Nodes, edits: Edits, *, role: ShapeRole = "main"
+) -> None:
     """コマンド実行時も対象と変更前の値を再確認し、一括で変更を確定する。"""
     queued = False
+    shape_type = edit_shape_type(role)
+    resolve = _resolve_cube if role == "main" else _resolve_focus
     modifier = bd_nodes.modifier_manager.dg_mod
     for path, _ in unique_controller_paths(tuple(edits)):
         controller_path = path.fullPathName()
-        cube, error = _resolve_cube(om.MFnDagNode(path))
-        if cube is None:
+        shape, error = resolve(om.MFnDagNode(path))
+        if shape is None:
             raise ValueError(f"{controller_path}  {error}")
         for name, (before, after) in edits[controller_path].items():
-            attr = attribute_definition("Cube", name)
-            plug = cube.findPlug(name, False)
+            attr = attribute_definition(shape_type, name)
+            plug = shape.findPlug(name, False)
             if plug_error(plug) or before != read_value(plug, attr.attr_type):
                 raise ValueError(
                     f"{controller_path} の {name} の状態が変わりました。"
