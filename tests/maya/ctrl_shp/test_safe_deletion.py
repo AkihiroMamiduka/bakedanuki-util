@@ -72,6 +72,42 @@ def test_focus_off_warns_only_for_unmanaged_links(bd_util_nodes, warnings):
     assert history == [True, False, True]
 
 
+def test_none_warns_only_for_unmanaged_links(bd_util_nodes, warnings):
+    """本体と補助の両方を消すとき、元に戻すには Undo が必要な配線だけを示す。"""
+    main, box = _pair("arm")
+    cmds.connectAttr("arm.scale", main + ".deformScale")
+    cmds.connectAttr(main + ".deformScale", box + ".deformScale")
+    cmds.connectAttr("arm.visibility", main + ".visibility")
+    cmds.connectAttr(main + ".visibility", box + ".visibility")
+    cmds.connectAttr(box + ".visibility", "armOther.visibility")
+    cmds.flushUndo()
+    history = []
+    ctrl_shp.set_shape("arm", shape_type=None, on_deleted=history.append)
+    assert history == [True]
+    assert len(warnings) == 3
+    for source, target in (
+        ("arm", main),
+        (main, box),
+        (box, "armOther"),
+    ):
+        assert any(
+            f"{source}.visibility" in w and f"{target}.visibility" in w
+            for w in warnings
+        )
+    # 実行不要時にコールバックや履歴を追加しない
+    ctrl_shp.set_shape("arm", shape_type=None, on_deleted=history.append)
+    cmds.undo()
+    assert history == [True, False]
+    assert cmds.isConnected("arm.scale", main + ".deformScale")
+    assert cmds.isConnected(main + ".deformScale", box + ".deformScale")
+    assert cmds.isConnected("arm.visibility", main + ".visibility")
+    assert cmds.isConnected(main + ".visibility", box + ".visibility")
+    assert cmds.isConnected(box + ".visibility", "armOther.visibility")
+    cmds.redo()
+    assert history == [True, False, True]
+    assert len(warnings) == 3
+
+
 @pytest.mark.parametrize("main_flex", (False, True))
 @pytest.mark.parametrize("focus_flex", (False, True))
 def test_delete_both_roles_with_history(bd_util_nodes, main_flex, focus_flex):

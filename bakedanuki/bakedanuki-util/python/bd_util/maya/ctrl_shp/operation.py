@@ -44,7 +44,7 @@ _Action = Literal["create", "replace", "delete", "reorder", "unchanged"]
 _Target = tuple[om.MDagPath, ControllerInput, ShapeSummary]
 DeleteScope = Literal["all", "focus"]
 ShapeRole = Literal["main", "focus"]
-_Scope = Literal["cube", "all", "focus", "main"]
+_Scope = Literal["cube", "controller", "all", "focus", "main"]
 _CUBE = shape_definition("Cube")
 
 
@@ -186,7 +186,11 @@ def _delete_change(
     for node in nodes:
         error = error or _shape_error(node)
 
-    # Editor の従来の一時保持で復元できない構成は明示的な削除だけに限定する
+    # 本体のない既存フォーカスは、補助シェイプを明示して削除する
+    if not error and scope == "controller" and not state.main_shapes:
+        error = "本体のない FocusBoundingBox は単独で削除してください。"
+
+    # 旧コマンドを直接実行する場合は、削除範囲の省略で対象を広げない
     if not error and scope == "cube":
         if state.focus_bounding_boxes:
             error = "FocusBoundingBox を含む構成の削除は未対応です。"
@@ -343,7 +347,7 @@ def _preview(
     if shape_type is None:
         if deformable is not None:
             raise ValueError("削除時に deformable は指定できません")
-        return _plan_deletion(targets, "cube").preview
+        return _plan_deletion(targets, "controller").preview
     return plan_build(
         targets, shape_definition(shape_type), deformable, existing_only=False
     ).preview
@@ -436,7 +440,7 @@ class ShapeQuery:
         """親直下を再走査せず、形状・変形版の変更に必要な確認を行う。
 
         Args:
-            shape_type: 形状名。`None` は従来の通常版 Cube の削除。
+            shape_type: 形状名。`None` は Cube と同じ親のフォーカスの削除。
             deformable: `None` では既存の変形状態を維持する。
 
         Raises:
@@ -497,7 +501,7 @@ def preview_shape(
 
     Args:
         *controllers: `shape_state` と同じ親の指定。省略時は対象なし。
-        shape_type: `"Cube"` は作成・置換、`None` は通常版の削除。
+        shape_type: `"Cube"` は作成・置換、`None` は本体とフォーカスの削除。
         deformable: `True` は変形版、`False` は通常版。省略時は既存の型を保つ。
 
     Returns:
@@ -567,12 +571,12 @@ def apply_delete_shapes(
     warn_unmanaged: bool = False,
 ) -> None:
     """コマンド内で全件を再確認し、切断と削除を同じ履歴に順に確定する。"""
-    if scope not in ("cube", "all", "focus"):
+    if scope not in ("cube", "controller", "all", "focus"):
         raise ValueError(f"未定義の削除範囲です: {scope!r}")
     plan = _plan_deletion(unique_controller_summaries(paths), scope)
     plan.preview.warn_skipped()
     plan.preview.raise_for_errors()
-    # フォーカスの OFF では設定に含まれない配線を削除前に区別する
+    # None とフォーカスの OFF では設定に含まれない配線を削除前に区別する
     omitted: list[str] = []
     if warn_unmanaged:
         removed = {om.MObjectHandle(obj) for obj in plan.shapes}
@@ -584,9 +588,10 @@ def apply_delete_shapes(
                 continue
             omitted.append(f"{link.source_name} → {link.destination_name}")
     delete_planned_shapes(bd_nodes, plan)
+    label = "フォーカス" if scope == "focus" else "シェイプ"
     for endpoints in omitted:
         om.MGlobal.displayWarning(
-            f"{endpoints} は変形入力以外の接続のため、フォーカスの再作成では"
+            f"{endpoints} は変形入力以外の接続のため、{label}の再作成では"
             "復元されません。接続を戻すには削除を Undo してください。"
         )
 

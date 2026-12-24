@@ -57,12 +57,16 @@ class DeformConnection:
         source_path: 接続元の親属性と論理インデックスを含む相対属性パス。
         source_name: 取得時点の名前空間付き短名。接続元の同一性は
             `source_node` で判定し、改名の前後でも比較できる。
+        source_uuid: 同時復元する配線の照合用に取得した接続元の UUID。未取得なら空文字。
     """
 
     destination: str
     source_node: om.MObjectHandle
     source_path: str
     source_name: str = field(compare=False)
+    source_uuid: str = field(
+        default="", compare=False, repr=False, kw_only=True
+    )
     _previous: tuple[om.MObjectHandle, ...] = field(
         default=(), compare=False, repr=False, kw_only=True
     )
@@ -120,7 +124,14 @@ class DeformConnection:
                 previous = tuple(
                     h for h in handles if h != current and h.isAlive()
                 )
-                return replace(self, source_node=current, _previous=previous)
+                return replace(
+                    self,
+                    source_node=current,
+                    source_uuid=om.MFnDependencyNode(current.object())
+                    .uuid()
+                    .asString(),
+                    _previous=previous,
+                )
         return self
 
     def __post_init__(self) -> None:
@@ -220,11 +231,13 @@ def capture_deformation_settings(shape: Shape) -> DeformationSettings:
             continue
         source = plug.sourceWithConversion()
         source_node = source.node()
+        source_fn = om.MFnDependencyNode(source_node)
         connections[name] = DeformConnection(
             name,
             om.MObjectHandle(source_node),
             plug_path(source),
-            om.MFnDependencyNode(source_node).absoluteName().removeprefix(":"),
+            source_fn.absoluteName().removeprefix(":"),
+            source_uuid=source_fn.uuid().asString(),
         )
 
     # Maya の接続順によらず、親、各成分の順で比較できるようにする

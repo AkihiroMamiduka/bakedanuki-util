@@ -155,6 +155,27 @@ def check_ctrl_shp(bd_nodes: bdu.Nodes) -> None:
     )
     if focus is not None:
         assert_type(focus.showShape.get(), bool)
+        if main is not None:
+            saved = ctrl_shp.capture_focus_settings(focus)
+            body = ctrl_shp.capture_cube_settings(main)
+            path = joint.full_path
+            old = om.MObjectHandle(main.m_obj)
+            old_box = om.MObjectHandle(focus.m_obj)
+            assert_type(
+                ctrl_shp.set_shape(joint, shape_type=None, on_deleted=print),
+                None,
+            )
+            assert_type(
+                ctrl_shp.set_shape(
+                    joint,
+                    shape_type="Cube",
+                    cube_settings={path: body},
+                    focus_settings={path: saved},
+                    originals={path: old},
+                    focus_originals={path: old_box},
+                ),
+                None,
+            )
     if isinstance(focus, bdu.node_types.BdCtrlShpDeformableFocusBoundingBox):
         assert_type(focus.deformType.get(), int)
 
@@ -203,6 +224,7 @@ def check_controller_settings() -> None:
             if shape is None:
                 continue
             assert_type(shape.name, str)
+            assert_type(shape.original_uuid, str)
             assert_type(shape.deformable, bool)
             assert_type(shape.node_type, str)
             assert_type(
@@ -220,6 +242,7 @@ def check_controller_settings() -> None:
             )
             for connection in deform.connections:
                 assert_type(connection, ctrl_shp.DeformConnection)
+                assert_type(connection.source_uuid, str)
                 assert_type(
                     connection.remap_source(), ctrl_shp.DeformConnection
                 )

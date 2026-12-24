@@ -369,7 +369,7 @@ def test_delete_cubes_preserves_parents_and_siblings(bd_util_nodes):
 
 
 def test_delete_reports_all_unsupported_targets(bd_util_nodes):
-    """接続の両端、ロック、共有シェイプ、未対応の構成をまとめて拒否する。"""
+    """ロック、共有、重複、未対応の型だけを中止理由として報告する。"""
     targets = (
         "editable",
         "lockedParent",
@@ -400,7 +400,14 @@ def test_delete_reports_all_unsupported_targets(bd_util_nodes):
 
     preview = ctrl_shp.preview_shape(*targets, shape_type=None)
     assert not preview.can_apply and not preview.would_change
-    assert [c.controller_name for c in preview.errors] == list(targets[1:])
+    blocked = [
+        "lockedParent",
+        "lockedShape",
+        "sharedCtrl",
+        "multiple",
+        "sphere",
+    ]
+    assert [c.controller_name for c in preview.errors] == blocked
     assert all(c.action == "delete" and c.reason for c in preview.errors)
     # 本体を直接共有する場合の判定を、操作オブジェクトでの判定と照合する
     query = ctrl_shp.ShapeQuery("editable", "sharedCtrl", side)
@@ -411,7 +418,7 @@ def test_delete_reports_all_unsupported_targets(bd_util_nodes):
             assert "複数の親" in change.reason
     with pytest.raises(ValueError) as error:
         ctrl_shp.set_shape(*targets, shape_type=None)
-    assert all(name in str(error.value) for name in targets[1:])
+    assert all(name in str(error.value) for name in blocked)
     assert cmds.ls(long=True) == before
     assert cmds.isConnected(
         "outgoingBody.visibility", "incomingBody.visibility"

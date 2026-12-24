@@ -102,7 +102,7 @@ class ValueEdit:
             ValueError: 親や属性名が不正、または開始値が範囲外の場合。
             TypeError: 親が transform 系以外の場合。
         """
-        self._role = role
+        self._role: ShapeRole = role
         shape_type = edit_shape_type(role)
         self._manager = ModifierManager()
         self._values: list[_Value] = []

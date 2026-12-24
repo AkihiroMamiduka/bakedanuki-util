@@ -39,9 +39,10 @@ _OFFSETS = tuple(
 
 def _body_error(state: ShapeSummary) -> str | None:
     """境界を取得できる本体を一意に決められるか調べる。"""
-    if not state.main_shapes:
+    count = len(state.main_shapes)
+    if count == 0:
         return "本体がありません。"
-    if len(state.main_shapes) > 1:
+    if count > 1:
         return "本体が複数あります。"
     kind = state.main_shapes[0].node_type
     definition = definition_for_node_type(kind)

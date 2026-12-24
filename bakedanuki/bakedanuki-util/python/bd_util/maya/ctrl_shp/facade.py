@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable, Iterable, Mapping
-from typing import cast
+from typing import Literal, cast
 
 from maya import cmds
 from maya.api import OpenMaya as om
@@ -65,18 +65,30 @@ def set_shape(
     shape_type: str | None,
     deformable: bool | None = None,
     cube_settings: Mapping[str, CubeSettings] | None = None,
+    focus_settings: Mapping[str, FocusSettings] | None = None,
+    originals: Mapping[str, om.MObjectHandle] | None = None,
+    focus_originals: Mapping[str, om.MObjectHandle] | None = None,
+    on_deleted: Callable[[bool], None] | None = None,
 ) -> None:
-    """既存の親を残し、本体の作成・置換・通常版の削除を1回の履歴にまとめる。
+    """既存の親を残し、本体の作成・置換または両役の削除を1回の履歴にまとめる。
 
     同じ版の本体は作り直さない。追加属性付きの置換・削除対象は親単位で
-    警告して除外する。接続を含めて削除する場合は `delete_shapes` を使う。
+    警告して除外する。`None` では全接続を切断し、変形入力以外は警告する。
+    設定は自動保存しない。復元には削除前に取得した設定を渡す。
 
     Args:
         *controllers: `shape_state` と同じ親の指定。重複は除き、空なら何もしない。
-        shape_type: `"Cube"` で作成・置換、`None` で通常版 Cube を削除する。
+        shape_type: `"Cube"` で作成・置換、`None` で両版の本体とフォーカスを削除する。
         deformable: `True` は変形版、`False` は通常版。省略時は既存の版を
             保ち、新規なら保持した版または通常版を使う。削除時は指定しない。
         cube_settings: 親のフルパスごとの設定。置換元にない情報だけ補う。
+        focus_settings: 本体を新規作成する親のフルパスごとのフォーカス設定。
+            指定のない親や既存フォーカスは変更しない。
+        originals: 削除済みの本体の実体を現在の親フルパスごとに指定する。
+        focus_originals: 同時復元するフォーカスの旧実体。両役の変形入力の
+            接続元を、新しいシェイプへまとめて対応付ける。
+        on_deleted: 削除と Redo 後に `True`、Undo 後に `False` で呼び出す
+            一時情報の更新関数。シーンは変更しないこと。
 
     Raises:
         ValueError: 形状や親が不正、または変更できない対象がある場合。
@@ -87,9 +99,94 @@ def set_shape(
         *controllers, shape_type=shape_type, deformable=deformable
     )
     if shape_type is None:
-        _delete(preview, None)
+        if any(
+            arg is not None
+            for arg in (
+                cube_settings,
+                focus_settings,
+                originals,
+                focus_originals,
+            )
+        ):
+            raise ValueError("削除時に復元用の設定は指定できません。")
+        _delete_with_memory(preview, "controller", on_deleted)
         return
-    _build(preview, None, deformable, cube_settings)
+    if on_deleted is not None:
+        raise ValueError("作成時に on_deleted は指定できません。")
+    if not (focus_settings or originals or focus_originals):
+        _build(preview, None, deformable, cube_settings)
+        return
+
+    # 削除済みの接続元を名前や文字列へ変換せず、その実体をコマンドに渡す
+    paths = _change_paths(preview)
+    if not paths:
+        return
+    cubes = {
+        p: cube_settings[p]
+        for p in paths
+        if cube_settings and p in cube_settings
+    }
+    boxes = {
+        p: focus_settings[p]
+        for p in paths
+        if focus_settings and p in focus_settings
+    }
+    if any(type(item) is not CubeSettings for item in cubes.values()):
+        raise TypeError("CubeSettings の設定を指定してください")
+    if any(type(item) is not FocusSettings for item in boxes.values()):
+        raise TypeError("FocusSettings の設定を指定してください")
+    request = BuildRequest(
+        paths,
+        "main",
+        False,
+        deformable,
+        cubes,
+        _originals(paths, originals),
+        boxes,
+        _originals(boxes, focus_originals),
+    )
+    _ensure_nodes()
+    commit_edit(FOCUS_COMMAND, lambda bd_nodes: apply_build(bd_nodes, request))
+
+
+def _originals(
+    paths: Iterable[str], handles: Mapping[str, om.MObjectHandle] | None
+) -> dict[str, om.MObjectHandle]:
+    """変更対象だけに限定し、名前から別のシェイプを引き直さない。"""
+    saved = {p: handles[p] for p in paths if handles and p in handles}
+    if any(type(handle) is not om.MObjectHandle for handle in saved.values()):
+        raise TypeError("削除したシェイプの MObjectHandle を指定してください")
+    return saved
+
+
+def _change_paths(preview: ShapePreview) -> tuple[str, ...]:
+    """保護対象を警告し、再確認する親を変更が必要なものに絞る。"""
+    preview.warn_skipped()
+    preview.raise_for_errors()
+    return tuple(
+        c.controller_path
+        for c in preview.changes
+        if not c.skipped and c.action != "unchanged"
+    )
+
+
+def _delete_with_memory(
+    preview: ShapePreview,
+    scope: Literal["controller", "focus"],
+    on_deleted: Callable[[bool], None] | None,
+) -> None:
+    """None とフォーカス OFF で、削除と呼び出し側の退避情報を同じ履歴にする。"""
+    if on_deleted is not None and not callable(on_deleted):
+        raise TypeError("on_deleted には関数を指定してください。")
+    paths = _change_paths(preview)
+    if paths:
+        commit_edit(
+            FOCUS_COMMAND,
+            lambda bd_nodes: apply_delete_shapes(
+                bd_nodes, paths, scope, warn_unmanaged=True
+            ),
+            on_deleted,
+        )
 
 
 def set_deformable(
@@ -185,39 +282,20 @@ def set_focus(
     preview = preview_focus(*controllers, enabled=enabled)
     if not enabled and (settings is not None or originals is not None):
         raise ValueError("削除時に復元用の設定は指定できません。")
-    if on_deleted is not None:
-        if enabled:
-            raise ValueError("作成時に on_deleted は指定できません。")
-        if not callable(on_deleted):
-            raise TypeError("on_deleted には関数を指定してください。")
-    preview.warn_skipped()
-    preview.raise_for_errors()
-    if not preview.would_change:
-        return
-    paths = tuple(
-        c.controller_path
-        for c in preview.changes
-        if not c.skipped and c.action != "unchanged"
-    )
     if not enabled:
-        commit_edit(
-            FOCUS_COMMAND,
-            lambda bd_nodes: apply_delete_shapes(
-                bd_nodes, paths, "focus", warn_unmanaged=True
-            ),
-            on_deleted,
-        )
+        _delete_with_memory(preview, "focus", on_deleted)
+        return
+    if on_deleted is not None:
+        raise ValueError("作成時に on_deleted は指定できません。")
+    paths = _change_paths(preview)
+    if not paths:
         return
 
     # 作成対象だけに情報を限定し、対になる実体は名前では照合しない
     saved = {p: settings[p] for p in paths if settings and p in settings}
     if any(type(item) is not FocusSettings for item in saved.values()):
         raise TypeError("FocusSettings の設定を指定してください")
-    old = {p: originals[p] for p in saved if originals and p in originals}
-    if any(type(handle) is not om.MObjectHandle for handle in old.values()):
-        raise TypeError(
-            "削除したフォーカスの MObjectHandle を指定してください"
-        )
+    old = _originals(saved, originals)
     request = BuildRequest(paths, "focus", False, None, saved, old)
     commit_edit(FOCUS_COMMAND, lambda bd_nodes: apply_build(bd_nodes, request))
 
@@ -265,7 +343,7 @@ def delete_shapes(*controllers: ControllerInput, scope: DeleteScope) -> None:
     _delete(preview_delete_shapes(*controllers, scope=scope), scope)
 
 
-def _delete(preview: ShapePreview, scope: DeleteScope | None) -> None:
+def _delete(preview: ShapePreview, scope: DeleteScope) -> None:
     """保護した親は一度だけ警告し、変更対象だけをコマンド内で再検証する。"""
     preview.warn_skipped()
     preview.raise_for_errors()
@@ -277,10 +355,13 @@ def _delete(preview: ShapePreview, scope: DeleteScope | None) -> None:
         if change.action == "delete" and not change.skipped
     )
     command = _shape_command(preview, DeleteCtrlShpCubesCommand)
-    if scope is None:
-        command(*paths)
-    else:
-        command(*paths, deleteScope=scope)
+    command(*paths, deleteScope=scope)
+
+
+def _ensure_nodes() -> None:
+    """シェイプの作成が必要な場合にだけノードをロードする。"""
+    if not cmds.pluginInfo("bdUtilNodes", query=True, loaded=True):
+        cmds.loadPlugin("bdUtilNodes.mll", quiet=True)
 
 
 def _shape_command(
@@ -291,10 +372,8 @@ def _shape_command(
 ) -> Callable[..., object]:
     """作成時だけノードをロードし、使用する Undo 対応コマンドを返す。"""
     try:
-        if command_type is CreateCtrlShpCubesCommand and not cmds.pluginInfo(
-            "bdUtilNodes", query=True, loaded=True
-        ):
-            cmds.loadPlugin("bdUtilNodes.mll", quiet=True)
+        if command_type is CreateCtrlShpCubesCommand:
+            _ensure_nodes()
         ensure_util_commands_plugin_loaded()
         return cast(
             Callable[..., object], getattr(cmds, command_type.COMMAND_NAME)

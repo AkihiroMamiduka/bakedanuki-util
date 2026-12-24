@@ -148,6 +148,7 @@ def reconnect_shapes(
     connections: tuple[ShapeConnection, ...],
     replacements: Mapping[om.MObjectHandle, om.MObject],
     saved_inputs: Iterable[tuple[om.MObject, DeformationSettings]] = (),
+    expired: Mapping[str, om.MObject] | None = None,
 ) -> tuple[str, ...]:
     """全件の置換後に接続の両端を検証し、互換性のある直接接続を一度だけ戻す。
 
@@ -158,6 +159,8 @@ def reconnect_shapes(
         connections: 置換前に取得した全入出力。
         replacements: 元のシェイプの実体と新しいシェイプの対応。
         saved_inputs: 変形版に戻す実体と、通常版への切り替え前の変形設定。
+        expired: Undo 履歴から消えた同時復元対象の旧 UUID と新しい実体の対応。
+            シーン全体を名前や UUID で検索することはない。
 
     Returns:
         置換先の属性定義により復元対象外となった接続ごとの警告文。
@@ -202,6 +205,8 @@ def reconnect_shapes(
             obj = replacements.get(item.source_node)
             if obj is None and item.source_node.isValid():
                 obj = item.source_node.object()
+            if obj is None and expired and not item.source_node.isAlive():
+                obj = expired.get(item.source_uuid)
             src = (
                 resolve_plug(obj, item.source_path)
                 if obj is not None

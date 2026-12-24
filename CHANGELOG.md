@@ -315,6 +315,16 @@
 
 ### Changed
 
+- **削除範囲の変更**　`bd_util.maya.ctrl_shp.preview_shape()` と `set_shape()` の
+  `shape_type=None` は通常版・変形版の Cube と同じ親のフォーカスを対象にします。
+  全入出力を切断し、変形入力以外は警告します。従来の制限に依存するコードでは
+  [未接続でフォーカスのない通常版に対象を絞って](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#通常版-cube-の削除と再作成)ください。
+  フォーカスだけの親はエラーになるため、`set_focus(..., enabled=False)` で削除します。
+  [両役の再作成](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#工程5-14-本体とフォーカスの一時保持)には
+  削除前に取得した設定を渡します。変形入力以外の接続を戻すには削除を Undo してください。
+  削除範囲を省略した MEL の `bdDeleteCtrlShpCubes` は従来の制限を維持します。
+  既存の設定・シーンの移行は不要です。
+
 - 変形入力で同じ配列内の別の要素を指定したとき、論理番号まで照合して接続を変更します。
   番号の異なる入力が以前のままの場合は、目的の番号を指定し直してください。
 

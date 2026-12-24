@@ -34,9 +34,8 @@
 - `MPxCommandBase`
   - 再利用可能なscene処理をMayaのcommandとundo queueへ接続するAPI 2.0基盤です。
 - `bdUtilCommands`
-  - `bdCreateCtrlShpCubes` と `bdDeleteCtrlShpCubes` は既存の親を残したまま、
-    通常版 Cube の一括作成・設定の復元・一括削除を行います。
-  - `bdEditCtrlShpAttributes` は通常版 Cube の複数属性をまとめて変更・初期化します。
+  - [コントローラーシェイプの編集](docs/maya/mpx_command.md#bdutilcommands-のコントローラーシェイプ編集)では
+    既存の親を残したまま、Cube とフォーカスの作成・置換・削除や属性・変形入力の編集を行います。
   - 移動・回転属性のXYZ値を子の位置・姿勢を補償しながら丸める4つのMaya commandと、
     子を維持したまま目標XYZへ設定する4つのMaya commandです。
   - 複数ノードを一回のUndoで処理する型付きfacadeは
@@ -313,8 +312,10 @@ for item in result.skipped:
     print(item.controller_path, item.name, item.reason)
 ```
 
-`shape_type=None` で通常版 Cube を削除できます。再作成時に名前、色、形状、描画設定を
-復元するには、[削除前に設定を取得](docs/maya/ctrl_shp.md#通常版-cube-の削除と再作成)してください。
+`set_shape(..., shape_type=None)` は通常版・変形版の Cube と同じ親のフォーカスを
+まとめて削除します。再作成時に両役の設定と変形入力を戻すには、
+[削除前に設定を取得](docs/maya/ctrl_shp.md#工程5-14-本体とフォーカスの一時保持)してください。
+変形入力以外の配線を含めて元に戻すには、削除を Undo します。
 
 | ノード | 描画方式 | 変形入力 |
 | --- | --- | --- |

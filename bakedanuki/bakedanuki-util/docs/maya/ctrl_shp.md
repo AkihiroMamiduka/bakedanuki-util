@@ -1,6 +1,6 @@
 # コントローラーシェイプの共通操作
 
-**工程5-13まで実装済み**　`bd_util.maya.ctrl_shp` は既存の `transform` や `joint` の直下にある
+**工程5-14まで実装済み**　`bd_util.maya.ctrl_shp` は既存の `transform` や `joint` の直下にある
 個別の `bdCtrlShp_` 系シェイプを調べます。Editor への登録や Qt の初期化は不要です。
 照会ではプラグインをロードせず、シーンの構成、選択、Undo 履歴を変更しません。
 [通常版 Cube の一括作成](#通常版-cube-の一括作成)と[削除・再作成](#通常版-cube-の削除と再作成)に対応しています。
@@ -8,12 +8,13 @@ Cube とフォーカス範囲の両版で[属性定義](#属性とグループ�
 [親ごとの設定と変形入力](#工程5-1-本体とフォーカス範囲の設定取得)を取得できます。
 通常版・変形版ともに [Cube の共通属性](#一括編集と復旧)と
 [フォーカスの属性](#工程5-12-フォーカスの属性編集)をそれぞれ一括編集・初期化できます。
-[配線を切断して削除する場合](#工程5-2-追加属性の保護と安全な削除)は `delete_shapes()` で範囲を明示します。
+[削除範囲を指定する場合](#工程5-2-追加属性の保護と安全な削除)は `delete_shapes()` を使います。
 [通常版と変形版の切り替え](#工程5-3-通常版と変形版の切り替え)では、互換性のある入出力を復元します。
 [変形入力の編集](#工程5-4-変形入力の編集)は `DeformInputs` で行います。
 [変形版に戻した後の候補](#工程5-5-変形版に戻した後の候補)も同じインスタンスに保持できます。
 [フォーカスの作成・削除・先頭移動](#工程5-11-フォーカスの作成削除先頭移動)は本体の設定や位置関係を保ちます。
 [範囲取得と変形設定のコピー](#工程5-13-範囲取得と変形設定のコピー)は各親の本体を参照して個別に実行できます。
+[`None` を経由する再作成](#工程5-14-本体とフォーカスの一時保持)では、両役の設定と変形入力をまとめて戻せます。
 
 ## 既存のコントローラーを調べる
 
@@ -199,26 +200,35 @@ for candidate in ("Cube", None):
 
 ## 通常版 Cube の削除と再作成
 
-`shape_type=None` は確認なしで通常版 Cube を削除します。唯一の子でも親とその属性は残り、
-管理対象外の子や親の選択を維持します。削除されたシェイプ自体の選択は Undo 後も戻りません。
-本体も補助シェイプもない場合は `unchanged` です。
+**工程5-14で削除範囲が広がりました。** `set_shape(..., shape_type=None)` は確認なしで
+通常版・変形版の Cube と同じ親にあるフォーカスの両方を削除します。
+全入出力を先に切断し、変形入力以外の接続は両端を Maya に警告します。
+親とその属性、管理対象外の子、親の選択を維持します。削除されたシェイプ自体の選択は
+Undo 後も戻りません。本体もフォーカスもなければ `unchanged` です。
 
-ユーザー追加属性のある削除対象は親単位で警告して残します。残りの対象に
-複数の本体、通常版 Cube 以外の本体、FocusBoundingBox、本体の入出力接続がある場合は
-削除を中止します。親または本体がロック中、参照中、複数の DAG パスを持つ場合も同様です。
+フォーカスだけの親はエラーになります。単独で削除するときは
+[`set_focus(..., enabled=False)`](#工程5-11-フォーカスの作成削除先頭移動) を使います。
+追加属性があれば親ごとに両方を残し、ロックなどでは[削除前の保護](#工程5-2-追加属性の保護と安全な削除)に従って全件を中止します。
 `preview_shape(*ctrls, shape_type=None)` で削除できない親と理由を事前に確認できます。
 
-削除後に設定を再利用するには、呼び出し側で `CubeSettings` を保持します。
-次の例は、既存の通常版 Cube の設定を取得し、削除と再作成を順に行います。
+従来の削除範囲を維持する場合は、次の例のようにフォーカスや接続がない通常版 Cube に
+対象を絞ってから実行します。[両役を一緒に再作成する例](#工程5-14-本体とフォーカスの一時保持)も参照してください。
 
 ```python
+from maya.api import OpenMaya as om
 from bd_util import node_types
 from bd_util.maya import ctrl_shp
 
 parent = "Rig:L_arm_ctrl"
 state = ctrl_shp.shape_state(parent)
 main = state.main_shape
-if isinstance(main, node_types.BdCtrlShpCube):
+if (
+    isinstance(main, node_types.BdCtrlShpCube)
+    and not state.deformable
+    and not state.has_focus_bounding_box
+    and not om.MFnDependencyNode(main.m_obj).getConnections()
+    and ctrl_shp.preview_shape(parent, shape_type=None).would_change
+):
     saved = ctrl_shp.capture_cube_settings(main)
     ctrl_shp.set_shape(parent, shape_type=None)
     ctrl_shp.set_shape(
@@ -703,9 +713,8 @@ ctrl_shp.multiply_values(
 
 ## 第5段階 変形とフォーカス範囲
 
-**工程5-13まで実装済み**　[開発順](node_operator/roadmap.md#第5段階-変形とフォーカス範囲)と
+**工程5-14まで実装済み**　[開発順](node_operator/roadmap.md#第5段階-変形とフォーカス範囲)と
 [検証計画](node_operator/testing.md#第5段階-変形とフォーカス範囲の検証計画)を参照してください。
-`set_shape(shape_type=None)` には上記の通常版 Cube の削除制限が適用されます。
 第5段階の操作対象は次の2役で、それぞれ親の直下に最大1つです。形状の拡充は第6段階です。
 
 | 役割 | 通常版 | 変形版 |
@@ -730,8 +739,7 @@ OFF 時は調整用の線の描画データ生成を省きます。両版は Geo
 [Maya での作成例](../../README.md#変形するフォーカス範囲)のほか、
 `bd_nodes.create.bdCtrlShp_DeformableFocusBoundingBox` と `bd_nodes.existing.bdCtrlShp_DeformableFocusBoundingBox`
 から利用できます。`ctrl_shp.shape_state()` では両版を補助シェイプとして認識します。
-`state.deformable` は本体の状態です。現行の `set_shape(..., shape_type=None)` は
-両版とも Focus がある親からの本体削除を中止します。
+`state.deformable` は本体の状態です。フォーカスの版は `capture_settings()` で個別に確認できます。
 
 ### 工程5-1 本体とフォーカス範囲の設定取得
 
@@ -805,7 +813,7 @@ if preview.would_change:
   未接続・非表示・ロック中でも親ごと `skipped` に入ります。`"all"` では片方にだけ
   追加属性があっても両方を残します。`"focus"` では残す本体の追加属性は対象外です。
 - 実行すると除外した親、シェイプと属性名を Maya に警告し、残りをまとめて処理します。
-  全件除外や変更不要で Undo 履歴は増えません。通常版用の `set_shape(shape_type=None)`
+  全件除外や変更不要で Undo 履歴は増えません。`set_shape(shape_type=None)`
   にも同じ保護が適用されます。呼び出し側が除外分を先に取り分けるときは
   `preview.warn_skipped()` で同じ形式の警告を出せます。
 - ロック・参照・共有インスタンス・役割の重複、切断先のロックなどは `errors` に入ります。
@@ -816,7 +824,7 @@ if preview.would_change:
   途中失敗では、確定した削除と切断をまとめて巻き戻します。
 - **明示的な削除では配線を自動保存しません。** 1回の Maya の
   Undo でシェイプ・配線・子の並びを復旧し、Redo で削除を再現できます。
-  Editor の `None` は、再作成時の接続復元に対応するまで従来の制限を維持します。
+  設定を退避して再作成する場合は、[工程5-14](#工程5-14-本体とフォーカスの一時保持)を参照してください。
 
 ### 工程5-3 通常版と変形版の切り替え
 
@@ -1009,7 +1017,7 @@ if saved is not None and saved.deformation is not None:
 
 ### 工程5-11 フォーカスの作成・削除・先頭移動
 
-本体のある親に対し、フォーカスだけを変更します。既にあるフォーカスの位置を
+フォーカスだけを変更します。OFF では本体のない親からも削除できます。既にあるフォーカスの位置を
 直す場合は、明示的に `move_focus_first()` を実行します。対象を省略した場合、
 全件が変更不要の場合、全件が保護対象の場合は履歴を増やしません。
 
@@ -1052,7 +1060,7 @@ ctrl_shp.set_focus(*parents, enabled=True, settings=saved)
 設定のキーには作成時点の親のフルパスを使います。短名、軸、6面の距離、調整枠の表示と、
 変形版では変形タイプと全タイプの入力接続を戻します。作成対象同士に直接の変形接続がある場合は、
 削除前に取得した各フォーカスの `MObjectHandle` も同じキーで `originals` に渡します。
-削除前の実体を Undo 履歴で識別できる間は、同時に作成した新しい実体同士で接続します。
+Undo 履歴を消した後でも、[同時に復元する対象](#工程5-14-本体とフォーカスの一時保持)の中で照合します。
 接続元が失われた場合は初期値を維持して警告し、同名の別ノードを使いません。
 
 削除時の `on_deleted` では、一時記録を更新する関数に実行後と Redo 後は `True`、
@@ -1137,7 +1145,64 @@ focus.copy_from_main(*parents, source=main)
 循環の判定ではコピー先ごとに依存関係をまとめるため、別属性間でも相互依存は許可しません。
 シーンの変更は一時情報と合わせて1回の Undo で戻ります。一時情報だけの変更は履歴に残りません。
 
-以下は後続工程も含めた方針です。
+### 工程5-14 本体とフォーカスの一時保持
+
+`set_shape(..., shape_type=None)` は本体とフォーカスをまとめて削除します。
+再作成に必要な設定は呼び出し側で削除前に取得します。次の例は両役がある親の
+短名、版、属性値、変形タイプと各タイプの入力接続を復元します。
+**変形入力以外の配線も元に戻す必要がある場合は、削除を Undo してください。**
+
+```python
+from maya.api import OpenMaya as om
+from bd_util.maya import ctrl_shp
+
+parent = "Rig:L_arm_ctrl"
+preview = ctrl_shp.preview_shape(parent, shape_type=None)
+preview.raise_for_errors()
+preview.warn_skipped()
+if preview.would_change:
+    state = ctrl_shp.shape_state(parent)
+    saved = ctrl_shp.capture_settings(parent)[0]
+    main, focus = state.main_shape, state.focus_bounding_box
+    if (
+        main is not None
+        and focus is not None
+        and saved.main is not None
+        and saved.focus is not None
+    ):
+        old_main = om.MObjectHandle(main.m_obj)
+        old_focus = om.MObjectHandle(focus.m_obj)
+        ctrl_shp.set_shape(parent, shape_type=None)
+
+        path = saved.controller_path
+        ctrl_shp.set_shape(
+            parent,
+            shape_type="Cube",
+            cube_settings={path: saved.main},
+            focus_settings={path: saved.focus},
+            originals={path: old_main},
+            focus_originals={path: old_focus},
+        )
+```
+
+- 復元用の4つの引数は作成時だけに指定し、親の現在のフルパスをキーにします。
+  `focus_settings` は本体を新規作成し、既存のフォーカスがない親だけに適用します。
+  新しいフォーカスを先頭のシェイプとして配置します。本体の置換や同じ版の再指定では
+  フォーカスを追加せず、既存のフォーカスも変更しません。
+- 再作成するシェイプ同士に変形接続がある場合は、関係する親を1回の呼び出しにまとめ、
+  接続元が本体なら `originals` に、フォーカスなら `focus_originals` に旧実体のハンドルを渡します。
+  全件を作成してから、旧実体に対応する新しいシェイプに接続します。
+  Undo 履歴の消去などで旧実体が解放されたときは、取得時の設定の `original_uuid` と
+  変形入力の `source_uuid` を、今回再作成した対象内だけで照合します。
+  ハンドルは解放後も渡してください。シーン全体から UUID を検索する処理はありません。
+  接続元を特定できなければ初期値を維持して警告します。同名の別ノードには接続しません。
+- 削除と再作成はそれぞれ1回で Undo／Redo できます。削除時に指定できる
+  `on_deleted` は[フォーカスの OFF](#工程5-11-フォーカスの作成削除先頭移動)と共通です。
+  成功・Redo 時は `True`、Undo 時は `False` を受け取り、呼び出し側の退避情報を
+  更新できます。全件除外や変更不要なら呼び出されません。
+- フォーカスを先に OFF にした場合、範囲と変形設定を次の ON まで別途保持します。
+  本体の再作成時はその親を `focus_settings` から外し、ON 時に `set_focus()` へ渡します。
+  一時情報はシーンや JSON に保存しません。
 
 ### 操作と一時保持の分担
 
@@ -1153,8 +1218,7 @@ focus.copy_from_main(*parents, source=main)
   現在の設定、呼び出し側が退避した設定、既定値の順に採用します。
 - 呼び出し側が親の実体に紐付けて設定と接続を一時保持します。通常版を経由しても、
   変形タイプ、全方式の接続、接続方式ごとの退避内容を復元できる情報を返します。
-  `None` では本体と Focus をともに削除し、次の作成時に各役割の有効状態も復元します。
-  Focus を明示的に OFF にした後の `None` では、次に Focus を ON にするまで範囲設定を保持します。
+  Editor の `None` では本体と Focus をともに削除し、次の作成時に各役割の有効状態も復元します。
   選択や表示の更新だけではシーンを変更しません。
 
 ### 削除前の保護と接続の復元
@@ -1171,7 +1235,8 @@ focus.copy_from_main(*parents, source=main)
    確認してから別の modifier に削除を予約します。親、接続相手、無関係な子を残します。
    [切断と削除を分ける既存例](node_operator/modifier_manager.md)と同様に連動削除を防ぎます。
 4. **全件を作成してから配線する。** 値を戻し、接続の両端に新旧ノードの対応を適用します。
-   変形入力に加え、`visibility` など Editor の編集対象外でも同名で互換性のある既存属性の
+   `None` や OFF を経由した再作成で戻せる配線は、保存した変形入力に限ります。
+   通常版と変形版の置換では変形入力に加え、`visibility` など同名で互換性のある既存属性の
    入出力を復元します。配列の論理インデックス、複合属性の接続単位、単位変換経路を保持し、
    上流の共有ノードを削除したり、変換ノードを重複させたりしないようにします。
    退避対象の変形入力は通常版の間も保持します。置換先に対応する属性がなく復元対象外となる

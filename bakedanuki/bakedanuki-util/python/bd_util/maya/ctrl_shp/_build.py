@@ -15,7 +15,11 @@ from ._order import restore_child_order
 from ._reconnect import reconnect_shapes
 from .definition import FOCUS_DEFINITION, shape_definition
 from .deformation import DeformationSettings
-from .inspection import ShapeSummary, unique_controller_summaries
+from .inspection import (
+    ShapeSummary,
+    shape_summary,
+    unique_controller_summaries,
+)
 from .operation import (
     ShapeRole,
     delete_planned_shapes,
@@ -37,6 +41,12 @@ class BuildRequest:
     deformable: bool | None
     settings: Mapping[str, Settings]
     originals: Mapping[str, om.MObjectHandle] = field(
+        default_factory=dict[str, om.MObjectHandle]
+    )
+    focus_settings: Mapping[str, FocusSettings] = field(
+        default_factory=dict[str, FocusSettings]
+    )
+    focus_originals: Mapping[str, om.MObjectHandle] = field(
         default_factory=dict[str, om.MObjectHandle]
     )
 
@@ -154,37 +164,69 @@ def apply_build(bd_nodes: Nodes, request: BuildRequest) -> None:
 
     delete_planned_shapes(bd_nodes, plan)
     manager = bd_nodes.modifier_manager
-    created: list[Shape] = []
+    created: list[
+        tuple[Shape, ShapeSummary, _Original | None, Settings | None]
+    ] = []
     saved_inputs: list[tuple[om.MObject, DeformationSettings]] = []
     for state, original, saved in records:
         deformable = request.deformable
         if deformable is None:
             deformable = saved is not None and saved.deformable
         shape = _create(bd_nodes, state, original, saved, focus, deformable)
-        created.append(shape)
+        created.append((shape, state, original, saved))
         if deformable and saved is not None and saved.deformation is not None:
             saved_inputs.append((shape.m_obj, saved.deformation))
+
+        # None から本体を再作成する親だけ、同じ履歴に補助シェイプも加える
+        box = request.focus_settings.get(state.controller_path)
+        if (
+            box is not None
+            and original is None
+            and not state.focus_bounding_boxes
+        ):
+            companion = _create(
+                bd_nodes, state, None, box, True, box.deformable
+            )
+            created.append((companion, state, None, box))
+            if box.deformation is not None:
+                saved_inputs.append((companion.m_obj, box.deformation))
     manager.do_it_dag()
 
     # 値を戻してから両端の新旧対応を使い、対象間の接続も一度だけ復元する
     replacements: dict[om.MObjectHandle, om.MObject] = {}
-    for shape, (state, original, saved) in zip(created, records, strict=True):
+    expired: dict[str, om.MObject] = {}
+    for shape, state, original, saved in created:
         if original is not None:
             restore_child_order(manager, shape.m_obj, original.index)
             replacements[original.handle] = shape.m_obj
-        elif focus:
-            _place_first(bd_nodes, state, shape.m_obj)
-            old = request.originals.get(state.controller_path)
-            if old is not None and old.isAlive() and not old.isValid():
-                replacements[old] = shape.m_obj
+        else:
+            paired = not focus and isinstance(saved, FocusSettings)
+            if focus or paired:
+                # 作成前に子がなかった親では、本体を含む現在の子順を使う
+                current = shape_summary(state.controller) if paired else state
+                _place_first(bd_nodes, current, shape.m_obj)
+            originals = (
+                request.focus_originals if paired else request.originals
+            )
+            old = originals.get(state.controller_path)
+            if old is not None and not old.isValid():
+                if old.isAlive():
+                    replacements[old] = shape.m_obj
+                # 履歴破棄後は設定を戻す途中でも旧実体が消えるため、先に UUID も控える
+                if saved is not None and saved.original_uuid:
+                    if saved.original_uuid in expired:
+                        raise ValueError(
+                            "同じ旧シェイプが複数の復元先に指定されています。"
+                        )
+                    expired[saved.original_uuid] = shape.m_obj
         if original is not None or saved is not None:
             queue_shape_settings(
                 shape, original.settings if original else None, saved
             )
-    if replacements or request.settings:
+    if replacements or request.settings or request.focus_settings:
         manager.do_it_dg()
     warnings = reconnect_shapes(
-        manager, plan.connections, replacements, saved_inputs
+        manager, plan.connections, replacements, saved_inputs, expired
     )
     for warning in warnings:
         om.MGlobal.displayWarning(warning)

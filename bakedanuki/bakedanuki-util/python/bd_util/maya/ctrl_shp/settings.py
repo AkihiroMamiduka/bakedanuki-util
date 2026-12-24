@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from math import isfinite
 from typing import ClassVar, Protocol, Self, cast
 
@@ -109,12 +109,16 @@ class _ShapeSettings:
         name: ネームスペースを除いたシェイプの短名。
         values: 属性のロングネームと値の組。距離は cm、角度は度で保持する。
         deformation: 変形タイプと接続。通常版は `None`。
+        original_uuid: 同時復元する配線の照合用に取得した旧実体の UUID。未取得なら空文字。
     """
 
     _definition: ClassVar[ShapeDefinition]
     name: str
     values: tuple[tuple[str, AttributeValue], ...]
     deformation: DeformationSettings | None = None
+    original_uuid: str = field(
+        default="", compare=False, repr=False, kw_only=True
+    )
 
     @property
     def deformable(self) -> bool:
@@ -170,6 +174,7 @@ class _ShapeSettings:
             raise TypeError(f"{cls._definition.name} を指定してください")
         return cls(
             name=shape.name.rpartition(":")[2],
+            original_uuid=om.MFnDependencyNode(shape.m_obj).uuid().asString(),
             values=tuple(
                 (name, _setting_plug(shape, name).get())
                 for name in _STATIC_NAMES[definition.name]

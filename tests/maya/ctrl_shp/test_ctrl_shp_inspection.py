@@ -85,8 +85,8 @@ def test_only_managed_direct_children(bd_util_nodes):
     assert cmds.listRelatives(parent, children=True) == before
 
 
-def test_deformable_focus_protects_existing_controller(bd_util_nodes):
-    """変形版も補助として照会し、未対応の構成で本体だけを削除させない。"""
+def test_deformable_focus_deleted_with_body(bd_util_nodes):
+    """通常版本体と変形版フォーカスを区別して照会し、一緒に削除・復元する。"""
     parent = cmds.createNode("transform", name="arm")
     focus = cmds.createNode(
         "bdCtrlShp_DeformableFocusBoundingBox", parent=parent
@@ -99,8 +99,12 @@ def test_deformable_focus_protects_existing_controller(bd_util_nodes):
     assert isinstance(box, bdu.node_types.BdCtrlShpDeformableFocusBoundingBox)
     assert box.name == focus
     assert box.deformType.get() == box.deformType.MATRIX
-    with pytest.raises(ValueError, match="FocusBoundingBox"):
-        ctrl_shp.set_shape(parent, shape_type=None)
+    cmds.flushUndo()
+    assert ctrl_shp.preview_shape(parent, shape_type=None).would_change
+    ctrl_shp.set_shape(parent, shape_type=None)
+    assert not cmds.listRelatives(parent, shapes=True)
+    cmds.undo()
+    assert cmds.undoInfo(query=True, undoQueueEmpty=True)
     assert cmds.listRelatives(parent, shapes=True) == [focus, main]
 
 

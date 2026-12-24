@@ -348,7 +348,7 @@ def test_mixed_controllers_only_edit_cube_with_focus(bd_util_nodes, tmp_path):
     assert cmds.getAttr("ref:armBody.axis1") == 0
     assert cmds.getAttr("multipleBody.axis1") == 0
     assert cmds.listRelatives("arm", children=True) == children
-    assert not ctrl_shp.preview_shape("arm", shape_type=None).can_apply
+    assert ctrl_shp.preview_shape("arm", shape_type=None).would_change
     cmds.undo()
     assert cmds.getAttr(body + ".axis1") == 0
     assert cmds.undoInfo(query=True, undoQueueEmpty=True)
