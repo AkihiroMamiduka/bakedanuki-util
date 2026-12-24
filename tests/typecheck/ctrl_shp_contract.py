@@ -49,6 +49,15 @@ def check_ctrl_shp(bd_nodes: bdu.Nodes) -> None:
     assert_type(inputs.disconnect(joint, destination="deformScaleX"), None)
     assert_type(inputs.reconnect(joint, destination="deformScaleX"), None)
     assert_type(inputs.reset(joint, destination="deformScale"), None)
+    assert_type(inputs.remap_sources({}), None)
+    assert_type(
+        inputs.remember_restored(
+            joint,
+            "ctrl",
+            settings={joint.full_path: ctrl_shp.DeformationSettings(1)},
+        ),
+        None,
+    )
     assert_type(
         inputs.restore(
             joint,
@@ -176,6 +185,9 @@ def check_controller_settings() -> None:
             )
             for connection in deform.connections:
                 assert_type(connection, ctrl_shp.DeformConnection)
+                assert_type(
+                    connection.remap_source(), ctrl_shp.DeformConnection
+                )
                 assert_type(connection.source_node, om.MObjectHandle)
                 assert_type(connection.source_name, str)
                 assert_type(connection.source_path, str)

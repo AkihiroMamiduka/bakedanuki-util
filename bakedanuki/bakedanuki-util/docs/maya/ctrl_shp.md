@@ -1,6 +1,6 @@
 # コントローラーシェイプの共通操作
 
-**工程5-4まで実装済み**　`bd_util.maya.ctrl_shp` は既存の `transform` や `joint` の直下にある
+**工程5-5まで実装済み**　`bd_util.maya.ctrl_shp` は既存の `transform` や `joint` の直下にある
 個別の `bdCtrlShp_` 系シェイプを調べます。Editor への登録や Qt の初期化は不要です。
 照会ではプラグインをロードせず、シーンの構成、選択、Undo 履歴を変更しません。
 [通常版 Cube の一括作成](#通常版-cube-の一括作成)と[削除・再作成](#通常版-cube-の削除と再作成)に対応しています。
@@ -10,6 +10,7 @@ Cube とフォーカス範囲の両版で[属性定義](#属性とグループ�
 [配線を切断して削除する場合](#工程5-2-追加属性の保護と安全な削除)は `delete_shapes()` で範囲を明示します。
 [通常版と変形版の切り替え](#工程5-3-通常版と変形版の切り替え)では、互換性のある入出力を復元します。
 [変形入力の編集](#工程5-4-変形入力の編集)は `DeformInputs` で行います。
+[変形版に戻した後の候補](#工程5-5-変形版に戻した後の候補)も同じインスタンスに保持できます。
 フォーカスの新規作成は工程5-11で扱います。
 
 ## 既存のコントローラーを調べる
@@ -699,7 +700,7 @@ ctrl_shp.multiply_values(
 
 ## 第5段階 変形とフォーカス範囲
 
-**工程5-4まで実装済み**　[開発順](node_operator/roadmap.md#第5段階-変形とフォーカス範囲)と
+**工程5-5まで実装済み**　[開発順](node_operator/roadmap.md#第5段階-変形とフォーカス範囲)と
 [検証計画](node_operator/testing.md#第5段階-変形とフォーカス範囲の検証計画)を参照してください。
 `set_shape(shape_type=None)` には上記の通常版 Cube の削除制限が適用されます。
 第5段階の操作対象は次の2役で、それぞれ親の直下に最大1つです。形状の拡充は第6段階です。
@@ -919,6 +920,42 @@ inputs.restore(*parents, settings=saved)
 1操作で複数の親をまとめて Undo／Redo できます。シーンに変更がない方式の選択は
 インスタンス内だけに反映され、Undo 履歴を増やしません。
 旧版の `bdUtilCommands.py` がロード済みの場合は、Maya を再起動してください。
+
+### 工程5-5 変形版に戻した後の候補
+
+通常版を使っている間に接続元が消失すると、変形版へ戻すときに警告が出て、
+該当入力は初期値のままになります。置換が成功した親に対し、直後に
+`DeformInputs.remember_restored()` を呼ぶと、復元できなかった入力の接続元を
+`candidate()` で確認できます。すべての成分が未接続になっても成分別の指定が残ります。
+
+変形版の本体を通常版にしてから戻す例です。実際の編集では、変形入力の操作に使っていた
+`DeformInputs` を引き続き使います。
+
+```python
+from bd_util.maya import ctrl_shp
+
+inputs = ctrl_shp.DeformInputs()
+parent = "L_arm_ctrl"
+saved = ctrl_shp.capture_settings(parent)[0].main
+if saved is not None and saved.deformation is not None:
+    ctrl_shp.set_deformable(parent, deformable=False)
+    # 通常版での作業後、現在の親のフルパスに対応させる
+    path = ctrl_shp.shape_state(parent).controller_path
+    ctrl_shp.set_deformable(parent, deformable=True, settings={path: saved})
+    inputs.remember_restored(parent, settings={path: saved.deformation})
+    print(inputs.candidate(parent, destination="deformScaleX"))
+```
+
+実際に接続された入力の古い候補は消し、それ以外の手動切断の候補と別方式の配線は保ちます。
+この照合はシーンや Undo 履歴を変更せず、同じ警告を繰り返しません。
+フォーカスでは `role="focus"` と `capture_settings()` の `focus` を使います。
+
+接続元のシェイプも置換した場合は、成功したシェイプの新旧の `MObjectHandle` を
+`inputs.remap_sources({old: new})` に渡します。別方式に退避した配線と手動切断の候補が
+新しい実体を参照し、Undoで元の実体に戻っても追跡できます。
+呼び出し側で個別に持っている `DeformConnection` は `link.remap_source({old: new})`
+の戻り値を保存し、再使用時に `link.remap_source()` で現在有効な実体を確認できます。
+同名の新規ノードは対応に含めません。
 
 以下は後続工程も含めた方針です。
 

@@ -3,7 +3,8 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from collections.abc import Mapping
+from dataclasses import dataclass, field, replace
 from typing import Literal
 
 from maya.api import OpenMaya as om
@@ -61,6 +62,39 @@ class DeformConnection:
     source_node: om.MObjectHandle
     source_path: str
     source_name: str = field(compare=False)
+    _previous: tuple[om.MObjectHandle, ...] = field(
+        default=(), compare=False, repr=False, kw_only=True
+    )
+
+    def remap_source(
+        self,
+        replacements: (
+            Mapping[om.MObjectHandle, om.MObjectHandle] | None
+        ) = None,
+    ) -> DeformConnection:
+        """置換と Undo／Redo に追従した接続元を返す。名前では再検索しない。
+
+        Args:
+            replacements: 今回置換したシェイプの旧実体から新実体への対応。
+                省略時は既に記録された実体だけを照合する。
+
+        Returns:
+            現在の実体に対応した接続。変更がないときと、接続元が消失した
+            ときは元の記録を返す。シーンの配線は変更しない。
+        """
+        if self.source_node.isValid():
+            return self
+        handles = (self.source_node, *self._previous)
+        for old in handles:
+            if not old.isAlive():
+                continue
+            current = replacements.get(old, old) if replacements else old
+            if current.isValid():
+                previous = tuple(
+                    h for h in handles if h != current and h.isAlive()
+                )
+                return replace(self, source_node=current, _previous=previous)
+        return self
 
     def __post_init__(self) -> None:
         """未対応の入力や接続元の欠落を拒否する。"""

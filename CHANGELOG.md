@@ -9,6 +9,11 @@
 
 ### Added
 
+- [`DeformInputs.remember_restored()`](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#工程5-5-変形版に戻した後の候補)
+  を追加しました。通常版から変形版に戻した直後に呼ぶと、復元できなかった配線の候補と
+  接続方式を記憶できます。`DeformInputs.remap_sources()` と `DeformConnection.remap_source()`
+  で、接続元のシェイプを置換した後も退避した接続を追跡できます。シーンや設定の移行は不要です。
+
 - [`bd_util.maya.ctrl_shp.DeformInputs`](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#工程5-4-変形入力の編集)
   を追加しました。変形版の Cube とフォーカスの入力、変形タイプ、一括・成分別の接続を
   複数の親でまとめて変更できます。同じインスタンス内で切断した候補や方式ごとの配線を保持します。

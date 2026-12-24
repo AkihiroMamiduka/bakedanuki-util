@@ -67,6 +67,7 @@ class Draft:
 
     def _restore_link(self, link: DeformConnection) -> None:
         """失われた入力は初期化し、警告用の指定を未接続のまま残す。"""
+        link = link.remap_source()
         name = link.destination
         if source_plug(link) is None:
             self.reset_names.update(COMPONENTS.get(name, (name,)))

@@ -129,6 +129,95 @@ def test_modes_keep_missing_and_renamed_candidates(inputs):
         )
 
 
+@pytest.mark.parametrize("role", ("main", "focus"))
+def test_remember_missing_after_replacement(inputs, role):
+    """最後の成分を復元できなくても、方式と接続元の実体を無警告で記憶する。"""
+    if role == "focus":
+        cmds.createNode("bdCtrlShp_DeformableFocusBoundingBox", parent="arm")
+        inputs = ctrl_shp.DeformInputs(role=role)
+    state = ctrl_shp.shape_state("arm")
+    shape = state.main_shape if role == "main" else state.focus_bounding_box
+    cmds.connectAttr("driver.scaleX", f"{shape.name}.deformScaleX")
+    saved = getattr(ctrl_shp.capture_settings("arm")[0], role)
+    ctrl_shp.set_deformable("arm", role=role, deformable=False)
+    cmds.delete("driver")
+    cmds.createNode("transform", name="driver")
+    ctrl_shp.set_deformable(
+        "arm", role=role, deformable=True, settings={"|arm": saved}
+    )
+    before = ctrl_shp.capture_settings("arm")
+    cmds.flushUndo()
+    warnings = []
+
+    def capture(message, kind, _data):
+        """置換時の警告を一時情報の記録で重ねて出さないことを確認する。"""
+        if kind == om.MCommandMessage.kWarning:
+            warnings.append(message)
+
+    callback = om.MCommandMessage.addCommandOutputCallback(capture)
+    try:
+        inputs.remember_restored(
+            "arm", "hand", "arm", settings={"|arm": saved.deformation}
+        )
+    finally:
+        om.MMessage.removeCallback(callback)
+    assert not warnings
+    assert inputs.mode("arm", group="deformScale") == "components"
+    candidate = inputs.candidate("arm", destination="deformScaleX")
+    assert candidate == saved.deformation.connections[0]
+    assert not candidate.source_node.isValid()
+    assert inputs.candidate("hand", destination="deformScaleX") is None
+    assert ctrl_shp.capture_settings("arm") == before
+    assert cmds.undoInfo(query=True, undoQueueEmpty=True)
+
+
+def test_remember_restored_preserves_inactive_and_manual_choices(inputs):
+    """別方式と手動切断の指定は残し、実際に接続した入力の旧候補だけを破棄する。"""
+    inputs.connect("arm", destination="deformScale", source="driver.scale")
+    inputs.set_mode("arm", group="deformScale", mode="components")
+    inputs.disconnect("arm", destination="deformScaleX")
+    inputs.disconnect("arm", destination="deformScaleY")
+    cmds.connectAttr("other.scaleY", "armBody.deformScaleY")
+    saved = ctrl_shp.capture_settings("arm")[0].main
+    ctrl_shp.set_deformable("arm", deformable=False)
+    ctrl_shp.set_deformable("arm", deformable=True, settings={"|arm": saved})
+    inputs.remember_restored("arm", settings={"|arm": saved.deformation})
+
+    # 外部から再び未接続にしても以前の候補には戻らない
+    cmds.disconnectAttr("other.scaleY", "armBody.deformScaleY")
+    assert inputs.candidate("arm", destination="deformScaleY") is None
+    assert (
+        inputs.candidate("arm", destination="deformScaleX").source_name
+        == "driver"
+    )
+    inputs.set_mode("arm", group="deformScale", mode="compound")
+    assert cmds.isConnected("driver.scale", "armBody.deformScale")
+    inputs.set_mode("arm", group="deformScale", mode="components")
+    assert cmds.isConnected("driver.sz", "armBody.deformScaleZ")
+    assert not cmds.connectionInfo("armBody.deformScaleX", isDestination=True)
+
+
+def test_remap_disconnected_source_across_undo(inputs):
+    """置換したシェイプを候補から辿り、Undoで戻った実体も追跡する。"""
+    cmds.connectAttr("handBody.geoScaleX", "armBody.deformScaleX")
+    inputs.disconnect("arm", destination="deformScaleX")
+    old = inputs.candidate("arm", destination="deformScaleX")
+    cmds.flushUndo()
+    ctrl_shp.set_deformable("hand", deformable=False)
+    current = om.MObjectHandle(_plug("handBody.geoScaleX").node())
+    inputs.remap_sources({old.source_node: current})
+    assert (
+        inputs.candidate("arm", destination="deformScaleX").source_node
+        == current
+    )
+    cmds.undo()
+    assert cmds.undoInfo(query=True, undoQueueEmpty=True)
+    assert inputs.candidate("arm", destination="deformScaleX") == old
+    cmds.redo()
+    inputs.reconnect("arm", destination="deformScaleX")
+    assert cmds.isConnected("handBody.geoScaleX", "armBody.deformScaleX")
+
+
 def test_reject_before_disconnect(inputs):
     """入力が不正、または1件でもロックされているときは全件の配線を維持する。"""
     for name in ("armBody", "handBody"):

@@ -139,10 +139,73 @@ class DeformInputs:
             if not any(
                 c.destination == destination for c in current.connections
             ):
-                return self._memory.get(handle, Memory()).candidates.get(
+                link = self._memory.get(handle, Memory()).candidates.get(
                     destination
                 )
+                return link.remap_source() if link is not None else None
         return None
+
+    def remap_sources(
+        self, replacements: Mapping[om.MObjectHandle, om.MObjectHandle]
+    ) -> None:
+        """シェイプの置換後、退避中の配線と切断候補の接続元を更新する。
+
+        Args:
+            replacements: 置換に成功したシェイプの旧実体から新実体への対応。
+                シーン上の接続や Undo 履歴は変更しない。
+        """
+        if not replacements:
+            return
+        for parent, old in self._memory.items():
+            # 操作履歴が持つ記録と現在の記録を分離する
+            memory = old.copy()
+            for key, links in old.saved.items():
+                memory.saved[key] = tuple(
+                    link.remap_source(replacements) for link in links
+                )
+            for name, link in old.candidates.items():
+                memory.candidates[name] = link.remap_source(replacements)
+            self._memory[parent] = memory
+
+    def remember_restored(
+        self,
+        *controllers: ControllerInput,
+        settings: Mapping[str, DeformationSettings],
+    ) -> None:
+        """変形版への置換後、復元できなかった配線を未接続の候補として記憶する。
+
+        置換が成功した直後に呼び出す。実際の直接接続を優先し、入力が
+        全て失われた場合も退避時の一括・成分別の選択を保つ。他の方式の
+        退避内容や手動で切断した候補を維持し、シーンや Undo 履歴を変えない。
+
+        Args:
+            *controllers: 変形版に戻した親。
+            settings: 現在の親のフルパスと置換時に渡した変形設定の対応。
+                指定のない親は記録を変更しない。
+        """
+        updates: dict[om.MObjectHandle, Memory] = {}
+        for handle, path, shape in self._targets(controllers):
+            if path not in settings:
+                continue
+            saved = settings[path]
+            current = capture_deformation_settings(shape)
+            memory = self._memory.get(handle, Memory()).copy()
+
+            # 実際に接続された入力は以前の候補が再び現れないようにする
+            for link in saved.connections:
+                memory.candidates[link.destination] = link
+            for link in current.connections:
+                memory.candidates.pop(link.destination, None)
+            for group in COMPONENTS:
+                mode = current.connection_mode(group) or saved.connection_mode(
+                    group
+                )
+                if mode in ("compound", "components"):
+                    memory.selected[group] = mode
+            updates[handle] = memory
+
+        # 全件の照合に成功してから、操作履歴が参照する以前の記録と入れ替える
+        self._memory.update(updates)
 
     def _apply(
         self,
