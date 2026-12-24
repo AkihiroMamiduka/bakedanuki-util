@@ -115,6 +115,7 @@ from .menu import (
     set_menu_auto_install_enabled,
     unregister_menu_owner,
 )
+from .node_picker import NodePicker
 from .reopen import (
     DockTool,
     OpenTool,
@@ -142,6 +143,7 @@ from .ui_state import MayaUiStateTracker
 from .window import MayaWindowController
 
 __all__ = [
+    "NodePicker",
     "ColorIndexPalette",
     "color_index_rgb",
     "get_model_panels",

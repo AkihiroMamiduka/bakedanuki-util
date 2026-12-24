@@ -5,8 +5,26 @@ import pathlib
 import shutil
 import sys
 from types import ModuleType
+from typing import Protocol
+from weakref import WeakSet
 
 PACKAGE_NAME = __name__.split(".")[0]
+
+
+class _ReloadOwner(Protocol):
+    """モジュールを入れ替える前に外部の監視を終了する所有者。"""
+
+    def dispose(self) -> None:
+        """自身の外部状態を破棄する。"""
+        ...
+
+
+_owners: WeakSet[_ReloadOwner] = WeakSet()
+
+
+def register_reload_owner(owner: _ReloadOwner) -> None:
+    """次のパッケージ再読み込みで解放する対象を弱参照で登録する。"""
+    _owners.add(owner)
 
 
 def _is_package_module(name: str) -> bool:
@@ -70,6 +88,11 @@ def reload_package(clear_pycache: bool = False) -> ModuleType:
     Returns:
         再読み込みされた `bd_util` モジュール。
     """
+    # 古いモジュールの関数が使える間に、登録済みの外部監視を解除する
+    for owner in tuple(_owners):
+        owner.dispose()
+    _owners.clear()
+
     # キャッシュを削除してからリロードする場合は、__pycache__を削除する
     if clear_pycache:
         _remove_pycache()

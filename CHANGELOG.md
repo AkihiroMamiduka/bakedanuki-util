@@ -9,6 +9,9 @@
 
 ### Added
 
+- [`bd_util.maya.ui.NodePicker`](bakedanuki/bakedanuki-util/docs/ui/README.md#ノードの指定)
+  を追加しました。名前入力、選択の取得、Outliner からのドロップを1つの欄で扱えます。
+  改名と削除に追従し、次の選択を待つ操作は利用側で有効にできます。
 - [`ShapeQuery.preview_deformable()`](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#工程5-6-変形可能状態の照会と共通属性の編集)
   を追加しました。形状表示と同じ親子情報で本体・フォーカスの切り替えを事前確認できます。
   属性の一括編集、初期化、ドラッグは変形版 Cube も対象にします。通常版だけを編集したい場合は

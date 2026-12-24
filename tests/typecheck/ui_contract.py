@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 from typing import Literal, assert_type
 
+from maya.api import OpenMaya as om
 from PySide6 import QtGui, QtWidgets
 
 from bd_util import Nodes
@@ -33,6 +34,7 @@ from bd_util.maya.ui import (
     MayaFloatPlugsBinding,
     MayaUiStateTracker,
     MayaWindowController,
+    NodePicker,
     create_ui_state_manager,
     create_unfocused_wheel_settings,
     get_main_window,
@@ -466,6 +468,20 @@ assert_type(ui_state_tracker.save(), bool)
 assert_type(ui_state_tracker.dispose(), None)
 
 callback_owner = SampleWindow()
+node_picker = NodePicker(
+    callback_owner, allow_pick_next=True, node_types=("transform", "joint")
+)
+assert_type(node_picker.button, QtWidgets.QPushButton)
+assert_type(node_picker.line_edit, QtWidgets.QLineEdit)
+assert_type(node_picker.node_name, str)
+assert_type(node_picker.node, om.MObject | None)
+assert_type(node_picker.error, str)
+assert_type(node_picker.is_picking, bool)
+assert_type(node_picker.set_node(node_picker.node), None)
+assert_type(node_picker.set_node("rig:driver"), None)
+assert_type(node_picker.start_pick(), None)
+assert_type(node_picker.cancel_pick(), None)
+assert_type(node_picker.dispose(), None)
 callback_registry = MayaCallbackRegistry(callback_owner)
 assert_type(callback_registry.remove_many((1, 2)), int)
 assert_type(callback_registry.callback_ids, tuple[int, ...])
