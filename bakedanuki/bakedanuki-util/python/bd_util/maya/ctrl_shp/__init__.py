@@ -7,6 +7,7 @@ from .attribute_edit import (
     AttributeTarget,
     attribute_editability,
     can_negate_values,
+    get_controller_values,
 )
 from .attributes import (
     AttributeDefinition,
@@ -104,6 +105,7 @@ __all__ = [
     "ValueScaleEdit",
     "attribute_editability",
     "can_negate_values",
+    "get_controller_values",
     "get_values",
     "set_values",
     "add_values",

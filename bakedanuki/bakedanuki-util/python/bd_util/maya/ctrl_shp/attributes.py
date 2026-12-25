@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from functools import lru_cache
 from math import degrees
@@ -266,6 +267,11 @@ def attribute_groups(
         ValueError: 属性定義が未対応の形状を指定した場合。
     """
     return _layout(shape_type, deformable).groups
+
+
+def static_definitions(shape_type: str) -> Mapping[str, AttributeDefinition]:
+    """両版に共通する編集用の末端属性を、形状定義の順に名前で引けるようにする。"""
+    return _layout(shape_type, False).by_name
 
 
 def attribute_definition(

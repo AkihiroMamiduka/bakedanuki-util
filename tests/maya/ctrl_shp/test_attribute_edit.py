@@ -1,5 +1,5 @@
 # coding: utf-8
-"""通常版・変形版 Cube の一括編集・初期化と変更履歴を実ノードで検証する。"""
+"""Cube と Circle の一括編集・初期化と変更履歴を実ノードで検証する。"""
 
 import math
 
@@ -20,19 +20,20 @@ def _cube(parent, kind="transform"):
     )
 
 
+@pytest.mark.parametrize("shape_type,count", [("Cube", 77), ("Circle", 67)])
 @pytest.mark.parametrize("deformable", [False, True])
 def test_all_attributes_and_group_defaults_in_another_namespace(
-    bd_util_nodes, deformable
+    bd_util_nodes, shape_type, count, deformable
 ):
     """別リグの同名ノードを維持し、通常版・変形版の全共通区画を変更・初期化する。"""
     for ns in ("A", "B"):
         cmds.namespace(add=ns)
         _cube(ns + ":arm")
-    ctrl_shp.set_deformable("B:arm", deformable=deformable)
+    ctrl_shp.set_shape("B:arm", shape_type=shape_type, deformable=deformable)
     left = ctrl_shp.main_shape("A:arm")
     right = ctrl_shp.main_shape("B:arm")
     defaults = ctrl_shp.get_values(left)
-    groups = ctrl_shp.attribute_groups("Cube")
+    groups = ctrl_shp.attribute_groups(shape_type)
     values = {}
     for group in groups:
         for attr in group.attributes:
@@ -56,13 +57,14 @@ def test_all_attributes_and_group_defaults_in_another_namespace(
         original = ctrl_shp.get_values(right)
         expected = {**original, **values}
         edit = ctrl_shp.set_values(":B:arm", values=values)
-        assert len(edit.changed) == 77
+        assert len(edit.changed) == count
         assert all(item.controller_name == "B:arm" for item in edit.changed)
         assert ctrl_shp.get_values(right) == pytest.approx(expected)
         reset = ctrl_shp.reset_values(
             ":B:arm", groups=(g.name for g in groups)
         )
         assert reset.changed == edit.changed
+        assert not reset.skipped
         assert ctrl_shp.get_values(right) == original
         assert ctrl_shp.get_values(left) == defaults
         cmds.undo()

@@ -25,7 +25,6 @@ from .attribute_edit import (
     EditOperation,
     Edits,
     apply_edits,
-    default_values,
     prepare_edits,
     unique_names,
 )
@@ -460,7 +459,7 @@ def set_values(
     linked_values: Mapping[str, AttributeValue] | None = None,
     role: ShapeRole = "main",
 ) -> AttributeEditResult:
-    """本体またはフォーカスの共通属性に、親ごとに一度ずつ絶対値を設定する。
+    """本体またはフォーカスに、各形状で定義された静的な属性の絶対値を設定する。
 
     ロックや入力接続はそのまま残し、編集できる対象の値をすべて検証して
     から変更する。全件同値または除外なら履歴を追加しない。`deformType`
@@ -475,7 +474,8 @@ def set_values(
         role: 既定の `"main"` は本体、`"focus"` はフォーカス。
 
     Returns:
-        変更、同値、除外ごとの対象と除外理由。変更分は1回で Undo できる。
+        変更、同値、除外ごとの対象と除外理由。形状にない属性は `skipped` に
+        `applies=False` で含める。変更分は1回で Undo できる。
 
     Raises:
         ValueError: 親が不明、属性が定義外、または変更後の値が範囲外の場合。
@@ -629,7 +629,7 @@ def commit_edits(edits: Edits, role: ShapeRole) -> None:
         )
     except (RuntimeError, AttributeError) as error:
         raise RuntimeError(
-            f"Cube の属性編集コマンドを準備できません。{error}"
+            f"本体の属性編集コマンドを準備できません。{error}"
         ) from error
     command(json.dumps(edits, allow_nan=False))
 
@@ -645,7 +645,7 @@ def reset_values(
     Args:
         *controllers: `set_values` と同じ親の指定。
         names: 末端属性のロングネーム、またはその列。
-        groups: `Axis` などの属性グループ名、またはその列。
+        groups: `Axis` などの属性グループ名、またはその列。各形状の順に展開する。
         role: 既定の `"main"` は本体、`"focus"` はフォーカス。
 
     Returns:
@@ -656,6 +656,13 @@ def reset_values(
         TypeError: 親が transform 系以外の場合。
         RuntimeError: コマンドの準備や編集に失敗した場合。
     """
-    return set_values(
-        *controllers, values=default_values(names, groups, role), role=role
+    result, edits = prepare_edits(
+        controllers,
+        {},
+        "reset",
+        role,
+        reset_names=unique_names(names),
+        groups=unique_names(groups),
     )
+    commit_edits(edits, role)
+    return result

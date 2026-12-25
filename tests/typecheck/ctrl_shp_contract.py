@@ -338,6 +338,14 @@ def check_focus_attribute_edit() -> None:
         tuple[ctrl_shp.AttributeTarget, ...],
     )
     assert_type(
+        ctrl_shp.get_controller_values("ctrl", names=("size", "offset2")),
+        dict[str, dict[str, ctrl_shp.AttributeValue]],
+    )
+    assert_type(
+        ctrl_shp.attribute_editability("ctrl", names="offset2")[0].applies,
+        bool,
+    )
+    assert_type(
         ctrl_shp.can_negate_values("ctrl", names="offset1P", role="focus"),
         bool,
     )

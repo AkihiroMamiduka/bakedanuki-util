@@ -14,17 +14,12 @@ from .attribute_edit import (
     AttributeEditResult,
     AttributeTarget,
     Edits,
-    edit_shape_type,
     iter_targets,
     plug_error,
     stored_value,
     unique_names,
 )
-from .attributes import (
-    AttributeDefinition,
-    AttributeValue,
-    attribute_definition,
-)
+from .attributes import AttributeDefinition, AttributeValue
 from .facade import commit_edits
 from .inspection import ControllerInput
 from .operation import ShapeRole
@@ -38,6 +33,7 @@ class _Value:
     """押下時のシェイプと開始値を維持し、外部からの上書きを識別する。"""
 
     target: AttributeTarget
+    node_type: str
     attr: AttributeDefinition
     shape: om.MFnDagNode
     handle: om.MObjectHandle
@@ -103,26 +99,26 @@ class ValueEdit:
             TypeError: 親が transform 系以外の場合。
         """
         self._role: ShapeRole = role
-        shape_type = edit_shape_type(role)
         self._manager = ModifierManager()
         self._values: list[_Value] = []
         self._linked: list[tuple[_Value, AttributeValue]] = []
         self._closed = False
         skipped: list[AttributeTarget] = []
         keys = unique_names(names)
-        for target, plug in iter_targets(
+        for target, resolved in iter_targets(
             controllers, keys, role, linked_values
         ):
-            if plug is None:
+            if resolved is None:
                 skipped.append(target)
                 continue
-            attr = attribute_definition(shape_type, target.name)
+            attr, plug = resolved.attr, resolved.plug
             value = read_value(plug, attr.attr_type)
             validate_setting_value(attr, value)
             angle = plug.asMAngle() if attr.unit == "deg" else None
             node = plug.node()
             item = _Value(
                 target,
+                resolved.node_type,
                 attr,
                 om.MFnDagNode(node),
                 om.MObjectHandle(node),
@@ -243,10 +239,10 @@ class ValueEdit:
                     unchanged.append(target)
                     continue
                 changed.append(target)
-                edits.setdefault(target.controller_path, {})[target.name] = (
-                    item.original,
-                    item.requested,
+                _, changes = edits.setdefault(
+                    target.controller_path, (item.node_type, {})
                 )
+                changes[target.name] = item.original, item.requested
         finally:
             self.cancel()
 

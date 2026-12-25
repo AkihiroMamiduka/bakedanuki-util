@@ -7,7 +7,7 @@
 [一括作成](#通常版-cube-の一括作成)・置換・[削除・再作成](#通常版-cube-の削除と再作成)できます。
 [全32形状](#工程6-2-全形状の定義と設定の照会)とフォーカス範囲の両版で[属性定義](#属性とグループの定義)と
 [親ごとの設定と変形入力](#工程5-1-本体とフォーカス範囲の設定取得)を取得できます。
-通常版・変形版ともに [Cube の共通属性](#一括編集と復旧)と
+通常版・変形版ともに [Cube と Circle の静的な属性](#工程6-5-異なる形状の属性照会一括編集)と
 [フォーカスの属性](#工程5-12-フォーカスの属性編集)をそれぞれ一括編集・初期化できます。
 [削除範囲を指定する場合](#工程5-2-追加属性の保護と安全な削除)は `delete_shapes()` を使います。
 [通常版と変形版の切り替え](#工程5-3-通常版と変形版の切り替え)では、互換性のある入出力を復元します。
@@ -353,7 +353,7 @@ if isinstance(cube, bdu.node_types.BdCtrlShpCube):
 
 ### 一括編集と復旧
 
-通常版・変形版の Cube を持つ親を可変長引数で指定します。`shape_state()` と同じく、ノード名、
+Cube と Circle の通常版・変形版を持つ親を可変長引数で指定します。`shape_state()` と同じく、ノード名、
 DAG パス、`MObject`、`NodeOperator` を使えます。同じ親は最初の指定だけを採用します。
 引数に親がなければ現在の選択を利用せず、何もしません。
 
@@ -382,6 +382,7 @@ ctrl_shp.reset_values(*controllers, groups="Axis", names="geoScaleX")
 `attribute_editability()` は親ごとに `names` の順で `AttributeTarget` のタプルを返します。
 各項目から親の短名 `controller_name`、フルパス `controller_path`、末端属性名 `name`、
 編集可否 `editable`、除外理由 `reason` を参照できます。編集可能な項目の理由は `None` です。
+`applies` は、対応している形状に指定した末端属性が定義されていないときだけ `False` です。
 事前照会は任意です。編集と初期化でも毎回、対象の本体と属性を調べ直します。
 
 | 操作 | 指定方法 | 結果 |
@@ -409,8 +410,8 @@ ctrl_shp.reset_values(*controllers, groups="Axis", names="geoScaleX")
 
 **編集対象と履歴**
 
-1. 本体がない親、複数の本体、他の形状、リファレンス内の親や本体、ロックされた本体、
-   インスタンス共有の本体は除外します。FocusBoundingBox 付きの Cube は両版とも編集できます。
+1. 本体がない親、複数の本体、未対応の形状、リファレンス内の親や本体、ロックされた本体、
+   インスタンス共有の本体は除外します。FocusBoundingBox 付きの Cube と Circle は両版とも編集できます。
    補助シェイプと[本体の削除条件](#通常版-cube-の削除と再作成)はそのままです。
 2. 実ノードで属性が欠落している場合や、型・単位・enum 定義が一致しない場合は該当項目を
    除外します。複合親を含めたロックや入力接続も調べ、接続の切断やキーの追加はしません。
@@ -574,7 +575,7 @@ finally:
 - **形状の照会**　工程4-9-5の [`ShapeQuery`](#形状表示と複数候補の事前確認) で
   同じ画面更新内の形状表示と各候補の判定に親直下の調査結果を使います。
   [照会回数と実行時の再検証](node_operator/testing.md#工程4-9-5の形状照会) を確認します。
-- **一括編集**　親の重複除去と直下の本体の識別は形状照会と共通です。編集では Cube の両版と
+- **一括編集**　親の重複除去と直下の本体の識別は形状照会と共通です。編集では対象の形状と
   指定された末端属性に絞り、ロック・入力接続の確認に使った `MPlug` を値の取得にも使います。
   コマンド実行時は本体と属性を取り直し、変更前の値も再確認してから、同じプラグへの書き込みを
   `ModifierManager` でまとめます。距離は cm、角度は度で扱います。
@@ -1433,7 +1434,7 @@ Matrix は単独、回転順序は XYZ と独立です。Scale・Quat・Rotate �
 
 全32形状の通常版・変形版の定義、現在値、変形入力を照会できます。
 本体の作成・置換・削除は [Cube と Circle](#工程6-3-cube-と-circle-の形状間の置換)、
-本体の属性の一括編集は Cube に対応しています。
+本体の属性の一括編集も [この2形状の両版](#工程6-5-異なる形状の属性照会一括編集)に対応しています。
 
 `ctrl_shp.names` の定数は IDE のドット補完で選べます。`ShapeName` は32種類の名前を
 列挙した `Literal` 型です。`shape_names()` は型 ID 順の `tuple[ShapeName, ...]` を返します。
@@ -1544,7 +1545,52 @@ ctrl_shp.set_shape("arm", shape_type=ctrl_shp.names.CUBE, value_memory=memory)
   `memory_entry` はその本体の記録です。初回は `ctrl_shp.MainValueMemory()` を使います。
 - `DeformInputs` は変形版の Cube と Circle の両方を照会・編集します。一括と成分別の選択、
   手動で切断した接続の候補も同じインスタンスで維持できます。
-  異なる本体に対する静的な属性の一括編集は工程6-5で扱います。
+
+### 工程6-5 異なる形状の属性照会・一括編集
+
+`get_controller_values()` は、親のフルパスごとに一括編集の対象になる属性の値を返します。
+以下は `arm` が Cube、`hand` が Circle の例です。通常版と変形版を混在させられます。
+
+```python
+from bd_util.maya import ctrl_shp
+
+parents = ("arm", "hand")
+names = ("scale1P3", "scale1P2", "offset2")
+values = ctrl_shp.get_controller_values(*parents, names=names)
+assert tuple(values["|arm"]) == ("scale1P3", "scale1P2")
+assert tuple(values["|hand"]) == ("scale1P3", "offset2")
+
+result = ctrl_shp.set_values(
+    *parents, values={"scale1P3": 0.75, "scale1P2": 0.5, "offset2": 3.0}
+)
+for item in result.skipped:
+    if item.applies:
+        print(item.controller_path, item.name, item.reason)
+
+ctrl_shp.reset_values(*parents, groups="Offset")
+```
+
+| 指定 | Cube | Circle |
+| --- | --- | --- |
+| `names` を省略して照会 | 静的な77項目 | 静的な67項目 |
+| `scale1P3` | 複合属性の子。親のロックも確認 | 独立した末端属性 |
+| `scale1P2` | 照会・編集可能 | 照会では省略。編集は `skipped` |
+| `offset2` | 照会では省略。編集は `skipped` | 照会・編集可能 |
+| `groups="Offset"` で初期化 | `offset2P`・`offset2N` を含む6項目 | `offset2` を含む5項目 |
+
+- **照会**　同じ親と同じ属性は最初の指定順を保ちます。ロック・入力接続があっても読めます。
+  対象の役割がない親、複数ある親、未対応の形状や該当項目のない親は空の辞書になります。
+  変形タイプは含みません。全32形状の単体照会には従来の `get_values(shape, *names)` を使います。
+  単体照会ではその形状にない名前を指定すると `ValueError` になります。
+- **編集**　明示した属性がその形状にだけない場合は、`AttributeTarget.applies=False` として
+  除外します。同名のユーザー追加属性にも触れません。定義にある属性のロックや入力接続、
+  実ノードとの定義不一致などは `applies=True` のまま `reason` で区別できます。
+  指定した役割のどの対応形状にもない属性名やグループ名は、全件の書き込み前に拒否します。
+- **初期化**　個別名を先に扱い、続いて各形状の区画をその形状の表示順で展開します。
+  重複を除いて各末端の定義から既定値を取得します。別形状で退避中の値は変えません。
+- **確定**　親ごとの現在値を使う四則演算・正負反転・ドラッグも同じ対象判定を使います。
+  実行直前に本体の型・ロック・接続・変更前の値を再確認し、変更分を1回の Undo にまとめます。
+  フォーカスの9項目は `role="focus"` で独立して照会・編集します。
 
 ### 形状名とアイコンの公開API
 

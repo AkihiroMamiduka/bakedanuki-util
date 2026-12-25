@@ -54,11 +54,11 @@ DeleteScope = Literal["all", "focus"]
 ShapeRole = Literal["main", "focus"]
 _Scope = Literal["cube", "controller", "all", "focus", "main"]
 # 照会できる全形状のうち、作成・置換・削除に対応した本体のみを許可する
-_EDITABLE_MAINS = (CUBE, CIRCLE)
+EDITABLE_MAINS = (CUBE, CIRCLE)
 _CUBE = shape_definition(CUBE)
 _EDITABLE_TYPES = frozenset(
     shape_definition(name).node_type_for(deformable=deformable)
-    for name in _EDITABLE_MAINS
+    for name in EDITABLE_MAINS
     for deformable in (False, True)
 )
 
@@ -337,7 +337,7 @@ def _build_change(
             return ShapeChange(name, full_path, "unchanged")
         reason = (
             _parent_error(path)
-            if definition.role == "focus" or definition.name in _EDITABLE_MAINS
+            if definition.role == "focus" or definition.name in EDITABLE_MAINS
             else f"{definition.name} の作成は未対応です。"
         )
         return ShapeChange(name, full_path, "create", reason)
@@ -349,8 +349,7 @@ def _build_change(
         ):
             return ShapeChange(name, full_path, "unchanged")
     if definition.role == "main" and (
-        definition.name not in _EDITABLE_MAINS
-        or current not in _EDITABLE_TYPES
+        definition.name not in EDITABLE_MAINS or current not in _EDITABLE_TYPES
     ):
         return ShapeChange(
             name,

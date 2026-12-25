@@ -325,6 +325,13 @@
 
 ### Changed
 
+- [Cube と Circle の属性照会・一括編集](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#工程6-5-異なる形状の属性照会一括編集)に対応し、
+  `ctrl_shp.get_controller_values()` と `AttributeTarget.applies` を追加しました。
+  既存の一括編集も Circle に適用されます。Cube だけを操作する場合は `shape_state(parent).shape_type` で
+  対象を絞ってください。内部コマンドの引数に本体の型名が加わりました。工程6-5対応の tools と一緒に
+  Python を更新し、旧コマンドをロード済みの場合は作業を保存して Maya を再起動してください。
+  既存のシーンや個人設定の移行は不要です。
+
 - `ctrl_shp.set_shape()` に [`value_memory` と `MainValueMemory`](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#工程6-4-異なる形状間の設定の引き継ぎと一時保持)を追加しました。
   `DeformInputs` の照会と接続編集は変形版 Circle にも適用されます。Cube に限る場合は
   `shape_state(parent).shape_type` で対象を絞ってください。工程6-4対応の tools と一緒に

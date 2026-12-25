@@ -212,7 +212,7 @@ class EditCtrlShpAttributesCommand(MPxCommandBase[Edits]):
 
     @classmethod
     def create_syntax(cls) -> om.MSyntax:
-        """変更前後の値を親パスと属性名ごとに受け取る。"""
+        """親パスごとに確認済みの型名と、属性ごとの変更前後の値を受け取る。"""
         syntax = om.MSyntax()
         syntax.addArg(om.MSyntax.kString)
         return syntax
