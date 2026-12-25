@@ -218,5 +218,6 @@ class FocusProbe(base.CubeBenchmark):
         self.result["status"] = "passed"
 
 
-base.CubeBenchmark = FocusProbe
-qt.QTimer.singleShot(7000, base.main)
+if __name__ == "__main__":
+    base.CubeBenchmark = FocusProbe
+    qt.QTimer.singleShot(7000, base.main)

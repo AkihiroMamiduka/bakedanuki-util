@@ -1,0 +1,20 @@
+{
+    "active_view_only": true,
+    "transitions": [
+        {"count": 1000, "check_cache": true},
+        {"count": 1},
+        {"count": 100},
+        {"count": 1000, "action": "show"},
+        {"count": 1000, "action": "refresh"},
+        {"count": 1000, "action": "rewind"},
+        {"count": 1000, "action": "play"},
+        {"count": 1000, "shape": "deformable"},
+        {"count": 1000, "shape": "driven"},
+        {"count": 1000, "shape": "cube"},
+        {"count": 1000, "shape": "sphere"},
+        {"count": 1000, "shape": "locator"},
+        {"count": 1000, "shape": "group", "history": "fresh", "action": "show"},
+        {"count": 1000, "action": "both"},
+        {"count": 1000, "check_cache": true}
+    ]
+}

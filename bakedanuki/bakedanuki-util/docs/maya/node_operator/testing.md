@@ -1690,22 +1690,107 @@ HUD・プロファイラーは OFF です。OS の前面ウィンドウにはで
 #### 工程5-16 安定性の向上と高速化
 
 [工程5-15の結果](#工程5-15-総合確認)を基準に、[開発順](roadmap.md#工程5-16-安定性の向上と高速化)に沿って
-調査します。以下は実施予定の内容です。
+調査します。小工程ごとに確認結果と今後の調査項目を記録します。
 
 ##### 5-16-1 一括表示直後の異常終了
 
-作業中の Maya と設定を共有しない専用プロセスと検証用シーンを使います。
-Maya 2027 で通常版フォーカス1,000件の `showShape` を同じシーンで OFF から ON にし、
-直後に時刻を変更したときの[アクセス違反](#調整枠の表示と再生時間)が調査対象です。
-既存の再生計測は表示状態ごとに別シーンを作るため、一括切り替えを含む操作を別に検証します。
+**元の手順**　工程5-15の[予備計測](#調整枠の表示と再生時間)では、通常版 Cube と
+通常版フォーカスが各1,000件ある同じシーンを使いました。枠を隠して1～25フレームを
+キャッシュ OFF で4回、評価キャッシュで4回再生し、キャッシュを無効にしました。
+25フレーム目で全件の `showShape` を ON にし、1、13、25フレームへ順に移動する
+`currentTime` の呼び出し中に異常終了しました。元のログでは3回のうちどの呼び出しかは不明です。
 
-- 枠の表示だけを変える場合、直後に時刻を変更する場合、再生を始める場合を比較します。
-  途中に描画を挟むか、Cached Playback を使うかも分け、条件を一つずつ変えます。
-- 件数、通常版・変形版、変形入力の有無を変え、Maya 2025／2026 でも同じ操作を試します。
-  他の個別 `bdCtrlShp_` 系ノードで対応する表示操作を試し、共通の描画処理まで影響するかを調べます。
-- 最後に完了した操作、描画・キャッシュの状態、クラッシュログ、試行数と発生回数を記録します。
-  描画中のアクセス違反、評価キャッシュの未充填、Fキーの検証結果保存後の終了待ちタイムアウトを
-  区別します。再現しない場合は、確認できた条件と未確定の範囲を残します。
+**再検証の方法**　作業中の Maya と設定を共有しない専用プロセスで実施します。
+[一括表示の検証スクリプト](../../../../../native/maya/experiments/fixed_cube/focus_transition.py)は
+[再生計測](../../../../../native/maya/experiments/fixed_cube/focus_playback.py)のシーン作成と
+再生条件を使い、表示変更の前後を `transition.jsonl` に記録します。
+既存の定常再生の計測では、表示状態ごとに初めから別のシーンを使います。
+
+```powershell
+$root = '.\native\maya\experiments\fixed_cube'
+.\native\maya\experiments\fixed_cube\launch.ps1 -MayaVersion 2027 `
+    -PluginPath .\bakedanuki\bakedanuki-util\plug-ins\maya2027\bdUtilNodes.mll `
+    -Mode geometry -OutputDirectory .\build\focus516\cases_2027_run1 `
+    -BenchmarkScript "$root\focus_transition.py" `
+    -RunMetadataPath "$root\focus_transition_cases.json" -Cases playback -Counts 1000 `
+    -Frames 25 -Warmup 1 -Trials 3 -CachedPlaybackProbe -ForceSelfExit -TimeoutSeconds 240
+```
+
+バージョンとプラグインの年を合わせ、実行ごとに新しい出力先を使います。
+[条件一覧](../../../../../native/maya/experiments/fixed_cube/focus_transition_cases.json)の
+`transitions` の各項目でシーンを作り直します。同じ起動内の複数条件は履歴の影響を受け得ます。
+特定の条件だけを独立して再試行する場合は、該当する項目だけを残した別の JSON を渡します。
+
+| 項目 | 既定の動作と比較条件 |
+| --- | --- |
+| `count` | 条件ごとの親の数。ランチャーの `-Counts` よりこちらを優先 |
+| `shape` | `normal` は通常版フォーカス、`deformable` は未接続の変形版、`driven` は行列接続した変形版。対照の `cube`、`sphere`、`locator` は本体と同じ親の先頭シェイプ、`group` は本体だけの親グループの `visibility` を切り替える |
+| `history` | `release` は元の再生履歴。`off` は全再生で無効、`keep` は評価キャッシュを有効にしたまま表示、`fresh` は事前再生を省く |
+| `action` | `scrub` は元の時刻変更、`unchanged` は非表示のまま移動、`show` は表示と描画だけ。`refresh` は表示直後の描画、`rewind` は表示前の1フレームへの移動を追加。`both` は両方とイベント処理、`play` は1フレームに戻して表示直後に再生 |
+| `check_cache` | 有効な場合だけ切り替え後に追加で再生し、評価キャッシュの充填範囲と登録点数を調べる |
+
+各条件の `case` は0始まりです。`setup` は準備開始、`setAttr` は表示変更直前、
+`currentTime` と `refresh` は各呼び出し直前、`transition_done` は操作終了、
+`done` は追加確認を含む完了を表します。`results.json` の途中結果だけで判断せず、
+`maya.log`、`python_stacks.log`、`process_exit.json`、`launcher_exit.json` と照合します。
+キャッシュが空でもその観測を記録して続行するため、完走と全範囲の充填は別に判定します。
+
+**描画処理とログの照合**　[登録箇所](../../../../../native/maya/plugins/bdUtilNodes/src/plugin.cpp)では
+フォーカスの通常版と変形版が同じ Geometry Override を使います。
+[`showShape` の変更](../../../../../native/maya/plugins/bdUtilNodes/src/nodes/BdCtrlShpFocusBoundingBoxNode.cpp)は
+描画の更新を要求し、評価キャッシュの監視対象にもなります。
+[枠の描画処理](../../../../../native/maya/plugins/bdUtilNodes/src/nodes/BdCtrlShpFocusBoundingBoxGeometryOverride.cpp)は
+非表示時に既存の線の描画項目を取り除き、初回表示時に項目を作り、シェーダーを設定して
+統合を要求します。[通常版 Cube](../../../../../native/maya/plugins/bdUtilNodes/src/nodes/BdShpLCubeGeometryOverride.cpp)
+にも並列更新と統合の指定があります。これだけでは実際の統合の有無や障害の原因は分かりません。
+
+| 記録 | 異常終了したときの操作 | 描画スタックの先頭 |
+| --- | --- | --- |
+| 工程5-15、Maya 2027 | フォーカスの枠を一括表示した後の時刻変更 | `OGSMayaCompoundNode::doRenderItemsHaveEffectInstances` → `NeedsMaterialRealize` |
+| 工程5-16-1、Maya 2027 | 6つ目のシーンで1,000件の親グループを再表示して最初に描画。枠は OFF、時刻変更の試行前 | `AttributeLODList::GetClosestCacheContainer` → `OGSMayaCompoundNode::cacheContainer` → `getRenderItemListIterator` |
+| 過去の Fin 付き Cube 研究、Maya 2025 | フォーカスのない1,000件を親グループで一括表示して初回描画 | `OGSMayaCompoundNode::doRenderItemsHaveEffectInstances` → `NeedsMaterialRealize` |
+
+2行目は `setup` 中のアクセス違反を記録した後、専用プロセスが終了せず、ランチャーが
+起動時の実体を照合して240秒の制限で終了しました。表示前に時刻を戻す `rewind` は
+まだ実行していません。3行目の研究版は現行の配布プラグインとは別の DLL です。
+同じ関数名が現れても原因の同一性は未確定です。
+
+**再試行の結果**　工程5-15で異常終了した `build/focus515/maya2027_d` と同じ
+計測スクリプトと DLL をハッシュで照合し、Maya 2027 を毎回起動し直して2回試しました。
+2回とも一括表示後の時刻変更3回とキャッシュ OFF の再生4回を通過しました。続く評価
+キャッシュの充填確認で停止したため、計測全体は2回とも失敗です。元の記録と今回の
+ビューポートはともに956×676、並列評価、Maya 内のアクティブビューを使用しました。
+OS の前面判定は元の記録が false、今回が true で、この差の影響は未検証です。
+
+次に操作ごとに記録を追加して比較しました。各行の出力先はローカルの
+`build/focus516/` 配下です。完了数は `done` の件数で、元の異常終了は全試行で0件でした。
+
+| 出力先 | 条件と試行数 | 結果 |
+| --- | --- | --- |
+| `original_27`、`original_27b` | 上記の元の計測を各1回 | 2回ともキャッシュの検査で停止 |
+| `baseline_202{5,6,7}_a` | 各版で通常版1,000件。元の操作、非表示を維持、全再生でキャッシュ OFF、事前再生なし、評価キャッシュを維持の順に各1回 | 各版5/5完了 |
+| `cases_202{5,6}_a` | 条件一覧を各版で1巡。先頭と末尾で通常版1,000件の元の操作を反復し、その他は各1回 | 各版15/15完了 |
+| `cases_2027_a`、`resume_2027_a` | 同じ一覧の0～4を完了後、5の準備中に上表の別のアクセス違反が1回。新たな起動で非表示維持の対照1件と5～14を実行 | 2プロセスに分けて15条件を完了。対照も完了 |
+| `ungroup_2027_a` | 専用環境の条件 JSON に `"normal_case": {"consolidate_world": false}` を追加し同じ一覧を1巡 | 15/15完了。全件で表示変更直前の `consolidateWorld` が OFF |
+
+**評価キャッシュ**　Maya 2027 で追加再生を観測した4回の起動では、いずれも最初の
+シーンで1回目の評価キャッシュ再生直後に1～25フレームが揃い、ビューの再有効化後に
+登録点数が0、充填範囲が空になりました。通常版の表示後は3,002点、非表示を維持した
+`resume_2027_a` の先頭では2,002点からの変化です。後続シーンでの同じ確認と
+Maya 2025／2026 では範囲が保たれました。
+
+後半3回の起動では、1フレームへの巻き戻し、再描画、最初のイベント処理、
+パネルの有効化、`setFocus` 直後まで充填済みで、続く `processEvents()` 後に
+空になりました。キャッシュは有効なままで、再生し直しても2フレーム目が欠けました。
+処理待ちだったイベントの内容やアクセス違反との因果関係は不明です。調整枠の
+表示変更も描画の統合も、このキャッシュ消失の必須条件ではありません。
+
+**判断**　調整枠の ON と時刻変更がなくても大量の描画項目が現れる場面で障害が起きています。
+共通の調査候補は Viewport 2.0 の描画項目の作成・更新です。元の異常終了を安定して
+再現できず、フォーカス固有の不具合、Maya のバージョン依存、描画の統合の影響は
+確定できません。統合の無効化や強制再描画を製品に加える根拠は得られませんでした。
+工程5-16-5では定常再生の計測と分けて一括表示を再確認します。再発時には
+シーン準備中か表示変更後かを記録し、初回と反復、OS の前面状態、描画スタックを照合します。
 
 ##### 5-16-2～4 シェイプ照会と一括置換
 
