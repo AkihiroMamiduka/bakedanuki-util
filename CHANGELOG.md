@@ -320,6 +320,10 @@
 
 ### Changed
 
+- `ctrl_shp` の[シェイプの一括置換](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#工程5-16-4-一括置換の高速化)で、
+  設定の取得・復元と、通常版にない変形入力の確認を高速化しました。
+  追加属性の保護と未接続の確認も効率化しました。既存の API、シーン、設定の移行は不要です。
+
 - **削除範囲の変更**　`bd_util.maya.ctrl_shp.preview_shape()` と `set_shape()` の
   `shape_type=None` は通常版・変形版の Cube と同じ親のフォーカスを対象にします。
   全入出力を切断し、変形入力以外は警告します。従来の制限に依存するコードでは

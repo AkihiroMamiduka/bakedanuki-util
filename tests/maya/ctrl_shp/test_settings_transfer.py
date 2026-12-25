@@ -107,6 +107,28 @@ def test_mismatched_role_does_not_queue(bd_util_nodes):
     assert ctrl_shp.get_values(shape) == before
 
 
+def test_queue_keeps_last_setting_even_when_equal_to_original(bd_util_nodes):
+    """同一の変更履歴で元の値を再予約しても、先に予約した値を残さない。"""
+    node = cmds.createNode("bdCtrlShp_Cube")
+    bd_nodes = bdu.Nodes()
+    shape = bd_nodes.existing(node)
+    before = ctrl_shp.get_values(shape, "offset1P")["offset1P"]
+    queue_shape_settings(
+        shape,
+        ctrl_shp.CubeSettings(
+            "body", (("offset1P", 3.0), ("overrideColor", 17))
+        ),
+    )
+    queue_shape_settings(
+        shape, ctrl_shp.CubeSettings("body", (("offset1P", before),))
+    )
+    bd_nodes.modifier_manager.do_it_dg()
+    assert ctrl_shp.get_values(shape, "offset1P")["offset1P"] == before
+    assert cmds.getAttr(f"{node}.overrideColor") == 17
+    bd_nodes.modifier_manager.undo_it()
+    assert cmds.getAttr(f"{node}.overrideColor") == 0
+
+
 def test_new_cube_partial_saved_settings(bd_util_nodes):
     """本体なしからの再作成では、保持情報にない項目を既定のままにする。"""
     node = cmds.createNode("bdCtrlShp_DeformableCube")

@@ -5,14 +5,14 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from math import isfinite
-from typing import ClassVar, Protocol, Self, cast
+from typing import ClassVar, Self
 
 from maya.api import OpenMaya as om
 
 from ..node.operator.node.dag.shape._core import Shape
 from ..node.operator.node.dag.shape.bd_ctrl_shp_cube import BdCtrlShpCube
+from ._edit_plug import queue_value, read_value
 from .attributes import (
-    RGB_COMPONENTS,
     AttributeDefinition,
     AttributeValue,
     attribute_definition,
@@ -42,9 +42,9 @@ __all__ = [
 _CUBE = shape_definition("Cube")
 
 # 設定の順序を両版で揃え、変形タイプと接続は別に保持する
-_STATIC_NAMES = {
+_STATIC_ATTRIBUTES = {
     definition.name: tuple(
-        attr.name
+        attr
         for category in ("color", "shape", "draw", "focus")
         for group in attribute_groups(definition.name)
         if group.category == category
@@ -54,27 +54,17 @@ _STATIC_NAMES = {
 }
 
 
-class ScalarPlug(Protocol):
-    """対象の子プラグに共通する値の取得・予約操作。"""
-
-    @property
-    def plug(self) -> om.MPlug:
-        """ロックと入力の確認に使用する実際のプラグ。"""
-        ...
-
-    def get(self) -> AttributeValue:
-        """現在の設定値を読み取る。"""
-        ...
-
-    def set(self, value: AttributeValue) -> None:
-        """シェイプと同じ変更履歴に値の設定を予約する。"""
-        ...
-
-
-def _setting_plug(shape: Shape, name: str) -> ScalarPlug:
-    """色の子属性も含め、検証済みのロングネームからプラグを取得する。"""
-    owner = shape.overrideColorRGB if name in RGB_COMPONENTS else shape
-    return cast(ScalarPlug, getattr(owner, name))
+def _read_values(
+    node: om.MFnDependencyNode, attributes: tuple[AttributeDefinition, ...]
+) -> tuple[tuple[str, AttributeValue], ...]:
+    """一括編集と同じ型別の読み取りで、設定に含める末端属性だけを取得する。"""
+    return tuple(
+        (
+            attr.name,
+            read_value(node.findPlug(attr.name, False), attr.attr_type),
+        )
+        for attr in attributes
+    )
 
 
 def in_range(attr: AttributeDefinition, value: AttributeValue) -> bool:
@@ -172,13 +162,11 @@ class _ShapeSettings:
         definition, deformable = _checked_shape(shape)
         if definition is not cls._definition:
             raise TypeError(f"{cls._definition.name} を指定してください")
+        node = om.MFnDependencyNode(shape.m_obj)
         return cls(
             name=shape.name.rpartition(":")[2],
-            original_uuid=om.MFnDependencyNode(shape.m_obj).uuid().asString(),
-            values=tuple(
-                (name, _setting_plug(shape, name).get())
-                for name in _STATIC_NAMES[definition.name]
-            ),
+            original_uuid=node.uuid().asString(),
+            values=_read_values(node, _STATIC_ATTRIBUTES[definition.name]),
             deformation=(
                 capture_deformation_settings(shape) if deformable else None
             ),
@@ -219,7 +207,7 @@ def _checked_shape(shape: object) -> tuple[ShapeDefinition, bool]:
     if not isinstance(shape, Shape) or shape.NODE_TYPE is None:
         raise TypeError("本体またはフォーカス範囲を指定してください")
     definition = definition_for_node_type(shape.NODE_TYPE, include_focus=True)
-    if definition is None or definition.name not in _STATIC_NAMES:
+    if definition is None or definition.name not in _STATIC_ATTRIBUTES:
         raise TypeError(f"{shape.NODE_TYPE} の設定取得は未対応です")
     if not om.MObjectHandle(shape.m_obj).isValid():
         raise ValueError("シーン内の有効なシェイプを指定してください")
@@ -247,14 +235,19 @@ def get_values(shape: Shape, *names: str) -> dict[str, AttributeValue]:
     definition, deformable = _checked_shape(shape)
     if names:
         # 任意のプラグを解決する前に対象を設定項目に限定する
-        names = tuple(dict.fromkeys(names))
-        for name in names:
+        attributes = tuple(
             attribute_definition(definition.name, name, deformable=deformable)
+            for name in dict.fromkeys(names)
+        )
     else:
-        names = _STATIC_NAMES[definition.name]
+        attributes = _STATIC_ATTRIBUTES[definition.name]
         if deformable:
-            names += ("deformType",)
-    return {name: _setting_plug(shape, name).get() for name in names}
+            attributes += (
+                attribute_definition(
+                    definition.name, "deformType", deformable=True
+                ),
+            )
+    return dict(_read_values(om.MFnDependencyNode(shape.m_obj), attributes))
 
 
 def capture_cube_settings(shape: Shape) -> CubeSettings:
@@ -329,7 +322,7 @@ def queue_shape_settings(
     """
     definition, deformable = _checked_shape(shape)
     expected = CubeSettings if definition is _CUBE else FocusSettings
-    values: dict[str, AttributeValue] = {}
+    values: dict[str, tuple[str, AttributeValue]] = {}
     for settings in (current, saved):
         if settings is None:
             continue
@@ -358,11 +351,13 @@ def queue_shape_settings(
             ):
                 raise ValueError(f"属性の定義が一致しません: {name}")
             validate_setting_value(target, value)
-            values[name] = value
+            values[name] = (target.attr_type, value)
 
-    # 全項目の検証後にまとめて同じ modifier に積む
-    for name, value in values.items():
-        _setting_plug(shape, name).set(value)
+    # 同じ modifier の先行予約を上書きできるよう、現在と同値でも省略しない
+    node = om.MFnDependencyNode(shape.m_obj)
+    modifier = shape.modifier_manager.dg_mod
+    for name, (kind, value) in values.items():
+        queue_value(modifier, node.findPlug(name, False), kind, value)
 
 
 def queue_cube_settings(shape: BdCtrlShpCube, settings: CubeSettings) -> None:

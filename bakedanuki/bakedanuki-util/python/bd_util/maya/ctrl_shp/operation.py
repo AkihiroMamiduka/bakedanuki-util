@@ -133,12 +133,15 @@ def _parent_error(path: om.MDagPath) -> str | None:
     return None
 
 
-def _protection_reason(shapes: tuple[om.MFnDagNode, ...]) -> str | None:
+def _protection_reason(
+    shapes: tuple[om.MFnDagNode, ...],
+    type_counts: dict[str, int] | None = None,
+) -> str | None:
     """実際に削除する子の追加属性を、シェイプ名と合わせて列挙する。"""
     protected = [
         f"{shape.fullPathName()} ({'、'.join(names)})"
         for shape in shapes
-        if (names := user_attributes(shape))
+        if (names := user_attributes(shape, type_counts))
     ]
     if protected:
         return "追加属性を保護します。" + "、".join(protected)
@@ -161,6 +164,7 @@ def _delete_change(
     state: ShapeSummary,
     shapes: tuple[om.MObject, ...],
     scope: _Scope,
+    type_counts: dict[str, int],
 ) -> ShapeChange:
     """親単位の保護と操作全体の中止を区別し、残す子の属性は調べない。"""
     name, full_path = state.controller_name, state.controller_path
@@ -181,7 +185,7 @@ def _delete_change(
 
     # 片方でも保護対象なら親ごと残し、他の親の処理を続ける
     nodes = tuple(om.MFnDagNode(obj) for obj in shapes)
-    protection = _protection_reason(nodes)
+    protection = _protection_reason(nodes, type_counts)
     if protection:
         return ShapeChange(name, full_path, "delete", protection, skipped=True)
     error = _parent_error(path)
@@ -223,6 +227,8 @@ def _plan_deletion(
     deleting: list[om.MObject] = []
     protected: set[om.MObjectHandle] = set()
     owners: dict[om.MObjectHandle, int] = {}
+    # 切断や削除の通知で拡張属性も変わり得るため、実行時の再確認には渡さない
+    type_counts: dict[str, int] = {}
     for path, _, state in targets:
         mains = tuple(main.m_obj for main in state.main_shapes)
         boxes = state.focus_bounding_boxes
@@ -232,7 +238,7 @@ def _plan_deletion(
             shapes = mains
         else:
             shapes = mains + boxes
-        change = _delete_change(path, state, shapes, scope)
+        change = _delete_change(path, state, shapes, scope, type_counts)
         if change.skipped:
             protected.update(om.MObjectHandle(obj) for obj in mains + boxes)
         elif change.reason is None and shapes:

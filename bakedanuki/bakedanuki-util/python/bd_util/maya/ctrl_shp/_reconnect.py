@@ -130,7 +130,16 @@ def _endpoint(
             raise RuntimeError(f"外部の属性が変更されました。{path}")
         return plug
 
-    plug = resolve_plug(replacements[handle], path)
+    # deformation からも resolve_plug を使うため定義をここで参照する
+    from .deformation import INPUTS
+
+    # 非一意名も許す一般の配線は従来どおり完全なパスで探す。
+    # 既知の変形入力だけは、通常版にない親属性の全件探索を省く。
+    node = replacements[handle]
+    root = path.partition(".")[0]
+    if root in INPUTS and not om.MFnDependencyNode(node).hasAttribute(root):
+        return f"{path} がありません。"
+    plug = resolve_plug(node, path)
     if plug is None:
         return f"{path} がありません。"
     if not _compatible(attribute, plug):

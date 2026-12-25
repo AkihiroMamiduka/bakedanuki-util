@@ -87,11 +87,10 @@ class ShapeConnection:
 
 
 def _pairs(
-    handle: om.MObjectHandle, targets: Collection[om.MObjectHandle]
+    plugs: Iterable[om.MPlug], targets: Collection[om.MObjectHandle]
 ) -> Iterator[tuple[om.MPlug, om.MPlug]]:
     """対象の両端を照会する配線は、入力側でだけ列挙する。"""
-    node = om.MFnDependencyNode(handle.object())
-    for plug in node.getConnections():
+    for plug in plugs:
         # 親の一括接続と子の成分別接続は、それぞれ直接の配線だけを扱う
         if plug.isDestination:
             yield plug.sourceWithConversion(), plug
@@ -106,11 +105,13 @@ def shape_connections(
 ) -> tuple[ShapeConnection, ...]:
     """実行用に、切断後も復元できる両端の属性パスと名前を退避する。"""
     targets = dict.fromkeys(om.MObjectHandle(shape) for shape in shapes)
-    return tuple(
-        ShapeConnection.capture(source, dest)
-        for handle in targets
-        for source, dest in _pairs(handle, targets)
-    )
+    links: list[ShapeConnection] = []
+    for handle in targets:
+        plugs = om.MFnDependencyNode(handle.object()).getConnections()
+        if plugs:
+            for source, dest in _pairs(plugs, targets):
+                links.append(ShapeConnection.capture(source, dest))
+    return tuple(links)
 
 
 class DirectConnection(NamedTuple):
@@ -126,6 +127,9 @@ def _direct_connections(
     handle: om.MObjectHandle,
 ) -> tuple[DirectConnection, ...]:
     """他の候補では対象外になる端点も含め、1シェイプの入出力を保存する。"""
+    plugs = om.MFnDependencyNode(handle.object()).getConnections()
+    if not plugs:
+        return ()
     return tuple(
         DirectConnection(
             source,
@@ -133,7 +137,7 @@ def _direct_connections(
             om.MObjectHandle(source.node()),
             om.MObjectHandle(dest.node()),
         )
-        for source, dest in _pairs(handle, (handle,))
+        for source, dest in _pairs(plugs, (handle,))
     )
 
 
@@ -146,9 +150,11 @@ class ConnectionQuery:
 
     def links(self, handle: om.MObjectHandle) -> tuple[DirectConnection, ...]:
         """削除候補から外れたシェイプでも変形入力を表示するときは照会する。"""
-        if handle not in self._links:
-            self._links[handle] = _direct_connections(handle)
-        return self._links[handle]
+        links = self._links.get(handle)
+        if links is None:
+            links = _direct_connections(handle)
+            self._links[handle] = links
+        return links
 
     def for_shapes(
         self, targets: Collection[om.MObjectHandle]
@@ -189,12 +195,16 @@ def disconnect_shapes(
         ValueError: 接続先がロックされている場合。
         RuntimeError: 配線が変化した場合や切断に失敗した場合。
     """
+    # 退避時に配線がなければ、1本でも接続が増えた時点で中止する
+    if not connections:
+        if any(om.MFnDependencyNode(obj).getConnections() for obj in shapes):
+            raise RuntimeError("事前確認後にシェイプの接続が変更されました。")
+        return
+
     # 古いプラグで別の配線を切断しないよう、実行直前に全件を照合する
     current = shape_connections(shapes)
     if set(current) != set(connections):
         raise RuntimeError("事前確認後にシェイプの接続が変更されました。")
-    if not current:
-        return
     for link in current:
         if error := disconnect_error(link):
             raise ValueError(error)
