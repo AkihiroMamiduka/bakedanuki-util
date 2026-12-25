@@ -256,7 +256,7 @@ if (
 | 呼び出し側 | 対象の選択、取得した設定を保持する期間、再作成時に渡す情報 |
 | `bdCtrlShpEditor` | リグごとの登録・グループと検索、UI、編集中の一時保持、シーン保存、JSON の継承 |
 
-将来、形状ごとのアイコンとファイルパスの取得機能も util にまとめます。
+[第6段階の計画](#第6段階-形状の拡充)では形状名の定数、アイコンとパスの取得機能も util にまとめます。
 アイコンを表示するウィジェットやユーザーの選択状態は利用側で扱います。
 
 ### 命名
@@ -1382,3 +1382,104 @@ Matrix は単独、回転順序は XYZ と独立です。Scale・Quat・Rotate �
 接続のコピーでは各親の変形版本体と変形版 Focus が同じ接続元を参照します。
 本体を介した配線や自動同期は行わず、通常版を暗黙に変形版へ置換しません。
 接続の指定には[共通 UI 部品](../ui/README.md#第5段階-ノードと属性の選択)を利用できます。
+
+## 第6段階 形状の拡充
+
+**開発計画**　[現在の形状定義](#形状と役割の判定)で識別できる本体32形状の
+通常版・変形版、計64型へ作成・置換・削除・属性編集・変形前の範囲取得を広げます。
+`bdCtrlShp_Gallery` は対象外です。フォーカスの2型は別の役割として維持します。
+[工程6-1～6-13](node_operator/roadmap.md#第6段階-形状の拡充)の順に進め、
+[検証計画](node_operator/testing.md#第6段階-形状の拡充)に沿って確認します。
+
+### 形状名とアイコンの公開API
+
+以下は実装予定の使用例です。形状を決めて書くときは大文字スネークケースの
+定数をドット補完で選べます。既存の文字列指定も維持します。
+
+```python
+from pathlib import Path
+
+from bd_util.maya import ctrl_shp
+
+name: ctrl_shp.ShapeName = ctrl_shp.names.COLOR_CORNER_CUBE
+path: Path = ctrl_shp.icons.COLOR_CORNER_CUBE
+assert ctrl_shp.shape_definition(name).icon_path == path
+
+# 変数から取得するときも、通常版と変形版で同じ画像を使う
+for shape_name in ctrl_shp.shape_names():
+    definition = ctrl_shp.shape_definition(shape_name)
+    print(definition.name, definition.icon_path)
+
+ctrl_shp.set_shape("L_arm_ctrl", shape_type=ctrl_shp.names.CIRCLE)
+ctrl_shp.set_shape("R_arm_ctrl", shape_type="Circle")
+```
+
+- `ctrl_shp.names.CUBE` は `"Cube"` を表す文字列定数、`ctrl_shp.ShapeName` は
+  本体名を列挙する `Literal` 型です。削除を表す `None` や UI の `Mixed` は形状名に含めません。
+  外部から受け取った文字列は実行時にも定義と照合します。
+- `ctrl_shp.icons.CUBE` は配布画像を指す `Final[Path]` とし、変数からは本体の
+  `ShapeDefinition.icon_path` で同じパスを取得できます。画像の読み込みや表示は利用側で行います。
+- 定数をソースに明示し、公開名と型を IDE から補完、定義へ移動、参照検索、改名できるようにします。
+  形状名、型、画像パスを調べるだけで Qt の起動やプラグインのロードは発生しません。
+
+### 属性構成と形状間の互換性
+
+工程6-1で各型の区切りと属性順、末端属性、Compound の構成、Enum 項目の差を調べます。
+工程6-2で Axis、Offset、Scale、Fin、Part、描画などのグループ定義を共通化し、
+各形状が使う構成を組み合わせます。型、単位、既定値、上下限、Enum の項目は各型の
+NodeOperator から取得します。Cube 専用の設定型や取得処理は本体に共通の形へ整理します。
+公開 API に変更が生じた時点で移行方法を CHANGELOG に記載します。
+
+| 確認する違い | 形状と属性の例 | 適用する規則 |
+| --- | --- | --- |
+| 末端の名前は同じで親が異なる | Cube の Compound の子と Circle の独立した `scale1P3` | 末端のロングネームと型・単位が一致すれば引き継ぐ |
+| 名前が異なる | Cube の `offset2P`・`offset2N` と Circle の `offset2` | 値を合成・分解せず、別々に保持する |
+| 置換先に属性がない | Cube の `scale1P2` は Circle にない | 呼び出し側が退避し、対応する型に戻ったときに使う |
+| Enum の一部だけ共通 | `partType` の `AtEnd`・`AtEnds` は共通、`AtApex` は Arc 系固有 | 項目名で対応付け、相手にない項目を同じ数値の別項目に置き換えない |
+
+- 互換性のある現在値、呼び出し側の退避値、作成先の既定値の順に適用します。
+  Enum で代わりに補った値と明示的に編集した値を区別します。ArcRadial → Cube → ArcRadial で
+  Cube 側の自動補完だけなら元の `AtApex` を、手動で `AtEnds` に変えたら後者を優先します。
+- util は互換判定と設定の取得・適用を担当します。Editor が親の実体ごとに一時情報を保持し、
+  一部除外や失敗時には未変更の親の情報を保ちます。異なる型の一括編集では、
+  編集できる互換属性だけを変更し、初期化には対象ごとの既定値を使います。
+- 形状変更でも[保護と配線の復元](#削除前の保護と接続の復元)を適用し、親ごとの通常版・
+  変形版、短名、色、描画、変形入力、フォーカスの先頭配置を維持します。
+  [複数候補の事前確認](#形状表示と複数候補の事前確認)では、同じ更新内で対象と直接接続、
+  共通の保護判定を共有し、候補による差だけを個別に判定します。変更直前には再確認します。
+- 工程6-6では `focus_range.py` とネイティブの `bdCtrlShpBaseBounds` を拡張します。
+  接続を切らず、形状の静的な調整を含む変形前のローカル範囲を取得し、
+  [通常取得と原点中心の2方式](#フォーカス範囲の操作)に使います。
+
+### アイコンの自動生成と配布
+
+工程6-11で実際の通常版ノードを使う開発用の画像生成処理を用意します。
+通常版と変形版で1枚を共有し、全形状の一括生成と指定形状だけの再生成に対応します。
+正投影、表示サイズ、線幅、色、背景と余白を揃え、平面は正面、立体は斜めなど、
+形状ごとにカメラの向きや属性値を調整できます。軸カラーの形状は本来の配色を活かします。
+一覧画像で小さく表示したときの見分けやすさを確認し、生成済みの画像を util に同梱します。
+ツール起動時は配布画像を使います。
+
+### 形状追加時のチェックリスト
+
+[ネイティブノードの開発ガイド](../../../../native/maya/experiments/fixed_cube/README.md#cube-extension-guide)
+から Editor に対応させるまでの更新箇所です。Python のファイル名は
+`bd_util/maya/ctrl_shp/` を基準とし、`names.py`、`icons.py` と画像の配置は第6段階の予定です。
+各工程で配置を確定したときに、実際の生成コマンドと確認手順もここに追記します。
+
+| 更新箇所 | 追加時の作業 |
+| --- | --- |
+| `native/maya/plugins/bdUtilNodes` | 通常版と変形版を実装・登録し、変形前の境界取得に対応する。描画方式は通常版に Geometry Override、変形版に SubScene Override を基本とする |
+| [NodeOperator](node_operator/generator.md) | 両型の定義を生成し、必要な拡張は手書き側に加える |
+| [definition.py](../../python/bd_util/maya/ctrl_shp/definition.py) | 本体名、両型の対応と分類を登録し、逆引きと表示順を確認する |
+| `names.py`、`__init__.py` | 大文字スネークケースの定数と `ShapeName` の項目を追加し、公開名と型を確認する |
+| [attributes.py](../../python/bd_util/maya/ctrl_shp/attributes.py) と設定処理 | 両型のグループ、属性順、固有属性と互換性を確認する |
+| `icons.py`、`icons/` | 形状名と同じ定数名でパスを定義し、画像を生成して一覧と配布先を確認する |
+| `tests/typecheck`、`tests/maya/ctrl_shp`、Editor の関連テスト | 定義の過不足・重複、IDE 補完、画像の実在、往復置換、一括編集、復元、Undo／Redo を確認する |
+
+**Python の定義は当面手書きで管理します。** 形状の追加頻度と定義量を踏まえ、更新漏れを
+整合性テストで検出します。画像生成とは独立した方針です。将来、補完用 Python コードを
+生成する場合は、NodeOperator と同様に `_generated/` などの生成専用領域と、
+公開 API・手動拡張のファイルを分離します。出力先を明示的に限定し、生成物には自動生成の
+印を付け、生成物を手編集しません。既存の手書きファイルを上書きする場合は処理を中止し、
+再生成後も手動拡張と公開 API が維持されることをテストします。
