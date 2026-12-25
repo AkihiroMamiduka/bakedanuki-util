@@ -407,8 +407,9 @@ Maya 2025／2026／2027 の `bdUtilCommands.py` に5つのコマンドを登録�
 
 [本体からの範囲取得とコピー](ctrl_shp.md#工程5-13-範囲取得と変形設定のコピー)では、
 距離の確定に `bdEditCtrlShpFocus`、配線の複製に `bdEditCtrlShpDeformation` を使います。
-境界の照会だけを行う `bdCtrlShpBaseBounds` は静的形状を直接参照するため、
-`bdUtilNodes.mll` で登録・解除します。照会自体は Undo 履歴を作りません。
+境界の照会だけを行う `bdCtrlShpBaseBounds` は[全32形状の両版](ctrl_shp.md#工程6-6-全形状の変形前の範囲取得)の
+静的形状を直接参照するため、`bdUtilNodes.mll` で登録・解除します。引数は本体シェイプのパス1つで、
+戻り値はローカルの最小 XYZ・最大 XYZ の6値（cm）です。照会自体は Undo 履歴を作りません。
 
 ## bdUtilCommands の回転・移動値の丸め
 

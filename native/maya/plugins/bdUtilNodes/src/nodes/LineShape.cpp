@@ -1,6 +1,7 @@
 #include "bdUtilNodes/nodes/LineShape.h"
 #include "bdUtilNodes/draw/CubeDisplayColor.h"
 #include "bdUtilNodes/draw/FilledCubeDraw.h"
+#include "bdUtilNodes/nodes/CtrlShpLocator.h"
 #include "bdUtilNodes/nodes/LineAdjustment.h"
 #include "bdUtilNodes/nodes/LocatorChannelBox.h"
 #include "DeformableCubeDisplayStateCache.h"
@@ -100,11 +101,10 @@ MSelectionMask selectionMask(bool selectable) {
     return selectable ? MSelectionMask(MSelectionMask::kSelectLocators) : MSelectionMask();
 }
 
-class LineNode : public MPxLocatorNode {
+class LineNode : public CtrlShpLocator {
 public:
     explicit LineNode(const StockGeometry& stock) : stock_(stock) {}
     bool isBounded() const override { return true; }
-    MBoundingBox boundingBox() const override { return stock_.bounds; }
     MSelectionMask getShapeSelectionMask() const override { return selectionMask(true); }
 
     void getCacheSetup(
@@ -229,7 +229,9 @@ public:
         return shape;
     }
 
-    MBoundingBox boundingBox() const override {
+    MBoundingBox boundingBox() const override { return baseBounds(); }
+
+    MBoundingBox baseBounds() const final {
         const auto shape = geometry(geometryRevision(), isFill(styleRevision())).geometry;
         return shape ? shape->bounds : stock_.bounds;
     }

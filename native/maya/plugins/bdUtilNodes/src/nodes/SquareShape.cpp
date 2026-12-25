@@ -20,6 +20,7 @@
 #include "bdUtilNodes/nodes/CircleShape.h"
 #include "bdUtilNodes/nodes/CrossArcAxialShape.h"
 #include "bdUtilNodes/nodes/CrossArcRadialShape.h"
+#include "bdUtilNodes/nodes/CtrlShpLocator.h"
 #include "bdUtilNodes/draw/CubeDisplayColor.h"
 #include "bdUtilNodes/draw/CubeDrawSettings.h"
 #include "bdUtilNodes/draw/FilledCubeDraw.h"
@@ -366,7 +367,7 @@ MSelectionMask selectionMask(bool selectable) {
     return selectable ? MSelectionMask(MSelectionMask::kSelectLocators) : MSelectionMask();
 }
 
-class PlanarLocatorNode : public MPxLocatorNode {
+class PlanarLocatorNode : public CtrlShpLocator {
 public:
     bool isBounded() const override { return true; }
     MSelectionMask getShapeSelectionMask() const override { return selectionMask(true); }
@@ -555,7 +556,9 @@ public:
         return geometry(isFill(styleRevision()));
     }
 
-    MBoundingBox boundingBox() const override {
+    MBoundingBox boundingBox() const override { return baseBounds(); }
+
+    MBoundingBox baseBounds() const final {
         const auto shape = geometry().geometry;
         return shape ? shape->bounds : stockBounds<Attributes>();
     }

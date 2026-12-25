@@ -17,7 +17,7 @@ from .attribute_edit import (
     prepare_edits,
 )
 from .attributes import AttributeValue, attribute_groups
-from .definition import FOCUS_DEFINITION, definition_for_node_type
+from .definition import FOCUS_DEFINITION
 from .facade import commit_edits
 from .inspection import (
     ControllerInput,
@@ -44,10 +44,6 @@ def _body_error(state: ShapeSummary) -> str | None:
         return "本体がありません。"
     if count > 1:
         return "本体が複数あります。"
-    kind = state.main_shapes[0].node_type
-    definition = definition_for_node_type(kind)
-    if definition is None or definition.name != "Cube":
-        return f"{kind} の範囲取得は未対応です。"
     return None
 
 
@@ -63,7 +59,13 @@ def _bounds(state: ShapeSummary) -> om.MBoundingBox:
             "範囲取得には bdCtrlShpBaseBounds が必要です。"
             "bdUtilNodes.mll を更新して Maya を再起動してください。"
         )
-    values = command(path)
+    try:
+        values = command(path)
+    except RuntimeError as error:
+        raise RuntimeError(
+            f"{path} の変形前の境界を取得できません。"
+            "全形状に対応した bdUtilNodes.mll を使用してください。"
+        ) from error
     if (
         len(values) != 6
         or not all(map(isfinite, values))
@@ -74,10 +76,17 @@ def _bounds(state: ShapeSummary) -> om.MBoundingBox:
 
 
 def base_bounds(controller: ControllerInput) -> om.MBoundingBox:
-    """親直下の Cube の変形前のローカル境界を cm 単位で返す。
+    """親直下の本体の変形前のローカル境界を cm 単位で返す。
 
     静的な形状調整を含め、通常版と変形版で同じ結果を返す。
     フォーカスの有無を問わず、選択・配線・Undo 履歴を変更しない。
+
+    Args:
+        controller: `shape_names()` のいずれかの本体を1つ持つ親。
+
+    Raises:
+        ValueError: 親または本体が一意に決まらない場合。
+        RuntimeError: ネイティブコマンドで有効な境界を取得できない場合。
     """
     state = shape_summary(controller)
     error = _body_error(state)
@@ -124,7 +133,7 @@ def _offsets(
 def fit_focus(
     *controllers: ControllerInput, mode: FocusFitMode = "shape"
 ) -> AttributeEditResult:
-    """各親の変形前の範囲を既存のフォーカスへ1回の Undo で反映する。
+    """異なる形状を含む各親の変形前の範囲を既存のフォーカスへ1回の Undo で反映する。
 
     `shape` は位置と大きさを維持し、`center` は幅を保って原点へ移す。
     `contain` は原点を中心に形状全体を含める。6端のいずれかが編集不能なら

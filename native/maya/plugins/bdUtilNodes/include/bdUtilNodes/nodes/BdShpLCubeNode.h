@@ -2,6 +2,7 @@
 
 #include "bdUtilNodes/draw/CubeDrawSettings.h"
 #include "bdUtilNodes/draw/FixedCubeGeometry.h"
+#include "bdUtilNodes/nodes/CtrlShpLocator.h"
 
 #include <atomic>
 #include <cstdint>
@@ -11,7 +12,6 @@
 #include <maya/MBoundingBox.h>
 #include <maya/MMatrix.h>
 #include <maya/MObject.h>
-#include <maya/MPxLocatorNode.h>
 #include <maya/MStatus.h>
 #include <maya/MString.h>
 #include <maya/MTypeId.h>
@@ -24,7 +24,7 @@ namespace bdUtilNodes::fixedCube {
 struct ShapeAttributes;
 }
 
-class BdShpLCubeNode : public MPxLocatorNode {
+class BdShpLCubeNode : public bdUtilNodes::CtrlShpLocator {
 public:
     using Geometry = bdUtilNodes::fixedCube::Geometry;
 
@@ -39,6 +39,7 @@ public:
     void copyInternalData(MPxNode* source) override;
     bool isBounded() const override;
     MBoundingBox boundingBox() const override;
+    MBoundingBox baseBounds() const override { return BdShpLCubeNode::boundingBox(); }
     void getCacheSetup(
         const MEvaluationNode& evalNode,
         MNodeCacheDisablingInfo& disablingInfo,

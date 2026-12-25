@@ -325,6 +325,12 @@
 
 ### Changed
 
+- `ctrl_shp.base_bounds()` と `fit_focus()` が[全32形状の通常版・変形版](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#工程6-6-全形状の変形前の範囲取得)に対応しました。
+  これまで Cube だけに適用していた一括操作は、ほかの本体とフォーカスが揃った親も更新します。
+  Cube に限る場合は `shape_state(parent).shape_type` で対象を絞ってください。
+  Maya を終了し、util の Python と使用する Maya に対応した `bdUtilNodes.mll` を一緒に更新してください。
+  ノードの型 ID、属性、シーン、個人設定の変更はありません。
+
 - [Cube と Circle の属性照会・一括編集](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#工程6-5-異なる形状の属性照会一括編集)に対応し、
   `ctrl_shp.get_controller_values()` と `AttributeTarget.applies` を追加しました。
   既存の一括編集も Circle に適用されます。Cube だけを操作する場合は `shape_state(parent).shape_type` で

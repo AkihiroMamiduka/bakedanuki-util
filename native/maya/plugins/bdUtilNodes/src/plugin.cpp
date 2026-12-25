@@ -10,6 +10,7 @@
 #include "bdUtilNodes/nodes/BdShpLCubeNode.h"
 #include "bdUtilNodes/nodes/BdShpLDeformableCubeNode.h"
 #include "bdUtilNodes/nodes/BdShpUnifiedCubeNode.h"
+#include "bdUtilNodes/nodes/CtrlShpLocator.h"
 #include "bdUtilNodes/nodes/ColorCubeShape.h"
 #include "bdUtilNodes/nodes/SquareShape.h"
 #include "bdUtilNodes/nodes/ArcShape.h"
@@ -1695,7 +1696,7 @@ MStatus initializePlugin(MObject pluginObject) {
         rollback(index);
         return status;
     }
-    status = plugin.registerCommand(unified::baseBoundsCommandName, unified::createBaseBoundsCommand);
+    status = plugin.registerCommand(bdUtilNodes::baseBoundsCommandName, bdUtilNodes::createBaseBoundsCommand);
     if (!status) {
         status.perror("Failed to register bdCtrlShpBaseBounds");
         rollback(overrides.size());
@@ -1763,7 +1764,7 @@ MStatus uninitializePlugin(MObject pluginObject) {
         status.perror("Failed to release controller drawing resources");
         return status;
     }
-    status = plugin.deregisterCommand(unified::baseBoundsCommandName);
+    status = plugin.deregisterCommand(bdUtilNodes::baseBoundsCommandName);
     if (!status) {
         restoreDrawOverrides(0);
         BdControllerShapeNode::resumeWirePlaybackNotification();
@@ -1787,7 +1788,7 @@ MStatus uninitializePlugin(MObject pluginObject) {
                 if (!restoreStatus) restoreStatus.perror("Failed to restore node registration");
             }
             const auto commandStatus = plugin.registerCommand(
-                unified::baseBoundsCommandName, unified::createBaseBoundsCommand
+                bdUtilNodes::baseBoundsCommandName, bdUtilNodes::createBaseBoundsCommand
             );
             if (!commandStatus) commandStatus.perror("Failed to restore bdCtrlShpBaseBounds");
             restoreDrawOverrides(0);

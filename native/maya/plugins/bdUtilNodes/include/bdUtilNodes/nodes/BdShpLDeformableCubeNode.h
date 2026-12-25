@@ -2,6 +2,7 @@
 
 #include "bdUtilNodes/draw/CubeDrawSettings.h"
 #include "bdUtilNodes/draw/FixedCubeGeometry.h"
+#include "bdUtilNodes/nodes/CtrlShpLocator.h"
 #include "bdUtilNodes/nodes/CubeDeformEvaluation.h"
 
 #include <array>
@@ -14,7 +15,6 @@
 #include <maya/MDGContext.h>
 #include <maya/MMatrix.h>
 #include <maya/MObject.h>
-#include <maya/MPxLocatorNode.h>
 #include <maya/MStatus.h>
 #include <maya/MString.h>
 #include <maya/MTime.h>
@@ -29,7 +29,7 @@ struct CompoundDeformInputs;
 struct ShapeAttributes;
 }
 
-class BdShpLDeformableCubeNode : public MPxLocatorNode {
+class BdShpLDeformableCubeNode : public bdUtilNodes::CtrlShpLocator {
 public:
     using Geometry = bdUtilNodes::fixedCube::Geometry;
 
@@ -66,6 +66,9 @@ public:
     void copyInternalData(MPxNode* source) override;
     bool isBounded() const override;
     MBoundingBox boundingBox() const override;
+    MBoundingBox baseBounds() const override {
+        return bdUtilNodes::fixedCube::staticLineBounds(baseDrawGeometry());
+    }
     bool excludeAsLocator() const override;
 
     MStatus setDependentsDirty(const MPlug& plug, MPlugArray& affected) override;

@@ -1,4 +1,4 @@
-[CmdletBinding()]
+﻿[CmdletBinding()]
 param(
     [ValidateSet("2025", "2026", "2027")]
     [string]$MayaVersion = "2025",
@@ -44,6 +44,7 @@ else {
 & $mayapy -m pytest `
     $controllerShapeArgument `
     (Join-Path $repoRoot "tests\maya\node\operator\node\dg\test_bd_plugin.py") `
+    (Join-Path $repoRoot "tests\maya\ctrl_shp\test_all_shape_bounds.py") `
     (Join-Path $repoRoot "tests\maya\node\operator\node\dag\shape\test_bd_shp_l_cube.py") `
     (Join-Path $repoRoot "tests\maya\node\operator\node\dag\shape\test_bd_shp_l_cube_fin.py") `
     (Join-Path $repoRoot "tests\maya\node\operator\node\dag\shape\test_bd_shp_l_cube_part.py") `

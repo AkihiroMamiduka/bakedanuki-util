@@ -2,6 +2,7 @@
 #include "bdUtilNodes/attributes/Double3Attribute.h"
 #include "bdUtilNodes/draw/CubeDisplayColor.h"
 #include "bdUtilNodes/draw/FilledCubeDraw.h"
+#include "bdUtilNodes/nodes/CtrlShpLocator.h"
 #include "bdUtilNodes/nodes/LocatorChannelBox.h"
 #include "ColorCubeAttributes.h"
 #include "ColorCubeDrawSettings.h"
@@ -106,7 +107,7 @@ MSelectionMask selectionMask(bool selectable) {
     return selectable ? MSelectionMask(MSelectionMask::kSelectLocators) : MSelectionMask();
 }
 
-class ColorCubeNode : public MPxLocatorNode {
+class ColorCubeNode : public CtrlShpLocator {
     enum DrawFlag : std::uint8_t { fillFlag = 1, drawEditedFlag = 2 };
 
 public:
@@ -126,7 +127,8 @@ public:
     }
 
     bool isBounded() const override { return true; }
-    MBoundingBox boundingBox() const override {
+    MBoundingBox boundingBox() const override { return baseBounds(); }
+    MBoundingBox baseBounds() const final {
         const auto revision = geometryRevision();
         if (revision) {
             if (const auto geometry = staticGeometry(revision)) return geometry->bounds;
@@ -355,7 +357,7 @@ public:
     }
 
     MBoundingBox boundingBox() const override {
-        const auto box = ColorCubeNode::boundingBox();
+        const auto box = baseBounds();
         const auto stamp = scaleStamp_.load(std::memory_order_acquire);
         if (identityStamp_.load(std::memory_order_acquire) == stamp) return box;
         const auto sample = readScale(stamp);

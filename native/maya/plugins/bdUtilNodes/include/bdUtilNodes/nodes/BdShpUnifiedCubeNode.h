@@ -41,8 +41,6 @@ const StyleState* styleNode(const MObject&);
 
 extern const MString fixedName, deformableName, fixedClassification, deformableClassification, registrant;
 extern const MTypeId fixedId, deformableId;
-extern const MString baseBoundsCommandName;
-void* createBaseBoundsCommand();
 void* createFixed();
 void* createDeformable();
 MStatus initializeFixed();
