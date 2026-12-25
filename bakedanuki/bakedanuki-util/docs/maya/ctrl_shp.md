@@ -723,6 +723,12 @@ ctrl_shp.multiply_values(
 | 本体（Main） | `bdCtrlShp_Cube` | `bdCtrlShp_DeformableCube` |
 | フォーカス範囲（Focus） | `bdCtrlShp_FocusBoundingBox` | `bdCtrlShp_DeformableFocusBoundingBox` |
 
+**型の選び方**　本体とフォーカスは個別に選びます。親の変換に追従するだけなら描画負荷の低い
+通常版を使います。変形版は変形入力に接続して使う前提とし、性能の評価でも接続中の再生を
+重視します。接続を設定する途中や一時的に切断した状態でも変形版を保持できます。
+[調整枠の再生時間の比較](node_operator/testing.md#5-16-5-調整枠を表示したときの再生負荷)には
+未接続時の負荷も記録しています。
+
 ### 工程5-0 フォーカス範囲の変形版
 
 `bdCtrlShp_DeformableFocusBoundingBox`（`0x00142761`）を追加しました。
@@ -734,8 +740,8 @@ ctrl_shp.multiply_values(
 Axis と Offset が決めるローカルの箱に選択中の変形を一度適用し、変形した8頂点を含む
 境界を返します。回転や負の倍率も考慮し、`showShape` が OFF でもフォーカス範囲は更新します。
 ON 時は元の箱の8頂点を変形して12辺を表示するので、回転後の向きや傾きも確認できます。
-OFF 時は調整用の線の描画データ生成を省きます。両版は Geometry Override を共用し、
-変形版だけが既存の変形入力と評価キャッシュを使います。
+OFF 時は調整用の線の描画データ生成を省きます。通常版は Geometry Override、
+変形版は [SubScene Override](#工程5-16-5-変形版フォーカスの調整枠) を使います。
 
 [Maya での作成例](../../README.md#変形するフォーカス範囲)のほか、
 `bd_nodes.create.bdCtrlShp_DeformableFocusBoundingBox` と `bd_nodes.existing.bdCtrlShp_DeformableFocusBoundingBox`
@@ -1218,7 +1224,7 @@ if preview.would_change:
 [工程5-16-1の調査](node_operator/testing.md#5-16-1-一括表示直後の異常終了)では、
 Maya 2027 の調整枠を一括表示した直後の時刻変更で元の異常終了は再現しませんでした。
 枠を隠したシーンの準備中にも別の描画処理で異常終了しており、原因は未確定です。
-描画処理と操作手順は維持し、工程5-16-5でも一括表示直後と定常再生を分けて確認します。
+工程5-16-1では描画処理と操作手順を維持し、工程5-16-5でも一括表示直後と定常再生を分けて確認しました。
 
 util はフォーカスの描画と境界の評価、汎用のシェイプ照会・配線・置換を担当します。
 tools は Editor の選択変更からタブの表示更新までを計測し、UI と Python API の結果を照合します。
@@ -1281,6 +1287,16 @@ for state in inputs.states_for_query(query):
   実行直前の確認には事前確認の結果を流用せず、追加属性と接続を調べ直します。
 
 [一括置換と通常版 Cube の削除可否判定の計測](node_operator/testing.md#5-16-4-一括置換)も参照してください。
+
+#### 工程5-16-5 変形版フォーカスの調整枠
+
+`bdCtrlShp_DeformableFocusBoundingBox` は変形前の箱の8頂点と12辺を保持し、各パスの
+描画行列に変形と親の移動を反映します。回転中も元の箱の向きを確認できます。
+F キーには従来どおり変形後の8頂点を含むローカル境界を使い、枠の表示状態に依存しません。
+
+型 ID、属性、作成方法は同じです。描画分類を直接調べる場合だけ
+`drawdb/subscene/bdCtrlShp_DeformableFocusBoundingBox` を使用してください。
+[再生時間と画像の照合](node_operator/testing.md#5-16-5-調整枠を表示したときの再生負荷)も参照してください。
 
 ### 操作と一時保持の分担
 

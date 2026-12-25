@@ -19,7 +19,10 @@
 Parallel 評価や Cached Playback でのキャッシュの設計には、評価コンテキストと通知の違いも関わります。
 [DG, Parallel Evaluation, And Cached Playback](dg-parallel-cache-playback.md)
 
-コントローラーシェイプを拡張するときは、固定形状と行列変形での描画方式の使い分け、機能を追加する判断、ドラッグ・再生の比較条件を確認してください。[Cube を基にしたシェイプ開発](../experiments/fixed_cube/README.md#cube-extension-guide)
+個別の `bdCtrlShp_*` ノードは初回実装から通常版に `MPxGeometryOverride`、変形版に
+`MPxSubSceneOverride` を使います。同条件の計測で性能の優劣が逆転した場合に限り、方式を見直します。
+用途と比較条件は[Cube を基にしたシェイプ開発](../experiments/fixed_cube/README.md#cube-extension-guide)を参照してください。
+
 線描画の公開属性、接合、頂点・インデックスの更新を変更するときは、実例に基づく確認項目も参照してください。[線描画コントローラーの開発と検証](testing-debugging.md#線描画コントローラーの開発と検証)
 
 ## Documents

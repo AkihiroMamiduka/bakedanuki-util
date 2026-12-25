@@ -1,18 +1,25 @@
 #include "bdUtilNodes/nodes/BdCtrlShpFocusBoundingBoxNode.h"
 #include "bdUtilNodes/draw/FixedCubeGeometry.h"
+#include "FilledCubeSubSceneBuffers.h"
+#include "DeformableCubeDisplayStateCache.h"
+#include "PlanarDeformationNode.h"
 
 #include <atomic>
 #include <cstring>
 #include <iterator>
+#include <memory>
+#include <vector>
 
 #include <maya/M3dView.h>
 #include <maya/MColor.h>
 #include <maya/MDagPath.h>
+#include <maya/MDagPathArray.h>
 #include <maya/MFnDependencyNode.h>
 #include <maya/MFrameContext.h>
 #include <maya/MHWGeometry.h>
 #include <maya/MHWGeometryUtilities.h>
 #include <maya/MPxGeometryOverride.h>
+#include <maya/MPxSubSceneOverride.h>
 #include <maya/MSelectionMask.h>
 #include <maya/MShaderManager.h>
 #include <maya/MViewport2Renderer.h>
@@ -20,13 +27,14 @@
 namespace {
 using namespace MHWRender;
 namespace cube = bdUtilNodes::fixedCube;
+namespace display = bdUtilNodes::deformableCubeDisplay;
 
 const MString& itemName() {
     static const MString name("bdFocusBoundingBoxWire");
     return name;
 }
 
-MRenderItem* createItem(MRenderItemList& list) {
+MRenderItem* createWire(const MString& name) {
     auto* renderer = MRenderer::theRenderer();
     const auto* shaders = renderer ? renderer->getShaderManager() : nullptr;
     if (!shaders) return nullptr;
@@ -37,7 +45,7 @@ MRenderItem* createItem(MRenderItemList& list) {
     color.a = 1.0f;
     MRenderItem* item = nullptr;
     if (shader->setParameter("solidColor", &color.r)) {
-        item = MRenderItem::Create(itemName(), MRenderItem::NonMaterialSceneItem, MGeometry::kLines);
+        item = MRenderItem::Create(name, MRenderItem::NonMaterialSceneItem, MGeometry::kLines);
     }
     const bool bound = item && item->setShader(shader);
     shaders->releaseShader(shader);
@@ -55,11 +63,30 @@ MRenderItem* createItem(MRenderItemList& list) {
     item->setObjectTypeExclusionFlag(MFrameContext::kExcludePluginShapes);
     item->depthPriority(MRenderItem::sDormantWireDepthPriority);
     item->setSelectionMask(MSelectionMask());
+    return item;
+}
+
+MRenderItem* createItem(MRenderItemList& list) {
+    auto* item = createWire(itemName());
+    if (!item) return nullptr;
     if (!list.append(item)) {
         MRenderItem::Destroy(item);
         return nullptr;
     }
     return item;
+}
+
+struct Visibility {
+    bool visible = false;
+    bool hideOnPlayback = false;
+};
+
+Visibility readVisibility(const MDagPath& path, DisplayStatus status) {
+    const auto overrides = path.getDrawOverrideInfo();
+    return {
+        path.isVisible() && status != kInvisible && status != kIntermediateObject &&
+            (!overrides.fOverrideEnabled || overrides.fEnableVisible),
+        overrides.fOverrideEnabled && !overrides.fPlaybackVisible};
 }
 
 class FocusBoundingBoxGeometryOverride final : public MPxGeometryOverride {
@@ -91,7 +118,7 @@ public:
             buffersDirty_.store(geometry.visible, std::memory_order_relaxed);
         }
         geometry_ = geometry;
-        previewRevision_.store(geometry_);
+        previewRevision_.store(geometry_.revision, std::memory_order_release);
     }
     void cleanUp() override {}
 
@@ -110,7 +137,7 @@ public:
                 const int index = list.indexOf(itemName());
                 if (index >= 0 && !list.removeAt(index)) return;
             }
-            itemsRevision_.store(geometry_);
+            itemsRevision_.store(geometry_.revision, std::memory_order_release);
             return;
         }
 
@@ -122,14 +149,12 @@ public:
             buffersDirty_.store(true, std::memory_order_relaxed);
         }
         if (item->setBoundingBox(geometry_.bounds)) {
-            itemsRevision_.store(geometry_);
+            itemsRevision_.store(geometry_.revision, std::memory_order_release);
         }
 
-        const auto status = MGeometryUtilities::displayStatus(path);
-        const auto overrides = path.getDrawOverrideInfo();
-        item->enable(path.isVisible() && status != kInvisible && status != kIntermediateObject &&
-            (!overrides.fOverrideEnabled || overrides.fEnableVisible));
-        item->setHideOnPlayback(overrides.fOverrideEnabled && !overrides.fPlaybackVisible);
+        const auto state = readVisibility(path, MGeometryUtilities::displayStatus(path));
+        item->enable(state.visible);
+        item->setHideOnPlayback(state.hideOnPlayback);
     }
 
     void populateGeometry(
@@ -169,29 +194,175 @@ public:
     }
 
 private:
-    struct Revision {
-        std::atomic<std::uint64_t> shape{0};
-        std::atomic<std::uint64_t> deformation{0};
-
-        void store(const Node::Geometry& geometry) {
-            deformation.store(geometry.deformation, std::memory_order_relaxed);
-            shape.store(geometry.revision, std::memory_order_release);
-        }
-    };
-
-    bool previewNeedsUpdate(const Revision& revision) const {
-        if (!node_) return false;
-        const auto shape = revision.shape.load(std::memory_order_acquire);
-        return node_->previewNeedsUpdate(shape, revision.deformation.load(std::memory_order_relaxed));
+    bool previewNeedsUpdate(const std::atomic<std::uint64_t>& revision) const {
+        return node_ && node_->previewNeedsUpdate(revision.load(std::memory_order_acquire));
     }
 
     Node* node_;
     Node::Geometry geometry_;
-    Revision previewRevision_, itemsRevision_;
+    std::atomic<std::uint64_t> previewRevision_{0}, itemsRevision_{0};
     std::atomic<bool> buffersDirty_{false};
 };
 
+// 本体と同じ変形入力を使い、頂点を変形前のローカル座標のまま保持する。
+class FocusSubScene final : public MPxSubSceneOverride {
+    using Node = bdUtilNodes::deform::PlanarDeformationNode<BdCtrlShpFocusBoundingBoxNode>;
+    using Buffers = bdUtilNodes::filledCube::subScene::Buffers;
+
+    struct Instance {
+        MMatrix matrix;
+        Visibility display;
+        bool operator==(const Instance& other) const {
+            return display.visible == other.display.visible &&
+                display.hideOnPlayback == other.display.hideOnPlayback && matrix == other.matrix;
+        }
+    };
+
+public:
+    explicit FocusSubScene(const MObject& object)
+        : MPxSubSceneOverride(object), object_(object),
+          node_(static_cast<Node*>(MFnDependencyNode(object).userNode())) {}
+
+    DrawAPI supportedDrawAPIs() const override { return kAllDevices; }
+
+    bool requiresUpdate(const MSubSceneContainer& container, const MFrameContext& frame) const override {
+        // 非表示時はパスや行列を読まない。DAG 境界はノード側で独立に計算する。
+        if (node_ && node_->previewNeedsUpdate(geometry_.revision))
+            geometry_ = node_->previewGeometry();
+        if (!node_ || !geometry_.visible) return buffers_ || container.count() != 0;
+
+        // インスタンスは同じ頂点を共有し、パス別に親行列と表示状態を反映する。
+        auto* monitor = display::activeSubSceneDisplayMonitor();
+        const auto graph = monitor && monitor->ready() ? monitor->graphRevision() : 0;
+        if (!readPaths(graph)) return buffers_ || container.count() != 0;
+        const auto style = frame.getDisplayStyle();
+        for (unsigned int i = 0; i < paths_.length(); ++i) {
+            const auto& path = paths_[i];
+            auto& next = pending_[i];
+            const auto status = [&] { return MGeometryUtilities::displayStatus(path); };
+            const auto read = [&](DisplayStatus value) { return readVisibility(path, value); };
+            next.display = visibility_[i].read(monitor, path, style, status, read);
+            if (!next.display.visible) continue;
+            MStatus valid;
+            next.matrix = path.inclusiveMatrix(&valid);
+            if (!valid) {
+                pathRevision_ = 0;
+                next.display.visible = false;
+                continue;
+            }
+            node_->applyDeformation(next.matrix, sample_);
+        }
+        return !buffers_ || !buffers_->matches(MRenderer::theRenderer()) ||
+            geometry_.revision != bound_ || container.count() != pending_.size() || pending_ != current_;
+    }
+
+    void update(MSubSceneContainer& container, const MFrameContext&) override {
+        if (!node_ || !geometry_.visible || pending_.empty()) {
+            clear(container);
+            visibility_.clear();
+            paths_.clear();
+            pending_.clear();
+            pathRevision_ = 0;
+            sample_.revision = 0;
+            return;
+        }
+        // 寸法や描画環境が変わった場合だけ、枠の8頂点と12辺を転送し直す。
+        auto* renderer = MRenderer::theRenderer();
+        if (!buffers_ || !buffers_->matches(renderer) || geometry_.revision != bound_) {
+            clear(container);
+            auto shape = std::make_shared<bdUtilNodes::filledCube::ShapeGeometry>();
+            for (const auto& point : geometry_.vertices)
+                shape->vertices.emplace_back(point[0], point[1], point[2]);
+            shape->lines.assign(std::begin(cube::indices), std::end(cube::indices));
+            shape->box = geometry_.bounds;
+            buffers_ = bdUtilNodes::filledCube::subScene::buffersFor(renderer, shape);
+            if (!buffers_) return;
+            bound_ = geometry_.revision;
+        }
+        if (container.count() != pending_.size()) {
+            container.clear();
+            current_.clear();
+        }
+        for (unsigned int i = 0; i < pending_.size(); ++i) {
+            MString name = itemName();
+            if (i) name += static_cast<int>(i);
+            auto* item = container.find(name);
+            const bool create = !item;
+            if (create) {
+                item = createWire(name);
+                if (!item || !container.add(item)) {
+                    if (item) MRenderItem::Destroy(item);
+                    container.clear();
+                    return;
+                }
+                MVertexBufferArray streams;
+                streams.addBuffer("positions", &buffers_->vertices);
+                if (!setGeometryForRenderItem(*item, streams, buffers_->edges, &geometry_.bounds)) {
+                    container.clear();
+                    return;
+                }
+            }
+            // 再生中の変形と親の移動は行列にまとめ、既存の描画項目に反映する。
+            auto& next = pending_[i];
+            const bool init = create || i >= current_.size();
+            if (next.display.visible && (init || !current_[i].display.visible ||
+                    next.matrix != current_[i].matrix) && !item->setMatrix(&next.matrix)) {
+                container.clear();
+                return;
+            }
+            if (item->isEnabled() != next.display.visible) item->enable(next.display.visible);
+            if (init || next.display.hideOnPlayback != current_[i].display.hideOnPlayback)
+                item->setHideOnPlayback(next.display.hideOnPlayback);
+        }
+        current_ = pending_;
+    }
+
+    bool getSelectionPath(const MRenderItem&, MDagPath& path) const override {
+        path = MDagPath();
+        return true;
+    }
+
+private:
+    bool readPaths(std::uint64_t graph) const {
+        // DAG の変更を監視できない場合は、毎回 Maya から取得する。
+        if (graph && graph == pathRevision_) return true;
+        paths_.clear();
+        if (!MDagPath::getAllPathsTo(object_, paths_) || !paths_.length()) {
+            pathRevision_ = 0;
+            pending_.clear();
+            return false;
+        }
+        pathRevision_ = graph;
+        visibility_.resize(paths_.length());
+        pending_.resize(paths_.length());
+        return true;
+    }
+
+    void clear(MSubSceneContainer& container) {
+        // VP2 が参照を解放した後にバッファを破棄する。
+        container.clear();
+        buffers_.reset();
+        current_.clear();
+    }
+
+    MObject object_;
+    Node* node_;
+    mutable Node::Geometry geometry_;
+    mutable Node::MatrixSample sample_;
+    mutable MDagPathArray paths_;
+    mutable std::uint64_t pathRevision_ = 0;
+    mutable std::vector<display::DisplayCache<Visibility>> visibility_;
+    mutable std::vector<Instance> pending_;
+    std::vector<Instance> current_;
+    std::shared_ptr<Buffers> buffers_;
+    std::uint64_t bound_ = 0;
+};
+
 }  // namespace
+
+MHWRender::MPxSubSceneOverride* bdUtilNodes::deformableFocus::createSubSceneOverride(const MObject& node) {
+    return new FocusSubScene(node);
+}
 
 MHWRender::MPxGeometryOverride* BdCtrlShpFocusBoundingBoxNode::createGeometryOverride(const MObject& node) {
     return new FocusBoundingBoxGeometryOverride(node);

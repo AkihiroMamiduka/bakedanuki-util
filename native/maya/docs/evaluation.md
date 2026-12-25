@@ -119,10 +119,12 @@ Maya が管理する出力の dirty と、ノードや Viewport 2.0 のオーバ
 `bdCtrlShp_Cube`、`bdCtrlShp_DeformableCube` と両版の FocusBoundingBox は、静的属性の直接編集時に形状・プレビューのキャッシュを失効させます。
 `bdCtrlShp_DeformableFocusBoundingBox` は、軸と面の距離から求めた変形前の箱を保持し、
 `boundingBox()` で選択中の入力を使って変形後のローカル境界を返します。
-Geometry Override は表示設定・寸法と変形の更新世代を分けて判定します。
-`showShape` が OFF の間は変形だけでは描画用の頂点や render item を更新せず、
-ON に戻したときに最新の変形を使います。入力の読み取り中に評価時刻や世代が変わった場合は
-プレビューを次の更新で再評価します。
+通常版は Geometry Override で描画します。変形版の SubScene Override は、表示開始時と
+寸法・描画環境の変更時に変形前の8頂点と12辺を転送し、同じシェイプの全パスで共有します。
+変形中は `PlanarDeformationNode::applyDeformation()` で各パスの親行列に変形を合成し、
+描画項目の行列が変わったときに更新します。DAG や接続が変わればパスを取得し直します。
+表示属性に接続があるパスは毎回表示状態を読みます。`showShape` が OFF になると描画項目を
+外してからバッファを解放し、ON に戻したときに最新の変形と表示状態を読み直します。
 
 `bdCtrlShp_DeformableCube` は、通常コンテキストの SubScene 描画で、選択中の入力から得た変形行列を
 時刻と更新世代が一致する場合に再利用します。dirty 通知、方式の切り替え、接続変更で読み直します。

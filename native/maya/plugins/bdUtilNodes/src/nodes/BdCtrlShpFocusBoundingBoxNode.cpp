@@ -169,31 +169,20 @@ BdCtrlShpFocusBoundingBoxNode::Preview BdCtrlShpFocusBoundingBoxNode::preview() 
 }
 
 BdCtrlShpFocusBoundingBoxNode::Geometry BdCtrlShpFocusBoundingBoxNode::previewGeometry() const {
-    return geometry(preview(), nullptr);
-}
-
-BdCtrlShpFocusBoundingBoxNode::Geometry BdCtrlShpFocusBoundingBoxNode::geometry(
-    const Preview& base, const MMatrix* deformation
-) {
+    const auto base = preview();
     Geometry geometry;
     geometry.visible = base.visible;
     geometry.revision = base.revision;
     if (!base.visible) return geometry;
 
-    if (!deformation) geometry.bounds = base.bounds;
+    // 変形版でも頂点は元の箱に固定し、描画時の行列だけを更新する。
+    geometry.bounds = base.bounds;
     const auto lower = base.bounds.min();
     const auto upper = base.bounds.max();
     for (unsigned int index = 0; index < VertexCount; ++index) {
         const auto& unit = bdUtilNodes::fixedCube::vertices[index];
-        MPoint point(unit[0] < 0 ? lower.x : upper.x, unit[1] < 0 ? lower.y : upper.y,
-            unit[2] < 0 ? lower.z : upper.z);
-        // ローカル境界で枠を作り直さず、元の12辺のつながりを保つ。
-        if (deformation) {
-            point *= *deformation;
-            geometry.bounds.expand(point);
-        }
         for (unsigned int axis = 0; axis < 3; ++axis) {
-            geometry.vertices[index][axis] = static_cast<float>(point[axis]);
+            geometry.vertices[index][axis] = static_cast<float>(unit[axis] < 0 ? lower[axis] : upper[axis]);
         }
     }
     return geometry;
@@ -228,8 +217,8 @@ namespace bdUtilNodes::deformableFocus {
 
 const MString typeName("bdCtrlShp_DeformableFocusBoundingBox");
 const MTypeId typeId(0x00142761);
-const MString drawClassification("drawdb/geometry/bdCtrlShp_DeformableFocusBoundingBox");
-const MString drawRegistrantId("bdCtrlShpDeformableFocusBoundingBoxGeometryOverride");
+const MString drawClassification("drawdb/subscene/bdCtrlShp_DeformableFocusBoundingBox");
+const MString drawRegistrantId("bdCtrlShpDeformableFocusBoundingBoxSubSceneOverride");
 
 using Base = deform::PlanarDeformationNode<BdCtrlShpFocusBoundingBoxNode>;
 
@@ -252,20 +241,7 @@ public:
         return bounds;
     }
 
-    Geometry previewGeometry() const override {
-        const auto base = preview();
-        if (!base.visible) return geometry(base, nullptr);
-        const auto revision = deformationRevision();
-        const auto sample = readDeformation(revision);
-        auto result = geometry(base, sample.identity ? nullptr : &sample.value);
-        // 読み取り中に時刻や入力が変わった場合は、次の更新でもう一度評価する。
-        if (sample.revision != revision) result.revision = 0;
-        result.deformation = sample.revision;
-        return result;
-    }
-
 private:
-    std::uint64_t deformationStamp() const override { return deformationRevision(); }
     inline static Attributes deformableAttributes_;
 };
 

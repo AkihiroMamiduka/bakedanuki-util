@@ -320,6 +320,12 @@
 
 ### Changed
 
+- `bdCtrlShp_DeformableFocusBoundingBox` の[調整枠の描画](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#工程5-16-5-変形版フォーカスの調整枠)で、
+  変形だけが変わるときは頂点と辺を再利用します。Maya を終了し、使用するバージョンの
+  `bdUtilNodes.mll` を更新してください。ノード名・型 ID・属性は同じで、シーンの移行は不要です。
+  `getClassification` で判定するスクリプトは、この型だけ接頭辞を `drawdb/geometry/` から
+  `drawdb/subscene/` に変更してください。
+
 - `ctrl_shp` の[シェイプの一括置換](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#工程5-16-4-一括置換の高速化)で、
   設定の取得・復元と、通常版にない変形入力の確認を高速化しました。
   追加属性の保護と未接続の確認も効率化しました。既存の API、シーン、設定の移行は不要です。

@@ -522,6 +522,9 @@ OFF にしたパネルでは選択中も非選択時と同じ線色で描き、�
 
 ### 変形対応 Cube
 
+親の動きに追従するだけなら、描画負荷の低い通常版 `bdCtrlShp_Cube` を使います。
+変形版は、変形入力に別のノードの出力を接続してシェイプ自体を動かす場合に選びます。
+
 `bdCtrlShp_DeformableCube` は、固定版と同じ形状調整に対応し、Channel Box の `deformType` で入力を切り替えます。
 `deformType` は手動で設定する静的属性です。キー設定と接続は無効です。
 
@@ -2726,6 +2729,9 @@ Cube と同じ方法で端座標を求め、ローカル XYZ へ割り当てた�
 `localPositionX/Y/Z` と `localScaleX/Y/Z` を非表示にします。
 
 #### 変形するフォーカス範囲
+
+本体が変形版でも、親のローカル空間で範囲を固定するなら通常版 `bdCtrlShp_FocusBoundingBox` を使います。
+フォーカス範囲も変形入力に接続して動かす場合に、変形版を選びます。
 
 `bdCtrlShp_DeformableFocusBoundingBox` は `deformType` で `Matrix`（既定）、`Scale`、
 `Quat`、`Rotate` を選びます。入力は変形版 Cube と共通です。次は、独立した transform の

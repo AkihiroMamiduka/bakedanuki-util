@@ -15,6 +15,15 @@ offsetParentMatrix を Maya 標準の計算へ委譲します。
 
 ## 次のコントローラー形状を開発するときに
 
+**初回実装の描画方式**　個別の `bdCtrlShp_*` ノードは、本体・フォーカスともに次の方式で開発を始めます。
+
+- **通常版（固定版）** は `MPxGeometryOverride` を使います。親の変換に追従するだけなら、描画負荷の低い通常版を選びます。
+- **変形版** は `MPxSubSceneOverride` を使います。変形入力に接続して使う前提で、変形前の頂点と辺を保持し、変形と親の移動を描画行列に反映します。
+
+方式を見直すのは、対象の形状で同じ描画結果を保ち、同条件の比較で従来の性能の優劣が逆転した場合に限ります。
+個数・表示状態・親の動き・評価キャッシュの条件を揃え、通常版は親の変換への追従、変形版は入力を接続した状態での再生を重視します。
+未接続時の負荷も別に記録します。[変形版フォーカスの比較例](../../../../bakedanuki/bakedanuki-util/docs/maya/node_operator/testing.md#5-16-5-調整枠を表示したときの再生負荷)
+
 2026-11-25 時点で、線の Cube 2型の速度改善を一区切りとしました。次の形状・機能を評価するときは、その時点の配布版 `bdUtilNodes` を基準にします。後続の節には、採用前の試作や取り下げた属性の計測も時系列で残しています。
 計測記録中の属性名は当時の DLL のものです。現行の属性名は[コントローラー用 Cube の属性表](../../../../bakedanuki/bakedanuki-util/README.md#固定-cube)を参照してください。
 
@@ -23,6 +32,7 @@ offsetParentMatrix を Maya 標準の計算へ委譲します。
 | 作成時に本体の軸や輪郭を調整し、親階層に追従する | `bdCtrlShp_Cube`（Geometry） | 設定を変えた個体のローカル形状と境界を更新し、親の操作ではその形状を再利用する。 |
 | シェイプ自体を行列で変形する | `bdCtrlShp_DeformableCube`（SubScene） | 固定版と同じ静的属性で形状を作る。行列だけの変更では頂点を再利用し、`deformMatrix * 親のワールド行列` で描画する。 |
 | 本体と独立した範囲にフォーカスする | `bdCtrlShp_FocusBoundingBox`（Geometry） | 同じ transform の先頭に Box、その次に本体を置く。`showShape` で Box のプレビューを切り替える。 |
+| 変形に合わせてフォーカス範囲を動かす | `bdCtrlShp_DeformableFocusBoundingBox`（SubScene） | 元の箱の12辺は描画行列で動かし、フォーカスには変形後の8頂点を含むローカル境界を使う。[画像と境界の照合](focus_preview.py) |
 
 固定版と変形版は頂点・辺・境界の定義を共有し、固定版は Geometry、変形版は SubScene で描画します。[基準頂点・辺・境界](../../plugins/bdUtilNodes/include/bdUtilNodes/draw/FixedCubeGeometry.h)・[静的属性と形状構築](../../plugins/bdUtilNodes/include/bdUtilNodes/nodes/FixedCubeShape.h)
 

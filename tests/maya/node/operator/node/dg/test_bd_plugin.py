@@ -2771,8 +2771,9 @@ def test_focus_shape_public_type_and_static_attributes(
     mod.do_it_dag()
 
     assert maya_om.MNodeClass(node_type).typeId.id() == type_id
+    draw = "geometry" if node_type == _FOCUS_BOX_TYPE else "subscene"
     assert maya_cmds.getClassification(node_type) == [
-        f"drawdb/geometry/{node_type}"
+        f"drawdb/{draw}/{node_type}"
     ]
     assert bdu.node_types.resolve(node_type) is type(shape)
     existing = getattr(bd_nodes.existing, node_type)(shape.full_path)

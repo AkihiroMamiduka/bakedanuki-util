@@ -10,6 +10,7 @@
 
 namespace MHWRender {
 class MPxGeometryOverride;
+class MPxSubSceneOverride;
 }
 
 class BdCtrlShpFocusBoundingBoxNode : public MPxLocatorNode {
@@ -21,7 +22,6 @@ public:
         float vertices[VertexCount][3]{};
         bool visible = false;
         std::uint64_t revision = 0;
-        std::uint64_t deformation = 0;
     };
 
     static void* creator();
@@ -43,11 +43,9 @@ public:
     MStatus legalConnection(
         const MPlug& plug, const MPlug& otherPlug, bool asSrc, bool& isLegal
     ) const override;
-    virtual Geometry previewGeometry() const;
-    bool previewNeedsUpdate(std::uint64_t preparedRevision, std::uint64_t deformation) const {
-        // 非表示の枠と通常版では、変形だけが変わっても VP2 の更新は不要。
-        return previewRevision_.load(std::memory_order_acquire) != preparedRevision ||
-            (deformation && deformationStamp() != deformation);
+    Geometry previewGeometry() const;
+    bool previewNeedsUpdate(std::uint64_t revision) const {
+        return previewRevision_.load(std::memory_order_acquire) != revision;
     }
 
     static const MString typeName;
@@ -67,10 +65,8 @@ protected:
     };
 
     Preview preview() const;
-    static Geometry geometry(const Preview& base, const MMatrix* deformation);
 
 private:
-    virtual std::uint64_t deformationStamp() const { return 0; }
     void dirtyPreview(bool topologyChanged);
 
     static Attributes fixedAttributes_;
@@ -81,6 +77,7 @@ private:
 };
 
 namespace bdUtilNodes::deformableFocus {
+MHWRender::MPxSubSceneOverride* createSubSceneOverride(const MObject& object);
 extern const MString typeName, drawClassification, drawRegistrantId;
 extern const MTypeId typeId;
 void* creator();

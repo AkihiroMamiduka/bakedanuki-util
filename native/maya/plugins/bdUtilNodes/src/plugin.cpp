@@ -284,7 +284,8 @@ const std::array<DrawOverrideRegistration, 67>& drawOverrides() {
         {
             bdUtilNodes::deformableFocus::drawClassification,
             bdUtilNodes::deformableFocus::drawRegistrantId,
-            BdCtrlShpFocusBoundingBoxNode::createGeometryOverride,
+            nullptr,
+            bdUtilNodes::deformableFocus::createSubSceneOverride,
         },
         {unified::fixedClassification, unified::registrant, BdShpLCubeNode::createGeometryOverride},
         {unified::deformableClassification, unified::registrant, nullptr,
