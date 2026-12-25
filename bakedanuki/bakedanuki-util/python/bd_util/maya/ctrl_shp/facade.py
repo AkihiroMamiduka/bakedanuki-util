@@ -13,8 +13,13 @@ from maya.api import OpenMaya as om
 from ..mpx_cmd.round_transform._plugin import (
     ensure_util_commands_plugin_loaded,
 )
-from ._build import BuildRequest, apply_build, apply_move_focus_first
-from ._edit_command import FOCUS_COMMAND, commit_edit
+from ._build import (
+    BuildRequest,
+    RetainedInputs,
+    apply_build,
+    apply_move_focus_first,
+)
+from ._edit_command import DEFORM_COMMAND, FOCUS_COMMAND, commit_edit
 from .attribute_edit import (
     AttributeEditResult,
     EditOperation,
@@ -25,6 +30,7 @@ from .attribute_edit import (
     unique_names,
 )
 from .attributes import AttributeValue
+from .deformation import DeformationSettings
 from .inspection import ControllerInput
 from .mpx_command import (
     CreateCtrlShpCubesCommand,
@@ -69,6 +75,7 @@ def set_shape(
     originals: Mapping[str, om.MObjectHandle] | None = None,
     focus_originals: Mapping[str, om.MObjectHandle] | None = None,
     on_deleted: Callable[[bool], None] | None = None,
+    retained_inputs: RetainedInputs | None = None,
 ) -> None:
     """既存の親を残し、本体の作成・置換または両役の削除を1回の履歴にまとめる。
 
@@ -89,6 +96,9 @@ def set_shape(
             接続元を、新しいシェイプへまとめて対応付ける。
         on_deleted: 削除と Redo 後に `True`、Undo 後に `False` で呼び出す
             一時情報の更新関数。シーンは変更しないこと。
+        retained_inputs: `deformable=False` で呼び出し側が退避した変形設定。
+            置換元の本体の `MObjectHandle` ごとに指定する。通常版にない
+            入力のうち退避済みの配線だけ警告を省く。省略時は全て警告する。
 
     Raises:
         ValueError: 形状や親が不正、または変更できない対象がある場合。
@@ -106,6 +116,7 @@ def set_shape(
                 focus_settings,
                 originals,
                 focus_originals,
+                retained_inputs,
             )
         ):
             raise ValueError("削除時に復元用の設定は指定できません。")
@@ -113,40 +124,16 @@ def set_shape(
         return
     if on_deleted is not None:
         raise ValueError("作成時に on_deleted は指定できません。")
-    if not (focus_settings or originals or focus_originals):
-        _build(preview, None, deformable, cube_settings)
-        return
-
-    # 削除済みの接続元を名前や文字列へ変換せず、その実体をコマンドに渡す
-    paths = _change_paths(preview)
-    if not paths:
-        return
-    cubes = {
-        p: cube_settings[p]
-        for p in paths
-        if cube_settings and p in cube_settings
-    }
-    boxes = {
-        p: focus_settings[p]
-        for p in paths
-        if focus_settings and p in focus_settings
-    }
-    if any(type(item) is not CubeSettings for item in cubes.values()):
-        raise TypeError("CubeSettings の設定を指定してください")
-    if any(type(item) is not FocusSettings for item in boxes.values()):
-        raise TypeError("FocusSettings の設定を指定してください")
-    request = BuildRequest(
-        paths,
-        "main",
-        False,
+    _build(
+        preview,
+        None,
         deformable,
-        cubes,
-        _originals(paths, originals),
-        boxes,
-        _originals(boxes, focus_originals),
+        cube_settings,
+        retained_inputs,
+        originals=originals,
+        focus_settings=focus_settings,
+        focus_originals=focus_originals,
     )
-    _ensure_nodes()
-    commit_edit(FOCUS_COMMAND, lambda bd_nodes: apply_build(bd_nodes, request))
 
 
 def _originals(
@@ -194,6 +181,7 @@ def set_deformable(
     deformable: bool,
     role: ShapeRole = "main",
     settings: Mapping[str, CubeSettings | FocusSettings] | None = None,
+    retained_inputs: RetainedInputs | None = None,
 ) -> None:
     """既存の本体またはフォーカスだけを通常版・変形版に切り替える。
 
@@ -206,6 +194,9 @@ def set_deformable(
         role: `"main"` は本体、`"focus"` はフォーカス範囲。
         settings: 親フルパスごとの同じ役割の設定。変形版に戻す場合は
             通常版へ切り替える前に取得した変形タイプと変形入力を復元できる。
+        retained_inputs: `deformable=False` で呼び出し側が退避した変形設定。
+            置換元のシェイプの `MObjectHandle` ごとに指定する。通常版にない
+            入力のうち退避済みの配線だけ警告を省く。省略時は全て警告する。
 
     Raises:
         ValueError: 役割や親が不正、または変更できない対象がある場合。
@@ -215,7 +206,7 @@ def set_deformable(
     preview = preview_deformable(
         *controllers, deformable=deformable, role=role
     )
-    _build(preview, role, deformable, settings)
+    _build(preview, role, deformable, settings, retained_inputs)
 
 
 def _build(
@@ -223,29 +214,65 @@ def _build(
     role: ShapeRole | None,
     deformable: bool | None,
     settings: Mapping[str, CubeSettings | FocusSettings] | None,
+    retained_inputs: RetainedInputs | None,
+    *,
+    originals: Mapping[str, om.MObjectHandle] | None = None,
+    focus_settings: Mapping[str, FocusSettings] | None = None,
+    focus_originals: Mapping[str, om.MObjectHandle] | None = None,
 ) -> None:
     """変更する親だけに絞って、同じ役割の一時保持情報をコマンドに渡す。"""
-    preview.warn_skipped()
-    preview.raise_for_errors()
-    if not preview.would_change:
+    if retained_inputs:
+        if deformable is not False:
+            raise ValueError("変形入力の退避は通常版への置換時に指定します。")
+        if any(
+            type(key) is not om.MObjectHandle
+            or type(value) is not DeformationSettings
+            for key, value in retained_inputs.items()
+        ):
+            raise TypeError("置換元の MObjectHandle と変形設定が必要です。")
+    paths = _change_paths(preview)
+    if not paths:
         return
-    paths = tuple(
-        change.controller_path
-        for change in preview.changes
-        if change.action in ("create", "replace") and not change.skipped
-    )
+    records = {p: settings[p] for p in paths if settings and p in settings}
+    expected = FocusSettings if role == "focus" else CubeSettings
+    if any(type(setting) is not expected for setting in records.values()):
+        raise TypeError(f"{expected.__name__} の設定を指定してください")
+
+    # 退避した配線と削除済みの実体は、名前に変換せず同期コマンドへ渡す
+    if retained_inputs or focus_settings or originals or focus_originals:
+        boxes = {
+            p: focus_settings[p]
+            for p in paths
+            if focus_settings and p in focus_settings
+        }
+        if any(type(item) is not FocusSettings for item in boxes.values()):
+            raise TypeError("FocusSettings の設定を指定してください")
+        request = BuildRequest(
+            paths,
+            role or "main",
+            role is not None,
+            deformable,
+            records,
+            originals=_originals(paths, originals),
+            focus_settings=boxes,
+            focus_originals=_originals(boxes, focus_originals),
+            retained_inputs=dict(retained_inputs) if retained_inputs else None,
+        )
+        _ensure_nodes()
+        commit_edit(
+            DEFORM_COMMAND if retained_inputs else FOCUS_COMMAND,
+            lambda bd_nodes: apply_build(bd_nodes, request),
+        )
+        return
+
+    # 実体の受け渡しが不要な作成・置換は従来のコマンド引数で実行する
     flags: dict[str, str | bool] = {}
     if role is not None:
         flags["existingRole"] = role
     if deformable is not None:
         flags["deformable"] = deformable
-    if settings:
-        records = {path: settings[path] for path in paths if path in settings}
-        expected = FocusSettings if role == "focus" else CubeSettings
-        if any(type(setting) is not expected for setting in records.values()):
-            raise TypeError(f"{expected.__name__} の設定を指定してください")
-        if records:
-            flags["cubeSettings"] = encode_settings(records)
+    if records:
+        flags["cubeSettings"] = encode_settings(records)
     command = _shape_command(preview, CreateCtrlShpCubesCommand)
     command(*paths, **flags)
 

@@ -97,27 +97,39 @@ def test_replace_failure_after_reconnect(bd_util_nodes, monkeypatch):
     assert cmds.undoInfo(query=True, undoQueueEmpty=True)
 
 
-def test_warn_only_for_unavailable_endpoint(bd_util_nodes):
-    """通常版にない出力は両端を警告し、その他の接続と上流を残す。"""
+@pytest.fixture
+def warnings():
+    """置換時に Maya が出力した警告だけを集める。"""
+    received = []
+
+    def capture(message, kind, _data):
+        """置換中の Maya の警告を記録する。"""
+        if kind == om.MCommandMessage.kWarning:
+            received.append(message)
+
+    callback = om.MCommandMessage.addCommandOutputCallback(capture)
+    try:
+        yield received
+    finally:
+        om.MMessage.removeCallback(callback)
+
+
+def test_warn_only_for_unavailable_endpoint(bd_util_nodes, warnings):
+    """退避を指定しなければ、通常版にない入出力をどちらも警告する。"""
     parent = cmds.createNode("transform", name="arm")
     body = cmds.createNode(
         "bdCtrlShp_DeformableCube", name="body", parent=parent
     )
     other = cmds.createNode("transform", name="other")
+    cmds.createNode("transform", name="driver")
+    cmds.connectAttr("driver.matrix", body + ".deformMatrix")
     cmds.connectAttr(body + ".deformScaleX", other + ".sx")
     cmds.connectAttr(body + ".visibility", other + ".visibility")
-    warnings = []
-
-    def capture(message, kind, _data):
-        """置換中の Maya の警告を記録する。"""
-        if kind == om.MCommandMessage.kWarning:
-            warnings.append(message)
-
-    callback = om.MCommandMessage.addCommandOutputCallback(capture)
-    try:
-        ctrl_shp.set_deformable(parent, deformable=False)
-    finally:
-        om.MMessage.removeCallback(callback)
+    ctrl_shp.set_deformable(parent, deformable=False)
+    assert len(warnings) == 2
+    assert any(
+        "driver.matrix" in s and "body.deformMatrix" in s for s in warnings
+    )
     assert any(
         "body.deformScaleX" in s and "other.scaleX" in s for s in warnings
     )
@@ -125,3 +137,64 @@ def test_warn_only_for_unavailable_endpoint(bd_util_nodes):
     assert cmds.nodeType(body) == "bdCtrlShp_Cube"
     cmds.undo()
     assert cmds.isConnected("body.deformScaleX", "other.sx")
+    assert cmds.isConnected("driver.matrix", "body.deformMatrix")
+
+
+def _deformable_pair():
+    """同時に置換する2つの本体を作成する。"""
+    for parent in ("arm", "hand"):
+        cmds.createNode("transform", name=parent)
+        cmds.createNode(
+            "bdCtrlShp_DeformableCube", parent=parent, name=parent + "Body"
+        )
+
+
+def _retain(parent):
+    """一方の本体の実体と、現時点の接続を控える。"""
+    shape = ctrl_shp.shape_state(parent).main_shape
+    handle = om.MObjectHandle(shape.m_obj)
+    return {handle: ctrl_shp.capture_deformation_settings(shape)}
+
+
+def test_warn_for_changes_since_capture(bd_util_nodes, warnings):
+    """両端の実体と属性が退避時と一致する入力だけを警告から除外する。"""
+    _deformable_pair()
+    cmds.createNode("transform", name="driver")
+    cmds.createNode("transform", name="other")
+    cmds.connectAttr("driver.matrix", "armBody.deformMatrix")
+    cmds.connectAttr("driver.scaleX", "armBody.deformScaleX")
+    cmds.connectAttr("other.scaleY", "armBody.deformScaleY")
+    retained = _retain("arm")
+
+    # 同名の別実体、同じ実体の別成分、同じ入力元を使う別の接続先を区別する
+    cmds.rename("other", "previous")
+    cmds.createNode("transform", name="other")
+    changed = (
+        ("driver.scaleY", "armBody.deformScaleX"),
+        ("other.scaleY", "armBody.deformScaleY"),
+        ("driver.scaleX", "armBody.deformScaleZ"),
+        ("driver.matrix", "handBody.deformMatrix"),
+    )
+    for source, target in changed:
+        cmds.connectAttr(source, target, force=True)
+    ctrl_shp.set_deformable(
+        "arm", "hand", deformable=False, retained_inputs=retained
+    )
+    assert len(warnings) == len(changed)
+    for source, target in changed:
+        assert any(source in s and target in s for s in warnings)
+
+
+def test_warn_if_retained_source_also_disappears(bd_util_nodes, warnings):
+    """退避した入力でも、同時置換で接続元の属性もなくなる場合は警告する。"""
+    _deformable_pair()
+    source = "armBody.deformScaleX"
+    target = "handBody.deformScaleX"
+    cmds.connectAttr(source, target)
+    ctrl_shp.set_deformable(
+        "arm", "hand", deformable=False, retained_inputs=_retain("hand")
+    )
+    (warning,) = warnings
+    assert source in warning and target in warning
+    cmds.undo()
+    assert cmds.isConnected(source, target)

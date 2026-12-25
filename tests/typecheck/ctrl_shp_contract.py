@@ -178,6 +178,27 @@ def check_ctrl_shp(bd_nodes: bdu.Nodes) -> None:
             )
     if isinstance(focus, bdu.node_types.BdCtrlShpDeformableFocusBoundingBox):
         assert_type(focus.deformType.get(), int)
+        focus_inputs = ctrl_shp.capture_deformation_settings(focus)
+        assert_type(
+            ctrl_shp.set_deformable(
+                joint,
+                role="focus",
+                deformable=False,
+                retained_inputs={om.MObjectHandle(focus.m_obj): focus_inputs},
+            ),
+            None,
+        )
+    if isinstance(main, bdu.node_types.BdCtrlShpDeformableCube):
+        saved_inputs = ctrl_shp.capture_deformation_settings(main)
+        assert_type(
+            ctrl_shp.set_shape(
+                "ctrl",
+                shape_type="Cube",
+                deformable=False,
+                retained_inputs={om.MObjectHandle(main.m_obj): saved_inputs},
+            ),
+            None,
+        )
 
 
 def check_controller_settings() -> None:

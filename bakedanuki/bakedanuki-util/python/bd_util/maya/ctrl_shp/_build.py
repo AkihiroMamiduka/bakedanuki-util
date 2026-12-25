@@ -29,6 +29,7 @@ from .operation import (
 from .settings import CubeSettings, FocusSettings, queue_shape_settings
 
 Settings = CubeSettings | FocusSettings
+RetainedInputs = Mapping[om.MObjectHandle, DeformationSettings]
 
 
 @dataclass(frozen=True, slots=True)
@@ -49,6 +50,7 @@ class BuildRequest:
     focus_originals: Mapping[str, om.MObjectHandle] = field(
         default_factory=dict[str, om.MObjectHandle]
     )
+    retained_inputs: RetainedInputs | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -226,7 +228,12 @@ def apply_build(bd_nodes: Nodes, request: BuildRequest) -> None:
     if replacements or request.settings or request.focus_settings:
         manager.do_it_dg()
     warnings = reconnect_shapes(
-        manager, plan.connections, replacements, saved_inputs, expired
+        manager,
+        plan.connections,
+        replacements,
+        saved_inputs,
+        expired,
+        request.retained_inputs,
     )
     for warning in warnings:
         om.MGlobal.displayWarning(warning)

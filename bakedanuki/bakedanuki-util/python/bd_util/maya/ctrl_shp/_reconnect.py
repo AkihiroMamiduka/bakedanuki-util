@@ -17,6 +17,7 @@ from ..node.modifier import ModifierManager
 from ._connections import ShapeConnection, plug_path, same_plug
 
 if TYPE_CHECKING:
+    from ._build import RetainedInputs
     from .deformation import DeformationSettings
 
 __all__ = ["resolve_plug", "reconnect_shapes"]
@@ -120,8 +121,9 @@ def _endpoint(
     replacements: Mapping[om.MObjectHandle, om.MObject],
     *,
     source: bool,
-) -> om.MPlug | str:
-    """接続する端点か、置換先の定義により復元対象から外す理由を返す。"""
+    retained_source: bool = False,
+) -> om.MPlug | str | None:
+    """端点を返す。置換先に属性がなければ None、非互換なら理由を返す。"""
     if handle not in replacements:
         if not handle.isValid():
             raise RuntimeError(f"外部の接続相手が失われました。{path}")
@@ -138,18 +140,39 @@ def _endpoint(
     node = replacements[handle]
     root = path.partition(".")[0]
     if root in INPUTS and not om.MFnDependencyNode(node).hasAttribute(root):
-        return f"{path} がありません。"
+        return None
     plug = resolve_plug(node, path)
     if plug is None:
-        return f"{path} がありません。"
+        return None
     if not _compatible(attribute, plug):
         return f"{path} の型・単位・属性定義が異なります。"
     attr = om.MFnAttribute(plug.attribute())
+    # 退避中は接続を作らない。静的な属性を出力に使った既存配線も同じ定義なら追跡する
+    if retained_source and attr.readable and not attr.connectable:
+        if not om.MFnAttribute(attribute).connectable:
+            return plug
     if not attr.connectable or not (
         attr.readable if source else attr.writable
     ):
         return f"{path} はこの向きに接続できません。"
     return plug
+
+
+def _is_retained_input(
+    link: ShapeConnection,
+    retained: RetainedInputs | None,
+) -> bool:
+    """置換元と入力成分、変換ノードや配列番号を含む直接の接続元を照合する。"""
+    saved = retained.get(link.destination_node) if retained else None
+    if saved is None:
+        return False
+    destination = link.destination_path.rpartition(".")[2]
+    return any(
+        item.destination == destination
+        and item.source_node == link.source_node
+        and item.source_path == link.source_path
+        for item in saved.connections
+    )
 
 
 def reconnect_shapes(
@@ -158,6 +181,7 @@ def reconnect_shapes(
     replacements: Mapping[om.MObjectHandle, om.MObject],
     saved_inputs: Iterable[tuple[om.MObject, DeformationSettings]] = (),
     expired: Mapping[str, om.MObject] | None = None,
+    retained_inputs: RetainedInputs | None = None,
 ) -> tuple[str, ...]:
     """全件の置換後に接続の両端を検証し、互換性のある直接接続を一度だけ戻す。
 
@@ -170,6 +194,8 @@ def reconnect_shapes(
         saved_inputs: 変形版に戻す実体と、通常版への切り替え前の変形設定。
         expired: Undo 履歴から消えた同時復元対象の旧 UUID と新しい実体の対応。
             シーン全体を名前や UUID で検索することはない。
+        retained_inputs: 通常版へ置換する旧シェイプごとに呼び出し側が退避した入力。
+            置換先に入力がなく、接続元が有効な場合に限り、一致した配線の警告を省く。
 
     Returns:
         置換先の属性定義により復元対象外となった接続ごとの警告文。
@@ -181,13 +207,6 @@ def reconnect_shapes(
     pending: list[tuple[om.MPlug, om.MPlug]] = []
     for link in connections:
         # 復元できない接続でも、外部の実体を失っていないかは必ず確認する
-        src = _endpoint(
-            link.source_node,
-            link.source_path,
-            link.source_attr,
-            replacements,
-            source=True,
-        )
         dst = _endpoint(
             link.destination_node,
             link.destination_path,
@@ -195,6 +214,22 @@ def reconnect_shapes(
             replacements,
             source=False,
         )
+        retained = dst is None and _is_retained_input(link, retained_inputs)
+        src = _endpoint(
+            link.source_node,
+            link.source_path,
+            link.source_attr,
+            replacements,
+            source=True,
+            retained_source=retained,
+        )
+        # 両端が同時に置換され、接続元の属性も失われる場合は必ず警告する
+        if src is None:
+            src = f"{link.source_path} がありません。"
+        if dst is None:
+            if retained and not isinstance(src, str):
+                continue
+            dst = f"{link.destination_path} がありません。"
         if isinstance(src, str) or isinstance(dst, str):
             error = "".join(
                 reason for reason in (src, dst) if isinstance(reason, str)

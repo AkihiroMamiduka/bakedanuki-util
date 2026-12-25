@@ -9,6 +9,11 @@
 
 ### Added
 
+- `ctrl_shp.set_deformable()` と `ctrl_shp.set_shape()` に任意引数
+  [`retained_inputs`](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#工程5-17-シェイプ置換時の警告条件の整理)を追加しました。
+  通常版への置換時に、呼び出し側が退避した変形入力の警告だけを省けます。
+  省略時の動作は従来どおりです。既存の呼び出し・シーン・設定の移行は不要です。
+
 - `ctrl_shp.ShapeQuery` で[直接接続の照会を共有](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#工程5-16-2-直接接続の共有)できるようになりました。
   `iter_deformations()` と `DeformInputs.states_for_query()` を追加しました。
   表示更新ごとに新しい照会を作り、シーン変更後には取り直してください。
