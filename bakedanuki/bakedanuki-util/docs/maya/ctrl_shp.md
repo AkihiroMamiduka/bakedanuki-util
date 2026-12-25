@@ -1461,7 +1461,11 @@ ctrl_shp.set_shape("R_arm_ctrl", shape_type="Circle")
 
 ### 属性構成と形状間の互換性
 
-工程6-1で各型の区切りと属性順、末端属性、Compound の構成、Enum 項目の差を調べます。
+[工程6-1の調査結果](ctrl_shp_inventory.md)では、32形状の通常版を10通りの構成に整理しました。
+変形版は28形状が4方式に対応し、軸カラー4形状は `deformType` を持たず Scale 専用です。
+[形状間で共有できる値](ctrl_shp_inventory.md#形状間で共有できる値)と
+[変形入力の違い](ctrl_shp_inventory.md#変形版の2種類)を分けて扱います。
+
 工程6-2で Axis、Offset、Scale、Fin、Part、描画などのグループ定義を共通化し、
 各形状が使う構成を組み合わせます。型、単位、既定値、上下限、Enum の項目は各型の
 NodeOperator から取得します。Cube 専用の設定型や取得処理は本体に共通の形へ整理します。
@@ -1511,6 +1515,7 @@ NodeOperator から取得します。Cube 専用の設定型や取得処理は�
 | [definition.py](../../python/bd_util/maya/ctrl_shp/definition.py) | 本体名、両型の対応と分類を登録し、逆引きと表示順を確認する |
 | `names.py`、`__init__.py` | 大文字スネークケースの定数と `ShapeName` の項目を追加し、公開名と型を確認する |
 | [attributes.py](../../python/bd_util/maya/ctrl_shp/attributes.py) と設定処理 | 両型のグループ、属性順、固有属性と互換性を確認する |
+| [属性構成の一覧](ctrl_shp_inventory.md) と [全型の照合テスト](../../../../tests/maya/ctrl_shp/test_ctrl_shp_attributes.py) | 両版の区画、共有する末端名、列挙項目と変形入力の差を確認し、該当する構成と件数を更新する |
 | `icons.py`、`icons/` | 形状名と同じ定数名でパスを定義し、画像を生成して一覧と配布先を確認する |
 | `tests/typecheck`、`tests/maya/ctrl_shp`、Editor の関連テスト | 定義の過不足・重複、IDE 補完、画像の実在、往復置換、一括編集、復元、Undo／Redo を確認する |
 

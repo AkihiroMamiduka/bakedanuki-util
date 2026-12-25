@@ -1,7 +1,8 @@
 # coding: utf-8
 """本体とフォーカス範囲の属性グループ・設定項目を配布ノードと照合する。"""
 
-from dataclasses import FrozenInstanceError
+from collections import defaultdict
+from dataclasses import FrozenInstanceError, replace
 
 import pytest
 from maya import cmds
@@ -9,6 +10,8 @@ from maya.api import OpenMaya as om
 
 import bd_util as bdu
 from bd_util.maya import ctrl_shp
+from bd_util.maya.ctrl_shp.attributes import _attribute
+from bd_util.maya.ctrl_shp.deformation import COMPONENTS, INPUTS
 
 pytestmark = pytest.mark.maya
 
@@ -163,7 +166,6 @@ def test_attribute_definitions_match_plugin(
         cmds.setAttr(f"{shape}.deformType", 3)
         assert ctrl_shp.get_values(operator, "deformType") == {"deformType": 3}
 
-    units = {"doubleLinear": "cm", "doubleAngle": "deg"}
     for group in groups:
         for attr in group.attributes:
             name = attr.name
@@ -174,35 +176,186 @@ def test_attribute_definitions_match_plugin(
                 is attr
             )
             assert attr.group_name == group.name
-            assert cmds.objExists(f"{shape}.{attr.attr_path}"), name
-            kind = cmds.attributeQuery(name, node=shape, attributeType=True)
-            assert attr.attr_type == kind, name
-            assert attr.unit == units.get(kind), name
+            _assert_leaf(shape, node_class, attr)
 
-            # bool と enum の暗黙の上下限は数値編集の範囲に含めない
-            obj = node_class.attribute(name)
-            items = ()
-            if kind == "enum":
-                field = om.MFnEnumAttribute(obj)
-                items = tuple(
-                    (i, field.fieldName(i))
-                    for i in range(field.getMin(), field.getMax() + 1)
-                )
-            elif kind in units:
-                field = om.MFnUnitAttribute(obj)
-            else:
-                field = om.MFnNumericAttribute(obj)
-            assert attr.enum_items == items, name
-            default = _scalar(field.default)
-            assert type(attr.default_value) is type(default), name
-            assert attr.default_value == pytest.approx(default), name
-            if kind in ("bool", "enum"):
-                assert attr.min_value is None and attr.max_value is None, name
-                continue
-            low = _scalar(field.getMin()) if field.hasMin() else None
-            high = _scalar(field.getMax()) if field.hasMax() else None
-            assert attr.min_value == low, name
-            assert attr.max_value == high, name
+
+def _assert_leaf(shape, node_class, attr):
+    """設定定義を Maya に登録された末端の型・単位・範囲・既定値と照合する。"""
+    units = {"doubleLinear": "cm", "doubleAngle": "deg"}
+    name = attr.name
+    assert cmds.objExists(f"{shape}.{attr.attr_path}"), name
+    kind = cmds.attributeQuery(name, node=shape, attributeType=True)
+    assert attr.attr_type == kind, name
+    assert attr.unit == units.get(kind), name
+
+    # bool と enum の暗黙の上下限は数値編集の範囲に含めない
+    obj = node_class.attribute(name)
+    items = ()
+    if kind == "enum":
+        field = om.MFnEnumAttribute(obj)
+        items = tuple(
+            (i, field.fieldName(i))
+            for i in range(field.getMin(), field.getMax() + 1)
+        )
+    elif kind in units:
+        field = om.MFnUnitAttribute(obj)
+    else:
+        field = om.MFnNumericAttribute(obj)
+    assert attr.enum_items == items, name
+    default = _scalar(field.default)
+    assert type(attr.default_value) is type(default), name
+    assert attr.default_value == pytest.approx(default), name
+    if kind in ("bool", "enum"):
+        assert attr.min_value is None and attr.max_value is None, name
+        return
+    low = _scalar(field.getMin()) if field.hasMin() else None
+    high = _scalar(field.getMax()) if field.hasMax() else None
+    assert attr.min_value == low, name
+    assert attr.max_value == high, name
+
+
+def _inventory(node_type, inputs):
+    """実ノードを区切り順に読み、設定値と接続専用の入力を分けて照合する。"""
+    shape = cmds.createNode(node_type, skipSelect=True)
+    node = bdu.Nodes().existing(shape)
+    fn = om.MFnDependencyNode(node.m_obj)
+    cls = om.MNodeClass(node_type)
+    locator = om.MNodeClass("locator")
+    custom = {
+        om.MFnAttribute(cls.attribute(i)).name
+        for i in range(cls.attributeCount)
+    }
+    custom = {name for name in custom if not locator.hasAttribute(name)}
+    channels = [
+        n for n in cmds.listAttr(shape, channelBox=True) if n in custom
+    ]
+    assert custom - set(channels) == set(inputs), node_type
+
+    # 区切り・複合親を値の数に含めず、継承した描画色は別の区画にする
+    colors = [a.name for a in ctrl_shp.attribute_groups("Cube")[-1].attributes]
+    groups = [[]]
+    for name in channels:
+        if not name.strip("_"):
+            groups.append([])
+        elif not fn.findPlug(name, False).isCompound:
+            groups[-1].append(name)
+    assert all(groups), node_type
+    groups.append(colors)
+
+    # 公開 API で未対応の型も、生成済みの各型の定義を直接照合する
+    fields = {}
+    connectable = {"drawOnTop", "transparency", "drawWidth", *colors, *inputs}
+    for name in [*channels, *colors, *inputs]:
+        if not name.strip("_"):
+            continue
+        plug = fn.findPlug(name, False)
+        assert om.MFnAttribute(plug.attribute()).connectable == (
+            name in connectable
+        ), (node_type, name)
+        if plug.isCompound or name == "deformMatrix":
+            operator = type(node).get_attr_operator(name)
+            assert operator.type == cmds.attributeQuery(
+                name, node=shape, attributeType=True
+            )
+        else:
+            group = "Deform" if name == "deformType" else ""
+            operator = _attribute(type(node), group, name)
+            _assert_leaf(shape, cls, operator)
+            if name not in inputs:
+                fields[name] = operator
+        assert operator.attr_path == plug.partialName(
+            useFullAttributePath=True, useLongNames=True
+        ), (node_type, name)
+    return tuple(tuple(g) for g in groups), fields
+
+
+def test_body_attribute_inventory(bd_util_nodes):
+    """32形状の両版で区画の分かれ方と同名属性の互換性の例外を検出する。"""
+    layouts = defaultdict(set)
+    definitions = defaultdict(set)
+    keys = []
+    for name in ctrl_shp.shape_names():
+        shape = ctrl_shp.shape_definition(name)
+        groups, fields = _inventory(shape.node_type, ())
+        layouts[groups].add(name)
+        keys.append(set(fields))
+        for key, attr in fields.items():
+            definitions[key].add(attr)
+
+        # 円弧だけの項目と、立体と平面で親が変わる Scale を識別する
+        if "partType" in fields:
+            items = ((0, "AtEnd"), (1, "AtEnds"))
+            if "arcAngle" in fields:
+                items += ((2, "AtApex"),)
+            assert fields["partType"].enum_items == items, name
+        for key in ("scale1P3", "scale1N3", "scale3P1", "scale3N1"):
+            if key in fields:
+                path = f"{key[:-1]}.{key}" if "scale1P2" in fields else key
+                assert fields[key].attr_path == path, name
+
+        # 軸カラー4形状は Scale 専用で、変形タイプの区画を持たない
+        scale_only = name.startswith("Color")
+        inputs = (
+            ("deformScale", *COMPONENTS["deformScale"])
+            if scale_only
+            else INPUTS
+        )
+        other, deformed = _inventory(shape.deformable_node_type, inputs)
+        if not scale_only:
+            assert other[0] == ("deformType",), name
+            assert deformed.pop("deformType") == ctrl_shp.attribute_definition(
+                "Cube", "deformType", deformable=True
+            )
+            other = other[1:]
+        assert other == groups, name
+        assert deformed == fields, name
+
+    # 同じ項目数でも構成が異なるため、区切り位置と末端名の順序で分類する
+    assert len(keys) == 32
+    assert len(definitions) == 80
+    assert len(set.intersection(*keys)) == 30
+    assert {
+        (sum(map(len, layout)), frozenset(names))
+        for layout, names in layouts.items()
+    } == {
+        (count, frozenset(members.split()))
+        for count, members in (
+            (
+                77,
+                "Cube Sphere Octahedron Cylinder Capsule SquareArrowAxial "
+                "DiamondArrowAxial CircleArrowAxial ArrowSpatial "
+                "SquareArrowSpatial DiamondArrowSpatial CircleArrowSpatial",
+            ),
+            (
+                67,
+                "Square Circle Diamond Triangle ArrowPlanar "
+                "SquareArrowPlanar DiamondArrowPlanar CircleArrowPlanar",
+            ),
+            (54, "Line"),
+            (63, "CrossLine"),
+            (64, "CrossLine3Axis"),
+            (71, "ColorCube"),
+            (72, "ColorCornerCube"),
+            (59, "ColorCrossLine3Axis ColorSphere"),
+            (59, "ArcRadial ArcAxial CrossArcRadial CrossArcAxial"),
+            (54, "Gear"),
+        )
+    }
+
+    # パスと列挙項目以外は、同じ末端名で全ての定義が一致する
+    paths = set()
+    enums = set()
+    for key, variants in definitions.items():
+        if len({a.attr_path for a in variants}) > 1:
+            paths.add(key)
+        if len({a.enum_items for a in variants}) > 1:
+            enums.add(key)
+        assert (
+            len({replace(a, attr_path="", enum_items=()) for a in variants})
+            == 1
+        ), key
+    assert paths == {"scale1P3", "scale1N3", "scale3P1", "scale3N1"}
+    assert enums == {"partType"}
 
 
 def test_get_values_read_selected_leaves_without_side_effects(

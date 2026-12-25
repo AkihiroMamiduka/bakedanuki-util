@@ -2117,7 +2117,33 @@ Maya 2025 の standalone では、通常版・変形版 Cube の `scale1P2` と 
 沿った検証計画です。まず Cube と Circle の往復を確認し、順次、本体32形状の通常版・
 変形版の計64型に広げます。Gallery とフォーカス2型は本体の候補から除きます。
 
-- **定義と補完（6-1～6-2）**　`shape_names()`、`ctrl_shp.names` の定数値、`ShapeName` の
+#### 工程6-1 本体64型の属性照合
+
+[全32形状の属性構成と互換性](../ctrl_shp_inventory.md)を
+[`test_body_attribute_inventory`](../../../../../tests/maya/ctrl_shp/test_ctrl_shp_attributes.py)
+で確認します。配布プラグインを必須にし、リポジトリ直下から各年の `mayapy` で実行します。
+
+```powershell
+.\scripts\test-pytest-maya2025.cmd -RequirePlugin tests/maya/ctrl_shp -q --tb=short
+.\scripts\test-pytest-maya2026.cmd -RequirePlugin tests/maya/ctrl_shp -q --tb=short
+.\scripts\test-pytest-maya2027.cmd -RequirePlugin tests/maya/ctrl_shp -q --tb=short
+```
+
+1. `shape_names()` の各形状から両版を作成し、`MNodeClass` の登録属性から
+   `locator` の継承属性を除きます。チャンネルボックス外に残る属性を接続入力と照合します。
+2. 区切りと項目順を保ち、Compound の親を除いて DrawOverride の7項目を加えます。
+   プラグの完全な属性パス、接続可否と型を確認し、数値・列挙の末端については単位、既定値、
+   範囲と項目名も各型の NodeOperator から得た定義と照合します。
+3. 通常版と変形版の共通部分を照合し、形状別の区画構成と同名の末端にある違いを検出します。
+   軸カラーの4型に `deformType` はなく、変形版の入力は Scale に限られます。
+
+工程6-1では Maya 2025・2026・2027 で各424件が成功しました。別途、3世代で取得した
+各64型の属性情報を比較して一致を確認しました。ここでの作成は `cmds.createNode` による
+調査用です。Editor からの置換・編集や Undo の検証は後続工程に含めます。
+
+#### 工程6-2以降の検証計画
+
+- **定義と補完（6-2）**　`shape_names()`、`ctrl_shp.names` の定数値、`ShapeName` の
   `Literal` の過不足と重複を検出します。通常版・変形版それぞれの NodeOperator と Maya 上の
   属性を照合し、グループ順、末端属性の型・単位・初期値・範囲・Enum 項目を確認します。
   `tests/typecheck/ctrl_shp_contract.py` で定数と文字列による指定、型とドット補完を検証します。
