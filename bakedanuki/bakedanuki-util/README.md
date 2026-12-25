@@ -285,6 +285,9 @@ Windows 版 Maya 2025 / 2026 / 2027 向けの `bdUtilNodes.mll` に、線と面�
 
 既存のコントローラーの形状は [`bd_util.maya.ctrl_shp`](docs/maya/ctrl_shp.md) で調べられます。
 通常版と変形版の両方を `Cube` と認識し、`deformable` で区別します。
+本体とフォーカスの変形設定は個別に管理できます。両方を使う手順は
+[変形とフォーカス範囲](docs/maya/ctrl_shp.md#第5段階-変形とフォーカス範囲)、
+対応版ごとの確認内容は[総合確認](docs/maya/node_operator/testing.md#工程5-15-総合確認)にまとめています。
 例えば `L_arm_ctrl` に本体が1つある場合は、次のように取得します。
 
 ```python
