@@ -8,6 +8,7 @@ from maya import cmds
 from maya.api import OpenMaya as om
 
 from bd_util.maya import ctrl_shp
+from bd_util.maya.ctrl_shp import _connections
 
 pytestmark = pytest.mark.maya
 
@@ -63,6 +64,108 @@ def test_single_capture_per_shape(inputs: ctrl_shp.DeformInputs) -> None:
     assert hand.candidate("deformRotateX") == link
     assert _plug("handBody.deformRotateX").sourceWithConversion() == direct
     assert inputs.states("hand")[0].candidate("deformRotateX") is None
+
+
+def test_query_shares_direct_connections(
+    inputs: ctrl_shp.DeformInputs,
+) -> None:
+    """削除・置換の判定と両役割の詳細で同じシェイプを二度調べない。"""
+    cmds.createNode(
+        "bdCtrlShp_DeformableFocusBoundingBox", name="frame", parent="arm"
+    )
+    focus = ctrl_shp.DeformInputs(role="focus")
+    inputs.connect(
+        "arm", "hand", destination="deformRotateX", source="driver.sx"
+    )
+    inputs.disconnect("hand", destination="deformRotateX")
+    focus.set_type("arm", deform_type=1)
+    cmds.connectAttr("driver.worldMatrix[0]", "frame.deformMatrix")
+    cmds.connectAttr("armBody.deformScale", "frame.deformScale")
+    cmds.connectAttr("other.scaleZ", "frame.deformScaleZ")
+    targets = ("hand", "arm", "other", "arm")
+    cmds.flushUndo()
+
+    # 共有しない場合と同じ順序、親と子の混在、変換元と切断候補を保つ
+    deletion = ctrl_shp.preview_shape(*targets, shape_type=None)
+    main = ctrl_shp.preview_deformable(*targets, deformable=False)
+    boxes = ctrl_shp.preview_focus(*targets, enabled=False)
+    switch = ctrl_shp.preview_deformable(
+        *targets, role="focus", deformable=False
+    )
+    bodies = inputs.states(*targets)
+    frames = focus.states(*targets)
+    with patch.object(
+        _connections,
+        "_direct_connections",
+        wraps=getattr(_connections, "_direct_connections"),
+    ) as scan:
+        query = ctrl_shp.ShapeQuery(*targets)
+        scan.assert_not_called()
+        assert query.preview_shape(shape_type=None) == deletion
+        assert query.preview_deformable(deformable=False) == main
+        assert query.preview_focus(enabled=False) == boxes
+        assert (
+            query.preview_deformable(role="focus", deformable=False) == switch
+        )
+        hand, arm = inputs.states_for_query(query)
+        (frame,) = focus.states_for_query(query)
+        assert (hand, arm) == bodies and (frame,) == frames
+        subset = ctrl_shp.ShapeQuery("arm", share_connections_with=query)
+        assert inputs.states_for_query(subset) == (arm,)
+        assert frame.mode("deformScale") == "mixed"
+        assert hand.candidate("deformRotateX") is not None
+        (rotation,) = arm.settings.connections
+        assert rotation.source_plug() == _plug("driver.sx")
+        assert (
+            rotation.source_plug(skip_conversion=False)
+            == _plug("armBody.deformRotateX").sourceWithConversion()
+        )
+        assert scan.call_count == 3
+        assert {call.args[0] for call in scan.call_args_list} == {
+            om.MObjectHandle(state.shape) for state in (hand, arm, frame)
+        }
+    assert cmds.undoInfo(query=True, undoQueueEmpty=True)
+
+
+def test_query_rechecks_output_lock_and_protection(
+    inputs: ctrl_shp.DeformInputs,
+) -> None:
+    """外部接続後に両端対象・出力のみのロック判定と親単位の保護を区別する。"""
+    cmds.createNode(
+        "bdCtrlShp_DeformableFocusBoundingBox", name="frame", parent="hand"
+    )
+    targets = ("arm", "hand")
+    focus = ctrl_shp.DeformInputs(role="focus")
+    query = ctrl_shp.ShapeQuery(*targets)
+    assert query.preview_deformable(deformable=False).would_change
+    assert not focus.states_for_query(query)[0].settings.connections
+
+    # 本体だけの置換でも、削除を伴わない接続先のロックを見落とさない
+    cmds.connectAttr("armBody.deformScale", "frame.deformScale")
+    cmds.setAttr("frame.deformScale", lock=True)
+    cmds.flushUndo()
+    with pytest.raises(ValueError, match="ロック"):
+        ctrl_shp.set_deformable(*targets, deformable=False)
+    locked = ctrl_shp.ShapeQuery(*targets)
+    both = locked.preview_shape(shape_type=None)
+    assert both == ctrl_shp.preview_shape(*targets, shape_type=None)
+    assert len(both.errors) == 2
+    main = locked.preview_deformable(deformable=False)
+    assert main == ctrl_shp.preview_deformable(*targets, deformable=False)
+    assert [c.controller_name for c in main.errors] == ["arm"]
+    assert focus.states_for_query(locked)[0].mode("deformScale") == "compound"
+    assert cmds.undoInfo(query=True, undoQueueEmpty=True)
+
+    # 本体の追加属性で除外した親への出力を保護し、単独の枠削除は許可する
+    cmds.setAttr("frame.deformScale", lock=False)
+    cmds.addAttr("handBody", longName="keepMe", attributeType="bool")
+    protected = ctrl_shp.ShapeQuery(*targets)
+    assert protected.preview_focus(enabled=False).would_change
+    main = protected.preview_deformable(deformable=False)
+    assert main == ctrl_shp.preview_deformable(*targets, deformable=False)
+    assert [c.controller_name for c in main.skipped] == ["hand"]
+    assert [c.controller_name for c in main.errors] == ["arm"]
+    assert inputs.states_for_query(protected) == inputs.states(*targets)
 
 
 def test_logical_index_change(inputs: ctrl_shp.DeformInputs) -> None:

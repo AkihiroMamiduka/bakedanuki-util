@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from typing import Literal
 
@@ -16,7 +16,7 @@ from ..node.operator.node.dag.shape.bd_ctrl_shp_deformable_cube import (
 from ..node.operator.node.dag.shape.bd_ctrl_shp_deformable_focus_bounding_box import (
     BdCtrlShpDeformableFocusBoundingBox,
 )
-from ._connections import plug_path
+from ._connections import ConnectionQuery, plug_path
 from ._reconnect import resolve_plug
 
 __all__ = [
@@ -220,16 +220,41 @@ def capture_deformation_settings(shape: Shape) -> DeformationSettings:
     if not om.MObjectHandle(shape.m_obj).isValid():
         raise ValueError("シーン内の有効なシェイプを指定してください")
 
-    # 接続されたプラグだけを列挙し、親への一括接続から子の配線を推測しない
+    # 単独の照会では入力だけを直接取得し、出力の退避や共有は行わない
     node = om.MFnDependencyNode(shape.m_obj)
+    return _settings(
+        node,
+        ((plug, None) for plug in node.getConnections() if plug.isDestination),
+    )
+
+
+def settings_from_query(
+    shape: om.MObject, query: ConnectionQuery
+) -> DeformationSettings:
+    """表示用に取得した直接接続のうち、指定したシェイプへの入力だけを使う。"""
+    handle = om.MObjectHandle(shape)
+    return _settings(
+        om.MFnDependencyNode(shape),
+        (
+            (link.destination, link.source)
+            for link in query.links(handle)
+            if link.destination_node == handle
+        ),
+    )
+
+
+def _settings(
+    node: om.MFnDependencyNode,
+    pairs: Iterable[tuple[om.MPlug, om.MPlug | None]],
+) -> DeformationSettings:
+    """親と子の直接接続を区別し、単位変換を含めた接続元の実体を記録する。"""
     connections: dict[str, DeformConnection] = {}
-    for plug in node.getConnections():
-        if not plug.isDestination:
-            continue
+    for plug, source in pairs:
         name = om.MFnAttribute(plug.attribute()).name
         if name not in INPUTS:
             continue
-        source = plug.sourceWithConversion()
+        if source is None:
+            source = plug.sourceWithConversion()
         source_node = source.node()
         source_fn = om.MFnDependencyNode(source_node)
         connections[name] = DeformConnection(
@@ -242,6 +267,6 @@ def capture_deformation_settings(shape: Shape) -> DeformationSettings:
 
     # Maya の接続順によらず、親、各成分の順で比較できるようにする
     return DeformationSettings(
-        shape.deformType.get(),
+        node.findPlug("deformType", False).asShort(),
         tuple(connections[key] for key in INPUTS if key in connections),
     )

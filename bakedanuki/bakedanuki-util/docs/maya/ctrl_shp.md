@@ -194,6 +194,7 @@ for candidate in ("Cube", None):
 
 `query.preview_shape()` と [`query.preview_deformable()`](#工程5-6-変形可能状態の照会と共通属性の編集)
 は調査済みの親と子を使い、候補に必要なロックや接続を確認します。
+変形設定も表示する場合は[工程5-16-2の接続照会](#工程5-16-2-直接接続の共有)を使えます。
 `query` は同じ画面更新の中で使い切ってください。次の通知やシーン変更後には新しく作ります。
 単独の `shape_states()` と `preview_shape()` は毎回最新の状態を取得します。
 実際の作成・削除には親を指定して `set_shape()` を呼び、実行直前にも全件を再確認します。
@@ -1228,6 +1229,40 @@ tools は Editor の選択変更からタブの表示更新までを計測し、
 要因を絞って試作します。同条件で効果と安全性を確認し、保守しやすい案を採用します。
 警告の集約、大量選択時の詳細取得の先送り、再生中の枠の描画方法など、操作や見え方が
 変わる案は、調査結果を共有して相談した上で採否を決めます。
+
+#### 工程5-16-2 直接接続の共有
+
+同じ画面更新の中で削除・置換の可否と変形の接続先を確認するときは、同じ
+`ShapeQuery` を渡します。以下は既存の変形版フォーカスを確認する例です。
+
+```python
+from bd_util.maya import ctrl_shp
+
+inputs = ctrl_shp.DeformInputs(role="focus")
+query = ctrl_shp.ShapeQuery("Rig:L_arm_ctrl", "Rig:R_arm_ctrl")
+delete = query.preview_shape(shape_type=None)
+disable = query.preview_focus(enabled=False)
+switch = query.preview_deformable(role="focus", deformable=False)
+for state in inputs.states_for_query(query):
+    print(state.settings.deform_type, state.settings.connections)
+```
+
+- `DeformInputs.states_for_query(query)` は `inputs.states(*controllers)` と同じ順で
+  指定した役割の変形版だけを返します。切断候補を表示するときは編集時と同じ
+  `DeformInputs` を使います。シーン上の配線だけが必要なら
+  `query.iter_deformations(role="focus")` で親、シェイプ、変形設定の順に取得できます。
+- 初めて必要になったときだけシェイプの直接接続を列挙します。未接続も記録し、
+  削除対象から除外されたシェイプでも、変形設定の表示に必要なら取得します。
+  本体のない親を除くなど対象が変わった場合は、同じ更新内で
+  `ShapeQuery(*subset, share_connections_with=query)` として直接接続を共有できます。
+- 追加属性による親の保護、接続先のロック、対象間の配線は操作候補ごとに判定します。
+  本体とフォーカスをつなぐ配線では、両方を削除するときは入力側だけを数え、
+  片方を置換するときは対象外の端点も検査します。
+- シーンの変更や次の通知をまたいで照会やイテレーターを使い回さないでください。
+  変更の実行時には接続と復元用の属性パスを改めて取得し、切断直前の再照合と
+  切断後の未接続確認を維持します。表示用のプラグを切断や再接続には使いません。
+
+[照会件数と回帰テスト](node_operator/testing.md#5-16-2-直接接続の照会回数)も参照してください。
 
 ### 操作と一時保持の分担
 

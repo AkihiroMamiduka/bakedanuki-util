@@ -9,6 +9,11 @@
 
 ### Added
 
+- `ctrl_shp.ShapeQuery` で[直接接続の照会を共有](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#工程5-16-2-直接接続の共有)できるようになりました。
+  `iter_deformations()` と `DeformInputs.states_for_query()` を追加しました。
+  表示更新ごとに新しい照会を作り、シーン変更後には取り直してください。
+  既存の単独照会、シーン、設定の移行は不要です。
+
 - [変形前の範囲取得と変形設定のコピー](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#工程5-13-範囲取得と変形設定のコピー)に
   `ctrl_shp.base_bounds()`、`fit_focus()`、`DeformInputs.copy_from_main()` を追加しました。
   通常版と変形版の Cube の境界を取得し、同じ親のフォーカスに反映できます。

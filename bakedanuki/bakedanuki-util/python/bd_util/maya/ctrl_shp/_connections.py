@@ -1,17 +1,19 @@
 # coding: utf-8
-"""シェイプの直接接続を両端から退避し、削除を予約する前に切断する。"""
+"""表示時の直接接続を共有し、削除の実行時に両端を改めて退避・切断する。"""
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable, Iterator
 from dataclasses import dataclass, field
-from typing import cast
+from typing import NamedTuple, cast
 
 from maya.api import OpenMaya as om
 
 from ..node.modifier import ModifierManager
 
 __all__ = [
+    "ConnectionQuery",
+    "DirectConnection",
     "ShapeConnection",
     "plug_path",
     "same_plug",
@@ -84,29 +86,84 @@ class ShapeConnection:
         )
 
 
+def _pairs(
+    handle: om.MObjectHandle, targets: Collection[om.MObjectHandle]
+) -> Iterator[tuple[om.MPlug, om.MPlug]]:
+    """対象の両端を照会する配線は、入力側でだけ列挙する。"""
+    node = om.MFnDependencyNode(handle.object())
+    for plug in node.getConnections():
+        # 親の一括接続と子の成分別接続は、それぞれ直接の配線だけを扱う
+        if plug.isDestination:
+            yield plug.sourceWithConversion(), plug
+        if plug.isSource:
+            for dest in plug.destinationsWithConversions():
+                if om.MObjectHandle(dest.node()) not in targets:
+                    yield plug, dest
+
+
 def shape_connections(
     shapes: Iterable[om.MObject],
 ) -> tuple[ShapeConnection, ...]:
-    """対象全体の入力と出力を、単位変換ノードを含む直接の組で一度ずつ取得する。"""
+    """実行用に、切断後も復元できる両端の属性パスと名前を退避する。"""
     targets = dict.fromkeys(om.MObjectHandle(shape) for shape in shapes)
-    connections: list[ShapeConnection] = []
-    for handle in targets:
-        node = om.MFnDependencyNode(handle.object())
-        for plug in node.getConnections():
-            # 親の一括接続と子の成分別接続は、それぞれ直接の配線だけを扱う
-            if plug.isDestination:
-                connections.append(
-                    ShapeConnection.capture(plug.sourceWithConversion(), plug)
-                )
-            if plug.isSource:
-                # 両端が処理対象なら接続先の入力として一度だけ採用する
-                for dest in plug.destinationsWithConversions():
-                    if om.MObjectHandle(dest.node()) not in targets:
-                        connections.append(ShapeConnection.capture(plug, dest))
-    return tuple(connections)
+    return tuple(
+        ShapeConnection.capture(source, dest)
+        for handle in targets
+        for source, dest in _pairs(handle, targets)
+    )
 
 
-def disconnect_error(link: ShapeConnection) -> str | None:
+class DirectConnection(NamedTuple):
+    """表示用のプラグと両端の実体。切断を伴う操作には持ち越さない。"""
+
+    source: om.MPlug
+    destination: om.MPlug
+    source_node: om.MObjectHandle
+    destination_node: om.MObjectHandle
+
+
+def _direct_connections(
+    handle: om.MObjectHandle,
+) -> tuple[DirectConnection, ...]:
+    """他の候補では対象外になる端点も含め、1シェイプの入出力を保存する。"""
+    return tuple(
+        DirectConnection(
+            source,
+            dest,
+            om.MObjectHandle(source.node()),
+            om.MObjectHandle(dest.node()),
+        )
+        for source, dest in _pairs(handle, (handle,))
+    )
+
+
+class ConnectionQuery:
+    """表示更新中だけ、シェイプ単位で未接続も含めた直接の配線を共有する。"""
+
+    def __init__(self) -> None:
+        """実際に必要になったシェイプだけを初回に照会する。"""
+        self._links: dict[om.MObjectHandle, tuple[DirectConnection, ...]] = {}
+
+    def links(self, handle: om.MObjectHandle) -> tuple[DirectConnection, ...]:
+        """削除候補から外れたシェイプでも変形入力を表示するときは照会する。"""
+        if handle not in self._links:
+            self._links[handle] = _direct_connections(handle)
+        return self._links[handle]
+
+    def for_shapes(
+        self, targets: Collection[om.MObjectHandle]
+    ) -> Iterator[DirectConnection]:
+        """候補ごとに削除対象を判定し直し、両端が対象なら入力側だけを採る。"""
+        for handle in targets:
+            for link in self.links(handle):
+                if (
+                    link.destination_node == handle
+                    or link.destination_node not in targets
+                ):
+                    yield link
+
+
+def disconnect_error(link: ShapeConnection | DirectConnection) -> str | None:
     """切断や Undo 時の再接続を妨げる接続先のロックを調べる。"""
     if link.destination.isLocked:
         return f"接続先 {link.destination.name()} がロックされています。"

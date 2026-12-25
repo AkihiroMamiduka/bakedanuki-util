@@ -35,7 +35,7 @@ from .inspection import (
     make_shape_state,
     unique_controller_summaries,
 )
-from .operation import ShapeRole
+from .operation import ShapeQuery, ShapeRole
 
 __all__ = ["DeformInputs", "DeformInputState"]
 
@@ -79,7 +79,8 @@ def _source(value: str | om.MPlug) -> om.MPlug:
 class DeformInputState:
     """変形入力の配線と一時保持情報を、同じ照会時点でまとめた結果。
 
-    `DeformInputs.states()` から取得し、シーンや設定の変更後は取り直す。
+    `DeformInputs.states()` または `states_for_query()` から取得し、
+    シーンや設定の変更後は取り直す。
 
     Attributes:
         shape: 対象の変形版シェイプの実体。
@@ -181,6 +182,32 @@ class DeformInputs:
                 self._memory.get(target.parent, Memory()),
             )
             for target in self._targets(controllers)
+        )
+
+    def states_for_query(
+        self, query: ShapeQuery
+    ) -> tuple[DeformInputState, ...]:
+        """形状の事前確認と同じ直接接続から、表示用の変形設定を取得する。
+
+        Args:
+            query: 今回の表示更新で作成した照会。シーン変更後は作り直す。
+
+        Returns:
+            `states()` と同じく、対象の変形版がある親だけの設定と一時保持情報。
+            追加属性などで事前確認から除外したシェイプも表示対象に含める。
+
+        Raises:
+            ValueError: 同じ役割のシェイプが複数あり、一意に決まらない場合。
+        """
+        return tuple(
+            DeformInputState(
+                shape,
+                settings,
+                self._memory.get(om.MObjectHandle(parent), Memory()),
+            )
+            for parent, shape, settings in query.iter_deformations(
+                role=self._role
+            )
         )
 
     def mode(

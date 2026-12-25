@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, replace
 from typing import Literal
 
@@ -11,6 +11,8 @@ from maya.api import OpenMaya as om
 
 from ..node.nodes import Nodes
 from ._connections import (
+    ConnectionQuery,
+    DirectConnection,
     ShapeConnection,
     disconnect_error,
     disconnect_shapes,
@@ -18,7 +20,7 @@ from ._connections import (
 )
 from ._user_attributes import user_attributes
 from .definition import FOCUS_DEFINITION, ShapeDefinition, shape_definition
-from .deformation import INPUTS
+from .deformation import INPUTS, DeformationSettings, settings_from_query
 from .inspection import (
     ControllerInput,
     ShapeState,
@@ -204,14 +206,18 @@ def _delete_change(
 
 @dataclass(frozen=True, slots=True)
 class ShapePlan:
-    """一度の事前確認で得た削除対象と、両端が対象の配線も一度だけ含む接続。"""
+    """変更可否と、実行時に限り退避する削除対象・復元用の配線。"""
 
     preview: ShapePreview
     shapes: tuple[om.MObject, ...]
     connections: tuple[ShapeConnection, ...]
 
 
-def _plan_deletion(targets: Iterable[_Target], scope: _Scope) -> ShapePlan:
+def _plan_deletion(
+    targets: Iterable[_Target],
+    scope: _Scope,
+    connections_query: ConnectionQuery | None = None,
+) -> ShapePlan:
     """対象の確定後に配線を一括照会し、保護した親との直接接続も検証する。"""
     changes: list[ShapeChange] = []
     deleting: list[om.MObject] = []
@@ -230,15 +236,21 @@ def _plan_deletion(targets: Iterable[_Target], scope: _Scope) -> ShapePlan:
         if change.skipped:
             protected.update(om.MObjectHandle(obj) for obj in mains + boxes)
         elif change.reason is None and shapes:
-            deleting.extend(shapes)
+            if connections_query is None:
+                deleting.extend(shapes)
             if scope != "cube":
                 for obj in shapes:
                     owners[om.MObjectHandle(obj)] = len(changes)
         changes.append(change)
 
-    # 通常版専用の経路では接続があるだけで中止するため再走査しない
-    connections = shape_connections(deleting) if owners else ()
-    for link in connections:
+    # 表示用のプラグは操作に渡さず、実行時だけ切断と復元に必要な情報を残す
+    links: Iterable[ShapeConnection | DirectConnection]
+    connections = shape_connections(deleting) if deleting and owners else ()
+    if connections_query is None:
+        links = connections
+    else:
+        links = connections_query.for_shapes(owners)
+    for link in links:
         ends = (link.source_node, link.destination_node)
         error = disconnect_error(link)
         if any(node in protected for node in ends):
@@ -311,6 +323,7 @@ def plan_build(
     deformable: bool | None,
     *,
     existing_only: bool,
+    connections_query: ConnectionQuery | None = None,
 ) -> ShapePlan:
     """全件を一度照会し、実際に置換する役割だけで削除可否と接続を調べる。"""
     if (existing_only or deformable is not None) and type(
@@ -334,27 +347,37 @@ def plan_build(
         return ShapePlan(ShapePreview(tuple(changes)), (), ())
 
     # 追加属性で除外した親と全体を中止する親を、元の指定順へ戻す
-    plan = _plan_deletion(replacing, definition.role)
+    plan = _plan_deletion(replacing, definition.role, connections_query)
     for index, change in zip(indices, plan.preview.changes, strict=True):
         changes[index] = replace(change, action="replace")
     return replace(plan, preview=ShapePreview(tuple(changes)))
 
 
 def _preview(
-    targets: Iterable[_Target], shape_type: str | None, deformable: bool | None
+    targets: Iterable[_Target],
+    shape_type: str | None,
+    deformable: bool | None,
+    connections_query: ConnectionQuery | None = None,
 ) -> ShapePreview:
     """単独照会、表示中の各候補、実行直前の検証で同じ基準を使う。"""
     if shape_type is None:
         if deformable is not None:
             raise ValueError("削除時に deformable は指定できません")
-        return _plan_deletion(targets, "controller").preview
+        return _plan_deletion(targets, "controller", connections_query).preview
     return plan_build(
-        targets, shape_definition(shape_type), deformable, existing_only=False
+        targets,
+        shape_definition(shape_type),
+        deformable,
+        existing_only=False,
+        connections_query=connections_query,
     ).preview
 
 
 def _preview_deformable(
-    targets: Iterable[_Target], deformable: bool, role: ShapeRole
+    targets: Iterable[_Target],
+    deformable: bool,
+    role: ShapeRole,
+    connections_query: ConnectionQuery | None = None,
 ) -> ShapePreview:
     """単独照会と表示用の照会で、既存の役割だけを切り替える条件を共有する。"""
     if role not in ("main", "focus"):
@@ -364,15 +387,20 @@ def _preview_deformable(
         _CUBE if role == "main" else FOCUS_DEFINITION,
         deformable,
         existing_only=True,
+        connections_query=connections_query,
     ).preview
 
 
-def _preview_focus(targets: Iterable[_Target], enabled: bool) -> ShapePreview:
+def _preview_focus(
+    targets: Iterable[_Target],
+    enabled: bool,
+    connections_query: ConnectionQuery | None = None,
+) -> ShapePreview:
     """既存の版を保つ作成と、フォーカス単独の安全な削除を使い分ける。"""
     if type(enabled) is not bool:
         raise TypeError("enabled には bool を指定してください")
     if not enabled:
-        return _plan_deletion(targets, "focus").preview
+        return _plan_deletion(targets, "focus", connections_query).preview
     return plan_build(
         targets, FOCUS_DEFINITION, None, existing_only=False
     ).preview
@@ -408,16 +436,33 @@ class ShapeQuery:
     """1回の表示更新で、親直下の形状と複数の変更候補を照会する。
 
     親の実体ごとに最初の指定を採用し、生成時に子を一度だけ調べる。
+    直接接続は必要になったシェイプから順に取得し、各候補の判定と
+    `DeformInputs.states_for_query()` で共有する。
     選択や Undo 履歴は変更せず、プラグインもロードしない。
     シーンの変更をまたいで保持せず、次の更新では新しく作り直す。
     """
 
-    __slots__ = ("_targets", "_states")
+    __slots__ = ("_targets", "_states", "_connections")
 
-    def __init__(self, *controllers: ControllerInput) -> None:
-        """`shape_state` と同じ形式の親を指定順に照会する。省略時は対象なし。"""
+    def __init__(
+        self,
+        *controllers: ControllerInput,
+        share_connections_with: ShapeQuery | None = None,
+    ) -> None:
+        """親を指定順に照会する。
+
+        Args:
+            *controllers: `shape_state` と同じ形式の親。省略時は対象なし。
+            share_connections_with: 同じ表示更新内で対象を絞る場合の元の照会。
+                直接接続だけを共有し、削除する範囲や保護の判定は共有しない。
+        """
         self._targets = tuple(unique_controller_summaries(controllers))
         self._states: tuple[ShapeState, ...] | None = None
+        self._connections = (
+            ConnectionQuery()
+            if share_connections_with is None
+            else share_connections_with._connections
+        )
 
     @property
     def summaries(self) -> tuple[ShapeSummary, ...]:
@@ -434,6 +479,52 @@ class ShapeQuery:
             )
         return self._states
 
+    def iter_deformations(
+        self, *, role: ShapeRole = "main"
+    ) -> Iterator[tuple[om.MObject, om.MObject, DeformationSettings]]:
+        """指定した役割の変形版だけを、操作オブジェクトを作らずに調べる。
+
+        Args:
+            role: 本体は `"main"`、フォーカス範囲は `"focus"`。
+
+        Yields:
+            親の実体、シェイプの実体、直接接続を含む変形設定を親の指定順に返す。
+
+        Raises:
+            ValueError: 未定義の役割や同じ役割の複数シェイプがある場合。
+        """
+        if role not in ("main", "focus"):
+            raise ValueError(f"未定義の役割です: {role!r}")
+        for _, _, summary in self._targets:
+            if role == "focus":
+                boxes = summary.focus_bounding_boxes
+                if not boxes:
+                    continue
+                if len(boxes) != 1:
+                    raise ValueError(
+                        f"{summary.controller_path} にFocusBoundingBoxが複数あります"
+                    )
+                shape = boxes[0]
+                node = om.MFnDependencyNode(shape)
+                if node.typeName != FOCUS_DEFINITION.deformable_node_type:
+                    continue
+            else:
+                mains = summary.main_shapes
+                if not mains:
+                    continue
+                if len(mains) != 1:
+                    raise ValueError(
+                        f"{summary.controller_path} に本体が複数あります"
+                    )
+                if mains[0].node_type != _CUBE.deformable_node_type:
+                    continue
+                shape = mains[0].m_obj
+            yield (
+                summary.controller,
+                shape,
+                settings_from_query(shape, self._connections),
+            )
+
     def preview_shape(
         self, *, shape_type: str | None, deformable: bool | None = None
     ) -> ShapePreview:
@@ -446,7 +537,9 @@ class ShapeQuery:
         Raises:
             ValueError: 形状名が未定義、または削除時に変形状態を指定した場合。
         """
-        return _preview(self._targets, shape_type, deformable)
+        return _preview(
+            self._targets, shape_type, deformable, self._connections
+        )
 
     def preview_deformable(
         self, *, deformable: bool, role: ShapeRole = "main"
@@ -460,11 +553,13 @@ class ShapeQuery:
         Returns:
             指定した役割がない親と同型の親は `unchanged` になる。
         """
-        return _preview_deformable(self._targets, deformable, role)
+        return _preview_deformable(
+            self._targets, deformable, role, self._connections
+        )
 
     def preview_focus(self, *, enabled: bool) -> ShapePreview:
         """照会済みの親について、フォーカスの作成または単独削除を確認する。"""
-        return _preview_focus(self._targets, enabled)
+        return _preview_focus(self._targets, enabled, self._connections)
 
     def preview_move_focus_first(self) -> ShapePreview:
         """照会時の子の順序を使い、先頭への移動が必要な親と変更可否を返す。"""

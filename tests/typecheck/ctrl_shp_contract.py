@@ -455,7 +455,19 @@ def check_shape_edit(bd_nodes: bdu.Nodes) -> None:
         ctrl_shp.ShapeQuery("ctrl", joint, joint.m_obj), ctrl_shp.ShapeQuery
     )
     assert_type(query.summaries, tuple[ctrl_shp.ShapeSummary, ...])
+    assert_type(
+        ctrl_shp.ShapeQuery(joint, share_connections_with=query),
+        ctrl_shp.ShapeQuery,
+    )
     assert_type(query.states, tuple[ctrl_shp.ShapeState, ...])
+    assert_type(
+        next(query.iter_deformations(role="focus")),
+        tuple[om.MObject, om.MObject, ctrl_shp.DeformationSettings],
+    )
+    assert_type(
+        ctrl_shp.DeformInputs().states_for_query(query),
+        tuple[ctrl_shp.DeformInputState, ...],
+    )
     assert_type(query.preview_shape(shape_type=None), ctrl_shp.ShapePreview)
     assert_type(query.preview_focus(enabled=True), ctrl_shp.ShapePreview)
     assert_type(query.preview_move_focus_first(), ctrl_shp.ShapePreview)
