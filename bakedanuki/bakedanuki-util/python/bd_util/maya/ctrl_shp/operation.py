@@ -33,13 +33,14 @@ from .inspection import (
     make_shape_state,
     unique_controller_summaries,
 )
-from .names import CIRCLE, CUBE
+from .names import CIRCLE, CUBE, ShapeName
 
 __all__ = [
     "ShapeChange",
     "ShapePreview",
     "ShapeQuery",
     "ShapeRole",
+    "editable_shape_names",
     "preview_shape",
     "preview_deformable",
     "preview_focus",
@@ -54,13 +55,18 @@ DeleteScope = Literal["all", "focus"]
 ShapeRole = Literal["main", "focus"]
 _Scope = Literal["cube", "controller", "all", "focus", "main"]
 # 照会できる全形状のうち、作成・置換・削除に対応した本体のみを許可する
-EDITABLE_MAINS = (CUBE, CIRCLE)
+EDITABLE_MAINS: tuple[ShapeName, ...] = (CUBE, CIRCLE)
 _CUBE = shape_definition(CUBE)
-_EDITABLE_TYPES = frozenset(
-    shape_definition(name).node_type_for(deformable=deformable)
+_EDITABLE_TYPES = {
+    shape_definition(name).node_type_for(deformable=deformable): name
     for name in EDITABLE_MAINS
     for deformable in (False, True)
-)
+}
+
+
+def editable_shape_names() -> tuple[ShapeName, ...]:
+    """作成・置換できる本体の形状名を、通常版と変形版で共通の表示順に返す。"""
+    return EDITABLE_MAINS
 
 
 @dataclass(frozen=True, slots=True)
@@ -161,6 +167,7 @@ def _parent_error(path: om.MDagPath) -> str | None:
 def _protection_reason(
     shapes: tuple[om.MFnDagNode, ...],
     type_counts: dict[str, int] | None = None,
+    previous: str | None = None,
 ) -> str | None:
     """実際に削除する子の追加属性を、シェイプ名と合わせて列挙する。"""
     protected = [
@@ -168,9 +175,10 @@ def _protection_reason(
         for shape in shapes
         if (names := user_attributes(shape, type_counts))
     ]
-    if protected:
-        return "追加属性を保護します。" + "、".join(protected)
-    return None
+    if not protected:
+        return previous
+    prefix = previous + "、" if previous else "追加属性を保護します。"
+    return prefix + "、".join(protected)
 
 
 def _shape_error(shape: om.MFnDagNode) -> str | None:
@@ -182,6 +190,21 @@ def _shape_error(shape: om.MFnDagNode) -> str | None:
     if shape.isInstanced(True):
         return f"複数の親で共有する {shape.name()} は変更できません。"
     return None
+
+
+def _include_focus(
+    main: ShapeChange, box: om.MObject, type_counts: dict[str, int]
+) -> ShapeChange:
+    """本体の判定に枠を加える。追加属性による除外をロックより優先する。"""
+    node = om.MFnDagNode(box)
+    protection = _protection_reason(
+        (node,), type_counts, main.reason if main.skipped else None
+    )
+    if protection:
+        return replace(main, reason=protection, skipped=True)
+    if not main.reason and (error := _shape_error(node)):
+        return replace(main, reason=error)
+    return main
 
 
 def _delete_change(
@@ -281,10 +304,23 @@ def _plan_deletion(
         links = connections
     else:
         links = connections_query.for_shapes(owners)
+    _check_links(changes, owners, protected, links)
+    return ShapePlan(
+        ShapePreview(tuple(changes)), tuple(deleting), connections
+    )
+
+
+def _check_links(
+    changes: list[ShapeChange],
+    owners: dict[om.MObjectHandle, int],
+    protected: set[om.MObjectHandle],
+    links: Iterable[ShapeConnection | DirectConnection],
+) -> None:
+    """操作ごとの切断対象と保護対象を照合し、該当する親へ中止理由を記録する。"""
     for link in links:
         ends = (link.source_node, link.destination_node)
         error = disconnect_error(link)
-        if any(node in protected for node in ends):
+        if protected and any(node in protected for node in ends):
             error = (
                 "保護対象の接続を切断できません。"
                 f"{link.source.name()} → {link.destination.name()}"
@@ -294,9 +330,6 @@ def _plan_deletion(
                 if node in owners:
                     index = owners[node]
                     changes[index] = replace(changes[index], reason=error)
-    return ShapePlan(
-        ShapePreview(tuple(changes)), tuple(deleting), connections
-    )
 
 
 def _build_change(
@@ -415,6 +448,112 @@ def _preview(
         existing_only=False,
         connections_query=connections_query,
     ).preview
+
+
+def _preview_shapes(
+    targets: tuple[_Target, ...], connections: ConnectionQuery
+) -> dict[ShapeName | None, ShapePreview]:
+    """削除と別形状への変更を親ごとに調べ、同じ形状を残す候補だけ差し替える。"""
+    deletions: list[ShapeChange] = []
+    builds: list[ShapeChange] = []
+    unchanged: dict[ShapeName, dict[int, ShapeChange]] = {}
+    unsupported: list[int] = []
+    type_counts: dict[str, int] = {}
+    first = shape_definition(EDITABLE_MAINS[0])
+    # 接続がある実体と保護対象だけ、候補ごとに切断と保護の対象を組み直す
+    linked: list[tuple[int, om.MObjectHandle, bool]] = []
+    for index, (path, _, state) in enumerate(targets):
+        mains = state.main_shapes
+        boxes = state.focus_bounding_boxes
+        current = (
+            _EDITABLE_TYPES.get(mains[0].node_type)
+            if len(mains) == 1
+            else None
+        )
+        if current is not None:
+            main = mains[0].m_obj
+            check = _delete_change(path, state, (main,), "main", type_counts)
+            builds.append(
+                ShapeChange(
+                    check.controller_name,
+                    check.controller_path,
+                    "replace",
+                    check.reason,
+                    check.skipped,
+                )
+            )
+            unchanged.setdefault(current, {})[index] = ShapeChange(
+                check.controller_name, check.controller_path, "unchanged"
+            )
+            # 枠を消すのは None だけ。複数の枠は本体の判定で既に中止している
+            deletion = (
+                _include_focus(check, boxes[0], type_counts)
+                if len(boxes) == 1
+                else check
+            )
+            shapes = (main,) + boxes
+        else:
+            shapes = tuple(m.m_obj for m in mains) + boxes
+            deletion = _delete_change(
+                path, state, shapes, "controller", type_counts
+            )
+            # 空の親は作成先によらず同じ判定。未対応型の理由には候補名が入る
+            builds.append(_build_change(path, state, first, None, False))
+            if len(mains) == 1:
+                unsupported.append(index)
+        deletions.append(deletion)
+        for pos, obj in enumerate(shapes):
+            focus = pos >= len(mains)
+            # 枠だけがロック中でも、本体のみの置換には配線の確認が必要
+            if (
+                deletion.reason
+                and not deletion.skipped
+                and (focus or builds[-1].reason)
+            ):
+                continue
+            handle = om.MObjectHandle(obj)
+            if deletion.skipped or connections.links(handle):
+                linked.append((index, handle, focus))
+
+    def checked(changes: list[ShapeChange], *, deleting: bool) -> ShapePreview:
+        """同型を残す親や枠だけを保護する親が異なるため、両端を照合し直す。"""
+        if linked:
+            owners: dict[om.MObjectHandle, int] = {}
+            protected: set[om.MObjectHandle] = set()
+            for index, handle, focus in linked:
+                change = changes[index]
+                if change.skipped:
+                    protected.add(handle)
+                elif not change.reason and (
+                    deleting or (not focus and change.action == "replace")
+                ):
+                    owners[handle] = index
+            _check_links(
+                changes, owners, protected, connections.for_shapes(owners)
+            )
+        return ShapePreview(tuple(changes))
+
+    result: dict[ShapeName | None, ShapePreview] = {
+        None: checked(deletions, deleting=True)
+    }
+    # 選択に含まれない形状は全て同じ親を書き換えるため、結果を共有できる
+    common: ShapePreview | None = None
+    for name in EDITABLE_MAINS:
+        if name not in unchanged and common is not None:
+            result[name] = common
+            continue
+        changes = builds.copy()
+        for index, same in unchanged.get(name, {}).items():
+            changes[index] = same
+        for index in unsupported:
+            path, _, state = targets[index]
+            changes[index] = _build_change(
+                path, state, shape_definition(name), None, False
+            )
+        result[name] = checked(changes, deleting=False)
+        if name not in unchanged and not unsupported:
+            common = result[name]
+    return result
 
 
 def _preview_deformable(
@@ -587,6 +726,14 @@ class ShapeQuery:
         return _preview(
             self._targets, shape_type, deformable, self._connections
         )
+
+    def preview_shapes(self) -> dict[ShapeName | None, ShapePreview]:
+        """形状選択用に削除と全ての作成・置換候補をまとめて調べる。
+
+        `None`、`editable_shape_names()` の順に、各親の変形状態を維持する
+        `preview_shape` と同じ結果を返す。実行直前の再確認には使用しない。
+        """
+        return _preview_shapes(self._targets, self._connections)
 
     def preview_deformable(
         self, *, deformable: bool, role: ShapeRole = "main"

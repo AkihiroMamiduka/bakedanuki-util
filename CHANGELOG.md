@@ -9,6 +9,11 @@
 
 ### Added
 
+- `ctrl_shp.editable_shape_names()` と `ShapeQuery.preview_shapes()` で、
+  [作成・置換に対応する形状と候補ごとの変更可否](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#工程6-7-形状候補の一括判定)を取得できます。
+  表示更新内で追加属性・ロック・直接接続の照会を共有します。実行時には改めて検証します。
+  既存の `preview_shape()` は引き続き使えます。シーンと個人設定の移行は不要です。
+
 - `ctrl_shp.set_deformable()` と `ctrl_shp.set_shape()` に任意引数
   [`retained_inputs`](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#工程5-17-シェイプ置換時の警告条件の整理)を追加しました。
   通常版への置換時に、呼び出し側が退避した変形入力の警告だけを省けます。

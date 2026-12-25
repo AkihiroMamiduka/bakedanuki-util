@@ -201,6 +201,33 @@ for candidate in (ctrl_shp.names.CUBE, ctrl_shp.names.CIRCLE, None):
 単独の `shape_states()` と `preview_shape()` は毎回最新の状態を取得します。
 実際の作成・削除には親を指定して `set_shape()` を呼び、実行直前にも全件を再確認します。
 
+### 工程6-7 形状候補の一括判定
+
+`shape_names()` は照会できる全32形状を型の定義順で返します。選択欄には
+`editable_shape_names()` が返す作成・置換対応済みの形状を使います。現在の表示順は
+`Cube`、`Circle` です。通常版と変形版は1つの候補を共有します。
+
+`ShapeQuery.preview_shapes()` は先頭に削除の `None` を加え、全候補の判定を
+`dict[ShapeName | None, ShapePreview]` で返します。各値は同じ親に対して
+`preview_shape(shape_type=候補)` を呼んだ結果と一致します。
+
+```python
+from bd_util.maya import ctrl_shp
+
+query = ctrl_shp.ShapeQuery("arm", "hand")
+choices = query.preview_shapes()
+for name, preview in choices.items():
+    print(name, preview.can_apply, preview.would_change)
+```
+
+- 親ごとの版を維持し、本体がなければ通常版を作成します。同じ形状を指定した親は
+  `unchanged` です。版を明示する操作は従来どおり `preview_shape()` を使います。
+- 親・本体のロックと追加属性は別形状への置換と削除で共有します。枠を削除するのは
+  `None` だけなので、枠だけに追加属性がある場合も本体の置換は可能です。
+- 同じ更新内で直接接続と接続先のロックを共有します。候補ごとに変更しない親、
+  保護する親、切断する配線の両端を照合します。選択に含まれず、全く同じ変更になる
+  候補は同じ `ShapePreview` を返します。次の更新では新しい `ShapeQuery` を作ります。
+
 ## 通常版 Cube の削除と再作成
 
 `set_shape(..., shape_type=None)` は確認なしで通常版・変形版の Cube または Circle と、
@@ -1266,7 +1293,8 @@ for state in inputs.states_for_query(query):
   削除対象から除外されたシェイプでも、変形設定の表示に必要なら取得します。
   本体のない親を除くなど対象が変わった場合は、同じ更新内で
   `ShapeQuery(*subset, share_connections_with=query)` として直接接続を共有できます。
-- 追加属性による親の保護、接続先のロック、対象間の配線は操作候補ごとに判定します。
+- [形状候補の一括判定](#工程6-7-形状候補の一括判定)では追加属性と接続先のロックを共有し、
+  保護する親や対象間の配線への影響は操作候補ごとに判定します。
   本体とフォーカスをつなぐ配線では、両方を削除するときは入力側だけを数え、
   片方を置換するときは対象外の端点も検査します。
 - シーンの変更や次の通知をまたいで照会やイテレーターを使い回さないでください。
@@ -1698,6 +1726,7 @@ Cube と Circle の置換から順に次の規則を適用します。
 | [NodeOperator](node_operator/generator.md) | 両型の定義を生成し、必要な拡張は手書き側に加える |
 | [names.py](../../python/bd_util/maya/ctrl_shp/names.py) | 大文字スネークケースの定数と `__all__`、`ShapeName` の項目を型 ID 順に追加する。`shape_names()` はこの `Literal` から取得する |
 | [definition.py](../../python/bd_util/maya/ctrl_shp/definition.py) | 両版の型名と逆引きを確認し、Scale 専用なら `_SCALE_ONLY` に定数を追加する |
+| [operation.py](../../python/bd_util/maya/ctrl_shp/operation.py) | 作成・置換に対応した形状の定数を `EDITABLE_MAINS` の表示順に追加する。`editable_shape_names()` と一括判定の順序を照合する |
 | [attributes.py](../../python/bd_util/maya/ctrl_shp/attributes.py) と設定処理 | 両型のグループ、属性順、固有属性と互換性を確認する |
 | [属性構成の一覧](ctrl_shp_inventory.md) と [全型の照合テスト](../../../../tests/maya/ctrl_shp/test_ctrl_shp_attributes.py) | 両版の区画、共有する末端名、列挙項目と変形入力の差を確認し、該当する構成と件数を更新する |
 | `icons.py`、`icons/` | 形状名と同じ定数名でパスを定義し、画像を生成して一覧と配布先を確認する |

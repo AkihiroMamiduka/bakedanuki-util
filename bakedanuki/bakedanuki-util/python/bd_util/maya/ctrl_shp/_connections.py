@@ -115,12 +115,13 @@ def shape_connections(
 
 
 class DirectConnection(NamedTuple):
-    """表示用のプラグと両端の実体。切断を伴う操作には持ち越さない。"""
+    """表示用のプラグと両端の実体、照会時点のロックによる中止理由。"""
 
     source: om.MPlug
     destination: om.MPlug
     source_node: om.MObjectHandle
     destination_node: om.MObjectHandle
+    destination_error: str | None
 
 
 def _direct_connections(
@@ -136,6 +137,7 @@ def _direct_connections(
             dest,
             om.MObjectHandle(source.node()),
             om.MObjectHandle(dest.node()),
+            _destination_error(dest),
         )
         for source, dest in _pairs(plugs, (handle,))
     )
@@ -169,11 +171,18 @@ class ConnectionQuery:
                     yield link
 
 
-def disconnect_error(link: ShapeConnection | DirectConnection) -> str | None:
+def _destination_error(destination: om.MPlug) -> str | None:
     """切断や Undo 時の再接続を妨げる接続先のロックを調べる。"""
-    if link.destination.isLocked:
-        return f"接続先 {link.destination.name()} がロックされています。"
+    if destination.isLocked:
+        return f"接続先 {destination.name()} がロックされています。"
     return None
+
+
+def disconnect_error(link: ShapeConnection | DirectConnection) -> str | None:
+    """表示の候補間でロックを共有し、実行用の配線はその場で調べ直す。"""
+    if isinstance(link, DirectConnection):
+        return link.destination_error
+    return _destination_error(link.destination)
 
 
 def disconnect_shapes(

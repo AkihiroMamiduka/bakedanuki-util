@@ -1,0 +1,141 @@
+# coding: utf-8
+"""形状候補の一括判定を個別の事前確認と照合する。"""
+
+from unittest.mock import patch
+
+import pytest
+from maya import cmds
+
+from bd_util.maya import ctrl_shp
+from bd_util.maya.ctrl_shp import _connections, operation
+
+pytestmark = pytest.mark.maya
+
+
+def _previews(*parents):
+    """候補順と、親ごとの操作・除外・中止理由が個別確認と一致するか調べる。"""
+    previews = ctrl_shp.ShapeQuery(*parents).preview_shapes()
+    assert tuple(previews) == (None, *ctrl_shp.editable_shape_names())
+    for name, preview in previews.items():
+        assert preview == ctrl_shp.preview_shape(*parents, shape_type=name)
+    return previews
+
+
+def test_candidates_for_empty_and_locked_parents(new_scene):
+    """空の指定に選択を補わず、新しい照会では親のロックを読み直す。"""
+    parent = cmds.createNode("transform", name="arm")
+    assert ctrl_shp.editable_shape_names() == ("Cube", "Circle")
+    assert all(not p.changes for p in _previews().values())
+    assert _previews(parent)["Circle"].would_change
+    cmds.lockNode(parent, lock=True)
+    previews = _previews(parent)
+    assert not previews[None].would_change
+    assert previews["Cube"].errors and previews["Circle"].errors
+
+
+def test_candidates_share_protection_only_for_this_update(bd_util_nodes):
+    """本体と枠を一度ずつ調べ、削除時だけ枠の追加属性も保護する。"""
+    parents = ("arm", "hand", "foot", "empty", "|arm")
+    for parent in parents[:-1]:
+        cmds.createNode("transform", name=parent)
+    ctrl_shp.set_shape("arm", "hand", shape_type="Cube")
+    ctrl_shp.set_shape("foot", shape_type="Circle", deformable=True)
+    ctrl_shp.set_focus("hand", enabled=True)
+    cmds.addAttr("armBDMainShape", longName="keepBody", attributeType="bool")
+    cmds.addAttr(
+        "handBDFocusBBShape", longName="keepBox", attributeType="bool"
+    )
+    cmds.select("empty")
+    cmds.flushUndo()
+
+    with patch.object(
+        operation, "user_attributes", wraps=operation.user_attributes
+    ) as inspect:
+        previews = ctrl_shp.ShapeQuery(*parents).preview_shapes()
+        assert inspect.call_count == 4
+    assert previews == _previews(*parents)
+    assert [c.controller_name for c in previews[None].skipped] == [
+        "arm",
+        "hand",
+    ]
+    assert [c.controller_name for c in previews["Circle"].skipped] == ["arm"]
+    assert not previews["Cube"].skipped
+    assert cmds.ls(selection=True) == ["empty"]
+    assert cmds.undoInfo(query=True, undoQueueEmpty=True)
+
+    # 同じ親でも、次の更新には以前の保護結果を使わない
+    cmds.deleteAttr("armBDMainShape.keepBody")
+    assert not _previews(*parents)["Circle"].skipped
+
+
+def test_candidates_check_links_between_affected_shapes(bd_util_nodes):
+    """同型で残す親と保護で残す親を区別し、接続先のロックも検出する。"""
+    for parent in ("arm", "hand"):
+        cmds.createNode("transform", name=parent)
+    ctrl_shp.set_shape("arm", shape_type="Cube")
+    ctrl_shp.set_shape("hand", shape_type="Circle")
+    source = "armBDMainShape.visibility"
+    destination = "handBDMainShape.visibility"
+    cmds.connectAttr(source, destination)
+    cmds.addAttr("armBDMainShape", longName="keepBody", attributeType="bool")
+
+    previews = _previews("arm", "hand")
+    assert previews[None].errors
+    assert previews["Cube"].would_change
+    assert not previews["Circle"].can_apply
+    cmds.setAttr(destination, lock=True)
+    assert _previews("arm", "hand")["Cube"].errors
+    assert cmds.isConnected(source, destination)
+
+
+def test_candidates_keep_unsupported_and_ambiguous_reasons(bd_util_nodes):
+    """未対応の本体、複数の本体、枠だけの親をまとめても個別の理由を保つ。"""
+    for parent in ("other", "many", "box"):
+        cmds.createNode("transform", name=parent)
+    cmds.createNode("bdCtrlShp_Sphere", parent="other")
+    cmds.createNode("bdCtrlShp_Cube", parent="many")
+    cmds.createNode("bdCtrlShp_Circle", parent="many")
+    cmds.createNode("bdCtrlShp_FocusBoundingBox", parent="box")
+    previews = _previews("other", "many", "box")
+    assert len(previews[None].errors) == 3
+    assert len(previews["Cube"].errors) == 2
+
+
+def test_candidates_share_locks_and_recheck_for_execution(bd_util_nodes):
+    """枠のロックと本体の配線を分け、照会後に変わったロックも実行時に守る。"""
+    parent = cmds.createNode("transform")
+    other = cmds.createNode("transform")
+    body = cmds.createNode("bdCtrlShp_Cube", parent=parent)
+    box = cmds.createNode("bdCtrlShp_FocusBoundingBox", parent=parent)
+    destination = other + ".visibility"
+    cmds.connectAttr(body + ".visibility", destination)
+    with patch.object(
+        _connections,
+        "_destination_error",
+        wraps=_connections._destination_error,
+    ) as locks:
+        query = ctrl_shp.ShapeQuery(parent)
+        assert query.preview_shapes()["Circle"].would_change
+        assert locks.call_count == 1
+
+    cmds.lockNode(box, lock=True)
+    previews = _previews(parent)
+    assert previews[None].errors
+    assert previews["Circle"].would_change
+    cmds.setAttr(destination, lock=True)
+    assert _previews(parent)["Circle"].errors
+    with pytest.raises(ValueError, match="ロック"):
+        ctrl_shp.set_shape(parent, shape_type="Circle")
+    assert cmds.isConnected(body + ".visibility", destination)
+
+
+def test_candidates_protect_main_and_focus_together(bd_util_nodes):
+    """本体と枠の追加属性を削除理由に併記し、置換時は本体だけを保護する。"""
+    parent = cmds.createNode("transform")
+    body = cmds.createNode("bdCtrlShp_Cube", parent=parent)
+    box = cmds.createNode("bdCtrlShp_FocusBoundingBox", parent=parent)
+    cmds.addAttr(body, longName="keepBody", attributeType="bool")
+    cmds.addAttr(box, longName="keepFocus", attributeType="bool")
+    previews = _previews(parent)
+    assert "keepFocus" in previews[None].skipped[0].reason
+    assert "keepFocus" not in previews["Circle"].skipped[0].reason

@@ -17,6 +17,9 @@ _FocusBox = (
 def check_ctrl_shp(bd_nodes: bdu.Nodes) -> None:
     """リグ構築で使う名前と既存ノードから具体型を辿れることを確認する。"""
     assert_type(ctrl_shp.shape_names(), tuple[ctrl_shp.ShapeName, ...])
+    assert_type(
+        ctrl_shp.editable_shape_names(), tuple[ctrl_shp.ShapeName, ...]
+    )
     assert_type(ctrl_shp.names.CUBE, Literal["Cube"])
     assert_type(ctrl_shp.names.COLOR_CORNER_CUBE, Literal["ColorCornerCube"])
     assert_type(ctrl_shp.names.CROSS_LINE3_AXIS, Literal["CrossLine3Axis"])
@@ -522,6 +525,10 @@ def check_shape_edit(bd_nodes: bdu.Nodes) -> None:
         tuple[ctrl_shp.DeformInputState, ...],
     )
     assert_type(query.preview_shape(shape_type=None), ctrl_shp.ShapePreview)
+    assert_type(
+        query.preview_shapes(),
+        dict[ctrl_shp.ShapeName | None, ctrl_shp.ShapePreview],
+    )
     assert_type(query.preview_focus(enabled=True), ctrl_shp.ShapePreview)
     assert_type(query.preview_move_focus_first(), ctrl_shp.ShapePreview)
     assert_type(
