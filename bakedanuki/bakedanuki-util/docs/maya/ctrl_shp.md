@@ -4,7 +4,7 @@
 個別の `bdCtrlShp_` 系シェイプを調べます。Editor への登録や Qt の初期化は不要です。
 照会ではプラグインをロードせず、シーンの構成、選択、Undo 履歴を変更しません。
 [通常版 Cube の一括作成](#通常版-cube-の一括作成)と[削除・再作成](#通常版-cube-の削除と再作成)に対応しています。
-Cube とフォーカス範囲の両版で[属性定義](#属性とグループの定義)と
+[全32形状](#工程6-2-全形状の定義と設定の照会)とフォーカス範囲の両版で[属性定義](#属性とグループの定義)と
 [親ごとの設定と変形入力](#工程5-1-本体とフォーカス範囲の設定取得)を取得できます。
 通常版・変形版ともに [Cube の共通属性](#一括編集と復旧)と
 [フォーカスの属性](#工程5-12-フォーカスの属性編集)をそれぞれ一括編集・初期化できます。
@@ -230,10 +230,10 @@ if (
     and not om.MFnDependencyNode(main.m_obj).getConnections()
     and ctrl_shp.preview_shape(parent, shape_type=None).would_change
 ):
-    saved = ctrl_shp.capture_cube_settings(main)
+    saved = ctrl_shp.capture_main_settings(main)
     ctrl_shp.set_shape(parent, shape_type=None)
     ctrl_shp.set_shape(
-        parent, shape_type="Cube", cube_settings={state.controller_path: saved}
+        parent, shape_type="Cube", main_settings={state.controller_path: saved}
     )
 ```
 
@@ -242,7 +242,7 @@ if (
 - `values` は属性名と値の組のタプルです。Cube 固有の形状・描画設定70項目と
   `overrideEnabled`、`overrideRGBColors`、`overrideColor`、`overrideColorR/G/B/A` の
   7項目を保持します。距離は cm、角度は度です。ユーザー追加属性などは復元しません。
-- `cube_settings` は作成時点の親の `controller_path` をキーにします。親の名前や階層が
+- `main_settings` は作成時点の親の `controller_path` をキーにします。親の名前や階層が
   変わった場合はパスを取り直してください。指定のない親には既定値で作成し、
   同型を再指定した本体には適用しません。作成と設定の復元は1回の Undo で取り消せます。
 
@@ -281,7 +281,7 @@ if (
 
 `attribute_groups("Cube")` は `AttributeGroup` のタプルを返します。グループの `name` と
 区分の `category`、各グループに属する末端属性の `attributes` を順に参照できます。
-本体がまだないシーンや `bdUtilNodes.mll` のロード前でも、`CubeSettings` と共通の定義を
+本体がまだないシーンや `bdUtilNodes.mll` のロード前でも、`MainSettings` と共通の定義を
 利用できます。グループと属性の定義は読み取り専用で、シーンの参照を持ちません。
 
 ```python
@@ -341,12 +341,12 @@ if isinstance(cube, bdu.node_types.BdCtrlShpCube):
 
 - 属性名を指定すると最初の指定順で重複を除き、該当する値だけを取得します。
   省略時は Cube ではカラー、形状、描画の順で77項目、フォーカス範囲では表示、軸、距離の順で
-  9項目を取得します。変形版ではいずれも末尾に `deformType` が加わります。
+  9項目を取得します。変形版は軸カラー4形状を除いて末尾に `deformType` が加わります。
   表示順が必要なときは `attribute_groups()` を使います。
 - 値は `bool`、`int`、`float` のいずれかです。距離と角度は Maya の表示単位にかかわらず
   cm と度で受け取ります。返された辞書を変更しても本体は変わりません。
 - 照会はロックされた属性でも可能です。未対応の形状名、区切り、複合属性の親、追加属性などの
-  対象外の名前や削除済みのシェイプは `ValueError`、Cube とフォーカス範囲の両版以外を
+  対象外の名前や削除済みのシェイプは `ValueError`、本体とフォーカス範囲の両版以外を
   `shape` に渡すと `TypeError` になります。
 
 ### 一括編集と復旧
@@ -769,14 +769,13 @@ for settings in ctrl_shp.capture_settings("Rig:L_arm_ctrl", "Rig:R_arm_ctrl"):
                 print(link.source_name, link.source_path, link.destination)
 ```
 
-- `main` は `CubeSettings`、`focus` は `FocusSettings` です。存在しない役割は `None`、
-  同じ役割が複数ある場合は `ValueError`、Cube 以外の本体がある場合は `TypeError` です。
-  `shape_state()` では引き続き全32種類の本体を識別できます。
-- 片方だけを調べる場合は `capture_cube_settings(shape)` または `capture_focus_settings(shape)`
+- `main` は `MainSettings`、`focus` は `FocusSettings` です。存在しない役割は `None`、
+  同じ役割が複数ある場合は `ValueError` です。`main.shape_type` から本体の形状名を取得できます。
+- 片方だけを調べる場合は `capture_main_settings(shape)` または `capture_focus_settings(shape)`
   を使います。`name` は名前空間を除いた短名、`values` は静的な設定値です。フォーカス範囲では
   `showShape`、`axis1`・`axis2`、各軸の正負のオフセット6項目を保持します。
-- `attribute_groups()` と `attribute_definition()` には `"Cube"` または `"FocusBoundingBox"`
-  を指定します。`deformable=True` で変形版の `Deform` グループと `deformType` を含めます。
+- `attribute_groups()` と `attribute_definition()` には本体名または `"FocusBoundingBox"`
+  を指定します。`deformable=True` で軸カラー以外は `Deform` グループと `deformType` を含めます。
   変形入力の接続先には値を入力しないため、属性行の定義から外しています。
 - 通常版の `deformation` は `None`、変形版は未接続でも `DeformationSettings` を持ちます。
   `deform_type` は Matrix、Scale、Quat、Rotate の順に 0～3 です。`connections` には現在の
@@ -790,7 +789,7 @@ for settings in ctrl_shp.capture_settings("Rig:L_arm_ctrl", "Rig:R_arm_ctrl"):
   保持します。`source_name` は取得時の表示用です。接続元の実体は参照前に `isValid()` を
   確認し、削除後に同名で作られた別ノードと区別します。シーン内で使う一時情報です。
 
-`set_shape()` で本体のない親に `cube_settings` を渡すと、変形の指定を省略したときに
+`set_shape()` で本体のない親に `main_settings` を渡すと、変形の指定を省略したときに
 保存した版で再作成します。通常版に限定する場合は `deformable=False` を指定します。
 
 ### 工程5-2 追加属性の保護と安全な削除
@@ -1193,7 +1192,7 @@ if preview.would_change:
         ctrl_shp.set_shape(
             parent,
             shape_type="Cube",
-            cube_settings={path: saved.main},
+            main_settings={path: saved.main},
             focus_settings={path: saved.focus},
             originals={path: old_main},
             focus_originals={path: old_focus},
@@ -1304,7 +1303,7 @@ F キーには従来どおり変形後の8頂点を含むローカル境界を�
 
 `set_deformable()` と `set_shape()` で通常版へ置換するとき、呼び出し側が保持する
 変形入力を `retained_inputs` で指定できます。省略すると、通常版にない入出力は
-従来どおり警告します。変形版に戻すときの `settings` や `cube_settings` とは別の指定です。
+従来どおり警告します。変形版に戻すときの `settings` や `main_settings` とは別の指定です。
 
 ```python
 from maya.api import OpenMaya as om
@@ -1313,7 +1312,7 @@ from bd_util.maya import ctrl_shp
 parent = "L_arm_ctrl"
 shape = ctrl_shp.main_shape(parent)
 if shape is not None:
-    saved = ctrl_shp.capture_cube_settings(shape)
+    saved = ctrl_shp.capture_main_settings(shape)
     if saved.deformation is not None:
         ctrl_shp.set_deformable(
             parent,
@@ -1428,10 +1427,62 @@ Matrix は単独、回転順序は XYZ と独立です。Scale・Quat・Rotate �
 [工程6-1～6-13](node_operator/roadmap.md#第6段階-形状の拡充)の順に進め、
 [検証計画](node_operator/testing.md#第6段階-形状の拡充)に沿って確認します。
 
+### 工程6-2 全形状の定義と設定の照会
+
+全32形状の通常版・変形版の定義、現在値、変形入力を照会できます。
+本体の作成・置換・削除・一括編集に対応しているのは引き続き Cube です。
+異なる形状の設定を渡した場合は、置換時の切断や削除に入る前に処理を中止します。
+
+`ctrl_shp.names` の定数は IDE のドット補完で選べます。`ShapeName` は32種類の名前を
+列挙した `Literal` 型です。`shape_names()` は型 ID 順の `tuple[ShapeName, ...]` を返します。
+変形版の名前は通常版と共通です。フォーカス、Gallery、`None`、UI の `Mixed` は含みません。
+文字列での指定も維持し、未定義の名前を `shape_definition()` に渡すと `ValueError` になります。
+
+```python
+from bd_util.maya import ctrl_shp
+
+name: ctrl_shp.ShapeName = ctrl_shp.names.COLOR_CORNER_CUBE
+definition = ctrl_shp.shape_definition(name)
+assert definition.scale_only and not definition.has_deform_type
+assert ctrl_shp.attribute_definition(name, "cornerWidth").unit == "cm"
+for group in ctrl_shp.attribute_groups(name, deformable=True):
+    print(group.name, [attr.name for attr in group.attributes])
+```
+
+[属性の共通定義](../../python/bd_util/maya/ctrl_shp/attributes.py)には全区画の候補を表示順に置き、
+形状の初回照会時にその型の NodeOperator が持つ末端だけを取り出します。空の区画は作りません。
+形状ごとの型、パス、単位、既定値、上下限、列挙項目を保持し、通常版と変形版は同じ静的な区画を共有します。
+定義と末端名からの逆引きにシーンの実体を保持せず、Qt の起動やプラグインのロードも不要です。
+
+```python
+for record in ctrl_shp.capture_settings("Rig:L_arm_ctrl", "Rig:R_arm_ctrl"):
+    main = record.main
+    if main is None:
+        continue
+    print(main.shape_type, main.node_type, main.name)
+    print(dict(main.values))
+    if main.deformation is not None:
+        print(main.deformation.deform_type, main.deformation.connections)
+```
+
+- `MainSettings.shape_type` は `"Circle"` などの形状名、`name` は名前空間を除いた短名です。
+  `node_type` は通常版・変形版を区別した Maya の型名です。`values` にはカラー、形状、描画の順で
+  静的な末端だけを保持します。手動で構築するときも、その形状の項目と範囲を検証します。
+- 軸カラー4形状の変形版は `deformScale` とその成分だけを持ちます。
+  `deformation.deform_type` は方式を表す 1（Scale）です。存在しない `deformType` を
+  読み書きせず、`get_values()` と属性行にも追加しません。通常版では `deformation` は `None` です。
+- `capture_main_settings()` は1つの本体、`capture_settings()` は親ごとの本体とフォーカス、
+  `capture_deformation_settings()` は変形版の設定だけを取得します。照会で選択や Undo 履歴は変わりません。
+
+**既存スクリプトの移行**　`CubeSettings(name, values)` は
+`MainSettings(name, values, shape_type=ctrl_shp.names.CUBE)` に置き換えます。
+`capture_cube_settings()` は `capture_main_settings()`、`set_shape()` の
+`cube_settings=` は `main_settings=` に変更してください。
+`FocusSettings`、`focus_settings=` とシーン・個人設定の形式は変わりません。
+
 ### 形状名とアイコンの公開API
 
-以下は実装予定の使用例です。形状を決めて書くときは大文字スネークケースの
-定数をドット補完で選べます。既存の文字列指定も維持します。
+以下は Circle の作成とアイコンに対応した後の使用例です。アイコンは工程6-11で追加します。
 
 ```python
 from pathlib import Path
@@ -1466,10 +1517,8 @@ ctrl_shp.set_shape("R_arm_ctrl", shape_type="Circle")
 [形状間で共有できる値](ctrl_shp_inventory.md#形状間で共有できる値)と
 [変形入力の違い](ctrl_shp_inventory.md#変形版の2種類)を分けて扱います。
 
-工程6-2で Axis、Offset、Scale、Fin、Part、描画などのグループ定義を共通化し、
-各形状が使う構成を組み合わせます。型、単位、既定値、上下限、Enum の項目は各型の
-NodeOperator から取得します。Cube 専用の設定型や取得処理は本体に共通の形へ整理します。
-公開 API に変更が生じた時点で移行方法を CHANGELOG に記載します。
+[工程6-2の共通定義](#工程6-2-全形状の定義と設定の照会)を使い、
+工程6-3以降で次の違いを考慮して形状間の復元を実装します。
 
 | 確認する違い | 形状と属性の例 | 適用する規則 |
 | --- | --- | --- |
@@ -1505,15 +1554,15 @@ NodeOperator から取得します。Cube 専用の設定型や取得処理は�
 
 [ネイティブノードの開発ガイド](../../../../native/maya/experiments/fixed_cube/README.md#cube-extension-guide)
 から Editor に対応させるまでの更新箇所です。Python のファイル名は
-`bd_util/maya/ctrl_shp/` を基準とし、`names.py`、`icons.py` と画像の配置は第6段階の予定です。
+`bd_util/maya/ctrl_shp/` を基準とし、`icons.py` と画像の配置は工程6-11の予定です。
 各工程で配置を確定したときに、実際の生成コマンドと確認手順もここに追記します。
 
 | 更新箇所 | 追加時の作業 |
 | --- | --- |
 | `native/maya/plugins/bdUtilNodes` | 通常版と変形版を実装・登録し、変形前の境界取得に対応する。描画方式は通常版に Geometry Override、変形版に SubScene Override を基本とする |
 | [NodeOperator](node_operator/generator.md) | 両型の定義を生成し、必要な拡張は手書き側に加える |
-| [definition.py](../../python/bd_util/maya/ctrl_shp/definition.py) | 本体名、両型の対応と分類を登録し、逆引きと表示順を確認する |
-| `names.py`、`__init__.py` | 大文字スネークケースの定数と `ShapeName` の項目を追加し、公開名と型を確認する |
+| [names.py](../../python/bd_util/maya/ctrl_shp/names.py) | 大文字スネークケースの定数と `__all__`、`ShapeName` の項目を型 ID 順に追加する。`shape_names()` はこの `Literal` から取得する |
+| [definition.py](../../python/bd_util/maya/ctrl_shp/definition.py) | 両版の型名と逆引きを確認し、Scale 専用なら `_SCALE_ONLY` に定数を追加する |
 | [attributes.py](../../python/bd_util/maya/ctrl_shp/attributes.py) と設定処理 | 両型のグループ、属性順、固有属性と互換性を確認する |
 | [属性構成の一覧](ctrl_shp_inventory.md) と [全型の照合テスト](../../../../tests/maya/ctrl_shp/test_ctrl_shp_attributes.py) | 両版の区画、共有する末端名、列挙項目と変形入力の差を確認し、該当する構成と件数を更新する |
 | `icons.py`、`icons/` | 形状名と同じ定数名でパスを定義し、画像を生成して一覧と配布先を確認する |

@@ -627,7 +627,7 @@ version schemaとoverlayだけを切り分ける場合は、次を実行しま�
   維持されることを確認します。
 - `test_cube_settings.py` で実ノードの属性と保持対象を照合し、表示単位を変えた後の値の復元、
   型・範囲・重複・短名の検証を行います。
-- `tests/typecheck/ctrl_shp_contract.py` で `CubeSettings` の取得と再作成時の指定を検証します。
+- `tests/typecheck/ctrl_shp_contract.py` で `MainSettings` の取得と再作成時の指定を検証します。
 
 ### 通常版 Cube の属性編集の検証計画
 
@@ -2141,12 +2141,21 @@ Maya 2025 の standalone では、通常版・変形版 Cube の `scale1P2` と 
 各64型の属性情報を比較して一致を確認しました。ここでの作成は `cmds.createNode` による
 調査用です。Editor からの置換・編集や Undo の検証は後続工程に含めます。
 
-#### 工程6-2以降の検証計画
+#### 工程6-2 形状名と設定の照会
 
-- **定義と補完（6-2）**　`shape_names()`、`ctrl_shp.names` の定数値、`ShapeName` の
-  `Literal` の過不足と重複を検出します。通常版・変形版それぞれの NodeOperator と Maya 上の
-  属性を照合し、グループ順、末端属性の型・単位・初期値・範囲・Enum 項目を確認します。
-  `tests/typecheck/ctrl_shp_contract.py` で定数と文字列による指定、型とドット補完を検証します。
+[全形状の定義と設定の照会](../ctrl_shp.md#工程6-2-全形状の定義と設定の照会)を
+工程6-1と同じコマンドで確認し、Maya 2025・2026・2027 で各500件が成功しました。
+
+- `test_ctrl_shp_definition.py` で形状名の定数、`ShapeName` と登録済みのノード型・型 ID 順を照合します。
+  `tests/typecheck/ctrl_shp_contract.py` で個別の定数のリテラル型、形状名、設定情報の型を検証します。
+- `test_ctrl_shp_attributes.py` で全型の公開定義の区画・末端順と `get_values()` を検証し、
+  両版の共通部分と `deformType` の有無を照合します。プラグインのロードを禁止した照会も行います。
+- `test_controller_settings.py` で全64型の形状名、値、接続、コマンド引数の往復と同じ型への
+  静的な値の復元を確認します。軸カラーに存在しない変形方式や接続、無効な列挙項目も検証します。
+  `test_settings_transfer.py` で別形状の設定による切断・削除や部分的な適用を防ぎます。
+
+#### 工程6-3以降の検証計画
+
 - **置換と一括編集（6-3～6-5）**　Cube と Circle で構成が違う `scale1P3` を引き継ぎ、
   Cube に戻したときに退避した `scale1P2` と Circle で更新した `geoScaleX` が両立することを
   確認します。混在時は互換属性だけを変更し、初期化には各型の既定値を使います。

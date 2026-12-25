@@ -7,8 +7,112 @@ from maya.api import OpenMaya as om
 
 import bd_util as bdu
 from bd_util.maya import ctrl_shp
+from bd_util.maya.ctrl_shp.mpx_command import _decode_settings, encode_settings
+from bd_util.maya.ctrl_shp.settings import queue_shape_settings
 
 pytestmark = pytest.mark.maya
+
+
+@pytest.mark.parametrize("name", ctrl_shp.shape_names())
+@pytest.mark.parametrize("deformable", (False, True))
+def test_capture_main_settings_for_every_body(bd_util_nodes, name, deformable):
+    """両版の形状名、値、接続を分け、同じ型への静的な設定の復元を確認する。"""
+    definition = ctrl_shp.shape_definition(name)
+    kind = definition.node_type_for(deformable=deformable)
+    parent = cmds.createNode("transform", name="ctrl")
+    body = cmds.createNode(kind, parent=parent, name="customBody")
+    restored = cmds.createNode(kind)
+    cmds.setAttr(f"{body}.size", 2.5)
+    cmds.setAttr(f"{body}.overrideColor", 18)
+    if cmds.objExists(f"{body}.arcAngle"):
+        cmds.setAttr(f"{body}.partType", 2)
+        cmds.setAttr(f"{body}.arcAngle", om.MAngle.internalToUI(1.0))
+    if deformable:
+        driver = cmds.createNode("transform", name="driver")
+        cmds.connectAttr(f"{driver}.scaleX", f"{body}.deformScaleY")
+        if definition.has_deform_type:
+            cmds.setAttr(f"{body}.deformType", 3)
+    cmds.select(parent)
+    cmds.flushUndo()
+
+    # 本体の種類はシェイプの短名や取得時の版に依存しない
+    source = ctrl_shp.main_shape(parent)
+    current = ctrl_shp.capture_main_settings(source)
+    assert current.shape_type == name and current.name == "customBody"
+    assert current.node_type == kind and current.deformable is deformable
+    assert current == ctrl_shp.capture_settings(parent)[0].main
+    assert (
+        current
+        == _decode_settings(encode_settings({"|ctrl": current}), None)["|ctrl"]
+    )
+    values = ctrl_shp.get_values(source)
+    expected = dict(current.values)
+    assert expected["size"] == 2.5 and expected["overrideColor"] == 18
+    assert "deformType" not in expected
+    if "arcAngle" in expected:
+        assert expected["partType"] == 2
+        assert expected["arcAngle"] == pytest.approx(
+            om.MAngle(1.0).asDegrees()
+        )
+    if deformable:
+        assert current.deformation == ctrl_shp.capture_deformation_settings(
+            source
+        )
+        assert current.deformation.deform_type == (
+            1 if definition.scale_only else 3
+        )
+        (link,) = current.deformation.connections
+        assert (
+            link.source_name == driver and link.destination == "deformScaleY"
+        )
+        if definition.has_deform_type:
+            expected["deformType"] = 3
+    assert values == expected
+    assert cmds.ls(selection=True) == [parent]
+    assert cmds.undoInfo(query=True, undoQueueEmpty=True)
+
+    # 変形入力の復元は別の操作なので、値の予約だけでは配線しない
+    target = bdu.Nodes().existing(restored)
+    queue_shape_settings(target, current)
+    target.modifier_manager.do_it_dg()
+    assert ctrl_shp.get_values(target) == pytest.approx(values)
+    if deformable:
+        assert not ctrl_shp.capture_deformation_settings(target).connections
+
+
+@pytest.mark.parametrize(
+    "shape_type, values",
+    [
+        ("FocusBoundingBox", ()),
+        ("Gallery", ()),
+        ("DeformableCube", ()),
+        ("Circle", (("scale1P2", 1.0),)),
+        ("Cube", (("partType", 2),)),
+        ("ArcRadial", (("arcAngle", 361.0),)),
+        ("Gear", (("part", True),)),
+        ("ColorCornerCube", (("cornerWidth", -0.1),)),
+    ],
+)
+def test_main_settings_validate_by_shape(new_scene, shape_type, values):
+    """別の形状だけの属性、列挙項目と範囲外の値を拒否する。"""
+    with pytest.raises(ValueError):
+        ctrl_shp.MainSettings("body", values, shape_type=shape_type)
+
+
+def test_scale_only_settings_reject_other_inputs(new_scene):
+    """Scale 専用の形状に無効な変形方式や他の方式の接続を持ち込まない。"""
+    source = bdu.Nodes().existing(cmds.createNode("transform"))
+    link = ctrl_shp.DeformConnection(
+        "deformMatrix", om.MObjectHandle(source.m_obj), "matrix", source.name
+    )
+    for deformation in (
+        ctrl_shp.DeformationSettings(0),
+        ctrl_shp.DeformationSettings(1, (link,)),
+    ):
+        with pytest.raises(ValueError, match="Scale"):
+            ctrl_shp.MainSettings(
+                "body", (), deformation, shape_type=ctrl_shp.names.COLOR_CUBE
+            )
 
 
 def test_capture_separates_deform_connections(bd_util_nodes):
@@ -76,7 +180,7 @@ def test_capture_independent_roles(bd_util_nodes, main_flex, focus_flex):
     (settings,) = ctrl_shp.capture_settings(parent)
     assert settings.controller_path == "|Rig:Sub:arm"
     body, box = settings.main, settings.focus
-    assert isinstance(body, ctrl_shp.CubeSettings)
+    assert isinstance(body, ctrl_shp.MainSettings)
     assert isinstance(box, ctrl_shp.FocusSettings)
     assert (body.name, body.node_type, body.deformable) == (
         "box",
@@ -88,7 +192,7 @@ def test_capture_independent_roles(bd_util_nodes, main_flex, focus_flex):
         focus_type,
         focus_flex,
     )
-    assert body == ctrl_shp.capture_cube_settings(ctrl_shp.main_shape(parent))
+    assert body == ctrl_shp.capture_main_settings(ctrl_shp.main_shape(parent))
     assert box == ctrl_shp.capture_focus_settings(
         ctrl_shp.focus_bounding_box(parent)
     )
@@ -153,18 +257,18 @@ def test_capture_rejects_duplicate_roles(bd_util_nodes, name):
 
 
 def test_capture_rejects_unrelated_shapes(bd_util_nodes):
-    """役割の取り違えと、設定の取得に対応していない本体を拒否する。"""
+    """役割の取り違えと管理対象外のシェイプを拒否する。"""
     parent = cmds.createNode("transform")
     cmds.createNode("bdCtrlShp_Cube", parent=parent)
     cmds.createNode("bdCtrlShp_FocusBoundingBox", parent=parent)
     with pytest.raises(TypeError):
-        ctrl_shp.capture_cube_settings(ctrl_shp.focus_bounding_box(parent))
+        ctrl_shp.capture_main_settings(ctrl_shp.focus_bounding_box(parent))
     with pytest.raises(TypeError):
         ctrl_shp.capture_focus_settings(ctrl_shp.main_shape(parent))
-    other = cmds.createNode("transform")
-    cmds.createNode("bdCtrlShp_Sphere", parent=other)
-    with pytest.raises((TypeError, ValueError)):
-        ctrl_shp.capture_settings(parent, other)
+    with pytest.raises(TypeError):
+        ctrl_shp.capture_main_settings(
+            bdu.Nodes().existing(cmds.createNode("locator"))
+        )
 
 
 @pytest.mark.parametrize(
@@ -189,10 +293,10 @@ def test_creation_uses_saved_variant_unless_specified(bd_util_nodes):
     first = cmds.createNode("transform", name="arm")
     second = cmds.createNode("transform", name="hand")
     source = cmds.createNode("bdCtrlShp_DeformableCube")
-    saved = ctrl_shp.capture_cube_settings(bdu.Nodes().existing(source))
+    saved = ctrl_shp.capture_main_settings(bdu.Nodes().existing(source))
     cmds.flushUndo()
     ctrl_shp.set_shape(
-        first, second, shape_type="Cube", cube_settings={"|hand": saved}
+        first, second, shape_type="Cube", main_settings={"|hand": saved}
     )
     assert ctrl_shp.shape_state(first).deformable is False
     assert ctrl_shp.shape_state(second).deformable is True
@@ -204,6 +308,6 @@ def test_creation_uses_saved_variant_unless_specified(bd_util_nodes):
         second,
         shape_type="Cube",
         deformable=False,
-        cube_settings={"|hand": saved},
+        main_settings={"|hand": saved},
     )
     assert ctrl_shp.shape_state(second).deformable is False

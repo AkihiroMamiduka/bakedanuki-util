@@ -87,7 +87,7 @@ def test_recreate_without_missing_source(bd_util_nodes, reuse_name):
             parent,
             shape_type="Cube",
             deformable=True,
-            cube_settings={saved.controller_path: saved.main},
+            main_settings={saved.controller_path: saved.main},
         )
     finally:
         om.MMessage.removeCallback(callback)

@@ -10,14 +10,10 @@ from typing import Literal
 from maya.api import OpenMaya as om
 
 from ..node.operator.node.dag.shape._core import Shape
-from ..node.operator.node.dag.shape.bd_ctrl_shp_deformable_cube import (
-    BdCtrlShpDeformableCube,
-)
-from ..node.operator.node.dag.shape.bd_ctrl_shp_deformable_focus_bounding_box import (
-    BdCtrlShpDeformableFocusBoundingBox,
-)
 from ._connections import ConnectionQuery, plug_path
 from ._reconnect import resolve_plug
+from .definition import ShapeDefinition
+from .inspection import checked_shape
 
 __all__ = [
     "COMPONENTS",
@@ -35,6 +31,8 @@ COMPONENTS = {
         ("deformRotate", "XYZ"),
     )
 }
+SCALE_INPUTS = ("deformScale", *COMPONENTS["deformScale"])
+SCALE_TYPE = 1
 INPUTS = (
     "deformMatrix",
     *(
@@ -151,7 +149,8 @@ class DeformationSettings:
     """変形タイプと、選択していないタイプを含む全変形入力の配線。
 
     Attributes:
-        deform_type: `deformType` の値。Matrix、Scale、Quat、Rotate の順に 0～3。
+        deform_type: Matrix、Scale、Quat、Rotate の順に 0～3。
+            `deformType` のない軸カラーの変形版では Scale を示す 1。
         connections: 直接接続のある変形入力だけを保持する。
     """
 
@@ -202,7 +201,7 @@ def capture_deformation_settings(shape: Shape) -> DeformationSettings:
     """変形タイプと入力接続を読み取り、シーン、選択、Undo 履歴を維持する。
 
     Args:
-        shape: 変形版 Cube または変形版フォーカス範囲。
+        shape: 本体32形状またはフォーカス範囲の変形版。
 
     Returns:
         未接続入力の手入力値や接続中の評価値を含まない変形設定。
@@ -211,47 +210,54 @@ def capture_deformation_settings(shape: Shape) -> DeformationSettings:
         TypeError: 対象外のシェイプを指定した場合。
         ValueError: シェイプが削除済みの場合。
     """
-    if not isinstance(
-        shape, (BdCtrlShpDeformableCube, BdCtrlShpDeformableFocusBoundingBox)
-    ):
-        raise TypeError(
-            "変形版の Cube または FocusBoundingBox を指定してください"
-        )
-    if not om.MObjectHandle(shape.m_obj).isValid():
-        raise ValueError("シーン内の有効なシェイプを指定してください")
+    definition, deformable = checked_shape(shape)
+    if not deformable:
+        raise TypeError("本体またはフォーカス範囲の変形版を指定してください")
 
-    # 単独の照会では入力だけを直接取得し、出力の退避や共有は行わない
-    node = om.MFnDependencyNode(shape.m_obj)
+    return read_deformation(om.MFnDependencyNode(shape.m_obj), definition)
+
+
+def read_deformation(
+    node: om.MFnDependencyNode, definition: ShapeDefinition
+) -> DeformationSettings:
+    """検証済みの変形版から入力だけを直接取得し、出力の退避や共有は行わない。"""
     return _settings(
         node,
         ((plug, None) for plug in node.getConnections() if plug.isDestination),
+        scale_only=definition.scale_only,
     )
 
 
 def settings_from_query(
-    shape: om.MObject, query: ConnectionQuery
+    node: om.MFnDependencyNode,
+    definition: ShapeDefinition,
+    query: ConnectionQuery,
 ) -> DeformationSettings:
-    """表示用に取得した直接接続のうち、指定したシェイプへの入力だけを使う。"""
-    handle = om.MObjectHandle(shape)
+    """表示側で解決済みの型と直接接続を使い、変形版への入力だけを読む。"""
+    handle = om.MObjectHandle(node.object())
     return _settings(
-        om.MFnDependencyNode(shape),
+        node,
         (
             (link.destination, link.source)
             for link in query.links(handle)
             if link.destination_node == handle
         ),
+        scale_only=definition.scale_only,
     )
 
 
 def _settings(
     node: om.MFnDependencyNode,
     pairs: Iterable[tuple[om.MPlug, om.MPlug | None]],
+    *,
+    scale_only: bool,
 ) -> DeformationSettings:
     """親と子の直接接続を区別し、単位変換を含めた接続元の実体を記録する。"""
+    inputs = SCALE_INPUTS if scale_only else INPUTS
     connections: dict[str, DeformConnection] = {}
     for plug, source in pairs:
         name = om.MFnAttribute(plug.attribute()).name
-        if name not in INPUTS:
+        if name not in inputs:
             continue
         if source is None:
             source = plug.sourceWithConversion()
@@ -267,6 +273,10 @@ def _settings(
 
     # Maya の接続順によらず、親、各成分の順で比較できるようにする
     return DeformationSettings(
-        node.findPlug("deformType", False).asShort(),
-        tuple(connections[key] for key in INPUTS if key in connections),
+        (
+            SCALE_TYPE
+            if scale_only
+            else node.findPlug("deformType", False).asShort()
+        ),
+        tuple(connections[key] for key in inputs if key in connections),
     )

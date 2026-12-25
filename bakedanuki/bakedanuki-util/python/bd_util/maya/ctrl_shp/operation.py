@@ -511,8 +511,9 @@ class ShapeQuery:
                         f"{summary.controller_path} にFocusBoundingBoxが複数あります"
                     )
                 shape = boxes[0]
+                definition = FOCUS_DEFINITION
                 node = om.MFnDependencyNode(shape)
-                if node.typeName != FOCUS_DEFINITION.deformable_node_type:
+                if node.typeName != definition.deformable_node_type:
                     continue
             else:
                 mains = summary.main_shapes
@@ -522,13 +523,15 @@ class ShapeQuery:
                     raise ValueError(
                         f"{summary.controller_path} に本体が複数あります"
                     )
-                if mains[0].node_type != _CUBE.deformable_node_type:
+                definition = _CUBE
+                if mains[0].node_type != definition.deformable_node_type:
                     continue
                 shape = mains[0].m_obj
+                node = om.MFnDependencyNode(shape)
             yield (
                 summary.controller,
                 shape,
-                settings_from_query(shape, self._connections),
+                settings_from_query(node, definition, self._connections),
             )
 
     def preview_shape(

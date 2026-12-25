@@ -49,7 +49,7 @@ from .operation import (
     preview_move_focus_first,
     preview_shape,
 )
-from .settings import CubeSettings, FocusSettings
+from .settings import FocusSettings, MainSettings
 
 __all__ = [
     "set_shape",
@@ -70,7 +70,7 @@ def set_shape(
     *controllers: ControllerInput,
     shape_type: str | None,
     deformable: bool | None = None,
-    cube_settings: Mapping[str, CubeSettings] | None = None,
+    main_settings: Mapping[str, MainSettings] | None = None,
     focus_settings: Mapping[str, FocusSettings] | None = None,
     originals: Mapping[str, om.MObjectHandle] | None = None,
     focus_originals: Mapping[str, om.MObjectHandle] | None = None,
@@ -88,7 +88,8 @@ def set_shape(
         shape_type: `"Cube"` で作成・置換、`None` で両版の本体とフォーカスを削除する。
         deformable: `True` は変形版、`False` は通常版。省略時は既存の版を
             保ち、新規なら保持した版または通常版を使う。削除時は指定しない。
-        cube_settings: 親のフルパスごとの設定。置換元にない情報だけ補う。
+        main_settings: 親のフルパスごとの本体設定。現在は Cube の設定に対応し、
+            置換元にない情報だけ補う。
         focus_settings: 本体を新規作成する親のフルパスごとのフォーカス設定。
             指定のない親や既存フォーカスは変更しない。
         originals: 削除済みの本体の実体を現在の親フルパスごとに指定する。
@@ -112,7 +113,7 @@ def set_shape(
         if any(
             arg is not None
             for arg in (
-                cube_settings,
+                main_settings,
                 focus_settings,
                 originals,
                 focus_originals,
@@ -128,7 +129,7 @@ def set_shape(
         preview,
         None,
         deformable,
-        cube_settings,
+        main_settings,
         retained_inputs,
         originals=originals,
         focus_settings=focus_settings,
@@ -180,7 +181,7 @@ def set_deformable(
     *controllers: ControllerInput,
     deformable: bool,
     role: ShapeRole = "main",
-    settings: Mapping[str, CubeSettings | FocusSettings] | None = None,
+    settings: Mapping[str, MainSettings | FocusSettings] | None = None,
     retained_inputs: RetainedInputs | None = None,
 ) -> None:
     """既存の本体またはフォーカスだけを通常版・変形版に切り替える。
@@ -213,7 +214,7 @@ def _build(
     preview: ShapePreview,
     role: ShapeRole | None,
     deformable: bool | None,
-    settings: Mapping[str, CubeSettings | FocusSettings] | None,
+    settings: Mapping[str, MainSettings | FocusSettings] | None,
     retained_inputs: RetainedInputs | None,
     *,
     originals: Mapping[str, om.MObjectHandle] | None = None,
@@ -234,7 +235,7 @@ def _build(
     if not paths:
         return
     records = {p: settings[p] for p in paths if settings and p in settings}
-    expected = FocusSettings if role == "focus" else CubeSettings
+    expected = FocusSettings if role == "focus" else MainSettings
     if any(type(setting) is not expected for setting in records.values()):
         raise TypeError(f"{expected.__name__} の設定を指定してください")
 

@@ -521,8 +521,8 @@ def test_restore_edited_shape_and_both_color_modes(bd_util_nodes):
     ctrl_shp.set_values("arm", values={"overrideRGBColors": False})
     ctrl_shp.set_values("arm", values={"overrideRGBColors": True})
     assert {k: cmds.getAttr(f"{shape}.{k}") for k in values} == values
-    saved = ctrl_shp.capture_cube_settings(ctrl_shp.main_shape("arm"))
+    saved = ctrl_shp.capture_main_settings(ctrl_shp.main_shape("arm"))
     ctrl_shp.set_shape("arm", shape_type=None)
-    ctrl_shp.set_shape("arm", shape_type="Cube", cube_settings={"|arm": saved})
+    ctrl_shp.set_shape("arm", shape_type="Cube", main_settings={"|arm": saved})
     assert {k: cmds.getAttr(f"{shape}.{k}") for k in values} == values
     assert cmds.getAttr("arm.overrideColor") == 12

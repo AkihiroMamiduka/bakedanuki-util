@@ -153,7 +153,7 @@ def test_negate_skips_only_out_of_range_results(bd_util_nodes, monkeypatch):
     # 両符号を許す非対称な範囲を、実際の距離属性の定義に追加する
     attr = ctrl_shp.attribute_definition("Cube", "geoOffsetX")
     monkeypatch.setitem(
-        attributes._ATTRIBUTES["Cube", False],
+        attributes._layout("Cube", False).by_name,
         attr.name,
         replace(attr, min_value=-5.0, max_value=10.0),
     )

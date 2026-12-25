@@ -16,7 +16,8 @@ from ._edit_command import DEFORM_COMMAND, FOCUS_COMMAND, EditRequest
 from .attribute_edit import Edits, apply_edits
 from .deformation import DeformConnection, DeformationSettings
 from .operation import DeleteScope, ShapeRole, apply_delete_shapes
-from .settings import CubeSettings, FocusSettings
+from .names import ShapeName
+from .settings import FocusSettings, MainSettings
 
 
 def _source_identity(handle: om.MObjectHandle) -> tuple[str, str]:
@@ -48,10 +49,14 @@ def _source_handle(path: str, uid: str) -> om.MObjectHandle:
 
 
 def encode_settings(settings: dict[str, Settings]) -> str:
-    """静的設定の後ろに変形版だけのタイプと接続を付ける。"""
+    """本体の形状名と静的設定に、変形版だけのタイプと接続を付ける。"""
     records: dict[str, list[object]] = {}
     for path, item in settings.items():
-        record: list[object] = [item.name, item.values]
+        record: list[object] = [
+            item.shape_type if isinstance(item, MainSettings) else None,
+            item.name,
+            item.values,
+        ]
         if item.deformation is not None:
             record.append(item.deformation.deform_type)
             record.append(
@@ -73,7 +78,9 @@ def _decode_settings(raw: str, role: ShapeRole | None) -> dict[str, Settings]:
     """各設定型の検証を通し、接続元は変更前の実体で保持する。"""
     result: dict[str, Settings] = {}
     for path, record in cast(dict[str, list[object]], json.loads(raw)).items():
-        name, values, *extra = record
+        shape_type, name, values, *extra = record
+        if (shape_type is None) != (role == "focus"):
+            raise ValueError("復元する設定とシェイプの役割が一致しません")
         deformation = None
         if extra:
             kind, links = extra
@@ -87,10 +94,16 @@ def _decode_settings(raw: str, role: ShapeRole | None) -> dict[str, Settings]:
                 ),
             )
         pairs = cast(list[tuple[str, bool | int | float]], values)
-        result[path] = (FocusSettings if role == "focus" else CubeSettings)(
-            cast(str, name),
-            tuple((key, value) for key, value in pairs),
-            deformation,
+        values_tuple = tuple((key, value) for key, value in pairs)
+        result[path] = (
+            FocusSettings(cast(str, name), values_tuple, deformation)
+            if role == "focus"
+            else MainSettings(
+                cast(str, name),
+                values_tuple,
+                deformation,
+                shape_type=cast(ShapeName, shape_type),
+            )
         )
     return result
 

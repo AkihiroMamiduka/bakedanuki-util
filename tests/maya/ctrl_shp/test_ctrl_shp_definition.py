@@ -3,7 +3,9 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import FrozenInstanceError
+from typing import Literal, get_args, get_origin
 
 import pytest
 
@@ -22,9 +24,10 @@ def test_shape_definitions_do_not_load_plugin(maya_cmds, monkeypatch):
     monkeypatch.setattr(maya_cmds, "loadPlugin", reject_load)
     names = ctrl_shp.shape_names()
     assert isinstance(names, tuple)
-    assert names[0] == "Cube"
-    assert len(names) == len(set(names))
-    cube = ctrl_shp.shape_definition("Cube")
+    assert names[0] == ctrl_shp.names.CUBE == "Cube"
+    assert len(names) == len(set(names)) == 32
+    cube = ctrl_shp.shape_definition(ctrl_shp.names.CUBE)
+    assert ctrl_shp.shape_definition("Cube") is cube
     assert cube == ctrl_shp.ShapeDefinition(
         "Cube", "bdCtrlShp_Cube", "bdCtrlShp_DeformableCube"
     )
@@ -32,6 +35,7 @@ def test_shape_definitions_do_not_load_plugin(maya_cmds, monkeypatch):
     assert cube.role == "main"
     focus = ctrl_shp.FOCUS_DEFINITION
     assert focus.name == "FocusBoundingBox" and focus.role == "focus"
+    assert focus.has_deform_type and not focus.scale_only
     assert focus.name not in names
     for deformable in (False, True):
         node_type = focus.node_type_for(deformable=deformable)
@@ -50,7 +54,23 @@ def test_shape_definitions_do_not_load_plugin(maya_cmds, monkeypatch):
         setattr(cube, "name", "Sphere")
 
 
-def test_all_main_node_types_match_plugin(maya_cmds, bd_util_nodes):
+def test_shape_constants_match_literal_and_registry():
+    """全形状の大文字スネークケースの定数と `ShapeName` の過不足を検出する。"""
+    names = ctrl_shp.shape_names()
+    assert get_origin(ctrl_shp.ShapeName) is Literal
+    assert get_args(ctrl_shp.ShapeName) == names
+    constants = {
+        key: value
+        for key, value in vars(ctrl_shp.names).items()
+        if key.isupper()
+    }
+    assert constants == {
+        re.sub(r"(?<!^)(?=[A-Z])", "_", name).upper(): name for name in names
+    }
+    assert set(ctrl_shp.names.__all__) == {"ShapeName", *constants}
+
+
+def test_all_main_node_types_match_plugin(maya_cmds, maya_om, bd_util_nodes):
     """配布中の本体型を通常版・変形版の両方から漏れなく逆引きできる。"""
     registered = maya_cmds.pluginInfo(
         bd_util_nodes, query=True, dependNode=True
@@ -66,13 +86,23 @@ def test_all_main_node_types_match_plugin(maya_cmds, bd_util_nodes):
     }
 
     actual = set()
+    type_ids = []
     for name in ctrl_shp.shape_names():
         definition = ctrl_shp.shape_definition(name)
         assert definition.name == name
         assert definition.node_type == f"bdCtrlShp_{name}"
         assert definition.deformable_node_type == f"bdCtrlShp_Deformable{name}"
+        deformed = maya_om.MNodeClass(definition.deformable_node_type)
+        assert deformed.hasAttribute("deformScale"), name
+        assert definition.has_deform_type == deformed.hasAttribute(
+            "deformType"
+        )
+        assert definition.scale_only == (
+            not deformed.hasAttribute("deformMatrix")
+        )
         for deformable in (False, True):
             node_type = definition.node_type_for(deformable=deformable)
+            type_ids.append(maya_om.MNodeClass(node_type).typeId.id())
             assert ctrl_shp.definition_for_node_type(node_type) is definition
             assert (
                 ctrl_shp.definition_for_node_type(
@@ -82,10 +112,12 @@ def test_all_main_node_types_match_plugin(maya_cmds, bd_util_nodes):
             )
             actual.add(node_type)
     assert actual == expected
+    assert type_ids == sorted(type_ids)
 
 
 @pytest.mark.parametrize(
-    "name", ["", "cube", "bdCtrlShp_Cube", "Gallery", "FocusBoundingBox"]
+    "name",
+    ["", "cube", "bdCtrlShp_Cube", "Gallery", "FocusBoundingBox", "Mixed"],
 )
 def test_undefined_shape_name(name):
     """ノード型名や管理対象外の名前を本体の形状名として受理しない。"""

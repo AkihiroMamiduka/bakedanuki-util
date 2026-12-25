@@ -325,6 +325,13 @@
 
 ### Changed
 
+- [全32形状の属性定義と設定の照会](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#工程6-2-全形状の定義と設定の照会)に対応し、
+  `ctrl_shp.names` と `ctrl_shp.ShapeName` を追加しました。`CubeSettings(name, values)` は
+  `MainSettings(name, values, shape_type=ctrl_shp.names.CUBE)` に、`capture_cube_settings()` は
+  `capture_main_settings()` に、`set_shape()` の `cube_settings=` は `main_settings=` に変更してください。
+  `ControllerSettings.main` も `MainSettings` になりました。本体の作成・置換は引き続き Cube が対象です。
+  工程6-2対応の tools と一緒に Python を更新してください。シーンや個人設定の移行は不要です。
+
 - `bdCtrlShp_DeformableFocusBoundingBox` の[調整枠の描画](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#工程5-16-5-変形版フォーカスの調整枠)で、
   変形だけが変わるときは頂点と辺を再利用します。Maya を終了し、使用するバージョンの
   `bdUtilNodes.mll` を更新してください。ノード名・型 ID・属性は同じで、シーンの移行は不要です。

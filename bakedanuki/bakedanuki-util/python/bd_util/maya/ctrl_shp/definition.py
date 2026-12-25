@@ -4,7 +4,10 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Literal
+from typing import Literal, get_args
+
+from . import names
+from .names import ShapeName
 
 __all__ = [
     "ShapeDefinition",
@@ -31,6 +34,16 @@ class ShapeDefinition:
     deformable_node_type: str
     role: Literal["main", "focus"] = "main"
 
+    @property
+    def scale_only(self) -> bool:
+        """変形版の入力が `deformScale` とその成分に限られる場合に真を返す。"""
+        return self.name in _SCALE_ONLY
+
+    @property
+    def has_deform_type(self) -> bool:
+        """変形版で `deformType` を選択できる場合に真を返す。"""
+        return not self.scale_only
+
     def node_type_for(self, *, deformable: bool) -> str:
         """`deformable` が真なら変形版、偽なら通常版のノード型名を返す。"""
         return self.deformable_node_type if deformable else self.node_type
@@ -44,42 +57,16 @@ FOCUS_DEFINITION = ShapeDefinition(
 )
 
 
-# 配布ノードの型 ID 順に、本体として扱う形状だけを列挙する
-_SHAPE_NAMES = (
-    "Cube",
-    "Square",
-    "Line",
-    "ColorCube",
-    "ArcRadial",
-    "ArcAxial",
-    "CrossLine",
-    "CrossLine3Axis",
-    "ColorCornerCube",
-    "ColorCrossLine3Axis",
-    "ColorSphere",
-    "Circle",
-    "Sphere",
-    "Diamond",
-    "Triangle",
-    "Octahedron",
-    "Cylinder",
-    "Capsule",
-    "CrossArcRadial",
-    "CrossArcAxial",
-    "ArrowPlanar",
-    "SquareArrowPlanar",
-    "DiamondArrowPlanar",
-    "CircleArrowPlanar",
-    "SquareArrowAxial",
-    "DiamondArrowAxial",
-    "CircleArrowAxial",
-    "ArrowSpatial",
-    "SquareArrowSpatial",
-    "DiamondArrowSpatial",
-    "CircleArrowSpatial",
-    "Gear",
+_SCALE_ONLY = (
+    names.COLOR_CUBE,
+    names.COLOR_CORNER_CUBE,
+    names.COLOR_CROSS_LINE3_AXIS,
+    names.COLOR_SPHERE,
 )
-_BY_NAME = {
+
+# 型注釈と実行時の候補を同じ `Literal` から取得する
+_SHAPE_NAMES: tuple[ShapeName, ...] = get_args(ShapeName)
+_BY_NAME: dict[str, ShapeDefinition] = {
     name: ShapeDefinition(
         name, f"bdCtrlShp_{name}", f"bdCtrlShp_Deformable{name}"
     )
@@ -92,7 +79,7 @@ _BY_NODE_TYPE = {
 }
 
 
-def shape_names() -> tuple[str, ...]:
+def shape_names() -> tuple[ShapeName, ...]:
     """プラグインをロードせず、認識できる本体の形状名を定義順に返す。"""
     return _SHAPE_NAMES
 

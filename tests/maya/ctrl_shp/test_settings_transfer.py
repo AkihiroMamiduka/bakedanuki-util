@@ -24,7 +24,7 @@ def test_role_settings_transfer(bd_util_nodes, focus, from_flex, to_flex):
         capture = ctrl_shp.capture_focus_settings
     else:
         definition = ctrl_shp.shape_definition("Cube")
-        capture = ctrl_shp.capture_cube_settings
+        capture = ctrl_shp.capture_main_settings
     source = cmds.createNode(definition.node_type_for(deformable=from_flex))
     target = cmds.createNode(definition.node_type_for(deformable=to_flex))
     cmds.setAttr(f"{source}.offset1P", 2.75)
@@ -98,13 +98,37 @@ def test_mismatched_role_does_not_queue(bd_util_nodes):
     """保持値の役割が異なる場合は、現在の値を含めて予約を拒否する。"""
     node = cmds.createNode("bdCtrlShp_Cube")
     shape = bdu.Nodes().existing.bdCtrlShp_Cube(node)
-    current = ctrl_shp.CubeSettings("body", (("size", 3.0),))
+    current = ctrl_shp.MainSettings(
+        "body", (("size", 3.0),), shape_type="Cube"
+    )
     saved = ctrl_shp.FocusSettings("box", (("axis1", 3),))
     before = ctrl_shp.get_values(shape)
     with pytest.raises(TypeError):
         queue_shape_settings(shape, current, saved)
     shape.modifier_manager.do_it_dg()
     assert ctrl_shp.get_values(shape) == before
+
+
+def test_other_body_settings_do_not_replace_or_queue(bd_util_nodes):
+    """別形状の設定が混ざっても削除・切断や共通項目だけの部分適用を行わない。"""
+    parent = cmds.createNode("transform", name="ctrl")
+    driver = cmds.createNode("transform", name="driver")
+    body = cmds.createNode("bdCtrlShp_DeformableCube", parent=parent)
+    cmds.connectAttr(f"{driver}.matrix", f"{body}.deformMatrix")
+    target = ctrl_shp.main_shape(parent)
+    saved = ctrl_shp.MainSettings(
+        "body", (("size", 3.0),), shape_type=ctrl_shp.names.CIRCLE
+    )
+    before = ctrl_shp.capture_main_settings(target)
+    with pytest.raises(ValueError, match="Cube"):
+        queue_shape_settings(target, None, saved)
+    target.modifier_manager.do_it_dg()
+    with pytest.raises((RuntimeError, ValueError), match="Cube"):
+        ctrl_shp.set_deformable(
+            parent, deformable=False, settings={"|ctrl": saved}
+        )
+    assert ctrl_shp.capture_main_settings(target) == before
+    assert cmds.isConnected(f"{driver}.matrix", f"{body}.deformMatrix")
 
 
 def test_queue_keeps_last_setting_even_when_equal_to_original(bd_util_nodes):
@@ -115,12 +139,17 @@ def test_queue_keeps_last_setting_even_when_equal_to_original(bd_util_nodes):
     before = ctrl_shp.get_values(shape, "offset1P")["offset1P"]
     queue_shape_settings(
         shape,
-        ctrl_shp.CubeSettings(
-            "body", (("offset1P", 3.0), ("overrideColor", 17))
+        ctrl_shp.MainSettings(
+            "body",
+            (("offset1P", 3.0), ("overrideColor", 17)),
+            shape_type="Cube",
         ),
     )
     queue_shape_settings(
-        shape, ctrl_shp.CubeSettings("body", (("offset1P", before),))
+        shape,
+        ctrl_shp.MainSettings(
+            "body", (("offset1P", before),), shape_type="Cube"
+        ),
     )
     bd_nodes.modifier_manager.do_it_dg()
     assert ctrl_shp.get_values(shape, "offset1P")["offset1P"] == before
@@ -133,8 +162,11 @@ def test_new_cube_partial_saved_settings(bd_util_nodes):
     """本体なしからの再作成では、保持情報にない項目を既定のままにする。"""
     node = cmds.createNode("bdCtrlShp_DeformableCube")
     shape = bdu.Nodes().existing.bdCtrlShp_DeformableCube(node)
-    saved = ctrl_shp.CubeSettings(
-        "body", (("overrideColorB", 0.5),), ctrl_shp.DeformationSettings(1)
+    saved = ctrl_shp.MainSettings(
+        "body",
+        (("overrideColorB", 0.5),),
+        ctrl_shp.DeformationSettings(1),
+        shape_type="Cube",
     )
     expected = ctrl_shp.get_values(shape)
     expected.update(overrideColorB=0.5, deformType=1)
@@ -158,8 +190,8 @@ def test_reject_incompatible_target(
     """同名でも型・単位・列挙項目・親・範囲が合わなければ予約しない。"""
     node = cmds.createNode("bdCtrlShp_DeformableCube")
     shape = bdu.Nodes().existing.bdCtrlShp_DeformableCube(node)
-    current = ctrl_shp.CubeSettings(
-        "body", (("overrideEnabled", True), (name, value))
+    current = ctrl_shp.MainSettings(
+        "body", (("overrideEnabled", True), (name, value)), shape_type="Cube"
     )
     original = settings.attribute_definition
 

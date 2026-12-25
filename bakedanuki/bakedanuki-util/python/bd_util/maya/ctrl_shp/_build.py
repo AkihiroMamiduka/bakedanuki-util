@@ -11,6 +11,7 @@ from maya.api import OpenMaya as om
 from ..node.nodes import Nodes
 from ..node.operator.node.dag.shape._core import Shape
 from ..node.operator.node.dag.transform._core import Transform
+from . import names
 from ._order import restore_child_order
 from ._reconnect import reconnect_shapes
 from .definition import FOCUS_DEFINITION, shape_definition
@@ -26,9 +27,9 @@ from .operation import (
     plan_build,
     preview_order,
 )
-from .settings import CubeSettings, FocusSettings, queue_shape_settings
+from .settings import FocusSettings, MainSettings, queue_shape_settings
 
-Settings = CubeSettings | FocusSettings
+Settings = MainSettings | FocusSettings
 RetainedInputs = Mapping[om.MObjectHandle, DeformationSettings]
 
 
@@ -76,7 +77,7 @@ def _capture(bd_nodes: Nodes, state: ShapeSummary, focus: bool) -> _Original:
         om.MObjectHandle(obj),
         om.MFnDagNode(obj).absoluteName(),
         next(i for i in range(parent.childCount()) if parent.child(i) == obj),
-        (FocusSettings if focus else CubeSettings).capture(node),
+        (FocusSettings if focus else MainSettings).capture(node),
     )
 
 
@@ -136,10 +137,18 @@ def apply_move_focus_first(bd_nodes: Nodes, paths: tuple[str, ...]) -> None:
 def apply_build(bd_nodes: Nodes, request: BuildRequest) -> None:
     """全件の設定と接続を切断前に取得し、作成後に値、順序、接続を戻す。"""
     focus = request.role == "focus"
+    definition = FOCUS_DEFINITION if focus else shape_definition(names.CUBE)
+    # 異なる形状間の引き継ぎに対応するまでは、接続を切る前に対象を限定する
+    for saved in request.settings.values():
+        if (
+            isinstance(saved, MainSettings)
+            and saved.shape_type != definition.name
+        ):
+            raise ValueError(f"{definition.name} の本体設定を指定してください")
     targets = tuple(unique_controller_summaries(request.paths))
     plan = plan_build(
         targets,
-        FOCUS_DEFINITION if focus else shape_definition("Cube"),
+        definition,
         request.deformable,
         existing_only=request.existing_only,
     )

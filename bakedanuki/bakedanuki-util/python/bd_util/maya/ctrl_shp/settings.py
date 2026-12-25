@@ -3,14 +3,15 @@
 
 from __future__ import annotations
 
+from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
+from functools import lru_cache
 from math import isfinite
-from typing import ClassVar, Self
+from typing import Self, cast
 
 from maya.api import OpenMaya as om
 
 from ..node.operator.node.dag.shape._core import Shape
-from ..node.operator.node.dag.shape.bd_ctrl_shp_cube import BdCtrlShpCube
 from ._edit_plug import queue_value, read_value
 from .attributes import (
     AttributeDefinition,
@@ -21,37 +22,41 @@ from .attributes import (
 from .definition import (
     FOCUS_DEFINITION,
     ShapeDefinition,
-    definition_for_node_type,
     shape_definition,
+    shape_names,
 )
-from .deformation import DeformationSettings, capture_deformation_settings
-from .inspection import ControllerInput, shape_state
+from .deformation import (
+    SCALE_INPUTS,
+    SCALE_TYPE,
+    DeformationSettings,
+    read_deformation,
+)
+from .inspection import ControllerInput, checked_shape, shape_state
+from .names import ShapeName
 
 __all__ = [
-    "CubeSettings",
+    "MainSettings",
     "FocusSettings",
     "ControllerSettings",
     "get_values",
-    "capture_cube_settings",
+    "capture_main_settings",
     "capture_focus_settings",
     "capture_settings",
     "queue_shape_settings",
-    "queue_cube_settings",
 ]
 
-_CUBE = shape_definition("Cube")
 
-# 設定の順序を両版で揃え、変形タイプと接続は別に保持する
-_STATIC_ATTRIBUTES = {
-    definition.name: tuple(
+@lru_cache(maxsize=len(shape_names()) + 1)
+def _static_attributes(shape_type: str) -> tuple[AttributeDefinition, ...]:
+    """両版の静的設定をカラーから始まる同じ順序で初回だけ組み立てる。"""
+    groups = attribute_groups(shape_type)
+    return tuple(
         attr
         for category in ("color", "shape", "draw", "focus")
-        for group in attribute_groups(definition.name)
+        for group in groups
         if group.category == category
         for attr in group.attributes
     )
-    for definition in (_CUBE, FOCUS_DEFINITION)
-}
 
 
 def _read_values(
@@ -92,7 +97,7 @@ def validate_setting_value(
 
 
 @dataclass(frozen=True, slots=True)
-class _ShapeSettings:
+class _ShapeSettings(ABC):
     """役割別の設定値と、変形版でのみ使用する変形設定。
 
     Attributes:
@@ -102,13 +107,18 @@ class _ShapeSettings:
         original_uuid: 同時復元する配線の照合用に取得した旧実体の UUID。未取得なら空文字。
     """
 
-    _definition: ClassVar[ShapeDefinition]
     name: str
     values: tuple[tuple[str, AttributeValue], ...]
     deformation: DeformationSettings | None = None
     original_uuid: str = field(
         default="", compare=False, repr=False, kw_only=True
     )
+
+    @property
+    @abstractmethod
+    def _definition(self) -> ShapeDefinition:
+        """短名と独立した形状定義を返す。"""
+        raise NotImplementedError
 
     @property
     def deformable(self) -> bool:
@@ -122,6 +132,7 @@ class _ShapeSettings:
 
     def __post_init__(self) -> None:
         """復元先の親の名前空間に安全に配置できる名前と設定値を検証する。"""
+        definition = self._definition
         if (
             type(self.name) is not str
             or not self.name
@@ -139,6 +150,14 @@ class _ShapeSettings:
             )
         if type(self.values) is not tuple:
             raise TypeError("設定値はタプルで指定してください")
+        if definition.scale_only and self.deformation is not None:
+            if self.deformation.deform_type != SCALE_TYPE or any(
+                link.destination not in SCALE_INPUTS
+                for link in self.deformation.connections
+            ):
+                raise ValueError(
+                    f"{definition.name} の変形入力は Scale 専用です"
+                )
         seen: set[str] = set()
         for pair in self.values:
             if type(pair) is not tuple or len(pair) != 2:
@@ -149,42 +168,75 @@ class _ShapeSettings:
             if name in seen:
                 raise ValueError(f"設定値の重複があります: {name}")
             attr = attribute_definition(
-                self._definition.name, name, deformable=self.deformable
+                definition.name, name, deformable=self.deformable
             )
             if name == "deformType":
                 raise ValueError("deformType は変形設定で指定してください")
             validate_setting_value(attr, value)
             seen.add(name)
 
-    @classmethod
-    def capture(cls, shape: Shape) -> Self:
-        """対象の役割を検証し、名前と設定をノードから読み取る。"""
-        definition, deformable = _checked_shape(shape)
-        if definition is not cls._definition:
-            raise TypeError(f"{cls._definition.name} を指定してください")
-        node = om.MFnDependencyNode(shape.m_obj)
-        return cls(
-            name=shape.name.rpartition(":")[2],
-            original_uuid=node.uuid().asString(),
-            values=_read_values(node, _STATIC_ATTRIBUTES[definition.name]),
-            deformation=(
-                capture_deformation_settings(shape) if deformable else None
-            ),
-        )
-
 
 @dataclass(frozen=True, slots=True)
-class CubeSettings(_ShapeSettings):
-    """Cube の短名、色・形状・描画の設定値と、変形版の場合は変形設定。"""
+class MainSettings(_ShapeSettings):
+    """本体の形状名と短名、カラー・形状・描画の値、変形入力の設定。
 
-    _definition = _CUBE
+    Attributes:
+        shape_type: 通常版と変形版で共通の形状名。`names.CUBE` などを指定する。
+        name: 名前空間を除いたシェイプの短名。
+        values: 静的な末端属性と値の組。距離は cm、角度は度。
+        deformation: 通常版は `None`。軸カラーの変形版は Scale のみ。
+        original_uuid: 取得時の実体の UUID。未取得なら空文字。
+    """
+
+    shape_type: ShapeName = field(kw_only=True)
+
+    @property
+    def _definition(self) -> ShapeDefinition:
+        """指定した本体名を検証し、通常版と変形版の定義を返す。"""
+        return shape_definition(self.shape_type)
+
+    @classmethod
+    def capture(cls, shape: Shape) -> Self:
+        """本体から形状名、静的な値と、変形版の場合は入力接続を取得する。"""
+        definition, deformable = checked_shape(shape)
+        if definition.role != "main":
+            raise TypeError("本体を指定してください")
+        node = om.MFnDependencyNode(shape.m_obj)
+        return cls(
+            shape_type=cast(ShapeName, definition.name),
+            name=shape.name.rpartition(":")[2],
+            original_uuid=node.uuid().asString(),
+            values=_read_values(node, _static_attributes(definition.name)),
+            deformation=(
+                read_deformation(node, definition) if deformable else None
+            ),
+        )
 
 
 @dataclass(frozen=True, slots=True)
 class FocusSettings(_ShapeSettings):
     """フォーカス範囲の短名、調整枠の表示・軸・面の距離と変形版の変形設定。"""
 
-    _definition = FOCUS_DEFINITION
+    @property
+    def _definition(self) -> ShapeDefinition:
+        """本体の形状に依存しないフォーカス範囲の定義を返す。"""
+        return FOCUS_DEFINITION
+
+    @classmethod
+    def capture(cls, shape: Shape) -> Self:
+        """フォーカス範囲から静的な値と、変形版の場合は入力接続を取得する。"""
+        definition, deformable = checked_shape(shape)
+        if definition is not FOCUS_DEFINITION:
+            raise TypeError("FocusBoundingBox を指定してください")
+        node = om.MFnDependencyNode(shape.m_obj)
+        return cls(
+            name=shape.name.rpartition(":")[2],
+            original_uuid=node.uuid().asString(),
+            values=_read_values(node, _static_attributes(definition.name)),
+            deformation=(
+                read_deformation(node, definition) if deformable else None
+            ),
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -198,20 +250,8 @@ class ControllerSettings:
     """
 
     controller_path: str
-    main: CubeSettings | None
+    main: MainSettings | None
     focus: FocusSettings | None
-
-
-def _checked_shape(shape: object) -> tuple[ShapeDefinition, bool]:
-    """未対応の形状と、削除や置換で無効になったノードの読み取りを防ぐ。"""
-    if not isinstance(shape, Shape) or shape.NODE_TYPE is None:
-        raise TypeError("本体またはフォーカス範囲を指定してください")
-    definition = definition_for_node_type(shape.NODE_TYPE, include_focus=True)
-    if definition is None or definition.name not in _STATIC_ATTRIBUTES:
-        raise TypeError(f"{shape.NODE_TYPE} の設定取得は未対応です")
-    if not om.MObjectHandle(shape.m_obj).isValid():
-        raise ValueError("シーン内の有効なシェイプを指定してください")
-    return definition, shape.NODE_TYPE == definition.deformable_node_type
 
 
 def get_values(shape: Shape, *names: str) -> dict[str, AttributeValue]:
@@ -220,9 +260,9 @@ def get_values(shape: Shape, *names: str) -> dict[str, AttributeValue]:
     読み取り時にシーン、選択、Undo 履歴を変更しない。
 
     Args:
-        shape: 通常版・変形版の Cube またはフォーカス範囲。
+        shape: 本体32形状またはフォーカス範囲の通常版・変形版。
         *names: 末端属性のロングネーム。省略すると全設定値を取得する。
-            変形版では静的な設定値の後に `deformType` を含める。
+            `deformType` を持つ変形版では静的な設定値の後に加える。
             接続用の変形入力は対象外。
 
     Returns:
@@ -232,7 +272,7 @@ def get_values(shape: Shape, *names: str) -> dict[str, AttributeValue]:
         TypeError: 未対応の型を指定した場合。
         ValueError: シェイプが無効、または対象外の属性を指定した場合。
     """
-    definition, deformable = _checked_shape(shape)
+    definition, deformable = checked_shape(shape)
     if names:
         # 任意のプラグを解決する前に対象を設定項目に限定する
         attributes = tuple(
@@ -240,8 +280,8 @@ def get_values(shape: Shape, *names: str) -> dict[str, AttributeValue]:
             for name in dict.fromkeys(names)
         )
     else:
-        attributes = _STATIC_ATTRIBUTES[definition.name]
-        if deformable:
+        attributes = _static_attributes(definition.name)
+        if deformable and definition.has_deform_type:
             attributes += (
                 attribute_definition(
                     definition.name, "deformType", deformable=True
@@ -250,17 +290,17 @@ def get_values(shape: Shape, *names: str) -> dict[str, AttributeValue]:
     return dict(_read_values(om.MFnDependencyNode(shape.m_obj), attributes))
 
 
-def capture_cube_settings(shape: Shape) -> CubeSettings:
-    """通常版・変形版 Cube の設定を取得する。選択や Undo 履歴は変更しない。
+def capture_main_settings(shape: Shape) -> MainSettings:
+    """通常版・変形版の本体の設定を取得する。選択や Undo 履歴は変更しない。
 
     Args:
-        shape: `main_shape()` などで取得した Cube の本体。
+        shape: `main_shape()` などで取得した本体。
 
     Raises:
-        TypeError: `shape` が Cube 以外の場合。
+        TypeError: `shape` が本体以外の場合。
         ValueError: `shape` が削除済みなどで無効な場合。
     """
-    return CubeSettings.capture(shape)
+    return MainSettings.capture(shape)
 
 
 def capture_focus_settings(shape: Shape) -> FocusSettings:
@@ -298,7 +338,7 @@ def capture_settings(
         result.append(
             ControllerSettings(
                 state.controller_path,
-                capture_cube_settings(main) if main is not None else None,
+                capture_main_settings(main) if main is not None else None,
                 capture_focus_settings(focus) if focus is not None else None,
             )
         )
@@ -307,31 +347,40 @@ def capture_settings(
 
 def queue_shape_settings(
     shape: Shape,
-    current: CubeSettings | FocusSettings | None,
-    saved: CubeSettings | FocusSettings | None = None,
+    current: MainSettings | FocusSettings | None,
+    saved: MainSettings | FocusSettings | None = None,
 ) -> None:
     """新しいシェイプに、同じ役割の静的な値と変形タイプの引き継ぎを予約する。
 
     Args:
-        shape: 作成済みの通常版・変形版の Cube またはフォーカス範囲。
+        shape: 作成済みの同じ形状の本体またはフォーカス範囲。
         current: 置換元の現在の設定。新規作成時は `None`。
         saved: 現在の設定にない項目だけを補う一時保持値。
 
     両方にない属性は作成時の初期値のままにする。変形入力の値は扱わず、
     名前と接続の復元は呼び出し側で行う。
     """
-    definition, deformable = _checked_shape(shape)
-    expected = CubeSettings if definition is _CUBE else FocusSettings
+    definition, deformable = checked_shape(shape)
+    expected = MainSettings if definition.role == "main" else FocusSettings
     values: dict[str, tuple[str, AttributeValue]] = {}
     for settings in (current, saved):
         if settings is None:
             continue
         if type(settings) is not expected:
             raise TypeError(f"{definition.name} の設定を指定してください")
+        if (
+            isinstance(settings, MainSettings)
+            and settings.shape_type != definition.name
+        ):
+            raise ValueError(f"{definition.name} の本体設定を指定してください")
 
         # 変形版へ戻す際は一時保持した変形タイプも候補に含める
         candidates = settings.values
-        if deformable and settings.deformation is not None:
+        if (
+            deformable
+            and definition.has_deform_type
+            and settings.deformation is not None
+        ):
             candidates += (("deformType", settings.deformation.deform_type),)
 
         # 現在の値を優先し、子属性の親、単位を含む Maya 型、列挙項目を照合する
@@ -358,14 +407,3 @@ def queue_shape_settings(
     modifier = shape.modifier_manager.dg_mod
     for name, (kind, value) in values.items():
         queue_value(modifier, node.findPlug(name, False), kind, value)
-
-
-def queue_cube_settings(shape: BdCtrlShpCube, settings: CubeSettings) -> None:
-    """作成済みの通常版 Cube に属性値の復元を予約する。
-
-    名前は作成時に確定する。属性値は `shape.modifier_manager.do_it_dg()`
-    の実行時にまとめて反映する。
-    """
-    if settings.deformable:
-        raise ValueError("変形版の設定は通常版 Cube に復元できません")
-    queue_shape_settings(shape, settings)

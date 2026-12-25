@@ -16,7 +16,17 @@ _FocusBox = (
 
 def check_ctrl_shp(bd_nodes: bdu.Nodes) -> None:
     """リグ構築で使う名前と既存ノードから具体型を辿れることを確認する。"""
-    assert_type(ctrl_shp.shape_names(), tuple[str, ...])
+    assert_type(ctrl_shp.shape_names(), tuple[ctrl_shp.ShapeName, ...])
+    assert_type(ctrl_shp.names.CUBE, Literal["Cube"])
+    assert_type(ctrl_shp.names.COLOR_CORNER_CUBE, Literal["ColorCornerCube"])
+    assert_type(ctrl_shp.names.CROSS_LINE3_AXIS, Literal["CrossLine3Axis"])
+    for name in ctrl_shp.shape_names():
+        assert_type(name, ctrl_shp.ShapeName)
+        definition = ctrl_shp.shape_definition(name)
+        assert_type(definition.scale_only, bool)
+        assert_type(definition.has_deform_type, bool)
+        item = ctrl_shp.MainSettings("body", (), shape_type=name)
+        assert_type(item.shape_type, ctrl_shp.ShapeName)
     cube = assert_type(
         ctrl_shp.shape_definition("Cube"), ctrl_shp.ShapeDefinition
     )
@@ -116,7 +126,7 @@ def check_ctrl_shp(bd_nodes: bdu.Nodes) -> None:
     assert_type(state.controller_name, str)
     assert_type(state.controller_path, str)
     assert_type(state.definition, ctrl_shp.ShapeDefinition | None)
-    assert_type(state.shape_type, str | None)
+    assert_type(state.shape_type, ctrl_shp.ShapeName | None)
     assert_type(state.deformable, bool | None)
     assert_type(state.focus_deformable, bool | None)
     assert_type(state.focus_is_first, bool | None)
@@ -137,15 +147,16 @@ def check_ctrl_shp(bd_nodes: bdu.Nodes) -> None:
         assert_type(main.full_path, str)
         assert_type(main.geoScaleX.get(), float)
         settings = assert_type(
-            ctrl_shp.capture_cube_settings(main), ctrl_shp.CubeSettings
+            ctrl_shp.capture_main_settings(main), ctrl_shp.MainSettings
         )
         assert_type(settings.name, str)
+        assert_type(settings.shape_type, ctrl_shp.ShapeName)
         assert_type(ctrl_shp.set_shape(joint, shape_type=None), None)
         assert_type(
             ctrl_shp.set_shape(
                 joint,
-                shape_type="Cube",
-                cube_settings={joint.full_path: settings},
+                shape_type=ctrl_shp.names.CUBE,
+                main_settings={joint.full_path: settings},
             ),
             None,
         )
@@ -157,7 +168,7 @@ def check_ctrl_shp(bd_nodes: bdu.Nodes) -> None:
         assert_type(focus.showShape.get(), bool)
         if main is not None:
             saved = ctrl_shp.capture_focus_settings(focus)
-            body = ctrl_shp.capture_cube_settings(main)
+            body = ctrl_shp.capture_main_settings(main)
             path = joint.full_path
             old = om.MObjectHandle(main.m_obj)
             old_box = om.MObjectHandle(focus.m_obj)
@@ -169,7 +180,7 @@ def check_ctrl_shp(bd_nodes: bdu.Nodes) -> None:
                 ctrl_shp.set_shape(
                     joint,
                     shape_type="Cube",
-                    cube_settings={path: body},
+                    main_settings={path: body},
                     focus_settings={path: saved},
                     originals={path: old},
                     focus_originals={path: old_box},
@@ -239,7 +250,7 @@ def check_controller_settings() -> None:
         tuple[ctrl_shp.ControllerSettings, ...],
     ):
         assert_type(item.controller_path, str)
-        assert_type(item.main, ctrl_shp.CubeSettings | None)
+        assert_type(item.main, ctrl_shp.MainSettings | None)
         assert_type(item.focus, ctrl_shp.FocusSettings | None)
         for shape in (item.main, item.focus):
             if shape is None:

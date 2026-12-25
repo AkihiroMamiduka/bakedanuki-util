@@ -24,6 +24,7 @@ from .definition import (
     ShapeDefinition,
     definition_for_node_type,
 )
+from .names import ShapeName
 
 __all__ = [
     "ShapeNode",
@@ -41,6 +42,18 @@ _FocusBox: TypeAlias = (
     BdCtrlShpFocusBoundingBox | BdCtrlShpDeformableFocusBoundingBox
 )
 _Shape = TypeVar("_Shape", bound=Shape)
+
+
+def checked_shape(shape: object) -> tuple[ShapeDefinition, bool]:
+    """本体またはフォーカスの設定を読む前に型と実体の有効性を確認する。"""
+    if not isinstance(shape, Shape) or shape.NODE_TYPE is None:
+        raise TypeError("本体またはフォーカス範囲を指定してください")
+    definition = definition_for_node_type(shape.NODE_TYPE, include_focus=True)
+    if definition is None:
+        raise TypeError(f"{shape.NODE_TYPE} の設定取得は未対応です")
+    if not om.MObjectHandle(shape.m_obj).isValid():
+        raise ValueError("シーン内の有効なシェイプを指定してください")
+    return definition, shape.NODE_TYPE == definition.deformable_node_type
 
 
 class ShapeNode(NamedTuple):
@@ -135,10 +148,11 @@ class ShapeState:
         return definition_for_node_type(main.NODE_TYPE)
 
     @property
-    def shape_type(self) -> str | None:
+    def shape_type(self) -> ShapeName | None:
         """通常版・変形版に共通の形状名を返す。本体なしは `None`、複数は `ValueError`。"""
         definition = self.definition
-        return None if definition is None else definition.name
+        # 本体だけを逆引きしているため、フォーカスの名前は含まれない
+        return None if definition is None else cast(ShapeName, definition.name)
 
     @property
     def deformable(self) -> bool | None:

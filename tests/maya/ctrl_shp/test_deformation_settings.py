@@ -147,7 +147,7 @@ def test_source_identity_after_rename_and_delete(bd_util_nodes):
 def test_capture_requires_valid_deformable_box(bd_util_nodes):
     """対象外や削除済みのノード、未定義の入力を受け付けない。"""
     bd_nodes = bdu.Nodes()
-    for name in ("bdCtrlShp_Cube", "bdCtrlShp_DeformableSphere"):
+    for name in ("bdCtrlShp_Cube", "bdCtrlShp_Sphere", "locator"):
         with pytest.raises(TypeError):
             capture_deformation_settings(
                 bd_nodes.existing(cmds.createNode(name))

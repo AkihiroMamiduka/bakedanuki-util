@@ -487,7 +487,7 @@ def test_restore_preserves_existing_names_and_values(bd_util_nodes):
     cmds.createNode("bdCtrlShp_Cube", parent=first, name="custom")
     cmds.setAttr("custom.geoScaleX", 2.5)
     state = ctrl_shp.shape_state(first)
-    saved = ctrl_shp.capture_cube_settings(state.main_shape)
+    saved = ctrl_shp.capture_main_settings(state.main_shape)
     ctrl_shp.set_shape(first, shape_type=None)
 
     # 削除した本体の短名と同じ子を追加しておく
@@ -496,7 +496,7 @@ def test_restore_preserves_existing_names_and_values(bd_util_nodes):
     cmds.setAttr("existing.geoScaleX", 0.5)
     records = {state.controller_path: saved, "|hand": saved}
     cmds.flushUndo()
-    ctrl_shp.set_shape(first, other, shape_type="Cube", cube_settings=records)
+    ctrl_shp.set_shape(first, other, shape_type="Cube", main_settings=records)
     assert cmds.nodeType("custom") == "locator"
     assert ctrl_shp.main_shape(first).name == "custom1"
     assert cmds.getAttr("custom1.geoScaleX") == 2.5
@@ -522,7 +522,7 @@ def test_restore_nested_parent_from_another_namespace(bd_util_nodes):
     cmds.namespace(set=":Rig:Sub")
     try:
         cmds.namespace(relativeNames=True)
-        saved = ctrl_shp.capture_cube_settings(ctrl_shp.main_shape("hand"))
+        saved = ctrl_shp.capture_main_settings(ctrl_shp.main_shape("hand"))
         ctrl_shp.set_shape("hand", shape_type=None)
 
         # 現在の名前空間を変更したら、復元用の親パスも取得し直す
@@ -531,7 +531,7 @@ def test_restore_nested_parent_from_another_namespace(bd_util_nodes):
         ctrl_shp.set_shape(
             state.controller_path,
             shape_type="Cube",
-            cube_settings={state.controller_path: saved},
+            main_settings={state.controller_path: saved},
         )
         assert cmds.namespace(query=True, relativeNames=True)
     finally:
@@ -551,7 +551,7 @@ def test_restore_failure_rolls_back_creation(bd_util_nodes, monkeypatch):
     cmds.createNode("bdCtrlShp_Cube", parent=first, name="custom")
     cmds.setAttr("custom.geoScaleX", 2.0)
     state = ctrl_shp.shape_state(first)
-    saved = ctrl_shp.capture_cube_settings(state.main_shape)
+    saved = ctrl_shp.capture_main_settings(state.main_shape)
     ctrl_shp.set_shape(first, shape_type=None)
     cmds.flushUndo()
     cmds.setAttr("first.tx", 3.0)
@@ -570,7 +570,7 @@ def test_restore_failure_rolls_back_creation(bd_util_nodes, monkeypatch):
             first,
             second,
             shape_type="Cube",
-            cube_settings={state.controller_path: saved},
+            main_settings={state.controller_path: saved},
         )
     assert restored == [2.0]
     assert not cmds.ls(type="bdCtrlShp_Cube")

@@ -7,11 +7,11 @@ from maya.api import OpenMaya as om
 
 import bd_util as bdu
 from bd_util.maya.ctrl_shp import (
-    CubeSettings,
-    capture_cube_settings,
+    MainSettings,
+    capture_main_settings,
     get_values,
 )
-from bd_util.maya.ctrl_shp.settings import queue_cube_settings
+from bd_util.maya.ctrl_shp.settings import queue_shape_settings
 
 pytestmark = pytest.mark.maya
 
@@ -22,7 +22,7 @@ def test_all_cube_settings_and_only_override_colors(bd_util_nodes):
     name = cmds.createNode("bdCtrlShp_Cube", name="rig:customBody")
     cmds.addAttr(name, longName="extra", attributeType="double")
     cube = bdu.Nodes().existing.bdCtrlShp_Cube(name)
-    settings = capture_cube_settings(cube)
+    settings = capture_main_settings(cube)
     assert settings.name == "customBody"
 
     # 通常の locator から継承する属性ではカラー設定のみを対象にする
@@ -83,24 +83,24 @@ def test_queue_settings_keeps_units_and_uses_shared_modifier(bd_util_nodes):
         for name, value in values.items():
             cmds.setAttr(f"{source}.{name}", value)
         cmds.currentUnit(linear="mm", angle="rad")
-        settings = capture_cube_settings(original)
+        settings = capture_main_settings(original)
         saved = dict(settings.values)
         assert {key: saved[key] for key in values} == pytest.approx(values)
         assert get_values(original, *values) == pytest.approx(values)
 
         # 予約だけでは実体を変更せず、実行・Undo・Redo を一括で行う
-        before = capture_cube_settings(restored)
-        queue_cube_settings(restored, settings)
-        assert capture_cube_settings(restored) == before
+        before = capture_main_settings(restored)
+        queue_shape_settings(restored, settings)
+        assert capture_main_settings(restored) == before
         bd_nodes.modifier_manager.do_it_dg()
         cmds.currentUnit(linear="cm", angle="deg")
         assert {
             key: cmds.getAttr(f"{target}.{key}") for key in values
         } == pytest.approx(values)
         bd_nodes.modifier_manager.undo_it()
-        assert capture_cube_settings(restored) == before
+        assert capture_main_settings(restored) == before
         bd_nodes.modifier_manager.redo_it()
-        assert capture_cube_settings(restored).values == settings.values
+        assert capture_main_settings(restored).values == settings.values
     finally:
         cmds.currentUnit(linear=linear, angle=angle)
 
@@ -111,7 +111,7 @@ def test_queue_settings_keeps_units_and_uses_shared_modifier(bd_util_nodes):
 def test_invalid_shape_name_is_rejected(new_scene, name):
     """復元時に別の親や名前空間を指定し得る名前を拒否する。"""
     with pytest.raises(ValueError):
-        CubeSettings(name, ())
+        MainSettings(name, (), shape_type="Cube")
 
 
 @pytest.mark.parametrize(
@@ -129,4 +129,4 @@ def test_invalid_shape_name_is_rejected(new_scene, name):
 def test_invalid_settings_are_rejected(new_scene, values):
     """対象外の属性、不正な型・範囲、重複を設定の構築時に拒否する。"""
     with pytest.raises((ValueError, TypeError)):
-        CubeSettings("body", values)
+        MainSettings("body", values, shape_type="Cube")

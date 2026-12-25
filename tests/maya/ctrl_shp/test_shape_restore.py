@@ -18,7 +18,7 @@ def _saved(*parents):
     states = ctrl_shp.shape_states(*parents)
     records = ctrl_shp.capture_settings(*parents)
     return {
-        "cube_settings": {r.controller_path: r.main for r in records},
+        "main_settings": {r.controller_path: r.main for r in records},
         "focus_settings": {r.controller_path: r.focus for r in records},
         "originals": {
             s.controller_path: om.MObjectHandle(s.main_shape.m_obj)

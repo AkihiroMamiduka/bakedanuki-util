@@ -1063,7 +1063,7 @@ nodeも指定できます。自分自身はchainの対象外なので`until=self
 
 [通常版 Cube の属性編集](../ctrl_shp.md#第4段階-属性編集)で util が担当する工程です。
 
-- [x] **4-1-1**　`attribute_groups()` と `attribute_definition()` で `CubeSettings` と共通の
+- [x] **4-1-1**　`attribute_groups()` と `attribute_definition()` で `MainSettings` と共通の
   定義を参照し、`get_values()` で本体の現在値を取得。区切りと属性順を実ノードで照合。
 - [x] **4-1-2**　`attribute_editability()` で属性ごとに編集可否を照会。
   [`set_values()`、`add_values()`、`reset_values()`](../ctrl_shp.md#一括編集と復旧) で
@@ -1203,7 +1203,7 @@ tools の工程も順番を確認できるように併記します。
 他の形状も通常版・変形版の両方を扱えるようにします。工程番号は tools と共通です。
 
 - [x] **6-1（util）**　[全32形状の属性構成と互換性](../ctrl_shp_inventory.md)を調査し、[両版の照合](testing.md#工程6-1-本体64型の属性照合)を追加。10通りの区画構成と2種類の変形入力を確認。
-- [ ] **6-2（util）**　形状定義・属性定義・設定情報の共通化と、形状名定数・Literalの整備
+- [x] **6-2（util）**　[全32形状の定義と設定の照会](../ctrl_shp.md#工程6-2-全形状の定義と設定の照会)を共通化。形状名定数、`ShapeName` と `MainSettings` を公開し、[両版の値と入力を照合](testing.md#工程6-2-形状名と設定の照会)。
 - [ ] **6-3（util）**　CubeとCircle間の作成・置換・削除
 - [ ] **6-4（tools・util）**　異なる形状間の設定の引き継ぎと一時保持
 - [ ] **6-5（tools・util）**　異なる形状の属性照会・一括編集

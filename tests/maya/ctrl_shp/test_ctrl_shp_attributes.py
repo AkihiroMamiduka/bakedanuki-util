@@ -35,18 +35,26 @@ def test_definitions_are_shared_without_loading_plugins(monkeypatch):
         setattr(groups[0], "name", "Other")
 
     # 変形入力は接続として扱い、設定値の定義にはタイプだけを加える
-    for shape_type in ("Cube", "FocusBoundingBox"):
+    for shape_type in (*ctrl_shp.shape_names(), "FocusBoundingBox"):
         ordinary = ctrl_shp.attribute_groups(shape_type)
         deformed = ctrl_shp.attribute_groups(shape_type, deformable=True)
-        assert tuple(g for g in deformed if g.category != "deform") == ordinary
-        assert ctrl_shp.attribute_definition(
-            shape_type, "deformType", deformable=True
-        ).enum_items == (
-            (0, "Matrix"),
-            (1, "Scale"),
-            (2, "Quat"),
-            (3, "Rotate"),
-        )
+        shared = (g for g in deformed if g.category != "deform")
+        assert all(a is b for a, b in zip(shared, ordinary, strict=True))
+        if shape_type.startswith("Color"):
+            assert deformed is ordinary
+            with pytest.raises(ValueError):
+                ctrl_shp.attribute_definition(
+                    shape_type, "deformType", deformable=True
+                )
+        else:
+            assert ctrl_shp.attribute_definition(
+                shape_type, "deformType", deformable=True
+            ).enum_items == (
+                (0, "Matrix"),
+                (1, "Scale"),
+                (2, "Quat"),
+                (3, "Rotate"),
+            )
         with pytest.raises(ValueError):
             ctrl_shp.attribute_definition(shape_type, "deformType")
         for name in ("deformMatrix", "deformScaleX", "deformRotateOrder"):
@@ -60,12 +68,26 @@ def test_definitions_are_shared_without_loading_plugins(monkeypatch):
     with pytest.raises(ValueError):
         ctrl_shp.attribute_definition("Cube", "showShape")
 
-    # 形状を認識できても属性編集に未対応の型は Cube に代替しない
-    for name in ("Sphere", "DeformableCube", "bdCtrlShp_Cube", "cube"):
+    # 不明な形状や対象外の属性を Cube の定義で補わない
+    for name in ("Gallery", "DeformableCube", "bdCtrlShp_Cube", "cube"):
         with pytest.raises(ValueError):
             ctrl_shp.attribute_groups(name)
         with pytest.raises(ValueError):
             ctrl_shp.attribute_definition(name, "size")
+    for name, missing in (
+        ("Gear", "partType"),
+        ("Line", "geoScaleX"),
+        ("ColorSphere", "axisRotate1"),
+        ("ArcRadial", "fin"),
+        ("Circle", "offset2P"),
+    ):
+        with pytest.raises(ValueError):
+            ctrl_shp.attribute_definition(name, missing)
+    assert (
+        ctrl_shp.attribute_definition("ArcAxial", "arcAngle").group_name
+        == "Arc"
+    )
+    assert ctrl_shp.attribute_groups("Cube") is groups
 
 
 def test_cube_groups_follow_channel_box_and_settings(bd_util_nodes):
@@ -103,7 +125,7 @@ def test_cube_groups_follow_channel_box_and_settings(bd_util_nodes):
 
     # 親や区切りを重複して数えず、復元時と同じ末端属性を一度ずつ扱う
     names = [a.name for g in groups for a in g.attributes]
-    settings = ctrl_shp.capture_cube_settings(cube)
+    settings = ctrl_shp.capture_main_settings(cube)
     assert len(names) == len(set(names)) == 77
     colors = [a.name for a in groups[-1].attributes]
     assert [n for n, _ in settings.values] == colors + names[: -len(colors)]
@@ -214,8 +236,10 @@ def _assert_leaf(shape, node_class, attr):
     assert attr.max_value == high, name
 
 
-def _inventory(node_type, inputs):
+def _inventory(definition, inputs):
     """実ノードを区切り順に読み、設定値と接続専用の入力を分けて照合する。"""
+    deformable = bool(inputs)
+    node_type = definition.node_type_for(deformable=deformable)
     shape = cmds.createNode(node_type, skipSelect=True)
     node = bdu.Nodes().existing(shape)
     fn = om.MFnDependencyNode(node.m_obj)
@@ -232,7 +256,15 @@ def _inventory(node_type, inputs):
     assert custom - set(channels) == set(inputs), node_type
 
     # 区切り・複合親を値の数に含めず、継承した描画色は別の区画にする
-    colors = [a.name for a in ctrl_shp.attribute_groups("Cube")[-1].attributes]
+    colors = [
+        "overrideEnabled",
+        "overrideRGBColors",
+        "overrideColor",
+        "overrideColorR",
+        "overrideColorG",
+        "overrideColorB",
+        "overrideColorA",
+    ]
     groups = [[]]
     for name in channels:
         if not name.strip("_"):
@@ -242,8 +274,26 @@ def _inventory(node_type, inputs):
     assert all(groups), node_type
     groups.append(colors)
 
-    # 公開 API で未対応の型も、生成済みの各型の定義を直接照合する
+    # 区画の並びと逆引き、静的な値の取得範囲を実ノードと照合する
+    public = ctrl_shp.attribute_groups(definition.name, deformable=deformable)
+    assert [
+        [a.name for a in g.attributes] for g in public
+    ] == groups, node_type
     fields = {}
+    for group in public:
+        for attr in group.attributes:
+            assert attr.group_name == group.name
+            assert attr.name not in fields
+            assert (
+                ctrl_shp.attribute_definition(
+                    definition.name, attr.name, deformable=deformable
+                )
+                is attr
+            )
+            fields[attr.name] = attr
+    assert set(ctrl_shp.get_values(node)) == set(fields)
+
+    # 通常版と共有した末端も、変形版の生成済み定義と一致することを確認する
     connectable = {"drawOnTop", "transparency", "drawWidth", *colors, *inputs}
     for name in [*channels, *colors, *inputs]:
         if not name.strip("_"):
@@ -258,11 +308,12 @@ def _inventory(node_type, inputs):
                 name, node=shape, attributeType=True
             )
         else:
-            group = "Deform" if name == "deformType" else ""
+            group = "" if name in inputs else fields[name].group_name
             operator = _attribute(type(node), group, name)
+            assert operator is not None, (node_type, name)
             _assert_leaf(shape, cls, operator)
             if name not in inputs:
-                fields[name] = operator
+                assert fields[name] == operator, (node_type, name)
         assert operator.attr_path == plug.partialName(
             useFullAttributePath=True, useLongNames=True
         ), (node_type, name)
@@ -276,7 +327,7 @@ def test_body_attribute_inventory(bd_util_nodes):
     keys = []
     for name in ctrl_shp.shape_names():
         shape = ctrl_shp.shape_definition(name)
-        groups, fields = _inventory(shape.node_type, ())
+        groups, fields = _inventory(shape, ())
         layouts[groups].add(name)
         keys.append(set(fields))
         for key, attr in fields.items():
@@ -300,7 +351,7 @@ def test_body_attribute_inventory(bd_util_nodes):
             if scale_only
             else INPUTS
         )
-        other, deformed = _inventory(shape.deformable_node_type, inputs)
+        other, deformed = _inventory(shape, inputs)
         if not scale_only:
             assert other[0] == ("deformType",), name
             assert deformed.pop("deformType") == ctrl_shp.attribute_definition(
@@ -422,7 +473,7 @@ def test_get_values_reject_unknown_names_and_invalid_shapes(
             ctrl_shp.get_values(cube, "size", name)
     assert cube.get_cached_plug("size") is None
 
-    other = cmds.createNode("bdCtrlShp_Sphere")
+    other = cmds.createNode("locator")
     with pytest.raises(TypeError):
         ctrl_shp.get_values(bd_nodes.existing(other), "size")
     cmds.delete(shape)
