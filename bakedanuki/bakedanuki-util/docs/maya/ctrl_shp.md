@@ -1264,6 +1264,10 @@ for state in inputs.states_for_query(query):
 
 [照会件数と回帰テスト](node_operator/testing.md#5-16-2-直接接続の照会回数)も参照してください。
 
+[工程5-16-3の通常版 Cube の比較](node_operator/testing.md#5-16-3-通常版-cube-の削除可否判定)では、
+フォーカスや接続がなくても、1,000件選択時に削除可否の判定が第4段階より約5ms長くなりました。
+追加属性の保護と直接接続の確認を維持し、計測に使ったシーンの構成を前提にした省略は行いません。
+
 ### 操作と一時保持の分担
 
 - `bd_util.maya.ctrl_shp` は Qt や Editor への登録に依存せず、親を可変長引数で受け取ります。
