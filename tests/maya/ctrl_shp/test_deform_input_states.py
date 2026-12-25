@@ -66,6 +66,51 @@ def test_single_capture_per_shape(inputs: ctrl_shp.DeformInputs) -> None:
     assert inputs.states("hand")[0].candidate("deformRotateX") is None
 
 
+@pytest.mark.parametrize("delete", (False, True))
+def test_circle_keeps_manual_candidate(
+    inputs: ctrl_shp.DeformInputs, delete: bool
+) -> None:
+    """形状・版の変更や削除後も、親ごとに接続方式と手動切断した候補を保つ。"""
+    inputs.connect("arm", destination="deformScale", source="driver.scale")
+    inputs.set_mode("arm", group="deformScale", mode="components")
+    inputs.disconnect("arm", destination="deformScaleX")
+    ctrl_shp.set_shape("arm", shape_type=ctrl_shp.names.CIRCLE)
+
+    # 異なる形状をまとめた表示用照会と個別の編集用照会を照合する
+    targets = ("arm", "hand")
+    states = inputs.states_for_query(ctrl_shp.ShapeQuery(*targets))
+    assert states == inputs.states(*targets)
+    circle, cube = states
+    assert circle.mode("deformScale") == "components"
+    candidate = circle.candidate("deformScaleX")
+    assert candidate is not None
+    assert candidate.source_plug() == _plug("driver.sx")
+    assert cube.candidate("deformScaleX") is None
+
+    # 直接接続を復元する際、未接続の X は候補にだけ残す
+    saved = ctrl_shp.capture_settings("arm")[0].main
+    assert saved is not None and saved.deformation is not None
+    if delete:
+        ctrl_shp.set_shape("arm", shape_type=None)
+    else:
+        ctrl_shp.set_deformable("arm", deformable=False)
+    assert not inputs.states("arm")
+    ctrl_shp.set_shape(
+        "arm",
+        shape_type=ctrl_shp.names.CIRCLE,
+        deformable=True,
+        main_settings={"|arm": saved},
+    )
+    inputs.remember_restored("arm", settings={"|arm": saved.deformation})
+    (restored,) = inputs.states("arm")
+    assert restored.settings == circle.settings
+    assert restored.candidate("deformScaleX") == candidate
+    inputs.reconnect("arm", destination="deformScaleX")
+    assert cmds.isConnected("driver.sx", "armBody.deformScaleX")
+    cmds.undo()
+    assert inputs.candidate("arm", destination="deformScaleX") == candidate
+
+
 def test_query_shares_direct_connections(
     inputs: ctrl_shp.DeformInputs,
 ) -> None:

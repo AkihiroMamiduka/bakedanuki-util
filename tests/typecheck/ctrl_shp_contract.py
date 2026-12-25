@@ -27,6 +27,19 @@ def check_ctrl_shp(bd_nodes: bdu.Nodes) -> None:
         assert_type(definition.has_deform_type, bool)
         item = ctrl_shp.MainSettings("body", (), shape_type=name)
         assert_type(item.shape_type, ctrl_shp.ShapeName)
+        assert_type(
+            ctrl_shp.MainValueMemory().transfer_values(item, shape_type=name),
+            tuple[
+                dict[str, ctrl_shp.AttributeValue], ctrl_shp.MainValueMemory
+            ],
+        )
+    memory: dict[str, ctrl_shp.MainValueMemory] = {}
+    assert_type(
+        ctrl_shp.set_shape(
+            "arm", shape_type=ctrl_shp.names.CIRCLE, value_memory=memory
+        ),
+        None,
+    )
     cube = assert_type(
         ctrl_shp.shape_definition("Cube"), ctrl_shp.ShapeDefinition
     )

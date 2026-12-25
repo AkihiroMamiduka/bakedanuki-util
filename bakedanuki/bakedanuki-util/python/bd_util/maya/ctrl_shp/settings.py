@@ -36,6 +36,7 @@ from .names import ShapeName
 
 __all__ = [
     "MainSettings",
+    "MainValueMemory",
     "FocusSettings",
     "ControllerSettings",
     "get_values",
@@ -213,6 +214,92 @@ class MainSettings(_ShapeSettings):
         )
 
 
+def _compatible_value(
+    source: AttributeDefinition,
+    target: AttributeDefinition | None,
+    value: AttributeValue,
+) -> AttributeValue | None:
+    """末端名で対応付けた属性の型・単位を照合し、列挙値は項目名で移す。"""
+    if target is None or source.attr_type != target.attr_type:
+        return None
+    if source.enum_items != target.enum_items:
+        label = next(
+            (text for index, text in source.enum_items if index == value), None
+        )
+        return next(
+            (index for index, text in target.enum_items if text == label), None
+        )
+    return value if in_range(target, value) else None
+
+
+@dataclass(frozen=True, slots=True)
+class MainValueMemory:
+    """本体を置換する間だけ呼び出し側が持つ、移せなかった値と列挙値の補完記録。
+
+    空の状態から始め、置換ごとに返される新しい記録を使う。ノードの実体や
+    名前は保持せず、元の記録は Undo で置換前に戻ったときにも再利用できる。
+    """
+
+    _held: tuple[tuple[AttributeDefinition, AttributeValue], ...] = ()
+    _automatic: tuple[tuple[str, AttributeValue], ...] = ()
+    _alternates: tuple[tuple[AttributeDefinition, AttributeValue], ...] = ()
+
+    def transfer_values(
+        self, current: MainSettings, *, shape_type: ShapeName
+    ) -> tuple[dict[str, AttributeValue], MainValueMemory]:
+        """本体の静的な値を新しい形状に振り分け、適用する値と次の記録を返す。
+
+        Args:
+            current: 置換前または削除時に取得した本体の設定。
+            shape_type: 作成先の本体の形状名。
+
+        Returns:
+            現在値、退避値の順に選んだ属性名と値の辞書と、次の置換用の記録。
+            両方にない属性は辞書に含めず、作成先の初期値に任せる。
+        """
+        definition = shape_definition(shape_type)
+        targets = {a.name: a for a in _static_attributes(definition.name)}
+        pending = {a.name: (a, v) for a, v in self._held}
+        automatic = dict(self._automatic)
+        alternates = {a.name: (a, v) for a, v in self._alternates}
+        # 代わりに表示した値がそのままなら、元の項目を最新の指定として扱う
+        for name, value in current.values:
+            if automatic.get(name) == value:
+                continue
+            source = attribute_definition(
+                current.shape_type, name, deformable=current.deformable
+            )
+            pending[name] = source, value
+
+        values: dict[str, AttributeValue] = {}
+        held: list[tuple[AttributeDefinition, AttributeValue]] = []
+        fallback: list[tuple[str, AttributeValue]] = []
+        for name, (source, value) in pending.items():
+            target = targets.get(name)
+            compatible = _compatible_value(source, target, value)
+            if target is not None and compatible is not None:
+                values[name] = compatible
+                # 項目の多い形状で固有の項目を選んでも、元の共通項目を補えるようにする
+                if len(source.enum_items) < len(target.enum_items):
+                    alternates[name] = source, value
+                continue
+            held.append((source, value))
+            if target is None:
+                continue
+            previous = alternates.get(name)
+            alternative = (
+                _compatible_value(previous[0], target, previous[1])
+                if previous is not None
+                else None
+            )
+            if alternative is not None:
+                values[name] = alternative
+            fallback.append((name, values.get(name, target.default_value)))
+        return values, MainValueMemory(
+            tuple(held), tuple(fallback), tuple(alternates.values())
+        )
+
+
 @dataclass(frozen=True, slots=True)
 class FocusSettings(_ShapeSettings):
     """フォーカス範囲の短名、調整枠の表示・軸・面の距離と変形版の変形設定。"""
@@ -349,7 +436,9 @@ def queue_shape_settings(
     shape: Shape,
     current: MainSettings | FocusSettings | None,
     saved: MainSettings | FocusSettings | None = None,
-) -> None:
+    *,
+    memory: MainValueMemory | None = None,
+) -> MainValueMemory | None:
     """新しいシェイプに、同じ役割の静的な値と変形タイプの引き継ぎを予約する。
 
     Args:
@@ -357,6 +446,10 @@ def queue_shape_settings(
         current: 置換元の現在の設定。異なる本体間は同名の末端だけを使う。
             新規作成時は `None`。
         saved: 作成先と同じ形状の設定。現在の設定にない項目だけを補う。
+        memory: 異なる本体間の置換に使う退避情報。省略時は空から始める。
+
+    Returns:
+        異なる本体間では次の置換用の記録。それ以外は受け取った記録。
 
     両方にない属性は作成時の初期値のままにする。変形入力の値は扱わず、
     名前と接続の復元は呼び出し側で行う。
@@ -378,12 +471,16 @@ def queue_shape_settings(
         same_shape = source_definition is definition
         candidates = settings.values
         if not same_shape:
-            if settings is saved:
+            if settings is saved or not isinstance(settings, MainSettings):
                 raise ValueError(
                     f"{definition.name} の本体設定を指定してください"
                 )
-            names = {attr.name for attr in _static_attributes(definition.name)}
-            candidates = tuple(pair for pair in candidates if pair[0] in names)
+            transferred, memory = (
+                memory or MainValueMemory()
+            ).transfer_values(
+                settings, shape_type=cast(ShapeName, definition.name)
+            )
+            candidates = tuple(transferred.items())
 
         # 変形版へ戻す際は一時保持した変形タイプも候補に含める
         if (
@@ -398,18 +495,21 @@ def queue_shape_settings(
         for name, value in candidates:
             if name in values:
                 continue
-            source = attribute_definition(
-                source_definition.name, name, deformable=settings.deformable
-            )
             target = attribute_definition(
                 definition.name, name, deformable=deformable
             )
-            if (
-                (same_shape and source.attr_path != target.attr_path)
-                or source.attr_type != target.attr_type
-                or source.enum_items != target.enum_items
-            ):
-                raise ValueError(f"属性の定義が一致しません: {name}")
+            if same_shape or name == "deformType":
+                source = attribute_definition(
+                    source_definition.name,
+                    name,
+                    deformable=settings.deformable,
+                )
+                if (
+                    source.attr_path != target.attr_path
+                    or source.attr_type != target.attr_type
+                    or source.enum_items != target.enum_items
+                ):
+                    raise ValueError(f"属性の定義が一致しません: {name}")
             validate_setting_value(target, value)
             values[name] = (target.attr_type, value)
 
@@ -418,3 +518,4 @@ def queue_shape_settings(
     modifier = shape.modifier_manager.dg_mod
     for name, (kind, value) in values.items():
         queue_value(modifier, node.findPlug(name, False), kind, value)
+    return memory

@@ -21,7 +21,12 @@ from .inspection import (
     unique_controller_summaries,
 )
 from .operation import delete_planned_shapes, plan_build, preview_order
-from .settings import FocusSettings, MainSettings, queue_shape_settings
+from .settings import (
+    FocusSettings,
+    MainSettings,
+    MainValueMemory,
+    queue_shape_settings,
+)
 
 Settings = MainSettings | FocusSettings
 RetainedInputs = Mapping[om.MObjectHandle, DeformationSettings]
@@ -46,6 +51,7 @@ class BuildRequest:
         default_factory=dict[str, om.MObjectHandle]
     )
     retained_inputs: RetainedInputs | None = None
+    value_memory: dict[str, MainValueMemory] | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -237,9 +243,20 @@ def apply_build(bd_nodes: Nodes, request: BuildRequest) -> None:
                         )
                     expired[saved.original_uuid] = shape.m_obj
         if original is not None or saved is not None:
-            queue_shape_settings(
-                shape, original.settings if original else None, saved
+            records_by_path = request.value_memory
+            path = state.controller_path
+            memory = queue_shape_settings(
+                shape,
+                original.settings if original else None,
+                saved,
+                memory=(
+                    records_by_path.get(path)
+                    if records_by_path is not None
+                    else None
+                ),
             )
+            if records_by_path is not None and memory is not None:
+                records_by_path[path] = memory
     if replacements or request.settings or request.focus_settings:
         manager.do_it_dg()
     warnings = reconnect_shapes(

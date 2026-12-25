@@ -50,7 +50,7 @@ from .operation import (
     preview_move_focus_first,
     preview_shape,
 )
-from .settings import FocusSettings, MainSettings
+from .settings import FocusSettings, MainSettings, MainValueMemory
 
 __all__ = [
     "set_shape",
@@ -77,6 +77,7 @@ def set_shape(
     focus_originals: Mapping[str, om.MObjectHandle] | None = None,
     on_deleted: Callable[[bool], None] | None = None,
     retained_inputs: RetainedInputs | None = None,
+    value_memory: dict[str, MainValueMemory] | None = None,
 ) -> None:
     """既存の親を残し、本体の作成・置換または両役の削除を1回の履歴にまとめる。
 
@@ -91,6 +92,8 @@ def set_shape(
             保ち、新規なら保持した版または通常版を使う。削除時は指定しない。
         main_settings: 親のフルパスごとの作成先と同じ形状の設定。
             置換元にない値を補い、変形版同士では現在の接続を優先する。
+        value_memory: 異なる本体間で移せない値を退避する親フルパスごとの辞書。
+            置換成功後だけ更新する。履歴や親の改名への追従は呼び出し側で行う。
         focus_settings: 本体を新規作成する親のフルパスごとのフォーカス設定。
             指定のない親や既存フォーカスは変更しない。
         originals: 削除済みの本体の実体を現在の親フルパスごとに指定する。
@@ -119,6 +122,7 @@ def set_shape(
                 originals,
                 focus_originals,
                 retained_inputs,
+                value_memory,
             )
         ):
             raise ValueError("削除時に復元用の設定は指定できません。")
@@ -135,6 +139,7 @@ def set_shape(
         originals=originals,
         focus_settings=focus_settings,
         focus_originals=focus_originals,
+        value_memory=value_memory,
     )
 
 
@@ -227,6 +232,7 @@ def _build(
     originals: Mapping[str, om.MObjectHandle] | None = None,
     focus_settings: Mapping[str, FocusSettings] | None = None,
     focus_originals: Mapping[str, om.MObjectHandle] | None = None,
+    value_memory: dict[str, MainValueMemory] | None = None,
 ) -> None:
     """変更する親だけに絞って、同じ役割の一時保持情報をコマンドに渡す。"""
     if retained_inputs:
@@ -250,7 +256,23 @@ def _build(
         raise TypeError(f"{expected.__name__} の設定を指定してください")
 
     # 退避した配線と削除済みの実体は、名前に変換せず同期コマンドへ渡す
-    if retained_inputs or focus_settings or originals or focus_originals:
+    if (
+        retained_inputs
+        or focus_settings
+        or originals
+        or focus_originals
+        or value_memory is not None
+    ):
+        # 実行中の退避情報は分離し、途中で失敗したときは呼び出し側に戻さない
+        staged = None
+        if value_memory is not None:
+            if type(value_memory) is not dict:
+                raise TypeError("本体の退避情報は辞書で指定してください")
+            staged = {p: value_memory[p] for p in paths if p in value_memory}
+            if any(
+                type(item) is not MainValueMemory for item in staged.values()
+            ):
+                raise TypeError("MainValueMemory の退避情報を指定してください")
         boxes = {
             p: focus_settings[p]
             for p in paths
@@ -268,12 +290,15 @@ def _build(
             focus_settings=boxes,
             focus_originals=_originals(boxes, focus_originals),
             retained_inputs=dict(retained_inputs) if retained_inputs else None,
+            value_memory=staged,
         )
         _ensure_nodes()
         commit_edit(
             DEFORM_COMMAND if retained_inputs else FOCUS_COMMAND,
             lambda bd_nodes: apply_build(bd_nodes, request),
         )
+        if value_memory is not None and staged is not None:
+            value_memory.update(staged)
         return
 
     # 実体の受け渡しが不要な作成・置換は従来のコマンド引数で実行する

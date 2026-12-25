@@ -1510,13 +1510,41 @@ if saved.main is not None and saved.main.shape_type == ctrl_shp.names.CUBE:
   Cube の `offset2P`・`offset2N` と Circle の `offset2` は相互変換しません。
 - `main_settings` は**置換先の形状**の設定を指定します。異なる形状の設定は切断・削除前に拒否します。
   置換元にない項目は退避値、次に作成時の既定値で補います。util 単体では形状固有の値を
-  自動保存しません。Editor での形状間の一時保持は工程6-4で扱います。
+  自動保存しません。繰り返し往復する場合は [工程6-4の一時保持](#工程6-4-異なる形状間の設定の引き継ぎと一時保持)を利用できます。
 - 本体の名前と子の位置、フォーカスの実体・設定・先頭配置を保ちます。変形版同士では変形タイプと
   現在の入力接続も引き継ぎます。手動で切断した入力が `main_settings` に残っていても接続し直しません。
   [追加属性の保護と接続の復元](#削除前の保護と接続の復元)は
   版の切り替えと共通で、1回の呼び出しによる変更をまとめて Undo／Redo できます。
-- この工程で Circle に対応したのは本体の作成・置換・削除です。変形入力は `capture_settings()`
-  で照会できます。`DeformInputs` による接続編集と属性の一括編集の本体対象は引き続き Cube です。
+
+### 工程6-4 異なる形状間の設定の引き継ぎと一時保持
+
+`set_shape()` に `value_memory` を指定すると、切断前に取得した本体の設定から
+今回の形状に移せない値を取り分けます。同じ辞書を使って往復すると、現在の互換値を優先し、
+足りない属性を退避値で補います。例えば Cube の `scale1P2` は Circle では使わずに退避し、
+Circle で変更した `geoScaleX` は Cube に戻すときもそのまま使います。
+
+```python
+from bd_util.maya import ctrl_shp
+
+# 同じ親、同じ編集履歴で続けて置換する例
+memory: dict[str, ctrl_shp.MainValueMemory] = {}
+ctrl_shp.set_shape("arm", shape_type=ctrl_shp.names.CIRCLE, value_memory=memory)
+ctrl_shp.set_shape("arm", shape_type=ctrl_shp.names.CUBE, value_memory=memory)
+```
+
+- 辞書のキーは実行時の親のフルパスです。新規作成・同型維持・保護対象を除き、
+  異なる本体への置換が成功してから更新します。実行失敗時には元の辞書を保ちます。
+  `value_memory` を省略した呼び出しの記録は残りません。
+- `MainValueMemory` は不変で、親や本体を参照しません。単独の辞書は改名・同名の別実体・
+  Undo／Redoに追従しません。編集ツールでは本体ごとに記録し、操作直前に対象の親だけを
+  フルパスで渡してください。`bdCtrlShpEditor` の `Editor.set_shape()` はこの管理を行います。
+- `shape_type=None` では `value_memory` を指定せず、削除前の `MainSettings` と記録を一緒に保持します。
+  別形状で再作成する場合は `values, next_memory = memory_entry.transfer_values(saved, shape_type=target)`
+  で作成先に使える静的な値と次の記録を取得できます。`saved` は削除前の本体設定、
+  `memory_entry` はその本体の記録です。初回は `ctrl_shp.MainValueMemory()` を使います。
+- `DeformInputs` は変形版の Cube と Circle の両方を照会・編集します。一括と成分別の選択、
+  手動で切断した接続の候補も同じインスタンスで維持できます。
+  異なる本体に対する静的な属性の一括編集は工程6-5で扱います。
 
 ### 形状名とアイコンの公開API
 
@@ -1566,7 +1594,7 @@ Cube と Circle の置換から順に次の規則を適用します。
 | Enum の一部だけ共通 | `partType` の `AtEnd`・`AtEnds` は共通、`AtApex` は Arc 系固有 | 項目名で対応付け、相手にない項目を同じ数値の別項目に置き換えない |
 
 - 互換性のある現在値、呼び出し側の退避値、作成先の既定値の順に適用します。
-  Enum で代わりに補った値と明示的に編集した値を区別します。ArcRadial → Cube → ArcRadial で
+  Enum は置換時の値が自動補完した値と異なれば変更と判断します。ArcRadial → Cube → ArcRadial で
   Cube 側の自動補完だけなら元の `AtApex` を、手動で `AtEnds` に変えたら後者を優先します。
 - util は互換判定と設定の取得・適用を担当します。Editor が親の実体ごとに一時情報を保持し、
   一部除外や失敗時には未変更の親の情報を保ちます。異なる型の一括編集では、

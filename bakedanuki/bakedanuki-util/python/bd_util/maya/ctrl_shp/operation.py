@@ -134,6 +134,18 @@ class ShapePreview:
             raise ValueError(f"シェイプを変更できません。\n{details}")
 
 
+def deformable_main_definition(
+    node_type: str | None,
+) -> ShapeDefinition | None:
+    """照会と編集の両方で、置換に対応した変形版本体の定義だけを返す。"""
+    if node_type is None or node_type not in _EDITABLE_TYPES:
+        return None
+    definition = definition_for_node_type(node_type)
+    if definition is None or node_type != definition.deformable_node_type:
+        return None
+    return definition
+
+
 def _parent_error(path: om.MDagPath) -> str | None:
     """子を追加・削除できない親の理由を返す。"""
     parent = om.MFnDagNode(path)
@@ -550,9 +562,8 @@ class ShapeQuery:
                     raise ValueError(
                         f"{summary.controller_path} に本体が複数あります"
                     )
-                # 変形入力の編集対象は DeformInputs と同じ範囲に限定する
-                definition = _CUBE
-                if mains[0].node_type != definition.deformable_node_type:
+                definition = deformable_main_definition(mains[0].node_type)
+                if definition is None:
                     continue
                 shape = mains[0].m_obj
                 node = om.MFnDependencyNode(shape)

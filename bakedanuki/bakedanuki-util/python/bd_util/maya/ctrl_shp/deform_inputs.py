@@ -21,7 +21,6 @@ from ._deform_edit import (
 )
 from ._deform_state import Draft, Memory, Mode, ModeState
 from ._edit_command import DEFORM_COMMAND, commit_edit
-from .definition import FOCUS_DEFINITION, shape_definition
 from .deformation import (
     COMPONENTS,
     INPUTS,
@@ -35,7 +34,7 @@ from .inspection import (
     make_shape_state,
     unique_controller_summaries,
 )
-from .operation import ShapeQuery, ShapeRole
+from .operation import ShapeQuery, ShapeRole, deformable_main_definition
 
 __all__ = ["DeformInputs", "DeformInputState"]
 
@@ -119,15 +118,12 @@ class _Target:
 
 def _deformable_shape(state: ShapeState, role: ShapeRole) -> Shape | None:
     """指定した役割で変形入力を編集できるシェイプだけを返す。"""
-    focus = role == "focus"
-    definition = FOCUS_DEFINITION if focus else shape_definition("Cube")
-    shape = state.focus_bounding_box if focus else state.main_shape
-    if (
-        shape is not None
-        and shape.NODE_TYPE == definition.deformable_node_type
-    ):
-        return shape
-    return None
+    if role == "focus":
+        return state.focus_bounding_box if state.focus_deformable else None
+    shape = state.main_shape
+    if shape is None or deformable_main_definition(shape.NODE_TYPE) is None:
+        return None
+    return shape
 
 
 class DeformInputs:

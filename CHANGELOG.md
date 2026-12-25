@@ -325,6 +325,11 @@
 
 ### Changed
 
+- `ctrl_shp.set_shape()` に [`value_memory` と `MainValueMemory`](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#工程6-4-異なる形状間の設定の引き継ぎと一時保持)を追加しました。
+  `DeformInputs` の照会と接続編集は変形版 Circle にも適用されます。Cube に限る場合は
+  `shape_state(parent).shape_type` で対象を絞ってください。工程6-4対応の tools と一緒に
+  Python を更新してください。シーンや個人設定の移行は不要です。
+
 - `ctrl_shp.set_shape()` で [Cube と Circle の通常版・変形版を作成・置換・削除](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#工程6-3-cube-と-circle-の形状間の置換)できます。
   `shape_type="Cube"` は既存の Circle も置換し、`shape_type=None` や `delete_shapes(..., scope="all")`
   は Circle も削除します。従来どおり Cube だけを変更する場合は `shape_state(parent).shape_type` で
