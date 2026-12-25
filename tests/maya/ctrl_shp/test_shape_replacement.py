@@ -41,16 +41,17 @@ def _check_connections(conversion):
     assert cmds.ls(selection=True) == ["b", "empty", "a"]
 
 
-def test_replace_create_and_reconnect_together(bd_util_nodes):
+@pytest.mark.parametrize("shape", ["Cube", "Circle"])
+def test_replace_create_and_reconnect_together(bd_util_nodes, shape):
     """新規作成と両端の置換をまとめた後も入力・出力を一度ずつ復元する。"""
     conversion = _connected_scene()
     names = ["aShape", "bShape", "box", conversion]
     before = cmds.ls(*names, uuid=True)
-    ctrl_shp.set_shape("b", "empty", "a", shape_type="Cube", deformable=True)
+    ctrl_shp.set_shape("b", "empty", "a", shape_type=shape, deformable=True)
     after = cmds.ls(*names, uuid=True)
     assert before[2:] == after[2:]
     assert not set(before[:2]).intersection(after[:2])
-    assert cmds.nodeType("emptyBDMainShape") == "bdCtrlShp_DeformableCube"
+    assert cmds.nodeType("emptyBDMainShape") == f"bdCtrlShp_Deformable{shape}"
     _check_connections(conversion)
     cmds.undo()
     assert cmds.undoInfo(query=True, undoQueueEmpty=True)
@@ -67,7 +68,8 @@ def test_replace_create_and_reconnect_together(bd_util_nodes):
     _check_connections(conversion)
 
 
-def test_replace_failure_after_reconnect(bd_util_nodes, monkeypatch):
+@pytest.mark.parametrize("shape", ["Cube", "Circle"])
+def test_replace_failure_after_reconnect(bd_util_nodes, monkeypatch, shape):
     """配線の復元直後の失敗で、作成、並べ替え、削除、切断を全て戻す。"""
     conversion = _connected_scene()
     cmds.setAttr("a.tx", 5)
@@ -86,7 +88,7 @@ def test_replace_failure_after_reconnect(bd_util_nodes, monkeypatch):
     monkeypatch.setattr(_build, "reconnect_shapes", fail_after_connect)
     with pytest.raises(RuntimeError):
         ctrl_shp.set_shape(
-            "a", "empty", "b", shape_type="Cube", deformable=True
+            "a", "empty", "b", shape_type=shape, deformable=True
         )
     assert restored == [True]
     assert not cmds.objExists("emptyBDMainShape")

@@ -11,22 +11,16 @@ from maya.api import OpenMaya as om
 from ..node.nodes import Nodes
 from ..node.operator.node.dag.shape._core import Shape
 from ..node.operator.node.dag.transform._core import Transform
-from . import names
 from ._order import restore_child_order
 from ._reconnect import reconnect_shapes
-from .definition import FOCUS_DEFINITION, shape_definition
+from .definition import FOCUS_DEFINITION, ShapeDefinition, shape_definition
 from .deformation import DeformationSettings
 from .inspection import (
     ShapeSummary,
     shape_summary,
     unique_controller_summaries,
 )
-from .operation import (
-    ShapeRole,
-    delete_planned_shapes,
-    plan_build,
-    preview_order,
-)
+from .operation import delete_planned_shapes, plan_build, preview_order
 from .settings import FocusSettings, MainSettings, queue_shape_settings
 
 Settings = MainSettings | FocusSettings
@@ -35,10 +29,10 @@ RetainedInputs = Mapping[om.MObjectHandle, DeformationSettings]
 
 @dataclass(frozen=True, slots=True)
 class BuildRequest:
-    """作成・置換する役割と、同時に復元する各親の設定・旧実体。"""
+    """作成・置換する定義と復元情報。定義なしの場合は既存の本体の版だけを変える。"""
 
     paths: tuple[str, ...]
-    role: ShapeRole
+    definition: ShapeDefinition | None
     existing_only: bool
     deformable: bool | None
     settings: Mapping[str, Settings]
@@ -86,7 +80,7 @@ def _create(
     state: ShapeSummary,
     original: _Original | None,
     saved: Settings | None,
-    focus: bool,
+    definition: ShapeDefinition,
     deformable: bool,
 ) -> Shape:
     """既存名を優先し、新規作成時だけ親の名前空間を使う。"""
@@ -99,19 +93,16 @@ def _create(
         namespace, sep, _ = state.controller_name.rpartition(":")
         name = f":{namespace}{sep}{saved.name}"
     else:
-        suffix = "BDFocusBBShape" if focus else "BDMainShape"
+        suffix = (
+            "BDFocusBBShape" if definition.role == "focus" else "BDMainShape"
+        )
         name = f":{state.controller_name}{suffix}"
 
-    create = bd_nodes.create
-    if focus:
-        if deformable:
-            return create.bdCtrlShp_DeformableFocusBoundingBox(
-                parent=parent, name=name
-            )
-        return create.bdCtrlShp_FocusBoundingBox(parent=parent, name=name)
-    if deformable:
-        return create.bdCtrlShp_DeformableCube(parent=parent, name=name)
-    return create.bdCtrlShp_Cube(parent=parent, name=name)
+    node_type = definition.node_type_for(deformable=deformable)
+    shape = bd_nodes.create.create(node_type, parent=parent, name=name)
+    if not isinstance(shape, Shape) or shape.NODE_TYPE != node_type:
+        raise TypeError(f"作成したシェイプの型が一致しません: {node_type}")
+    return shape
 
 
 def _place_first(
@@ -136,19 +127,11 @@ def apply_move_focus_first(bd_nodes: Nodes, paths: tuple[str, ...]) -> None:
 
 def apply_build(bd_nodes: Nodes, request: BuildRequest) -> None:
     """全件の設定と接続を切断前に取得し、作成後に値、順序、接続を戻す。"""
-    focus = request.role == "focus"
-    definition = FOCUS_DEFINITION if focus else shape_definition(names.CUBE)
-    # 異なる形状間の引き継ぎに対応するまでは、接続を切る前に対象を限定する
-    for saved in request.settings.values():
-        if (
-            isinstance(saved, MainSettings)
-            and saved.shape_type != definition.name
-        ):
-            raise ValueError(f"{definition.name} の本体設定を指定してください")
+    focus = request.definition is FOCUS_DEFINITION
     targets = tuple(unique_controller_summaries(request.paths))
     plan = plan_build(
         targets,
-        definition,
+        request.definition,
         request.deformable,
         existing_only=request.existing_only,
     )
@@ -158,7 +141,9 @@ def apply_build(bd_nodes: Nodes, request: BuildRequest) -> None:
         return
 
     # 別の置換対象から値を受け取る場合も、全親の値を切断前に取得する
-    records: list[tuple[ShapeSummary, _Original | None, Settings | None]] = []
+    records: list[
+        tuple[ShapeSummary, _Original | None, Settings | None, ShapeDefinition]
+    ] = []
     for (_, _, state), change in zip(
         targets, plan.preview.changes, strict=True
     ):
@@ -169,9 +154,21 @@ def apply_build(bd_nodes: Nodes, request: BuildRequest) -> None:
             if change.action == "replace"
             else None
         )
-        records.append(
-            (state, original, request.settings.get(state.controller_path))
-        )
+        # 版だけを切り替える場合も、親ごとの作成先と退避設定を切断前に照合する
+        definition = request.definition
+        if definition is None:
+            if original is None or not isinstance(
+                original.settings, MainSettings
+            ):
+                raise ValueError("切り替える本体がありません")
+            definition = shape_definition(original.settings.shape_type)
+        saved = request.settings.get(state.controller_path)
+        if (
+            isinstance(saved, MainSettings)
+            and saved.shape_type != definition.name
+        ):
+            raise ValueError(f"{definition.name} の本体設定を指定してください")
+        records.append((state, original, saved, definition))
 
     delete_planned_shapes(bd_nodes, plan)
     manager = bd_nodes.modifier_manager
@@ -179,13 +176,22 @@ def apply_build(bd_nodes: Nodes, request: BuildRequest) -> None:
         tuple[Shape, ShapeSummary, _Original | None, Settings | None]
     ] = []
     saved_inputs: list[tuple[om.MObject, DeformationSettings]] = []
-    for state, original, saved in records:
+    for state, original, saved, definition in records:
         deformable = request.deformable
         if deformable is None:
-            deformable = saved is not None and saved.deformable
-        shape = _create(bd_nodes, state, original, saved, focus, deformable)
+            source = original.settings if original else saved
+            deformable = source is not None and source.deformable
+        shape = _create(
+            bd_nodes, state, original, saved, definition, deformable
+        )
         created.append((shape, state, original, saved))
-        if deformable and saved is not None and saved.deformation is not None:
+        # 変形版同士は現在の切断状態も保ち、元の直接接続だけを復元する
+        if (
+            deformable
+            and saved is not None
+            and saved.deformation is not None
+            and (original is None or not original.settings.deformable)
+        ):
             saved_inputs.append((shape.m_obj, saved.deformation))
 
         # None から本体を再作成する親だけ、同じ履歴に補助シェイプも加える
@@ -196,7 +202,7 @@ def apply_build(bd_nodes: Nodes, request: BuildRequest) -> None:
             and not state.focus_bounding_boxes
         ):
             companion = _create(
-                bd_nodes, state, None, box, True, box.deformable
+                bd_nodes, state, None, box, FOCUS_DEFINITION, box.deformable
             )
             created.append((companion, state, None, box))
             if box.deformation is not None:

@@ -14,9 +14,10 @@ from ..mpx_cmd.base import MPxCommandBase
 from ._build import BuildRequest, Settings, apply_build
 from ._edit_command import DEFORM_COMMAND, FOCUS_COMMAND, EditRequest
 from .attribute_edit import Edits, apply_edits
+from .definition import FOCUS_DEFINITION, shape_definition
 from .deformation import DeformConnection, DeformationSettings
 from .operation import DeleteScope, ShapeRole, apply_delete_shapes
-from .names import ShapeName
+from .names import CUBE, ShapeName
 from .settings import FocusSettings, MainSettings
 
 
@@ -125,6 +126,7 @@ class CreateCtrlShpCubesCommand(MPxCommandBase[BuildRequest]):
     def create_syntax(cls) -> om.MSyntax:
         """親のパス、対象の役割、変形の有無と再作成時の設定を受け取る。"""
         syntax = _syntax()
+        syntax.addFlag("-st", "-shapeType", om.MSyntax.kString)
         syntax.addFlag("-cs", "-cubeSettings", om.MSyntax.kString)
         syntax.addFlag("-df", "-deformable", om.MSyntax.kBoolean)
         syntax.addFlag("-er", "-existingRole", om.MSyntax.kString)
@@ -135,10 +137,23 @@ class CreateCtrlShpCubesCommand(MPxCommandBase[BuildRequest]):
         paths = tuple(arg_database.getObjectStrings())
         role: ShapeRole | None = None
         if arg_database.isFlagSet("-existingRole"):
+            if arg_database.isFlagSet("-shapeType"):
+                raise ValueError(
+                    "形状の指定と既存の版だけの変更は併用できません"
+                )
             value = arg_database.flagArgumentString("-existingRole", 0)
             if value not in ("main", "focus"):
                 raise ValueError(f"未定義の役割です: {value!r}")
             role = value
+            definition = FOCUS_DEFINITION if role == "focus" else None
+        else:
+            # 従来の形状指定なしの呼び出しは Cube を作成する
+            name = (
+                arg_database.flagArgumentString("-shapeType", 0)
+                if arg_database.isFlagSet("-shapeType")
+                else CUBE
+            )
+            definition = shape_definition(name)
         deformable = None
         if arg_database.isFlagSet("-deformable"):
             deformable = arg_database.flagArgumentBool("-deformable", 0)
@@ -147,7 +162,7 @@ class CreateCtrlShpCubesCommand(MPxCommandBase[BuildRequest]):
             raw = arg_database.flagArgumentString("-cubeSettings", 0)
             settings = _decode_settings(raw, role)
         return BuildRequest(
-            paths, role or "main", role is not None, deformable, settings
+            paths, definition, role is not None, deformable, settings
         )
 
     def execute(self, params: BuildRequest) -> None:

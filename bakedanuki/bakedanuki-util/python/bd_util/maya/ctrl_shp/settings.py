@@ -353,9 +353,10 @@ def queue_shape_settings(
     """新しいシェイプに、同じ役割の静的な値と変形タイプの引き継ぎを予約する。
 
     Args:
-        shape: 作成済みの同じ形状の本体またはフォーカス範囲。
-        current: 置換元の現在の設定。新規作成時は `None`。
-        saved: 現在の設定にない項目だけを補う一時保持値。
+        shape: 作成済みの本体またはフォーカス範囲。
+        current: 置換元の現在の設定。異なる本体間は同名の末端だけを使う。
+            新規作成時は `None`。
+        saved: 作成先と同じ形状の設定。現在の設定にない項目だけを補う。
 
     両方にない属性は作成時の初期値のままにする。変形入力の値は扱わず、
     名前と接続の復元は呼び出し側で行う。
@@ -368,33 +369,43 @@ def queue_shape_settings(
             continue
         if type(settings) is not expected:
             raise TypeError(f"{definition.name} の設定を指定してください")
-        if (
-            isinstance(settings, MainSettings)
-            and settings.shape_type != definition.name
-        ):
-            raise ValueError(f"{definition.name} の本体設定を指定してください")
+        # 形状間では末端のロングネームを使い、両版間の切り替えでは親も照合する
+        source_definition = (
+            shape_definition(settings.shape_type)
+            if isinstance(settings, MainSettings)
+            else FOCUS_DEFINITION
+        )
+        same_shape = source_definition is definition
+        candidates = settings.values
+        if not same_shape:
+            if settings is saved:
+                raise ValueError(
+                    f"{definition.name} の本体設定を指定してください"
+                )
+            names = {attr.name for attr in _static_attributes(definition.name)}
+            candidates = tuple(pair for pair in candidates if pair[0] in names)
 
         # 変形版へ戻す際は一時保持した変形タイプも候補に含める
-        candidates = settings.values
         if (
             deformable
             and definition.has_deform_type
+            and source_definition.has_deform_type
             and settings.deformation is not None
         ):
             candidates += (("deformType", settings.deformation.deform_type),)
 
-        # 現在の値を優先し、子属性の親、単位を含む Maya 型、列挙項目を照合する
+        # 現在の値を優先し、単位を含む Maya 型と列挙項目を照合する
         for name, value in candidates:
             if name in values:
                 continue
             source = attribute_definition(
-                definition.name, name, deformable=settings.deformable
+                source_definition.name, name, deformable=settings.deformable
             )
             target = attribute_definition(
                 definition.name, name, deformable=deformable
             )
             if (
-                source.attr_path != target.attr_path
+                (same_shape and source.attr_path != target.attr_path)
                 or source.attr_type != target.attr_type
                 or source.enum_items != target.enum_items
             ):

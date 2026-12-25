@@ -19,7 +19,12 @@ from ._connections import (
     shape_connections,
 )
 from ._user_attributes import user_attributes
-from .definition import FOCUS_DEFINITION, ShapeDefinition, shape_definition
+from .definition import (
+    FOCUS_DEFINITION,
+    ShapeDefinition,
+    definition_for_node_type,
+    shape_definition,
+)
 from .deformation import INPUTS, DeformationSettings, settings_from_query
 from .inspection import (
     ControllerInput,
@@ -28,6 +33,7 @@ from .inspection import (
     make_shape_state,
     unique_controller_summaries,
 )
+from .names import CIRCLE, CUBE
 
 __all__ = [
     "ShapeChange",
@@ -47,7 +53,14 @@ _Target = tuple[om.MDagPath, ControllerInput, ShapeSummary]
 DeleteScope = Literal["all", "focus"]
 ShapeRole = Literal["main", "focus"]
 _Scope = Literal["cube", "controller", "all", "focus", "main"]
-_CUBE = shape_definition("Cube")
+# 照会できる全形状のうち、作成・置換・削除に対応した本体のみを許可する
+_EDITABLE_MAINS = (CUBE, CIRCLE)
+_CUBE = shape_definition(CUBE)
+_EDITABLE_TYPES = frozenset(
+    shape_definition(name).node_type_for(deformable=deformable)
+    for name in _EDITABLE_MAINS
+    for deformable in (False, True)
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -178,7 +191,7 @@ def _delete_change(
         )
     if scope != "focus" and state.main_shapes:
         kind = state.main_shapes[0].node_type
-        if kind not in (_CUBE.node_type, _CUBE.deformable_node_type):
+        if kind not in _EDITABLE_TYPES:
             return ShapeChange(
                 name, full_path, "delete", f"{kind} の削除は未対応です。"
             )
@@ -277,7 +290,7 @@ def _plan_deletion(
 def _build_change(
     path: om.MDagPath,
     state: ShapeSummary,
-    definition: ShapeDefinition,
+    definition: ShapeDefinition | None,
     deformable: bool | None,
     existing_only: bool,
 ) -> ShapeChange:
@@ -285,7 +298,17 @@ def _build_change(
     name, full_path = state.controller_name, state.controller_path
     if len(state.main_shapes) > 1:
         return ShapeChange(name, full_path, "replace", "本体が複数あります。")
-    if definition.role == "focus":
+    if definition is None:
+        # 版だけの変更では親ごとに元の形状を使い、本体のない親を除く
+        if not state.main_shapes:
+            return ShapeChange(name, full_path, "unchanged")
+        current = state.main_shapes[0].node_type
+        definition = definition_for_node_type(current)
+        if definition is None or current not in _EDITABLE_TYPES:
+            return ShapeChange(
+                name, full_path, "replace", f"{current} の置換は未対応です。"
+            )
+    elif definition.role == "focus":
         boxes = state.focus_bounding_boxes
         if len(boxes) > 1:
             return ShapeChange(
@@ -302,7 +325,7 @@ def _build_change(
             return ShapeChange(name, full_path, "unchanged")
         reason = (
             _parent_error(path)
-            if definition in (_CUBE, FOCUS_DEFINITION)
+            if definition.role == "focus" or definition.name in _EDITABLE_MAINS
             else f"{definition.name} の作成は未対応です。"
         )
         return ShapeChange(name, full_path, "create", reason)
@@ -313,25 +336,28 @@ def _build_change(
             deformable=deformable
         ):
             return ShapeChange(name, full_path, "unchanged")
-    if definition not in (_CUBE, FOCUS_DEFINITION) or current not in (
-        definition.node_type,
-        definition.deformable_node_type,
+    if definition.role == "main" and (
+        definition.name not in _EDITABLE_MAINS
+        or current not in _EDITABLE_TYPES
     ):
         return ShapeChange(
-            name, full_path, "replace", f"{current} の置換は未対応です。"
+            name,
+            full_path,
+            "replace",
+            f"{current} から {definition.name} への置換は未対応です。",
         )
     return ShapeChange(name, full_path, "replace")
 
 
 def plan_build(
     targets: Iterable[_Target],
-    definition: ShapeDefinition,
+    definition: ShapeDefinition | None,
     deformable: bool | None,
     *,
     existing_only: bool,
     connections_query: ConnectionQuery | None = None,
 ) -> ShapePlan:
-    """全件を一度照会し、実際に置換する役割だけで削除可否と接続を調べる。"""
+    """置換する役割だけ削除可否と接続を調べる。定義なしは本体の版だけ変える。"""
     if (existing_only or deformable is not None) and type(
         deformable
     ) is not bool:
@@ -353,7 +379,8 @@ def plan_build(
         return ShapePlan(ShapePreview(tuple(changes)), (), ())
 
     # 追加属性で除外した親と全体を中止する親を、元の指定順へ戻す
-    plan = _plan_deletion(replacing, definition.role, connections_query)
+    role = definition.role if definition is not None else "main"
+    plan = _plan_deletion(replacing, role, connections_query)
     for index, change in zip(indices, plan.preview.changes, strict=True):
         changes[index] = replace(change, action="replace")
     return replace(plan, preview=ShapePreview(tuple(changes)))
@@ -390,7 +417,7 @@ def _preview_deformable(
         raise ValueError(f"未定義の役割です: {role!r}")
     return plan_build(
         targets,
-        _CUBE if role == "main" else FOCUS_DEFINITION,
+        None if role == "main" else FOCUS_DEFINITION,
         deformable,
         existing_only=True,
         connections_query=connections_query,
@@ -523,6 +550,7 @@ class ShapeQuery:
                     raise ValueError(
                         f"{summary.controller_path} に本体が複数あります"
                     )
+                # 変形入力の編集対象は DeformInputs と同じ範囲に限定する
                 definition = _CUBE
                 if mains[0].node_type != definition.deformable_node_type:
                     continue
@@ -540,7 +568,7 @@ class ShapeQuery:
         """親直下を再走査せず、形状・変形版の変更に必要な確認を行う。
 
         Args:
-            shape_type: 形状名。`None` は Cube と同じ親のフォーカスの削除。
+            shape_type: 形状名。`None` は本体と同じ親のフォーカスも削除する。
             deformable: `None` では既存の変形状態を維持する。
 
         Raises:
@@ -605,7 +633,7 @@ def preview_shape(
 
     Args:
         *controllers: `shape_state` と同じ親の指定。省略時は対象なし。
-        shape_type: `"Cube"` は作成・置換、`None` は本体とフォーカスの削除。
+        shape_type: `"Cube"`・`"Circle"` は作成・置換、`None` は本体とフォーカスの削除。
         deformable: `True` は変形版、`False` は通常版。省略時は既存の型を保つ。
 
     Returns:
@@ -651,7 +679,7 @@ def preview_delete_shapes(
 
     Args:
         *controllers: `shape_state` と同じ親の指定。重複は最初の指定だけを使う。
-        scope: `"all"` は Cube とフォーカスの両方、`"focus"` はフォーカスのみ。
+        scope: `"all"` は本体とフォーカスの両方、`"focus"` はフォーカスのみ。
 
     Returns:
         追加属性による除外と全体を中止する理由を分けた事前確認結果。

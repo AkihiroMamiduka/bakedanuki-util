@@ -30,6 +30,7 @@ from .attribute_edit import (
     unique_names,
 )
 from .attributes import AttributeValue
+from .definition import FOCUS_DEFINITION, ShapeDefinition, shape_definition
 from .deformation import DeformationSettings
 from .inspection import ControllerInput
 from .mpx_command import (
@@ -79,17 +80,17 @@ def set_shape(
 ) -> None:
     """既存の親を残し、本体の作成・置換または両役の削除を1回の履歴にまとめる。
 
-    同じ版の本体は作り直さない。追加属性付きの置換・削除対象は親単位で
+    同じ形状・版の本体は作り直さない。追加属性付きの置換・削除対象は親単位で
     警告して除外する。`None` では全接続を切断し、変形入力以外は警告する。
     設定は自動保存しない。復元には削除前に取得した設定を渡す。
 
     Args:
         *controllers: `shape_state` と同じ親の指定。重複は除き、空なら何もしない。
-        shape_type: `"Cube"` で作成・置換、`None` で両版の本体とフォーカスを削除する。
+        shape_type: `"Cube"`・`"Circle"` で作成・置換、`None` で本体とフォーカスを削除する。
         deformable: `True` は変形版、`False` は通常版。省略時は既存の版を
             保ち、新規なら保持した版または通常版を使う。削除時は指定しない。
-        main_settings: 親のフルパスごとの本体設定。現在は Cube の設定に対応し、
-            置換元にない情報だけ補う。
+        main_settings: 親のフルパスごとの作成先と同じ形状の設定。
+            置換元にない値を補い、変形版同士では現在の接続を優先する。
         focus_settings: 本体を新規作成する親のフルパスごとのフォーカス設定。
             指定のない親や既存フォーカスは変更しない。
         originals: 削除済みの本体の実体を現在の親フルパスごとに指定する。
@@ -127,7 +128,7 @@ def set_shape(
         raise ValueError("作成時に on_deleted は指定できません。")
     _build(
         preview,
-        None,
+        shape_definition(shape_type),
         deformable,
         main_settings,
         retained_inputs,
@@ -207,12 +208,18 @@ def set_deformable(
     preview = preview_deformable(
         *controllers, deformable=deformable, role=role
     )
-    _build(preview, role, deformable, settings, retained_inputs)
+    _build(
+        preview,
+        FOCUS_DEFINITION if role == "focus" else None,
+        deformable,
+        settings,
+        retained_inputs,
+    )
 
 
 def _build(
     preview: ShapePreview,
-    role: ShapeRole | None,
+    definition: ShapeDefinition | None,
     deformable: bool | None,
     settings: Mapping[str, MainSettings | FocusSettings] | None,
     retained_inputs: RetainedInputs | None,
@@ -235,7 +242,10 @@ def _build(
     if not paths:
         return
     records = {p: settings[p] for p in paths if settings and p in settings}
-    expected = FocusSettings if role == "focus" else MainSettings
+    # 明示された本体の作成と、既存の役割の版だけを変える操作を区別する
+    focus = definition is FOCUS_DEFINITION
+    existing_only = definition is None or focus
+    expected = FocusSettings if focus else MainSettings
     if any(type(setting) is not expected for setting in records.values()):
         raise TypeError(f"{expected.__name__} の設定を指定してください")
 
@@ -250,8 +260,8 @@ def _build(
             raise TypeError("FocusSettings の設定を指定してください")
         request = BuildRequest(
             paths,
-            role or "main",
-            role is not None,
+            definition,
+            existing_only,
             deformable,
             records,
             originals=_originals(paths, originals),
@@ -268,8 +278,10 @@ def _build(
 
     # 実体の受け渡しが不要な作成・置換は従来のコマンド引数で実行する
     flags: dict[str, str | bool] = {}
-    if role is not None:
-        flags["existingRole"] = role
+    if definition is None or focus:
+        flags["existingRole"] = "focus" if focus else "main"
+    else:
+        flags["shapeType"] = definition.name
     if deformable is not None:
         flags["deformable"] = deformable
     if records:
@@ -324,7 +336,7 @@ def set_focus(
     if any(type(item) is not FocusSettings for item in saved.values()):
         raise TypeError("FocusSettings の設定を指定してください")
     old = _originals(saved, originals)
-    request = BuildRequest(paths, "focus", False, None, saved, old)
+    request = BuildRequest(paths, FOCUS_DEFINITION, False, None, saved, old)
     commit_edit(FOCUS_COMMAND, lambda bd_nodes: apply_build(bd_nodes, request))
 
 
@@ -360,7 +372,7 @@ def delete_shapes(*controllers: ControllerInput, scope: DeleteScope) -> None:
 
     Args:
         *controllers: `shape_state` と同じ親の指定。重複は最初の指定だけを使う。
-        scope: `"all"` は Cube とフォーカスの両方、`"focus"` はフォーカスのみ。
+        scope: `"all"` は本体とフォーカスの両方、`"focus"` はフォーカスのみ。
             通常版と変形版を区別せず対象にする。
 
     Raises:

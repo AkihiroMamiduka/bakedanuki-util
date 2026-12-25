@@ -3,7 +3,8 @@
 `bd_util.maya.ctrl_shp` は既存の `transform` や `joint` の直下にある
 個別の `bdCtrlShp_` 系シェイプを調べます。Editor への登録や Qt の初期化は不要です。
 照会ではプラグインをロードせず、シーンの構成、選択、Undo 履歴を変更しません。
-[通常版 Cube の一括作成](#通常版-cube-の一括作成)と[削除・再作成](#通常版-cube-の削除と再作成)に対応しています。
+[Cube と Circle](#工程6-3-cube-と-circle-の形状間の置換)の通常版・変形版を
+[一括作成](#通常版-cube-の一括作成)・置換・[削除・再作成](#通常版-cube-の削除と再作成)できます。
 [全32形状](#工程6-2-全形状の定義と設定の照会)とフォーカス範囲の両版で[属性定義](#属性とグループの定義)と
 [親ごとの設定と変形入力](#工程5-1-本体とフォーカス範囲の設定取得)を取得できます。
 通常版・変形版ともに [Cube の共通属性](#一括編集と復旧)と
@@ -112,8 +113,8 @@ assert ctrl_shp.definition_for_node_type("bdCtrlShp_DeformableCube") == cube
 ## 通常版 Cube の一括作成
 
 [開発工程](node_operator/roadmap.md#コントローラーシェイプの開発計画)は `bdCtrlShpEditor` と共有します。
-同じ親の指定は最初の1件にまとめ、本体のない親だけに [通常版 Cube](../../README.md#コントローラー用-cube)
-を追加します。変形状態を指定しなければ、既存の Cube は通常版・変形版ともに維持します。
+同じ親の指定は最初の1件にまとめ、本体のない親に [通常版 Cube](../../README.md#コントローラー用-cube)
+を追加します。次の例では既存の Cube は両版とも維持し、**既存の Circle は同じ版の Cube に置換します**。
 
 ```python
 from bd_util.maya import ctrl_shp
@@ -145,7 +146,7 @@ if preview.would_change:
 | `would_change` | 全体を実行でき、変更が1件以上あれば `True` |
 
 `action` は `create`（作成）、`replace`（置換）、`delete`（削除）、`unchanged`（変更不要）です。
-Cube 以外の形状の作成や異なる形状間の置換が必要な場合は、操作と
+Cube・Circle 以外の本体の作成・置換・削除が必要な場合は、操作と
 未対応の理由を返します。複数の本体がある場合も変更を止めます。ロック中、参照中、
 または複数の DAG パスを持つ親には新規作成できません。
 
@@ -172,7 +173,7 @@ query = ctrl_shp.ShapeQuery("Rig:L_arm_ctrl", "Rig:R_arm_ctrl")
 for summary in query.summaries:
     print(summary.controller_path, [s.node_type for s in summary.main_shapes])
 
-for candidate in ("Cube", None):
+for candidate in (ctrl_shp.names.CUBE, ctrl_shp.names.CIRCLE, None):
     preview = query.preview_shape(shape_type=candidate)
     print(candidate, preview.can_apply, preview.would_change)
     for error in preview.errors:
@@ -201,8 +202,8 @@ for candidate in ("Cube", None):
 
 ## 通常版 Cube の削除と再作成
 
-**工程5-14で削除範囲が広がりました。** `set_shape(..., shape_type=None)` は確認なしで
-通常版・変形版の Cube と同じ親にあるフォーカスの両方を削除します。
+`set_shape(..., shape_type=None)` は確認なしで通常版・変形版の Cube または Circle と、
+同じ親にあるフォーカスの両方を削除します。
 全入出力を先に切断し、変形入力以外の接続は両端を Maya に警告します。
 親とその属性、管理対象外の子、親の選択を維持します。削除されたシェイプ自体の選択は
 Undo 後も戻りません。本体もフォーカスもなければ `unchanged` です。
@@ -243,7 +244,8 @@ if (
   `overrideEnabled`、`overrideRGBColors`、`overrideColor`、`overrideColorR/G/B/A` の
   7項目を保持します。距離は cm、角度は度です。ユーザー追加属性などは復元しません。
 - `main_settings` は作成時点の親の `controller_path` をキーにします。親の名前や階層が
-  変わった場合はパスを取り直してください。指定のない親には既定値で作成し、
+  変わった場合はパスを取り直してください。新規作成時に指定がない場合は既定値を使い、
+  [形状の置換時](#工程6-3-cube-と-circle-の形状間の置換)は互換性のある現在値を優先します。
   同型を再指定した本体には適用しません。作成と設定の復元は1回の Undo で取り消せます。
 
 ### 呼び出し側との分担
@@ -800,7 +802,7 @@ for settings in ctrl_shp.capture_settings("Rig:L_arm_ctrl", "Rig:R_arm_ctrl"):
 
 | `scope` | 削除する子 | 残すもの |
 | --- | --- | --- |
-| `"all"` | 本体の Cube とフォーカス範囲。各役割とも通常版・変形版に対応 | 親と管理外の子 |
+| `"all"` | 本体（Cube・Circle）とフォーカス範囲。各役割とも通常版・変形版に対応 | 親と管理外の子 |
 | `"focus"` | フォーカス範囲のみ。通常版・変形版に対応 | 本体、親と管理外の子 |
 
 ```python
@@ -824,7 +826,7 @@ if preview.would_change:
   `preview.warn_skipped()` で同じ形式の警告を出せます。
 - ロック・参照・共有インスタンス・役割の重複、切断先のロックなどは `errors` に入ります。
   保護により除外した親のシェイプと削除予定のシェイプが直接つながる場合も、
-  保護側の配線を残すため全体を中止します。`"all"` で Cube 以外の本体は削除できません。
+  保護側の配線を残すため全体を中止します。`"all"` で Cube・Circle 以外の本体は削除できません。
 - コマンド内でも再確認し、全対象の直接の入出力を重複なく切断して反映します。
   接続が残っていないことを確認してから削除を予約します。片方の子だけが残るような
   途中失敗では、確定した削除と切断をまとめて巻き戻します。
@@ -836,12 +838,12 @@ if preview.would_change:
 
 | 目的 | 事前確認 | 実行 |
 | --- | --- | --- |
-| 本体がなければ作成し、既存の Cube は指定した版に揃える | `preview_shape(*parents, shape_type="Cube", deformable=True)` | `set_shape(*parents, shape_type="Cube", deformable=True)` |
+| 本体を変形版 Cube に揃える。なければ作成する | `preview_shape(*parents, shape_type="Cube", deformable=True)` | `set_shape(*parents, shape_type="Cube", deformable=True)` |
 | 既存の本体だけを通常版にする | `preview_deformable(*parents, deformable=False)` | `set_deformable(*parents, deformable=False)` |
 | 既存のフォーカスだけを変形版にする | `preview_deformable(*parents, role="focus", deformable=True)` | `set_deformable(*parents, role="focus", deformable=True)` |
 
 `deformable=True` は変形版、`False` は通常版です。`set_shape()` で指定を省略すると、
-既存の本体はそのまま残し、新規作成は退避した設定がなければ通常版になります。
+既存の本体は形状変更時も通常版・変形版の区別を保ち、新規作成は退避した設定がなければ通常版になります。
 `set_deformable()` では指定が必須です。`role` は本体の `"main"` が既定で、
 対象の役割がない親と同型の親は `unchanged` です。フォーカスの新規作成には [`set_focus()`](#工程5-11-フォーカスの作成削除先頭移動) を使います。
 
@@ -1191,7 +1193,7 @@ if preview.would_change:
         path = saved.controller_path
         ctrl_shp.set_shape(
             parent,
-            shape_type="Cube",
+            shape_type=saved.main.shape_type,
             main_settings={path: saved.main},
             focus_settings={path: saved.focus},
             originals={path: old_main},
@@ -1430,8 +1432,8 @@ Matrix は単独、回転順序は XYZ と独立です。Scale・Quat・Rotate �
 ### 工程6-2 全形状の定義と設定の照会
 
 全32形状の通常版・変形版の定義、現在値、変形入力を照会できます。
-本体の作成・置換・削除・一括編集に対応しているのは引き続き Cube です。
-異なる形状の設定を渡した場合は、置換時の切断や削除に入る前に処理を中止します。
+本体の作成・置換・削除は [Cube と Circle](#工程6-3-cube-と-circle-の形状間の置換)、
+本体の属性の一括編集は Cube に対応しています。
 
 `ctrl_shp.names` の定数は IDE のドット補完で選べます。`ShapeName` は32種類の名前を
 列挙した `Literal` 型です。`shape_names()` は型 ID 順の `tuple[ShapeName, ...]` を返します。
@@ -1480,9 +1482,45 @@ for record in ctrl_shp.capture_settings("Rig:L_arm_ctrl", "Rig:R_arm_ctrl"):
 `cube_settings=` は `main_settings=` に変更してください。
 `FocusSettings`、`focus_settings=` とシーン・個人設定の形式は変わりません。
 
+### 工程6-3 Cube と Circle の形状間の置換
+
+`set_shape()` は指定された形状を作成し、既に本体がある親では形状か版が変わる場合だけ置換します。
+`deformable` を省略すると親ごとの版を維持します。`set_deformable()` は各親の形状を保ったまま
+版だけを変更し、本体のない親を除外します。
+
+次の例では Cube の設定を控えてから Circle に変更し、後で Cube 固有の値も復元します。
+
+```python
+from bd_util.maya import ctrl_shp
+
+parent = "Rig:L_arm_ctrl"
+saved = ctrl_shp.capture_settings(parent)[0]
+if saved.main is not None and saved.main.shape_type == ctrl_shp.names.CUBE:
+    ctrl_shp.set_shape(parent, shape_type=ctrl_shp.names.CIRCLE)
+    # Circle で調整した共通属性を優先し、Cube 固有の値だけ退避情報で補う
+    ctrl_shp.set_shape(
+        parent,
+        shape_type=ctrl_shp.names.CUBE,
+        main_settings={saved.controller_path: saved.main},
+    )
+```
+
+- [共通する66項目](ctrl_shp_inventory.md#形状間で共有できる値)は置換直前の値を引き継ぎます。
+  `scale1P3` などは Compound の子と独立した属性の間でも、末端のロングネーム、型、単位で照合します。
+  Cube の `offset2P`・`offset2N` と Circle の `offset2` は相互変換しません。
+- `main_settings` は**置換先の形状**の設定を指定します。異なる形状の設定は切断・削除前に拒否します。
+  置換元にない項目は退避値、次に作成時の既定値で補います。util 単体では形状固有の値を
+  自動保存しません。Editor での形状間の一時保持は工程6-4で扱います。
+- 本体の名前と子の位置、フォーカスの実体・設定・先頭配置を保ちます。変形版同士では変形タイプと
+  現在の入力接続も引き継ぎます。手動で切断した入力が `main_settings` に残っていても接続し直しません。
+  [追加属性の保護と接続の復元](#削除前の保護と接続の復元)は
+  版の切り替えと共通で、1回の呼び出しによる変更をまとめて Undo／Redo できます。
+- この工程で Circle に対応したのは本体の作成・置換・削除です。変形入力は `capture_settings()`
+  で照会できます。`DeformInputs` による接続編集と属性の一括編集の本体対象は引き続き Cube です。
+
 ### 形状名とアイコンの公開API
 
-以下は Circle の作成とアイコンに対応した後の使用例です。アイコンは工程6-11で追加します。
+以下は工程6-11でアイコンに対応した後の使用例です。
 
 ```python
 from pathlib import Path
@@ -1518,7 +1556,7 @@ ctrl_shp.set_shape("R_arm_ctrl", shape_type="Circle")
 [変形入力の違い](ctrl_shp_inventory.md#変形版の2種類)を分けて扱います。
 
 [工程6-2の共通定義](#工程6-2-全形状の定義と設定の照会)を使い、
-工程6-3以降で次の違いを考慮して形状間の復元を実装します。
+Cube と Circle の置換から順に次の規則を適用します。
 
 | 確認する違い | 形状と属性の例 | 適用する規則 |
 | --- | --- | --- |

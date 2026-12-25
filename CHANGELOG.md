@@ -325,11 +325,17 @@
 
 ### Changed
 
+- `ctrl_shp.set_shape()` で [Cube と Circle の通常版・変形版を作成・置換・削除](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#工程6-3-cube-と-circle-の形状間の置換)できます。
+  `shape_type="Cube"` は既存の Circle も置換し、`shape_type=None` や `delete_shapes(..., scope="all")`
+  は Circle も削除します。従来どおり Cube だけを変更する場合は `shape_state(parent).shape_type` で
+  対象を絞ってください。旧版の `bdUtilCommands.py` をロード済みの場合は作業を保存して Maya を
+  再起動してください。シーンや個人設定の移行は不要です。
+
 - [全32形状の属性定義と設定の照会](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#工程6-2-全形状の定義と設定の照会)に対応し、
   `ctrl_shp.names` と `ctrl_shp.ShapeName` を追加しました。`CubeSettings(name, values)` は
   `MainSettings(name, values, shape_type=ctrl_shp.names.CUBE)` に、`capture_cube_settings()` は
   `capture_main_settings()` に、`set_shape()` の `cube_settings=` は `main_settings=` に変更してください。
-  `ControllerSettings.main` も `MainSettings` になりました。本体の作成・置換は引き続き Cube が対象です。
+  `ControllerSettings.main` も `MainSettings` になりました。
   工程6-2対応の tools と一緒に Python を更新してください。シーンや個人設定の移行は不要です。
 
 - `bdCtrlShp_DeformableFocusBoundingBox` の[調整枠の描画](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#工程5-16-5-変形版フォーカスの調整枠)で、
