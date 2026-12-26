@@ -3058,6 +3058,7 @@ print(bdu.__file__)
 - [Maya Version Support](docs/maya/node_operator/maya_versions.md)
 - [Generator](docs/maya/node_operator/generator.md)
 - [Testing](docs/maya/node_operator/testing.md)
+- [Maya の性能計測とアウトライナ](docs/maya/performance.md)
 - [サイト情報とブラウザー起動](docs/site.md)
 - [Roadmap](docs/maya/node_operator/roadmap.md)
 
