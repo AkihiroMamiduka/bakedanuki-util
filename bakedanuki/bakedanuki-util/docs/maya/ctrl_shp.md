@@ -1789,9 +1789,10 @@ python .\scripts\generate_ctrl_shp_icons.py --maya 2025 --publish
 ### 工程6-14 一括置換と大量選択の高速化
 
 [工程6-13の追加調査](node_operator/testing.md#工程6-13の追加調査)を受けた
-[開発計画](node_operator/roadmap.md#工程6-14-一括置換と大量選択の高速化)です。
+[開発工程](node_operator/roadmap.md#工程6-14-一括置換と大量選択の高速化)です。
 [アウトライナの追加調査の結論](performance.md#工程6-13-3-汎用-api-の採否)に沿い、
-表示設定とビュー寸法を揃えた状態で、設定の書き込みと照会の削減による効果を測ります。
+表示設定とビュー寸法を揃えて[改善前後を比較](node_operator/testing.md#工程6-14-6-総合確認と改善前後の性能比較)しました。
+3版の Maya 本体で一括置換とフォーカスタブでの大量選択が短縮したため、次の改善を採用しました。
 
 - **設定の書き込み**　[Cube での検証](node_operator/testing.md#工程6-14-1-cube-の版切り替え)を
   経て、[全32形状の通常版・変形版](node_operator/testing.md#工程6-14-2-全32形状の設定復元)に
