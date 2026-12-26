@@ -32,7 +32,7 @@ from .deformation import (
     read_deformation,
 )
 from .inspection import ControllerInput, checked_shape, shape_state
-from .names import CUBE, ShapeName
+from .names import ShapeName
 
 __all__ = [
     "MainSettings",
@@ -468,7 +468,7 @@ def _queue_shape_settings(
     memory: MainValueMemory | None,
     fresh_modifier: om.MDGModifier | None,
 ) -> MainValueMemory | None:
-    """設定の優先順位と型を検証し、作成直後の専用履歴でだけ初期値を省く。"""
+    """設定の優先順位と型を検証し、新しい本体の専用履歴でだけ初期値を省く。"""
     definition, deformable = checked_shape(shape)
     expected = MainSettings if definition.role == "main" else FocusSettings
     values: dict[str, tuple[AttributeDefinition, AttributeValue]] = {}
@@ -534,13 +534,8 @@ def _queue_shape_settings(
             validate_setting_value(target, value)
             values[name] = (target, value)
 
-    # 現在値が初期値でも退避値より優先し、復元する値が確定してから比較する
-    check_defaults = (
-        fresh_modifier is not None
-        and isinstance(current, MainSettings)
-        and current.shape_type == definition.name == CUBE
-        and current.deformable != deformable
-    )
+    # 退避値の補完と列挙項目の変換を終えてから、作成先の定義と実値で判定する
+    check_defaults = fresh_modifier is not None and definition.role == "main"
     node = om.MFnDependencyNode(shape.m_obj)
     modifier = (
         shape.modifier_manager.dg_mod

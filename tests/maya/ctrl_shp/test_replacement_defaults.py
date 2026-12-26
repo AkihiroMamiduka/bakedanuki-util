@@ -1,5 +1,7 @@
 # coding: utf-8
-"""Cube の版切り替えで省いた書き込みと、実際の復元値を照合する。"""
+"""全本体の版切り替え、形状変更、再作成で書き込みと復元値を照合する。"""
+
+from dataclasses import replace
 
 import pytest
 from maya import cmds
@@ -99,13 +101,19 @@ def test_cube_round_trip_writes_only_changes(bd_util_nodes, writes):
         cmds.currentUnit(linear=linear, angle=angle)
 
 
+@pytest.mark.parametrize(
+    "source,target", [("Cube", "Cube"), ("Line", "ArcAxial")]
+)
 @pytest.mark.parametrize("deformable", [True, False])
-def test_cube_compares_after_pending_edits(
-    bd_util_nodes, monkeypatch, writes, deformable
+def test_compare_after_pending_edits(
+    bd_util_nodes, monkeypatch, writes, source, target, deformable
 ):
     """作成時の実値や未確定の先行予約が初期値と異なる場合は上書きする。"""
+    cmds.createNode("transform", name="reference")
+    ctrl_shp.set_shape("reference", shape_type=target, deformable=deformable)
+    expected = _values("reference")
     cmds.createNode("transform", name="ctrl")
-    ctrl_shp.set_shape("ctrl", shape_type="Cube", deformable=not deformable)
+    ctrl_shp.set_shape("ctrl", shape_type=source, deformable=not deformable)
     before = _values("ctrl")
     restore = _build.restore_child_order
 
@@ -119,12 +127,7 @@ def test_cube_compares_after_pending_edits(
 
     monkeypatch.setattr(_build, "restore_child_order", change_created)
     cmds.flushUndo()
-    ctrl_shp.set_deformable("ctrl", deformable=deformable)
-    expected = dict(before)
-    if deformable:
-        expected["deformType"] = 0
-    else:
-        del expected["deformType"]
+    ctrl_shp.set_shape("ctrl", shape_type=target, deformable=deformable)
     assert _values("ctrl") == expected
     assert sorted(writes) == [
         "ctrlBDMainShape.axis1",
@@ -136,22 +139,73 @@ def test_cube_compares_after_pending_edits(
     assert _values("ctrl") == expected
 
 
-@pytest.mark.parametrize(
-    "source,target",
-    [("Circle", "Circle"), ("Circle", "Cube"), ("Cube", "Circle")],
-)
-def test_other_replacements_still_queue_defaults(
-    bd_util_nodes, writes, source, target
-):
-    """別形状への置換と Cube 以外の版切り替えでは同値も予約する。"""
+@pytest.mark.parametrize("name", ctrl_shp.editable_shape_names())
+def test_default_main_round_trip(bd_util_nodes, writes, name):
+    """両版の初期値は版変更と削除後の再作成のどちらでも書き込まない。"""
     cmds.createNode("transform", name="ctrl")
-    ctrl_shp.set_shape("ctrl", shape_type=source)
-    ctrl_shp.set_shape("ctrl", shape_type=target, deformable=True)
-    assert "ctrlBDMainShape.rootSize" in writes
+    ctrl_shp.set_shape("ctrl", shape_type=name)
+    normal = _values("ctrl")
+    for deformable in (True, False):
+        ctrl_shp.set_deformable("ctrl", deformable=deformable)
+        expected = dict(normal)
+        if deformable and ctrl_shp.shape_definition(name).has_deform_type:
+            expected["deformType"] = 0
+        assert _values("ctrl") == expected
+        assert not writes
+
+        # 本体の情報が退避値からだけ供給される場合も同じ条件で判定する
+        saved = ctrl_shp.capture_main_settings(ctrl_shp.main_shape("ctrl"))
+        ctrl_shp.set_shape("ctrl", shape_type=None)
+        ctrl_shp.set_shape(
+            "ctrl", shape_type=name, main_settings={"|ctrl": saved}
+        )
+        assert _values("ctrl") == expected
+        assert not writes
 
 
-def test_saved_cube_and_focus_still_queue_defaults(bd_util_nodes, writes):
-    """本体の再作成とフォーカスの版切り替えは省略の対象に含めない。"""
+@pytest.mark.parametrize("deformable", [True, False])
+def test_shape_change_resolves_memory_before_comparison(
+    bd_util_nodes, writes, deformable
+):
+    """共通の初期値を省き、退避した円弧の角度と固有の列挙項目だけを戻す。"""
+    cmds.createNode("transform", name="ctrl")
+    ctrl_shp.set_shape("ctrl", shape_type="ArcRadial", deformable=deformable)
+    cmds.setAttr("ctrlBDMainShape.arcAngle", 125.0)
+    cmds.setAttr("ctrlBDMainShape.partType", 2)
+    before = _values("ctrl")
+    memory = {}
+    ctrl_shp.set_shape("ctrl", shape_type="Cube", value_memory=memory)
+    assert _values("ctrl")["partType"] == 0
+    assert not writes
+    ctrl_shp.set_shape("ctrl", shape_type="ArcRadial", value_memory=memory)
+    assert _values("ctrl") == before
+    assert sorted(writes) == [
+        "ctrlBDMainShape.arcAngle",
+        "ctrlBDMainShape.partType",
+    ]
+
+
+def test_compare_with_target_definition(bd_util_nodes, writes, monkeypatch):
+    """置換先の定義だけ初期値が異なれば、実値と同じでも予約する。"""
+    cmds.createNode("transform", name="ctrl")
+    ctrl_shp.set_shape("ctrl", shape_type="Cube")
+    original = settings.attribute_definition
+
+    def changed_definition(shape_type, key, *, deformable):
+        """共通属性の初期値が形状間で異なる場合を再現する。"""
+        attr = original(shape_type, key, deformable=deformable)
+        if shape_type == "Circle" and key == "rootSize":
+            return replace(attr, default_value=2.0)
+        return attr
+
+    monkeypatch.setattr(settings, "attribute_definition", changed_definition)
+    ctrl_shp.set_shape("ctrl", shape_type="Circle")
+    assert writes == ["ctrlBDMainShape.rootSize"]
+    assert _values("ctrl")["rootSize"] == 1.0
+
+
+def test_focus_still_queues_defaults(bd_util_nodes, writes):
+    """本体と同時に戻すフォーカスも単独の版切り替えも同値を予約する。"""
     cmds.createNode("transform", name="ctrl")
     main = ctrl_shp.MainSettings(
         "body", (("rootSize", 1.0),), shape_type="Cube"
@@ -163,7 +217,7 @@ def test_saved_cube_and_focus_still_queue_defaults(bd_util_nodes, writes):
         main_settings={"|ctrl": main},
         focus_settings={"|ctrl": focus},
     )
-    assert sorted(writes) == ["body.rootSize", "box.showShape"]
+    assert writes == ["box.showShape"]
     writes.clear()
     ctrl_shp.set_deformable("ctrl", role="focus", deformable=True)
     assert "box.showShape" in writes
