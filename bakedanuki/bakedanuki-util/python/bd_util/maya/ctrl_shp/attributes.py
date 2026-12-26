@@ -21,6 +21,7 @@ __all__ = [
     "AttributeValue",
     "AttributeDefinition",
     "AttributeGroup",
+    "attribute_group_names",
     "attribute_groups",
     "attribute_definition",
 ]
@@ -249,6 +250,14 @@ def _layout(shape_type: str, deformable: bool) -> _Layout:
         tuple(groups),
         {a.name: a for group in groups for a in group.attributes},
     )
+
+
+def attribute_group_names(
+    category: Literal["shape", "draw", "color", "focus"],
+) -> tuple[str, ...]:
+    """個々のノード定義を読み込まず、全形状で使う区画名を表示順に返す。"""
+    layout = _FOCUS_GROUPS if category == "focus" else _MAIN_GROUPS
+    return tuple(name for kind, name, _ in layout if kind == category)
 
 
 def attribute_groups(

@@ -14,7 +14,7 @@ from ..node.operator.node.dag.transform._core import Transform
 from ._order import restore_child_order
 from ._reconnect import reconnect_shapes
 from .definition import FOCUS_DEFINITION, ShapeDefinition, shape_definition
-from .deformation import DeformationSettings
+from .deformation import SCALE_INPUTS, DeformationSettings
 from .inspection import (
     ShapeSummary,
     shape_summary,
@@ -121,6 +121,29 @@ def _place_first(
     restore_child_order(bd_nodes.modifier_manager, shape, index)
 
 
+def _inputs_to_restore(
+    original: _Original | None,
+    definition: ShapeDefinition,
+    saved: DeformationSettings,
+) -> DeformationSettings | None:
+    """変形版同士では現在の切断状態も保ち、軸カラーにない入力だけを補う。"""
+    if original is None or not original.settings.deformable:
+        return saved
+    if (
+        definition.has_deform_type
+        and isinstance(original.settings, MainSettings)
+        and shape_definition(original.settings.shape_type).scale_only
+    ):
+        links = tuple(
+            item
+            for item in saved.connections
+            if item.destination not in SCALE_INPUTS
+        )
+        if links:
+            return DeformationSettings(saved.deform_type, links)
+    return None
+
+
 def apply_move_focus_first(bd_nodes: Nodes, paths: tuple[str, ...]) -> None:
     """全件の再確認を済ませてから、位置の違うフォーカスだけを移動する。"""
     targets = tuple(unique_controller_summaries(paths))
@@ -191,14 +214,10 @@ def apply_build(bd_nodes: Nodes, request: BuildRequest) -> None:
             bd_nodes, state, original, saved, definition, deformable
         )
         created.append((shape, state, original, saved))
-        # 変形版同士は現在の切断状態も保ち、元の直接接続だけを復元する
-        if (
-            deformable
-            and saved is not None
-            and saved.deformation is not None
-            and (original is None or not original.settings.deformable)
-        ):
-            saved_inputs.append((shape.m_obj, saved.deformation))
+        if deformable and saved is not None and saved.deformation is not None:
+            extra = _inputs_to_restore(original, definition, saved.deformation)
+            if extra is not None:
+                saved_inputs.append((shape.m_obj, extra))
 
         # None から本体を再作成する親だけ、同じ履歴に補助シェイプも加える
         box = request.focus_settings.get(state.controller_path)

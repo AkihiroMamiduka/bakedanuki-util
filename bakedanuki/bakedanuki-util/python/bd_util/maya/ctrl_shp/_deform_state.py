@@ -13,6 +13,7 @@ from ._deform_convert import convert_connections
 from .deformation import (
     COMPONENTS,
     INPUTS,
+    SCALE_INPUTS,
     DeformConnection,
     DeformationSettings,
 )
@@ -44,13 +45,24 @@ class Memory:
             self.selected.copy(), self.saved.copy(), self.candidates.copy()
         )
 
+    def for_scale(self) -> Memory:
+        """軸カラーの本体からフォーカスへ渡せる方式・配線・候補だけを返す。"""
+        return Memory(
+            {k: v for k, v in self.selected.items() if k == "deformScale"},
+            {k: v for k, v in self.saved.items() if k[0] == "deformScale"},
+            {k: v for k, v in self.candidates.items() if k in SCALE_INPUTS},
+        )
+
 
 class Draft:
     """1つの親の1つの役割に対して、シーンを変えずに次の状態を組み立てる。"""
 
-    def __init__(self, before: DeformationSettings, memory: Memory) -> None:
+    def __init__(
+        self, before: DeformationSettings, memory: Memory, *, scale_only: bool
+    ) -> None:
         """シーンから読み取った直接接続を優先し、一時保持情報を分離する。"""
         self.before = before
+        self.scale_only = scale_only
         self.memory = memory.copy()
         self.kind = before.deform_type
         self.links = {c.destination: c for c in before.connections}
@@ -63,6 +75,10 @@ class Draft:
         return DeformationSettings(
             self.kind, tuple(self.links[k] for k in INPUTS if k in self.links)
         )
+
+    def supports(self, name: str) -> bool:
+        """現在の形状が持つ入力に限り、直接接続や一時記録の変更を認める。"""
+        return not self.scale_only or name in SCALE_INPUTS
 
     def _restore_link(self, link: DeformConnection) -> None:
         """失われた入力は初期化し、警告用の指定を未接続のまま残す。"""
@@ -81,6 +97,8 @@ class Draft:
 
     def switch(self, group: str, mode: Mode, *, convert: bool = True) -> None:
         """混在は選んだ側を残し、初めての切り替えでだけ自動変換する。"""
+        if not self.supports(group):
+            return
         # 複数成分をまとめて指定しても、退避した方式を復元するのは初回だけ
         current = self.settings().connection_mode(group)
         active = current or self.memory.selected.get(group, "compound")
@@ -128,6 +146,8 @@ class Draft:
 
     def connect(self, name: str, source: om.MPlug) -> None:
         """新規の接続は指定した入力だけに適用し、単位変換を Maya に任せる。"""
+        if not self.supports(name):
+            return
         self._select_input(name)
         self.fresh.add(name)
         self.memory.candidates.pop(name, None)
@@ -141,6 +161,8 @@ class Draft:
 
     def clear_input(self, name: str) -> None:
         """指定欄の消去では反対の方式の配線と他の成分の記録を残す。"""
+        if not self.supports(name):
+            return
         group = _GROUP.get(name)
         if group is not None:
             mode: Mode = "compound" if name == group else "components"
@@ -167,6 +189,8 @@ class Draft:
 
     def reconnect(self, name: str) -> None:
         """手動切断時の変換経路を含む直接の接続元を再利用する。"""
+        if not self.supports(name):
+            return
         link = self.memory.candidates.get(name)
         if link is None or name in self.links:
             return
@@ -175,6 +199,11 @@ class Draft:
 
     def reset(self, name: str | None) -> None:
         """指定入力を切断し、未接続の手入力値もノードの初期値に戻す。"""
+        # 軸カラーに置換する前に退避した他の方式と候補は残す
+        if self.scale_only and name is None:
+            name = "deformScale"
+        if name is not None and not self.supports(name):
+            return
         if name is None:
             self.memory = Memory()
             self.links.clear()
@@ -196,7 +225,9 @@ class Draft:
     def restore(
         self, settings: DeformationSettings, *, memory: Memory | None = None
     ) -> None:
-        """全タイプの設定を適用し、未接続入力は手入力値も含めて初期化する。"""
+        """対応する変形設定を適用し、未接続入力は手入力値も含めて初期化する。"""
+        if self.scale_only:
+            settings = settings.for_scale()
         if any(settings.connection_mode(g) == "mixed" for g in COMPONENTS):
             raise ValueError("一括と成分別が混在する設定は適用できません。")
         self.reset(None)

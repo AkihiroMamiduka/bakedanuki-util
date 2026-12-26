@@ -14,6 +14,7 @@ from .attributes import (
     AttributeGroup,
     AttributeValue,
     attribute_definition,
+    attribute_group_names,
     attribute_groups,
 )
 from .definition import (
@@ -99,6 +100,7 @@ __all__ = [
     "AttributeValue",
     "AttributeDefinition",
     "AttributeGroup",
+    "attribute_group_names",
     "attribute_groups",
     "attribute_definition",
     "AttributeTarget",

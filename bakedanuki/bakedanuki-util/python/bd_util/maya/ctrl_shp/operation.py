@@ -10,6 +10,7 @@ from typing import Literal
 from maya.api import OpenMaya as om
 
 from ..node.nodes import Nodes
+from . import names
 from ._connections import (
     ConnectionQuery,
     DirectConnection,
@@ -33,7 +34,7 @@ from .inspection import (
     make_shape_state,
     unique_controller_summaries,
 )
-from .names import CIRCLE, CUBE, ShapeName
+from .names import ShapeName
 
 __all__ = [
     "ShapeChange",
@@ -54,9 +55,42 @@ _Target = tuple[om.MDagPath, ControllerInput, ShapeSummary]
 DeleteScope = Literal["all", "focus"]
 ShapeRole = Literal["main", "focus"]
 _Scope = Literal["cube", "controller", "all", "focus", "main"]
-# 照会できる全形状のうち、作成・置換・削除に対応した本体のみを許可する
-EDITABLE_MAINS: tuple[ShapeName, ...] = (CUBE, CIRCLE)
-_CUBE = shape_definition(CUBE)
+# 型 ID 順の shape_names() とは別に、形状タイプ欄とアイコンの表示順を揃える
+EDITABLE_MAINS: tuple[ShapeName, ...] = (
+    names.CUBE,
+    names.SPHERE,
+    names.OCTAHEDRON,
+    names.CYLINDER,
+    names.CAPSULE,
+    names.SQUARE,
+    names.CIRCLE,
+    names.DIAMOND,
+    names.TRIANGLE,
+    names.LINE,
+    names.CROSS_LINE,
+    names.CROSS_LINE3_AXIS,
+    names.COLOR_CUBE,
+    names.COLOR_CORNER_CUBE,
+    names.COLOR_CROSS_LINE3_AXIS,
+    names.COLOR_SPHERE,
+    names.ARC_RADIAL,
+    names.ARC_AXIAL,
+    names.CROSS_ARC_RADIAL,
+    names.CROSS_ARC_AXIAL,
+    names.ARROW_PLANAR,
+    names.SQUARE_ARROW_PLANAR,
+    names.DIAMOND_ARROW_PLANAR,
+    names.CIRCLE_ARROW_PLANAR,
+    names.SQUARE_ARROW_AXIAL,
+    names.DIAMOND_ARROW_AXIAL,
+    names.CIRCLE_ARROW_AXIAL,
+    names.ARROW_SPATIAL,
+    names.SQUARE_ARROW_SPATIAL,
+    names.DIAMOND_ARROW_SPATIAL,
+    names.CIRCLE_ARROW_SPATIAL,
+    names.GEAR,
+)
+_CUBE = shape_definition(names.CUBE)
 _EDITABLE_TYPES = {
     shape_definition(name).node_type_for(deformable=deformable): name
     for name in EDITABLE_MAINS
@@ -460,8 +494,9 @@ def _preview_shapes(
     unsupported: list[int] = []
     type_counts: dict[str, int] = {}
     first = shape_definition(EDITABLE_MAINS[0])
-    # 接続がある実体と保護対象だけ、候補ごとに切断と保護の対象を組み直す
+    # ロックまたは保護対象がある場合だけ、候補ごとに配線の両端を照合し直す
     linked: list[tuple[int, om.MObjectHandle, bool]] = []
+    check_links = False
     for index, (path, _, state) in enumerate(targets):
         mains = state.main_shapes
         boxes = state.focus_bounding_boxes
@@ -512,12 +547,17 @@ def _preview_shapes(
             ):
                 continue
             handle = om.MObjectHandle(obj)
-            if deletion.skipped or connections.links(handle):
+            if deletion.skipped:
+                check_links = True
+                linked.append((index, handle, focus))
+            elif links := connections.links(handle):
+                if not check_links:
+                    check_links = any(link.destination_error for link in links)
                 linked.append((index, handle, focus))
 
     def checked(changes: list[ShapeChange], *, deleting: bool) -> ShapePreview:
         """同型を残す親や枠だけを保護する親が異なるため、両端を照合し直す。"""
-        if linked:
+        if check_links:
             owners: dict[om.MObjectHandle, int] = {}
             protected: set[om.MObjectHandle] = set()
             for index, handle, focus in linked:
@@ -790,7 +830,7 @@ def preview_shape(
 
     Args:
         *controllers: `shape_state` と同じ親の指定。省略時は対象なし。
-        shape_type: `"Cube"`・`"Circle"` は作成・置換、`None` は本体とフォーカスの削除。
+        shape_type: `editable_shape_names()` 内の形状名は作成・置換、`None` は本体とフォーカスの削除。
         deformable: `True` は変形版、`False` は通常版。省略時は既存の型を保つ。
 
     Returns:

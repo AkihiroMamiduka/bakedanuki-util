@@ -136,7 +136,7 @@ def _endpoint(
     from .deformation import INPUTS
 
     # 非一意名も許す一般の配線は従来どおり完全なパスで探す。
-    # 既知の変形入力だけは、通常版にない親属性の全件探索を省く。
+    # 既知の変形入力だけは、通常版や軸カラーにない親属性の全件探索を省く。
     node = replacements[handle]
     root = path.partition(".")[0]
     if root in INPUTS and not om.MFnDependencyNode(node).hasAttribute(root):
@@ -191,10 +191,10 @@ def reconnect_shapes(
         manager: 切断と削除に使った変更履歴。
         connections: 置換前に取得した全入出力。
         replacements: 元のシェイプの実体と新しいシェイプの対応。
-        saved_inputs: 変形版に戻す実体と、通常版への切り替え前の変形設定。
+        saved_inputs: 変形版に戻す実体と、置換元にない入力の変形設定。
         expired: Undo 履歴から消えた同時復元対象の旧 UUID と新しい実体の対応。
             シーン全体を名前や UUID で検索することはない。
-        retained_inputs: 通常版へ置換する旧シェイプごとに呼び出し側が退避した入力。
+        retained_inputs: 置換元の旧シェイプごとに呼び出し側が退避した入力。
             置換先に入力がなく、接続元が有効な場合に限り、一致した配線の警告を省く。
 
     Returns:

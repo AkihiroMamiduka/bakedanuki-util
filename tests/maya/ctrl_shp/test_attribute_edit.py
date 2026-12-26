@@ -1,5 +1,5 @@
 # coding: utf-8
-"""Cube と Circle の一括編集・初期化と変更履歴を実ノードで検証する。"""
+"""各形状の一括編集・初期化と変更履歴を実ノードで検証する。"""
 
 import math
 
@@ -20,10 +20,10 @@ def _cube(parent, kind="transform"):
     )
 
 
-@pytest.mark.parametrize("shape_type,count", [("Cube", 77), ("Circle", 67)])
+@pytest.mark.parametrize("shape_type", ctrl_shp.editable_shape_names())
 @pytest.mark.parametrize("deformable", [False, True])
 def test_all_attributes_and_group_defaults_in_another_namespace(
-    bd_util_nodes, shape_type, count, deformable
+    bd_util_nodes, shape_type, deformable
 ):
     """別リグの同名ノードを維持し、通常版・変形版の全共通区画を変更・初期化する。"""
     for ns in ("A", "B"):
@@ -57,7 +57,10 @@ def test_all_attributes_and_group_defaults_in_another_namespace(
         original = ctrl_shp.get_values(right)
         expected = {**original, **values}
         edit = ctrl_shp.set_values(":B:arm", values=values)
-        assert len(edit.changed) == count
+        assert {item.name for item in edit.changed} == set(original) - {
+            "deformType"
+        }
+        assert not edit.skipped and not edit.unchanged
         assert all(item.controller_name == "B:arm" for item in edit.changed)
         assert ctrl_shp.get_values(right) == pytest.approx(expected)
         reset = ctrl_shp.reset_values(
@@ -75,6 +78,46 @@ def test_all_attributes_and_group_defaults_in_another_namespace(
     finally:
         cmds.namespace(relativeNames=False)
         cmds.namespace(set=":")
+
+
+def test_arc_specific_part_item_with_mixed_shapes(bd_util_nodes):
+    """一部の形状にだけ存在する列挙項目を適用し、範囲外の入力は全体を止める。"""
+    parents = ("body", "gear", "arc", "cross")
+    for name, shape in zip(
+        parents, ("Cube", "Gear", "ArcRadial", "CrossArcAxial"), strict=True
+    ):
+        cmds.createNode("transform", name=name)
+        ctrl_shp.set_shape(name, shape_type=shape)
+    cmds.flushUndo()
+    values = {"partType": 2, "rootSize": 3.0}
+    result = ctrl_shp.set_values(*parents, values=values)
+    assert [
+        (i.controller_name, i.name, i.applies) for i in result.skipped
+    ] == [
+        ("body", "partType", False),
+        ("gear", "partType", False),
+    ]
+    assert ctrl_shp.get_controller_values(*parents, names=tuple(values)) == {
+        "|body": {"partType": 0, "rootSize": 3.0},
+        "|gear": {"rootSize": 3.0},
+        "|arc": values,
+        "|cross": values,
+    }
+    cmds.undo()
+    with pytest.raises(ValueError, match="partType"):
+        ctrl_shp.set_values("body", values=values)
+    with pytest.raises(ValueError, match="partType"):
+        ctrl_shp.set_values(*parents, values={"rootSize": 4.0, "partType": 3})
+    assert cmds.undoInfo(query=True, undoQueueEmpty=True)
+
+    # 対応する親だけがロック中でも、他の共通属性の編集までは止めない
+    cmds.setAttr("arcBDMainShape.partType", lock=True)
+    result = ctrl_shp.set_values("body", "arc", values=values)
+    assert [(i.controller_name, i.applies) for i in result.skipped] == [
+        ("body", False),
+        ("arc", True),
+    ]
+    assert [i.name for i in result.changed] == ["rootSize", "rootSize"]
 
 
 def test_batch_edits_preserve_order_selection_and_history(bd_util_nodes):
@@ -321,8 +364,8 @@ def test_compound_lock_and_connection_exclude_children(bd_util_nodes):
     assert cmds.undoInfo(query=True, undoQueueEmpty=True)
 
 
-def test_mixed_controllers_only_edit_cube_with_focus(bd_util_nodes, tmp_path):
-    """参照・本体なし・複数・別型を除外し、補助と同名の属性も本体だけ編集する。"""
+def test_mixed_controllers_only_edit_main_with_focus(bd_util_nodes, tmp_path):
+    """参照・本体なし・複数を除外し、補助と同名の属性も両版の本体だけ編集する。"""
     path = str(tmp_path / "rig.ma")
     _cube("arm")
     cmds.select("arm", replace=True)
@@ -337,12 +380,13 @@ def test_mixed_controllers_only_edit_cube_with_focus(bd_util_nodes, tmp_path):
     for kind in ("DeformableSphere", "Sphere"):
         parent = cmds.createNode("transform", name=kind)
         cmds.createNode(f"bdCtrlShp_{kind}", parent=parent)
-    excluded = ("ref:arm", "empty", "multiple", "DeformableSphere", "Sphere")
+    excluded = ("ref:arm", "empty", "multiple")
+    targets = ("arm", "DeformableSphere", "Sphere")
     children = cmds.listRelatives("arm", children=True)
     cmds.flushUndo()
 
-    result = ctrl_shp.set_values("arm", *excluded, values={"axis1": 4})
-    assert [i.controller_name for i in result.changed] == ["arm"]
+    result = ctrl_shp.set_values(*targets, *excluded, values={"axis1": 4})
+    assert tuple(i.controller_name for i in result.changed) == targets
     assert tuple(i.controller_name for i in result.skipped) == excluded
     assert all(i.name == "axis1" and i.reason for i in result.skipped)
     assert cmds.getAttr(body + ".axis1") == 4

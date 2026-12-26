@@ -482,12 +482,16 @@ def queue_shape_settings(
             )
             candidates = tuple(transferred.items())
 
-        # 変形版へ戻す際は一時保持した変形タイプも候補に含める
+        # 軸カラーの暗黙の Scale は、退避した変形タイプがない場合だけ使う
         if (
             deformable
             and definition.has_deform_type
-            and source_definition.has_deform_type
             and settings.deformation is not None
+            and (
+                source_definition.has_deform_type
+                or saved is None
+                or saved.deformation is None
+            )
         ):
             candidates += (("deformType", settings.deformation.deform_type),)
 
@@ -498,7 +502,9 @@ def queue_shape_settings(
             target = attribute_definition(
                 definition.name, name, deformable=deformable
             )
-            if same_shape or name == "deformType":
+            if same_shape or (
+                name == "deformType" and source_definition.has_deform_type
+            ):
                 source = attribute_definition(
                     source_definition.name,
                     name,

@@ -24,13 +24,49 @@ def _previews(*parents):
 def test_candidates_for_empty_and_locked_parents(new_scene):
     """空の指定に選択を補わず、新しい照会では親のロックを読み直す。"""
     parent = cmds.createNode("transform", name="arm")
-    assert ctrl_shp.editable_shape_names() == ("Cube", "Circle")
+    names = ctrl_shp.editable_shape_names()
+    assert len(names) == 32
+    assert set(names) == set(ctrl_shp.shape_names())
     assert all(not p.changes for p in _previews().values())
     assert _previews(parent)["Circle"].would_change
     cmds.lockNode(parent, lock=True)
     previews = _previews(parent)
     assert not previews[None].would_change
     assert previews["Cube"].errors and previews["Circle"].errors
+
+
+def test_all_variants_share_link_checks_for_unlocked_inputs(bd_util_nodes):
+    """全64型が混在しても、保護もロックもない配線を候補ごとに再走査しない。"""
+    cmds.createNode("transform", name="driver")
+    parents = []
+    for name in ctrl_shp.shape_names():
+        for deformable in (False, True):
+            parent = cmds.createNode("transform", name="ctrl#")
+            parents.append(parent)
+            kind = ctrl_shp.shape_definition(name).node_type_for(
+                deformable=deformable
+            )
+            shape = cmds.createNode(kind, parent=parent)
+            cmds.connectAttr("driver.visibility", shape + ".visibility")
+
+    with (
+        patch.object(
+            _connections,
+            "_destination_error",
+            wraps=_connections._destination_error,
+        ) as locks,
+        patch.object(
+            operation, "_check_links", wraps=operation._check_links
+        ) as checked,
+    ):
+        previews = ctrl_shp.ShapeQuery(*parents).preview_shapes()
+        assert locks.call_count == len(parents)
+        checked.assert_not_called()
+    assert previews == _previews(*parents)
+    for name in ctrl_shp.shape_names():
+        actions = [change.action for change in previews[name].changes]
+        assert actions.count("unchanged") == 2
+        assert actions.count("replace") == 62
 
 
 def test_candidates_share_protection_only_for_this_update(bd_util_nodes):
@@ -88,8 +124,8 @@ def test_candidates_check_links_between_affected_shapes(bd_util_nodes):
     assert cmds.isConnected(source, destination)
 
 
-def test_candidates_keep_unsupported_and_ambiguous_reasons(bd_util_nodes):
-    """未対応の本体、複数の本体、枠だけの親をまとめても個別の理由を保つ。"""
+def test_candidates_keep_ambiguous_reasons(bd_util_nodes):
+    """複数の本体、枠だけの親をまとめても個別の理由を保つ。"""
     for parent in ("other", "many", "box"):
         cmds.createNode("transform", name=parent)
     cmds.createNode("bdCtrlShp_Sphere", parent="other")
@@ -97,8 +133,9 @@ def test_candidates_keep_unsupported_and_ambiguous_reasons(bd_util_nodes):
     cmds.createNode("bdCtrlShp_Circle", parent="many")
     cmds.createNode("bdCtrlShp_FocusBoundingBox", parent="box")
     previews = _previews("other", "many", "box")
-    assert len(previews[None].errors) == 3
-    assert len(previews["Cube"].errors) == 2
+    assert len(previews[None].errors) == 2
+    assert len(previews["Cube"].errors) == 1
+    assert previews["Sphere"].changes[0].action == "unchanged"
 
 
 def test_candidates_share_locks_and_recheck_for_execution(bd_util_nodes):

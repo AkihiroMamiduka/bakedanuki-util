@@ -354,7 +354,7 @@ def test_failure_rolls_back_changes(bd_util_nodes, monkeypatch, phase):
         "parent",
         "endpoint",
         "protected",
-        "single",
+        "multiple_main",
     ],
 )
 def test_blockers_stop_before_disconnect(bd_util_nodes, problem):
@@ -377,7 +377,6 @@ def test_blockers_stop_before_disconnect(bd_util_nodes, problem):
     elif problem == "protected":
         cmds.addAttr(main, longName="notes", dataType="string")
     else:
-        cmds.delete(main)
         cmds.createNode("bdCtrlShp_Sphere", parent="leg")
     cmds.flushUndo()
     preview = ctrl_shp.preview_delete_shapes("arm", "leg", scope="all")

@@ -24,6 +24,8 @@ from ._edit_command import DEFORM_COMMAND, commit_edit
 from .deformation import (
     COMPONENTS,
     INPUTS,
+    SCALE_INPUTS,
+    SCALE_TYPE,
     DeformConnection,
     DeformationSettings,
     capture_deformation_settings,
@@ -84,11 +86,13 @@ class DeformInputState:
     Attributes:
         shape: 対象の変形版シェイプの実体。
         settings: 変形タイプと全タイプの直接接続。
+        scale_only: 変形タイプが Scale 固定で、他の入力を持たない場合は真。
     """
 
     shape: om.MObject
     settings: DeformationSettings
     _memory: Memory = field(repr=False)
+    scale_only: bool = False
 
     def mode(self, group: str) -> ModeState:
         """複合入力の接続方式を返す。未接続なら前回の選択または一括。"""
@@ -99,6 +103,8 @@ class DeformInputState:
     def candidate(self, destination: str) -> DeformConnection | None:
         """手動切断後などの候補を返す。直接接続中や候補なしなら `None`。"""
         _destination(destination)
+        if self.scale_only and destination not in SCALE_INPUTS:
+            return None
         if any(
             c.destination == destination for c in self.settings.connections
         ):
@@ -114,6 +120,12 @@ class _Target:
     parent: om.MObjectHandle
     state: ShapeState
     shape: Shape
+
+    @property
+    def scale_only(self) -> bool:
+        """フォーカスは本体の種類によらず全ての入力を持つ。"""
+        definition = deformable_main_definition(self.shape.NODE_TYPE)
+        return definition is not None and definition.scale_only
 
 
 def _deformable_shape(state: ShapeState, role: ShapeRole) -> Shape | None:
@@ -133,6 +145,7 @@ class DeformInputs:
     手動切断した候補、接続元が消失した指定を保持する。シーンには保存しない。
     各操作の親は可変長引数で指定し、同じ実体は最初の1件だけを使う。
     対象の変形版がない親は変更せず、選択からの自動補完も行わない。
+    軸カラーの本体は Scale 入力だけを編集し、他の入力への操作は無視する。
     全件を検証してから操作単位で Undo／Redo できるようにする。
     """
 
@@ -176,6 +189,7 @@ class DeformInputs:
                 target.shape.m_obj,
                 capture_deformation_settings(target.shape),
                 self._memory.get(target.parent, Memory()),
+                target.scale_only,
             )
             for target in self._targets(controllers)
         )
@@ -195,16 +209,26 @@ class DeformInputs:
         Raises:
             ValueError: 同じ役割のシェイプが複数あり、一意に決まらない場合。
         """
-        return tuple(
-            DeformInputState(
-                shape,
-                settings,
-                self._memory.get(om.MObjectHandle(parent), Memory()),
+        states: list[DeformInputState] = []
+        for parent, shape, settings in query.iter_deformations(
+            role=self._role
+        ):
+            # 他のタイプを選べる本体も Scale を使うため、型で区別する
+            scale_only = False
+            if self._role == "main" and settings.deform_type == SCALE_TYPE:
+                definition = deformable_main_definition(
+                    om.MFnDependencyNode(shape).typeName
+                )
+                scale_only = definition is not None and definition.scale_only
+            states.append(
+                DeformInputState(
+                    shape,
+                    settings,
+                    self._memory.get(om.MObjectHandle(parent), Memory()),
+                    scale_only,
+                )
             )
-            for parent, shape, settings in query.iter_deformations(
-                role=self._role
-            )
-        )
+        return tuple(states)
 
     def mode(
         self, controller: ControllerInput, *, group: str
@@ -222,7 +246,9 @@ class DeformInputs:
         if group not in COMPONENTS:
             raise ValueError(f"複合の変形入力を指定してください: {group}")
         states = self.states(controller)
-        return states[0].mode(group) if states else None
+        if not states or (states[0].scale_only and group not in SCALE_INPUTS):
+            return None
+        return states[0].mode(group)
 
     def candidate(
         self, controller: ControllerInput, *, destination: str
@@ -284,6 +310,8 @@ class DeformInputs:
             if path not in settings:
                 continue
             saved = settings[path]
+            if target.scale_only:
+                saved = saved.for_scale()
             current = capture_deformation_settings(target.shape)
             memory = self._memory.get(target.parent, Memory()).copy()
 
@@ -317,7 +345,7 @@ class DeformInputs:
         for target in self._targets(controllers):
             before = capture_deformation_settings(target.shape)
             original = self._memory.get(target.parent, Memory())
-            draft = Draft(before, original)
+            draft = Draft(before, original, scale_only=target.scale_only)
             change(draft, target)
             edit = prepare_input_edit(
                 target.shape,
@@ -378,7 +406,8 @@ class DeformInputs:
 
         def change(draft: Draft, target: _Target) -> None:
             """既存の設定のうちタイプだけを変更する。"""
-            draft.kind = deform_type
+            if not draft.scale_only:
+                draft.kind = deform_type
 
         self._apply(controllers, change)
 
@@ -533,7 +562,7 @@ class DeformInputs:
         *controllers: ControllerInput,
         settings: Mapping[str, DeformationSettings],
     ) -> None:
-        """全タイプの入力と変形タイプを復元し、接続元がない入力は初期化する。
+        """対応する入力と変形タイプを復元し、接続元がない入力は初期化する。
 
         Args:
             *controllers: 対象の親。
@@ -557,6 +586,7 @@ class DeformInputs:
         """同じ親の本体からフォーカスへ、変形設定を一度だけコピーする。
 
         両方が変形版の親に対し、全タイプの直接接続を同じ接続元に結ぶ。
+        軸カラーの本体は Scale とその配線・候補だけをコピーする。
         未接続の入力は初期化し、フォーカスの範囲と軸は維持する。接続方式、
         別方式の配線、手動切断後の候補は独立して保持する。シーンの変更と
         一時情報は一度の Undo で戻せる。一時情報だけの変更は履歴に残さない。
@@ -589,6 +619,10 @@ class DeformInputs:
                         raise ValueError(
                             f"{shape.name}.{group} の一括と成分別が混在しています。"
                         )
-            draft.restore(settings, memory=source._memory.get(target.parent))
+            memory = source._memory.get(target.parent)
+            definition = target.state.definition
+            if memory is not None and definition and definition.scale_only:
+                memory = memory.for_scale()
+            draft.restore(settings, memory=memory)
 
         self._apply(controllers, change, check_dependencies=True)

@@ -18,6 +18,8 @@ from .inspection import checked_shape
 __all__ = [
     "COMPONENTS",
     "INPUTS",
+    "SCALE_INPUTS",
+    "SCALE_TYPE",
     "DeformConnection",
     "DeformationSettings",
     "capture_deformation_settings",
@@ -172,6 +174,40 @@ class DeformationSettings:
         destinations = {item.destination for item in self.connections}
         if len(destinations) != len(self.connections):
             raise ValueError("同じ変形入力への接続が重複しています")
+
+    def for_scale(self) -> DeformationSettings:
+        """軸カラーの変形版が持つ Scale の直接接続だけを取り出す。"""
+        return DeformationSettings(
+            SCALE_TYPE,
+            tuple(
+                c for c in self.connections if c.destination in SCALE_INPUTS
+            ),
+        )
+
+    def with_scale_from(
+        self, current: DeformationSettings
+    ) -> DeformationSettings:
+        """退避中の変形タイプと他の配線を維持し、Scale の配線だけを差し替える。
+
+        Args:
+            current: 現在の設定。切断済みの Scale 入力は未接続のままにする。
+
+        Returns:
+            変形入力の宣言順に接続をまとめた設定。
+        """
+        links = {
+            c.destination: c
+            for c in self.connections
+            if c.destination not in SCALE_INPUTS
+        }
+        links.update(
+            (c.destination, c)
+            for c in current.connections
+            if c.destination in SCALE_INPUTS
+        )
+        return DeformationSettings(
+            self.deform_type, tuple(links[k] for k in INPUTS if k in links)
+        )
 
     def connection_mode(
         self, name: str

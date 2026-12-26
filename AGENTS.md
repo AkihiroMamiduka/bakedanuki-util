@@ -70,6 +70,15 @@ v1.0.0 以降を対象とします。
 - `bakedanuki/bakedanuki-util/README.md`
   - `bakedanuki-util` パッケージ本体の説明です。
 
+## ネイティブノードの開発前に読む資料
+
+- Maya C++ ノードの追加・変更・不具合調査を始める前に、
+  [ネイティブノード開発ガイドの「最初に読む資料」](native/maya/docs/README.md#最初に読む資料) を確認してください。
+- シェイプの描画・作成・削除・置換に関わるときは、実装前に
+  [Viewport 2.0 描画ノードの開発指針](native/maya/docs/viewport2-guidelines.md) を読み、
+  [描画ノードの回帰チェック](native/maya/docs/testing-debugging.md#描画ノードの回帰チェック) を検証計画に含めてください。
+  特に、最初の描画より前にシェイプが削除される経路を確認します。
+
 ## Development Environment
 
 前提環境です。

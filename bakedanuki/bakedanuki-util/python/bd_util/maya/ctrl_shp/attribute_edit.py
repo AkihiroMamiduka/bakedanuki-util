@@ -58,7 +58,7 @@ class AttributeTarget:
         controller_path: 確認時の親の DAG フルパス。
         name: 末端属性のロングネーム。
         reason: 編集できない理由。編集可能な場合は `None`。
-        applies: 対応する形状で未定義の末端属性に限り `False`。
+        applies: 対応する形状に指定の末端属性や列挙項目がなければ `False`。
     """
 
     controller_name: str
@@ -101,9 +101,8 @@ def _selections(
     *,
     groups: tuple[str, ...] = (),
     linked_values: Mapping[str, AttributeValue] | None = None,
-    read_all: bool = False,
 ) -> dict[str, dict[str, AttributeDefinition | None]]:
-    """役割全体で指定を検証し、明示名と各形状で展開する区画を分ける。"""
+    """指定を検証し、区画を指定した場合だけ先に全形状の属性を展開する。"""
     types: tuple[str, ...]
     if role == "main":
         types = EDITABLE_MAINS
@@ -113,9 +112,8 @@ def _selections(
         raise ValueError(f"未定義の役割です: {role!r}")
 
     # 全形状で未知の指定だけを入力ミスとし、固有属性は非該当の親にも結果を返す
-    definitions = {key: static_definitions(key) for key in types}
     for name in (*names, *(linked_values or ())):
-        if not any(name in attrs for attrs in definitions.values()):
+        if not any(name in static_definitions(key) for key in types):
             if name == "deformType":
                 raise ValueError(
                     "deformType は capture_settings() で取得してください"
@@ -125,29 +123,42 @@ def _selections(
         for name, value in linked_values.items():
             if name in names:
                 raise ValueError(f"編集対象と連動属性が重複しています: {name}")
-            for attrs in definitions.values():
+            for key in types:
+                attrs = static_definitions(key)
                 if name in attrs:
                     validate_setting_value(attrs[name], value)
 
     # グループ指定は形状ごとの属性順で展開し、重複は最初の位置に残す
     selected: dict[str, dict[str, AttributeDefinition | None]] = {}
+    if not groups:
+        return selected
     missing = set(groups)
-    for key, attrs in definitions.items():
+    for key in types:
+        attrs = static_definitions(key)
         selected[key] = {name: attrs.get(name) for name in names}
-        if read_all:
-            selected[key].update(attrs)
-        if groups:
-            by_name = {g.name: g for g in attribute_groups(key)}
-            for name in groups:
-                group = by_name.get(name)
-                if group is not None:
-                    missing.discard(name)
-                    for attr in group.attributes:
-                        selected[key][attr.name] = attrs[attr.name]
+        by_name = {g.name: g for g in attribute_groups(key)}
+        for name in groups:
+            group = by_name.get(name)
+            if group is not None:
+                missing.discard(name)
+                for attr in group.attributes:
+                    selected[key][attr.name] = attrs[attr.name]
     if missing:
         invalid = next(name for name in groups if name in missing)
         raise ValueError(f"{role} に未定義の属性グループです: {invalid}")
     return selected
+
+
+def _fields(
+    selected: dict[str, dict[str, AttributeDefinition | None]],
+    key: str,
+    names: tuple[str, ...],
+) -> dict[str, AttributeDefinition | None]:
+    """同じ照会の中で実際に現れた形状の分だけ、定義順または指定順に展開する。"""
+    if key not in selected:
+        attrs = static_definitions(key)
+        selected[key] = {name: attrs.get(name) for name in names or attrs}
+    return selected[key]
 
 
 def _resolve_shape(
@@ -206,13 +217,13 @@ def get_controller_values(
         TypeError: 親が transform 系以外の場合。
     """
     keys = unique_names(names)
-    selected = _selections(keys, role, read_all=not keys)
+    selected = _selections(keys, role)
     result: dict[str, dict[str, AttributeValue]] = {}
     for path, _ in unique_controller_paths(controllers):
         shape, key, _ = _resolve_shape(om.MFnDagNode(path), role)
         values: dict[str, AttributeValue] = {}
         if shape is not None:
-            for name, attr in selected[key].items():
+            for name, attr in _fields(selected, key, keys).items():
                 if attr is not None:
                     values[name] = read_value(
                         shape.findPlug(name, False), attr.attr_type
@@ -308,6 +319,7 @@ def iter_targets(
     linked_values: Mapping[str, AttributeValue] | None = None,
     *,
     groups: tuple[str, ...] = (),
+    set_values: Mapping[str, AttributeValue] | None = None,
 ) -> Iterator[tuple[AttributeTarget, _EditablePlug | None]]:
     """親ごとに指定した役割を調べ、編集できる属性の検証済みプラグを返す。"""
     selected = _selections(
@@ -316,10 +328,14 @@ def iter_targets(
     if not names and not groups:
         return
     # 形状自体がない場合にだけ、選んだグループ全体の末端名で理由を示す
-    requested = tuple(
-        dict.fromkeys(n for fields in selected.values() for n in fields)
+    requested = (
+        tuple(dict.fromkeys(n for fields in selected.values() for n in fields))
+        if groups
+        else names
     )
     errors_by_type: dict[str, dict[str, str | None]] = {}
+    missing_items: dict[str, str] = {}
+    supported_items: set[str] = set()
     for path, _ in unique_controller_paths(controllers):
         parent = om.MFnDagNode(path)
         controller_name = parent.absoluteName().removeprefix(":")
@@ -333,7 +349,7 @@ def iter_targets(
             continue
 
         # シェイプの型と版ごとに、宣言された属性だけをプラグインと一度照合する
-        fields = selected[key]
+        fields = _fields(selected, key, names)
         node_type = shape.typeName
         if node_type not in errors_by_type:
             node_class = om.MNodeClass(node_type)
@@ -357,6 +373,22 @@ def iter_targets(
         for name, attr in fields.items():
             resolved = None
             reason = errors[name] or error
+            # 代表の項目が一部の形状にしかない場合は、ロックの有無と分けて扱う
+            if attr and attr.enum_items and set_values is not None:
+                value = set_values[name]
+                if type(value) is int and all(
+                    value != i for i, _ in attr.enum_items
+                ):
+                    missing_items.setdefault(name, controller_path)
+                    yield AttributeTarget(
+                        controller_name,
+                        controller_path,
+                        name,
+                        f"{key} の {name} に項目 {value} はありません。",
+                        applies=False,
+                    ), None
+                    continue
+                supported_items.add(name)
             if reason is None and attr is not None:
                 plug = shape.findPlug(name, False)
                 reason = plug_error(plug)
@@ -378,6 +410,15 @@ def iter_targets(
                     controller_name, controller_path, name, None
                 ), _EditablePlug(
                     attribute_definition(key, name), plug, node_type
+                )
+
+    # 該当する形状が一つもない指定は、書き込みを始める前に拒否する
+    if set_values is not None:
+        for name, path in missing_items.items():
+            if name not in supported_items:
+                raise ValueError(
+                    f"{path} の {name} を変更できません。"
+                    f"属性の値が範囲外です: {name} = {set_values[name]}"
                 )
 
 
@@ -517,7 +558,12 @@ def prepare_edits(
     edits: Edits = {}
     names = reset_names if operation == "reset" else tuple(values)
     for target, resolved in iter_targets(
-        controllers, names, role, linked_values, groups=groups
+        controllers,
+        names,
+        role,
+        linked_values,
+        groups=groups,
+        set_values=values if operation == "set" else None,
     ):
         if resolved is None:
             skipped.append(target)

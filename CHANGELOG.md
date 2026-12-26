@@ -9,6 +9,11 @@
 
 ### Added
 
+- `ctrl_shp` で[全32形状の通常版・変形版](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#工程6-10-全32形状の操作)を
+  作成・置換・削除し、一括編集できます。`attribute_group_names()` で区画の順序、
+  `DeformInputState.scale_only` で軸カラーの入力制限を調べられます。
+  `editable_shape_names()` は表示順の32形状を返します。候補を番号で参照する場合は
+  `ctrl_shp.names` の定数で指定してください。シーンや個人設定の移行は不要です。
 - `ctrl_shp.editable_shape_names()` と `ShapeQuery.preview_shapes()` で、
   [作成・置換に対応する形状と候補ごとの変更可否](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#工程6-7-形状候補の一括判定)を取得できます。
   表示更新内で追加属性・ロック・直接接続の照会を共有します。実行時には改めて検証します。

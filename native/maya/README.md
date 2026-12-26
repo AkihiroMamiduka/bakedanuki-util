@@ -19,6 +19,7 @@ C++ node の追加・変更では、[最初に読む資料](docs/README.md#最�
 - [Dependency Node Basics](docs/node-basics.md)
 - [Evaluation And Parallelism](docs/evaluation.md#dirty-propagation)
 - [Testing And Debugging](docs/testing-debugging.md#dirty-propagation-tests)
+- [Viewport 2.0 描画ノードの開発指針](docs/viewport2-guidelines.md)
 - [DG, Parallel Evaluation, And Cached Playback](docs/dg-parallel-cache-playback.md)
 - [コントローラー形状の Gallery](docs/controller-shape.md)
 - [固定・変形 Cube の拡張指針と速度研究](experiments/fixed_cube/README.md#cube-extension-guide)

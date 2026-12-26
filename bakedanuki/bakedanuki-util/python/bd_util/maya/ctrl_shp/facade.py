@@ -86,11 +86,14 @@ def set_shape(
 
     Args:
         *controllers: `shape_state` と同じ親の指定。重複は除き、空なら何もしない。
-        shape_type: `"Cube"`・`"Circle"` で作成・置換、`None` で本体とフォーカスを削除する。
+        shape_type: `editable_shape_names()` 内の形状名で作成・置換、`None` で本体とフォーカスを削除する。
         deformable: `True` は変形版、`False` は通常版。省略時は既存の版を
             保ち、新規なら保持した版または通常版を使う。削除時は指定しない。
         main_settings: 親のフルパスごとの作成先と同じ形状の設定。
             置換元にない値を補い、変形版同士では現在の接続を優先する。
+            軸カラーの変形版から戻すときは Scale の接続・切断を維持し、
+            退避した変形タイプと Scale 以外の入力を復元する。退避がなければ
+            Scale を変形タイプとして引き継ぐ。
         value_memory: 異なる本体間で移せない値を退避する親フルパスごとの辞書。
             置換成功後だけ更新する。履歴や親の改名への追従は呼び出し側で行う。
         focus_settings: 本体を新規作成する親のフルパスごとのフォーカス設定。
@@ -100,8 +103,8 @@ def set_shape(
             接続元を、新しいシェイプへまとめて対応付ける。
         on_deleted: 削除と Redo 後に `True`、Undo 後に `False` で呼び出す
             一時情報の更新関数。シーンは変更しないこと。
-        retained_inputs: `deformable=False` で呼び出し側が退避した変形設定。
-            置換元の本体の `MObjectHandle` ごとに指定する。通常版にない
+        retained_inputs: 通常版または軸カラーへの置換前に呼び出し側が退避した変形設定。
+            置換元の本体の `MObjectHandle` ごとに指定する。置換先にない
             入力のうち退避済みの配線だけ警告を省く。省略時は全て警告する。
 
     Raises:
@@ -235,8 +238,12 @@ def _build(
 ) -> None:
     """変更する親だけに絞って、同じ役割の一時保持情報をコマンドに渡す。"""
     if retained_inputs:
-        if deformable is not False:
-            raise ValueError("変形入力の退避は通常版への置換時に指定します。")
+        if deformable is not False and not (
+            definition and definition.scale_only
+        ):
+            raise ValueError(
+                "変形入力の退避は通常版または軸カラーへの置換時に指定します。"
+            )
         if any(
             type(key) is not om.MObjectHandle
             or type(value) is not DeformationSettings

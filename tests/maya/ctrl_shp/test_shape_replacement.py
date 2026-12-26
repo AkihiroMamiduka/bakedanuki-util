@@ -158,6 +158,59 @@ def _retain(parent):
     return {handle: ctrl_shp.capture_deformation_settings(shape)}
 
 
+@pytest.mark.parametrize(
+    "color",
+    ["ColorCube", "ColorCornerCube", "ColorCrossLine3Axis", "ColorSphere"],
+)
+def test_restore_only_inputs_missing_on_axis_colors(
+    bd_util_nodes, warnings, color
+):
+    """軸カラーで変更・切断した Scale を保ち、他の入力だけ退避から戻す。"""
+    _deformable_pair()
+    cmds.createNode("transform", name="driver")
+    cmds.setAttr("armBody.deformType", 3)
+    cmds.connectAttr("driver.matrix", "armBody.deformMatrix")
+    cmds.connectAttr("driver.rotateOrder", "armBody.deformRotateOrder")
+    cmds.connectAttr("driver.sx", "armBody.deformScaleX")
+    cmds.connectAttr("driver.sy", "armBody.deformScaleY")
+    (saved,) = ctrl_shp.capture_settings("arm")
+
+    ctrl_shp.set_shape("arm", shape_type=color, retained_inputs=_retain("arm"))
+    assert not cmds.objExists("armBody.deformType")
+    assert not cmds.objExists("armBody.deformMatrix")
+    cmds.disconnectAttr("driver.sx", "armBody.deformScaleX")
+    cmds.connectAttr("driver.sz", "armBody.deformScaleY", force=True)
+    cmds.flushUndo()
+
+    ctrl_shp.set_shape(
+        "arm", shape_type="Cube", main_settings={"|arm": saved.main}
+    )
+    assert cmds.getAttr("armBody.deformType") == 3
+    assert cmds.isConnected("driver.matrix", "armBody.deformMatrix")
+    assert cmds.isConnected("driver.rotateOrder", "armBody.deformRotateOrder")
+    assert not cmds.isConnected("driver.sx", "armBody.deformScaleX")
+    assert cmds.isConnected("driver.sz", "armBody.deformScaleY")
+    assert not warnings
+    cmds.undo()
+    assert cmds.undoInfo(query=True, undoQueueEmpty=True)
+    assert cmds.nodeType("armBody") == f"bdCtrlShp_Deformable{color}"
+    assert cmds.isConnected("driver.sz", "armBody.deformScaleY")
+    cmds.redo()
+    assert cmds.isConnected("driver.matrix", "armBody.deformMatrix")
+
+
+def test_warn_for_unretained_color_inputs(bd_util_nodes, warnings):
+    """一時保持を使わない場合は軸カラーで失う入力だけを警告する。"""
+    _deformable_pair()
+    cmds.createNode("transform", name="driver")
+    cmds.connectAttr("driver.matrix", "armBody.deformMatrix")
+    cmds.connectAttr("driver.scale", "armBody.deformScale")
+    ctrl_shp.set_shape("arm", shape_type="ColorCube")
+    (warning,) = warnings
+    assert "driver.matrix" in warning and "armBody.deformMatrix" in warning
+    assert cmds.isConnected("driver.scale", "armBody.deformScale")
+
+
 def test_warn_for_changes_since_capture(bd_util_nodes, warnings):
     """両端の実体と属性が退避時と一致する入力だけを警告から除外する。"""
     _deformable_pair()

@@ -2262,11 +2262,96 @@ Editor との照合は `bakedanuki-tools` の `tests/maya` に置き、util か�
 
 Maya 本体での操作結果と終了状況は `bakedanuki-tools` の `docs/testing.md`「工程6-9」に記載しています。
 
-#### 工程6-10以降の検証計画
+#### 工程6-10 全32形状の操作
 
-- **Editor との照合（6-10）**　工程6-9の確認を残りの形状にも広げます。
-  ArcRadial の `partType` を `AtApex` にして Cube を経由し、ArcRadial に戻します。Cube で
-  代替の初期値を保った場合は `AtApex` を復元し、`AtEnds` を選び直した場合はその変更を優先します。
+Maya 2025・2026・2027 の standalone で `tests/maya/ctrl_shp` を実行し、それぞれ673件が通過しました。
+
+- `test_all_shape_replacement.py` では通常版・変形版の全64型を作成し、表示順で隣の形状への
+  置換、削除、Undo／Redo を確認しました。Line、Gear、軸カラーを経由して円弧の値も復元します。
+- `test_shape_candidates.py` では全64型を混在させ、削除を含む33候補を単独判定と照合しました。
+  保護も接続先ロックもない場合は、候補ごとに同じ接続を再走査しません。
+- `test_attribute_edit.py` では全64型で静的属性の変更、区画単位の初期化、Undo を検証しました。
+  Arc 固有の `AtApex`、項目がない Cube、Part 自体がない Gear、ロックされた入力も区別します。
+- `test_scale_only_inputs.py` と `test_shape_replacement.py` では軸カラー4形状の一括・成分別入力、
+  他形状との混在、フォーカスへのコピー、退避した変形タイプと最新の Scale の復元を確認しました。
+
+#### 工程6-10-1 変形版の置換と描画の照合
+
+この調査から得た [描画処理の実装指針](../../../../../native/maya/docs/viewport2-guidelines.md) と
+[回帰チェック](../../../../../native/maya/docs/testing-debugging.md#描画ノードの回帰チェック) はネイティブ開発ガイドにまとめています。
+
+Maya 2025 で変形版の置換後、親を移動すると旧形状が原点に残るという報告を受け、
+Maya 2025.3.3 本体の専用パネルで削除経路を比較しました。
+形状の型・UUID とビューポートの表示を別々に検査しました。
+
+**初回描画より前に削除した場合**
+
+VP2、OpenGL 4.6、Parallel、Undo 有効で検証しました。専用シーンでプラグインを
+ロードして親を用意し、ビューに表示してから、次の2行を同じ Python 呼び出しで実行します。
+`parent` は既存の transform 名です。2行の間で再描画やイベント処理を挟みません。
+
+```python
+shape = cmds.createNode("bdCtrlShp_DeformableSphere", parent=parent, skipSelect=True)
+cmds.delete(shape)
+```
+
+親に子シェイプがなくても、原点に Sphere の線が残りました。
+`Cube → Sphere → Octahedron` の2回の置換を同じ描画間隔内で行い、最後の本体を
+移動・削除しても、残る画像は変形版 Sphere を単独で表示した PNG と一致しました。
+
+| 途中の Sphere の条件 | 最後の本体も削除した後の背景以外の画素数 |
+| --- | ---: |
+| 変形版、`cmds.delete` ／ `MDagModifier.deleteNode(obj, False)` ／ `ctrl_shp.set_shape` | 各 1,663 |
+| 変形版、別名での作り直し、または前後だけ通常版 | 各 1,663 |
+| 通常版、前後だけ変形版 | 0 |
+| 変形版、削除前に初回描画を完了 | 0 |
+| 変形版、削除前にシェイプの visibility を OFF | 0 |
+| 変形版、最初から Undo 無効 | 0 |
+
+配布用プラグインで、本体32形状とフォーカスの各型を1つずつ作成し、初回描画前に削除しました。
+通常版は **0/33型**、変形版は **33/33型** で残像が発生しました。フォーカスは
+`showShape=True` にしています。各試行で描画完了回数を確認し、残像が出た場合は検証用
+プロセスで VP2 をリセットし、空の画像に戻ったことを確認してから次の型に進みました。
+
+**診断用ビルドでの原因確認**
+
+`SquareShape.cpp` の変形版 Sphere で、シェイプの作成時に有効だった `MObjectHandle` が、
+最初の `requiresUpdate` の時点で `isValid() == False`、`isAlive() == True` になっていました。
+`MFnDagNode::inModel()` は false ですが、`MDagPath::getAPathTo` が成功し、
+`isValid()` が true で長さ 0 のパスを取得できました。現行処理は表示可能と判定して
+`update` に進み、次回の照会で削除済みの Sphere の描画項目が1個になっていました。
+これが親の移動に追従しない原点の線と一致します。
+
+同じ診断用ビルドで無効なハンドルの初回要求を除外すると、上記3経路とも残像が
+1,663画素から0画素になりました。これは Sphere を使った原因確認に限ります。
+本実装時は既存の描画項目、Undo／Redo による復帰、再表示、通常フレームの負荷も検証します。
+Undo の無効化や VP2 のリセットは製品の回避策に使いません。
+
+**対照実験　置換前の Cube をすでに描画した場合**
+
+- `ctrl_shp.set_shape` による Cube → Circle の置換を、通常版・変形版の全4通りで実行。
+  変形版 Cube の削除のみ、削除後に描画を挟んで変形版 Circle を作成する場合も検証しました。
+- Editor と util の置換処理を通さず、`cmds.delete` と `MDagModifier.deleteNode(obj, False)`
+  で変形版 Cube を削除。親を残して変形版 Circle を同名で作成、別名で作成、
+  削除後に描画を挟んで作成する3条件をそれぞれ比較しました。
+- 描画更新後、単独で作成した置換先または空の親と比較し、背景以外の画素位置の余分・欠落は
+  各条件とも 0 でした。旧本体の `MObjectHandle` は `isValid() == False`、
+  `isAlive() == True` でした。Undo 履歴に残るオブジェクトの生存だけでは、
+  シーン上の旧形状の残存や旧描画の原因と判断できません。
+
+発生中のシーンを照会した時点では、選択中の親の子とシーン全体の `bdCtrlShp` はともに
+`bdCtrlShp_DeformableCube` 1個でした。旧描画は `cmds.refresh(force=True)` を実行しても
+残りました。Editor での画像比較は tools の `docs/testing.md`
+工程6-10-1 に記録しました。
+
+**検証記録**　tools のローカル `build/ctrl6101_host/` 以下に、単発の置換
+`maya2025-2ej55myv`、連続置換 `maya2025-cxdmoxp5`、66型の比較 `maya2025-k7tgozyl`、
+診断版の除外なし `maya2025-71f8cdkk` と除外あり `maya2025-b2yisrvw` を保存しました。
+診断版は util の `build/ctrl6101_native/` に分離し、配布用のソースやバイナリは変更していません。
+結果保存後60秒以内に終了しなかった検証プロセスはランチャーが停止しました。
+
+#### 工程6-11以降の検証計画
+
 - **アイコン（6-11～6-12）**　`names` と `icons` の同名定数、`ShapeDefinition.icon_path` と
   配布画像の対応を検査し、IDE からパスの型を辿れることを確認します。全件生成と個別再生成を
   試し、一覧画像で視認性、Editor で ComboBox とアイコンの並び・選択・変更可否を照合します。

@@ -33,6 +33,21 @@ constructor では、まだ node 自身の `MObject` を必要とする処理を
 instance の初期化に Maya の node object が必要な場合は `postConstructor()` を使います。
 static attribute の定義は constructor ではなく `initialize()` に置きます。
 
+### ノードの生存と有効性
+
+コールバックや描画処理へノードの参照を持ち越す場合は、対象が有効な間に
+`MObjectHandle` を作成します。後から参照するときは次の違いに注意します。
+
+| 判定 | 確認できること |
+| --- | --- |
+| `MObjectHandle::isAlive()` | 対象の実体が生存しているか。Undo 履歴に保持された削除済みノードでも true になり得る。 |
+| `MObjectHandle::isValid()` | ハンドルが指す対象が現在有効か。無効な対象から値を読み出さない。 |
+| `MDagPath::isValid()` | パスが有効か。保持していたノードが今も有効かはハンドルで別に確認する。 |
+
+[Autodesk の MObjectHandle リファレンス](https://help.autodesk.com/cloudhelp/2025/ENU/MAYA-API-REF/cpp_ref/class_m_object_handle.html)
+には、削除後も Undo 履歴に残る例があります。描画処理で実際に観測した
+[削除後のハンドルとパスの状態](viewport2-guidelines.md#初回描画前の削除) も参照してください。
+
 ## Files And Names
 
 1 node は原則として、宣言用 header と実装用 source に分けます。
@@ -639,6 +654,7 @@ node を含む scene では、その node type を提供する plug-in をアン
 - [ ] `plugin.cpp` と CMake source list へ追加した。
 - [ ] 登録失敗時の rollback と逆順の登録解除を実装した。
 - [ ] Maya での自動テストと evaluation mode 比較を追加した。
+- [ ] 描画ノードでは [初回描画前の削除と連続置換](testing-debugging.md#描画ノードの回帰チェック) を検証した。
 - [ ] public API へ公開する場合は Python wrapper / type hints も更新した。
 
 ## Autodesk References

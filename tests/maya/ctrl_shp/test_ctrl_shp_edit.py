@@ -82,19 +82,17 @@ def test_load_native_plugin_only_when_creating(bd_util_nodes, monkeypatch):
     assert cmds.undoInfo(query=True, undoQueueEmpty=True)
 
 
-def test_unsupported_creation_and_implicit_shape_are_rejected(new_scene):
-    """必須の形状名を省略した操作と、未対応の形状の作成を拒否する。"""
+def test_invalid_creation_and_implicit_shape_are_rejected(new_scene):
+    """形状名を省略した操作と、未定義の名前や本体以外の作成を拒否する。"""
     parent = cmds.createNode("transform", name="arm")
     cmds.flushUndo()
     with pytest.raises(TypeError):
         ctrl_shp.set_shape(parent)
     with pytest.raises(ValueError):
         ctrl_shp.preview_shape(parent, shape_type="unknown")
-    preview = ctrl_shp.preview_shape(parent, shape_type="Sphere")
-    assert not preview.can_apply and not preview.would_change
-    assert preview.errors[0].action == "create"
-    with pytest.raises(ValueError, match="Sphere"):
-        ctrl_shp.set_shape(parent, shape_type="Sphere")
+    for invalid in ("Gallery", "FocusBoundingBox", "DeformableSphere"):
+        with pytest.raises(ValueError, match=invalid):
+            ctrl_shp.set_shape(parent, shape_type=invalid)
     assert not cmds.listRelatives(parent, children=True)
     assert cmds.undoInfo(query=True, undoQueueEmpty=True)
 
@@ -130,7 +128,7 @@ def test_shape_query_inspects_each_parent_once(bd_util_nodes):
     cmds.select(arm, replace=True)
     cmds.flushUndo()
 
-    # 変更不要の本体、作成・削除、未対応の置換の理由も単独の照会と揃える
+    # 変更不要の本体、作成・削除、別形状への置換も単独の照会と揃える
     expected = {
         kind: ctrl_shp.preview_shape(*targets, shape_type=kind)
         for kind in ("Cube", None, "Sphere")
@@ -191,6 +189,7 @@ def test_shape_query_does_not_authorize_later_deletion(bd_util_nodes):
     cmds.delete("replaced")
     cmds.createNode("transform", name="replaced")
     cmds.createNode("bdCtrlShp_Sphere", parent="replaced", name="replacedBody")
+    cmds.lockNode("replaced", lock=True)
     cmds.flushUndo()
     with pytest.raises(ValueError) as error:
         ctrl_shp.set_shape(*targets, shape_type=None)
@@ -285,11 +284,12 @@ def test_name_collision_in_relative_nested_namespace(bd_util_nodes):
 
 
 def test_preflight_reports_all_errors_and_aborts_batch(bd_util_nodes):
-    """未対応の置換や本体の重複をまとめて知らせ、変更可能な親も維持する。"""
+    """置換元のロックや本体の重複をまとめて知らせ、変更可能な親も維持する。"""
     names = ("empty", "sphere", "deformable", "multiple")
     for name in names:
         cmds.createNode("transform", name=name)
-    cmds.createNode("bdCtrlShp_Sphere", parent="sphere")
+    sphere = cmds.createNode("bdCtrlShp_Sphere", parent="sphere")
+    cmds.lockNode(sphere, lock=True)
     cmds.createNode("bdCtrlShp_DeformableCube", parent="deformable")
     for _ in range(2):
         cmds.createNode("bdCtrlShp_Cube", parent="multiple")
@@ -369,7 +369,7 @@ def test_delete_cubes_preserves_parents_and_siblings(bd_util_nodes):
 
 
 def test_delete_reports_all_unsupported_targets(bd_util_nodes):
-    """ロック、共有、重複、未対応の型だけを中止理由として報告する。"""
+    """形状に関係なくロック、共有、重複だけを中止理由として報告する。"""
     targets = (
         "editable",
         "lockedParent",
@@ -405,7 +405,6 @@ def test_delete_reports_all_unsupported_targets(bd_util_nodes):
         "lockedShape",
         "sharedCtrl",
         "multiple",
-        "sphere",
     ]
     assert [c.controller_name for c in preview.errors] == blocked
     assert all(c.action == "delete" and c.reason for c in preview.errors)

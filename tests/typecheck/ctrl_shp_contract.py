@@ -59,6 +59,13 @@ def check_ctrl_shp(bd_nodes: bdu.Nodes) -> None:
     ):
         assert_type(entry.shape, om.MObject)
         assert_type(entry.settings, ctrl_shp.DeformationSettings)
+        assert_type(entry.scale_only, bool)
+        scale = assert_type(
+            entry.settings.for_scale(), ctrl_shp.DeformationSettings
+        )
+        assert_type(
+            entry.settings.with_scale_from(scale), ctrl_shp.DeformationSettings
+        )
         assert_type(
             entry.mode("deformScale"),
             Literal["compound", "components", "mixed"],
@@ -302,6 +309,7 @@ def check_controller_settings() -> None:
 
 def check_attribute_queries() -> None:
     """属性の所属と定義、実際の本体から得る末端の値の型を固定する。"""
+    assert_type(ctrl_shp.attribute_group_names("shape"), tuple[str, ...])
     groups = assert_type(
         ctrl_shp.attribute_groups("Cube"), tuple[ctrl_shp.AttributeGroup, ...]
     )

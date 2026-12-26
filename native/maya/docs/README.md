@@ -19,9 +19,11 @@
 Parallel 評価や Cached Playback でのキャッシュの設計には、評価コンテキストと通知の違いも関わります。
 [DG, Parallel Evaluation, And Cached Playback](dg-parallel-cache-playback.md)
 
-個別の `bdCtrlShp_*` ノードは初回実装から通常版に `MPxGeometryOverride`、変形版に
-`MPxSubSceneOverride` を使います。同条件の計測で性能の優劣が逆転した場合に限り、方式を見直します。
-用途と比較条件は[Cube を基にしたシェイプ開発](../experiments/fixed_cube/README.md#cube-extension-guide)を参照してください。
+描画ノードの実装前には [Viewport 2.0 描画ノードの開発指針](viewport2-guidelines.md) を読みます。
+個別の `bdCtrlShp_*` は通常版に `MPxGeometryOverride`、変形版に `MPxSubSceneOverride` を使います。
+初回描画前に削除されたノードの扱いを決め、
+[描画ノードの回帰チェック](testing-debugging.md#描画ノードの回帰チェック) を検証計画に含めます。
+用途と比較条件は [Cube を基にしたシェイプ開発](../experiments/fixed_cube/README.md#cube-extension-guide) を参照してください。
 
 線描画の公開属性、接合、頂点・インデックスの更新を変更するときは、実例に基づく確認項目も参照してください。[線描画コントローラーの開発と検証](testing-debugging.md#線描画コントローラーの開発と検証)
 
@@ -93,6 +95,8 @@ Parallel 評価や Cached Playback でのキャッシュの設計には、評価
    - 閲覧用ノードの実装範囲、基準形状の座標規約、Partの円周変形・接合と実装経路、
      GuideLine・Arrow先端接続の保守規約、軸・長さ・アニメーション行列による変形、
      保留事項、数値・GUIの検証手順
+29. [Viewport 2.0 描画ノードの開発指針](viewport2-guidelines.md)
+   - 方式の選定、削除後の初回描画要求、描画項目の管理、性能の比較条件
 
 ## Reference Implementation
 
