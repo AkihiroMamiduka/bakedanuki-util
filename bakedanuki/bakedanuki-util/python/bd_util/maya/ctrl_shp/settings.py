@@ -32,7 +32,7 @@ from .deformation import (
     read_deformation,
 )
 from .inspection import ControllerInput, checked_shape, shape_state
-from .names import ShapeName
+from .names import CUBE, ShapeName
 
 __all__ = [
     "MainSettings",
@@ -454,9 +454,24 @@ def queue_shape_settings(
     両方にない属性は作成時の初期値のままにする。変形入力の値は扱わず、
     名前と接続の復元は呼び出し側で行う。
     """
+    # 公開 API では同じ modifier の先行予約を同値でも上書きする
+    return _queue_shape_settings(
+        shape, current, saved, memory=memory, fresh_modifier=None
+    )
+
+
+def _queue_shape_settings(
+    shape: Shape,
+    current: MainSettings | FocusSettings | None,
+    saved: MainSettings | FocusSettings | None,
+    *,
+    memory: MainValueMemory | None,
+    fresh_modifier: om.MDGModifier | None,
+) -> MainValueMemory | None:
+    """設定の優先順位と型を検証し、作成直後の専用履歴でだけ初期値を省く。"""
     definition, deformable = checked_shape(shape)
     expected = MainSettings if definition.role == "main" else FocusSettings
-    values: dict[str, tuple[str, AttributeValue]] = {}
+    values: dict[str, tuple[AttributeDefinition, AttributeValue]] = {}
     for settings in (current, saved):
         if settings is None:
             continue
@@ -517,11 +532,28 @@ def queue_shape_settings(
                 ):
                     raise ValueError(f"属性の定義が一致しません: {name}")
             validate_setting_value(target, value)
-            values[name] = (target.attr_type, value)
+            values[name] = (target, value)
 
-    # 同じ modifier の先行予約を上書きできるよう、現在と同値でも省略しない
+    # 現在値が初期値でも退避値より優先し、復元する値が確定してから比較する
+    check_defaults = (
+        fresh_modifier is not None
+        and isinstance(current, MainSettings)
+        and current.shape_type == definition.name == CUBE
+        and current.deformable != deformable
+    )
     node = om.MFnDependencyNode(shape.m_obj)
-    modifier = shape.modifier_manager.dg_mod
-    for name, (kind, value) in values.items():
-        queue_value(modifier, node.findPlug(name, False), kind, value)
+    modifier = (
+        shape.modifier_manager.dg_mod
+        if fresh_modifier is None
+        else fresh_modifier
+    )
+    for name, (target, value) in values.items():
+        plug = node.findPlug(name, False)
+        if (
+            check_defaults
+            and value == target.default_value
+            and read_value(plug, target.attr_type) == value
+        ):
+            continue
+        queue_value(modifier, plug, target.attr_type, value)
     return memory

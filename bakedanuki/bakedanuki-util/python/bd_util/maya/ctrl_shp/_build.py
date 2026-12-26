@@ -25,7 +25,7 @@ from .settings import (
     FocusSettings,
     MainSettings,
     MainValueMemory,
-    queue_shape_settings,
+    _queue_shape_settings as queue_shape_settings,
 )
 
 Settings = MainSettings | FocusSettings
@@ -239,7 +239,7 @@ def apply_build(bd_nodes: Nodes, request: BuildRequest) -> None:
                 saved_inputs.append((companion.m_obj, box.deformation))
     manager.do_it_dag()
 
-    # 値を戻してから両端の新旧対応を使い、対象間の接続も一度だけ復元する
+    # 全件の子順と、配線の両端に使う新旧対応を先に確定する
     replacements: dict[om.MObjectHandle, om.MObject] = {}
     expired: dict[str, om.MObject] = {}
     for shape, state, original, saved in created:
@@ -266,13 +266,19 @@ def apply_build(bd_nodes: Nodes, request: BuildRequest) -> None:
                             "同じ旧シェイプが複数の復元先に指定されています。"
                         )
                     expired[saved.original_uuid] = shape.m_obj
-        if original is not None or saved is not None:
-            records_by_path = request.value_memory
+
+    def restore_settings(modifier: om.MDGModifier) -> None:
+        """先行する DG 変更の反映後に、各シェイプの設定を一度だけ予約する。"""
+        records_by_path = request.value_memory
+        for shape, state, original, saved in created:
+            if original is None and saved is None:
+                continue
             path = state.controller_path
             memory = queue_shape_settings(
                 shape,
                 original.settings if original else None,
                 saved,
+                fresh_modifier=modifier,
                 memory=(
                     records_by_path.get(path)
                     if records_by_path is not None
@@ -281,7 +287,9 @@ def apply_build(bd_nodes: Nodes, request: BuildRequest) -> None:
             )
             if records_by_path is not None and memory is not None:
                 records_by_path[path] = memory
+
     if replacements or request.settings or request.focus_settings:
+        manager.queue_dg_modifier(restore_settings)
         manager.do_it_dg()
     warnings = reconnect_shapes(
         manager,
