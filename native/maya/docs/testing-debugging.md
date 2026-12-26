@@ -212,8 +212,11 @@ runpy.run_path(path)["run"]("modelPanel4", mode="delete")
 
 非同期で動作するため、各条件は別々に実行し、結果が出るまでパネルを操作しません。
 返される画素数は `delete` で削除後、他の2条件で Undo 後の背景との差です。
-初回描画前の Undo は独立して判定します。
+`early_undo` では削除と Undo の間にも描画が必要です。最初の Undo で表示が抜ける
+既知の条件を検出した場合は、その時点で検査が止まります。
+[描画要求の診断結果](../../../bakedanuki/bakedanuki-util/docs/maya/node_operator/testing.md#工程6-10-3-初回描画前に削除した変形版の-undo)と
 [工程6-10-2の検証結果](../../../bakedanuki/bakedanuki-util/docs/maya/node_operator/testing.md#工程6-10-2-変形版の描画要求と削除後の表示)
+を参照してください。
 
 ### Gallery の描画比較
 

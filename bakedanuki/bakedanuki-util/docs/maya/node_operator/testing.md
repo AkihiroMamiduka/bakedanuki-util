@@ -2439,6 +2439,73 @@ Pyright とビルド、各版の native（各1,565件成功・7件 skip）と UI
 Maya 2025 の full pytest（10,267件成功・1,536件 skip）、`git diff --check` を含みます。
 変更対象外の Gallery 専用テストは既定の除外範囲です。
 
+#### 工程6-10-3 初回描画前に削除した変形版の Undo
+
+**調査範囲**　工程6-10-2の残像修正を含む配布用 `bdUtilNodes.mll` で、削除後の
+初回 Undo に限って表示が抜ける条件を調べました。製品の描画処理と履歴は変更していません。
+Maya 2025.3.3、2026.3.3、2027.2 の本体で、VP2、OpenGL 4.6、Parallel、
+Undo 有効、選択ハイライト・グリッド・HUD は OFF です。
+
+**再現手順**　[削除と復元の検査](../../../../../native/maya/docs/testing-debugging.md#変形版33型の削除と復元)の
+`early_undo` と同様に、空の親に変形版 Sphere を作成し、同じ呼び出しで削除します。
+削除後の描画が完了してから削除だけを Undo し、再度描画を待ちます。
+各操作の前後で `MUiMessage.add3dViewPostRenderMsgCallback` の累計、子の数と型、
+UUID、背景と異なる画素数を調べます。最初の Undo でシェイプが戻った後に
+Redo → Undo を行い、同一ノードの画像を比較します。
+
+| 条件 | 初回 Undo 後の画素数（3バージョン共通） |
+| --- | ---: |
+| 作成 → 描画 → 削除 → 描画 → Undo | 1,663 |
+| 作成 → 削除 → 描画 → Undo | 0 |
+| 上記の削除・復元を `MDagModifier.deleteNode(obj, False)` と `undoIt()` で実行 | 0 |
+| 作成 → 削除 → Undo まで描画を挟まない | 1,663 |
+| 削除前に非表示で描画し、Undo 後に表示を戻す | 1,663 |
+| 削除前に非表示にするだけで、Undo 後に表示を戻す | 0 |
+| 削除前に現ビューを同期更新（`M3dView.refresh(False, False)` または `cmds.refresh(currentView=True)`） | 1,663 |
+| 削除前に `scheduleRefresh()` または `setGeometryDrawDirty` で次の更新を予約 | 0 |
+| 削除後に現ビューを強制更新してから Undo | 0 |
+| 更新停止中に強制更新を要求し、描画が入らずに削除 | 0 |
+
+画像が空でも、最初の Undo で元の UUID と有効なハンドルが復帰しました。
+初回の削除より前に **有効な対象として VP2 の更新を通ったか** が、今回の
+切り分けで有効でした。非表示で描画項目が0個でも、更新を通れば再表示できました。
+
+**Maya 2025 の診断用ビルド**　変形版 Sphere の各 `MPxSubSceneOverride` に通番を付け、
+構築・破棄、`requiresUpdate` と `update`、DG への追加と除去、描画完了を記録しました。
+同一ノードについて、次の順序を確認しました。
+
+| 時点 | 描画済みの Sphere | 初回描画前に削除した Sphere |
+| --- | --- | --- |
+| 削除後の描画 | 元の描画インスタンスを破棄 | 元のインスタンスに無効な対象の初回要求が届き、破棄されずに残る |
+| 初回 Undo | DG への再追加と新しいインスタンスの生成 | DG への再追加とパスの復帰。新しいインスタンスの生成なし |
+| Undo 後の描画 | 新しいインスタンスで表示 | 対象が有効に戻った後に古いインスタンスを破棄。新しい更新要求なし |
+| Redo → もう一度 Undo | 再生成して表示 | 再生成して表示 |
+
+無効な対象でも `update` を呼んで空のコンテナを明示的にクリアする対照でも、
+最初の Undo では表示が戻りませんでした。さらに `bdUtilNodes` をロードせず、
+独立した `MPxLocatorNode` と `MPxSubSceneOverride` で交差する2本の線だけを描くと、
+同じ生成・破棄順序と、初回 0 画素 → 2度目 480 画素を確認しました。
+したがって Editor、独自の置換コマンド、形状のキャッシュがなくても再現します。
+この調査から Maya 内部の管理方法や全ての SubScene Override への影響までは断定できません。
+
+診断版では、表示が抜けた後に `MRenderer::disableChangeManagementUntilNextRefresh()` と
+再描画を行うと生成し直されました。[Autodesk の MRenderer リファレンス](https://help.autodesk.com/cloudhelp/2025/ENU/MAYA-API-REF/cpp_ref/class_m_h_w_render_1_1_m_renderer.html)
+にあるとおり、VP2 が保持するジオメトリ、テクスチャ、シェーダーなど全体が再構築されるため、
+シェイプ単体の通常操作には採用しません。
+
+**Editor での対照**　3バージョンとも、連続置換の途中で Sphere を削除する直前に
+現ビューを同期更新すると、最初の Undo で表示が戻りました。Maya 2027 の全32形状の
+比較では、連続操作の終点にも描画を待つ必要があるケースを確認しました。
+また、変形版を周囲に1,000個置いた Maya 2025 では、同期更新1回に約15 ms かかりました。
+ツールや汎用 API で常に同期更新する方針は採用していません。検証条件と結果は
+tools の `docs/testing.md` 工程6-10-3 を参照してください。
+
+**検証記録**　tools の `build/ctrl6103_host/` 以下に、配布版3バージョンを年順に
+`maya2025-6iysfude`、`maya2026-57bvnfhp`、`maya2027-7e4n2c20`、
+診断版を `maya2025-1thgaj1l`、独立ノードを `maya2025-9rqg62_e` として保存しました。
+いずれも結果保存後60秒以内に終了せず、ランチャーが検証用プロセスを停止しました。
+診断用バイナリは util の `build/ctrl6103_native/` と `build/ctrl6103_mini/` に分離しました。
+
 #### 工程6-11以降の検証計画
 
 - **アイコン（6-11～6-12）**　`names` と `icons` の同名定数、`ShapeDefinition.icon_path` と
