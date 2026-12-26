@@ -8,7 +8,7 @@ from maya import cmds
 from maya.api import OpenMaya as om
 
 from bd_util.maya import ctrl_shp
-from bd_util.maya.ctrl_shp import _connections
+from bd_util.maya.ctrl_shp import _connections, deform_inputs, inspection
 
 pytestmark = pytest.mark.maya
 
@@ -170,6 +170,73 @@ def test_query_shares_direct_connections(
             om.MObjectHandle(state.shape) for state in (hand, arm, frame)
         }
     assert cmds.undoInfo(query=True, undoQueueEmpty=True)
+
+
+def test_replacement_uses_separate_shape_summaries(
+    inputs: ctrl_shp.DeformInputs,
+) -> None:
+    """退避までの直接接続と、同名で作り直した後の実配線を混同しない。"""
+    cmds.createNode("bdCtrlShp_FocusBoundingBox", name="frame", parent="arm")
+    cmds.connectAttr("driver.sx", "armBody.deformScaleX")
+    cmds.connectAttr("driver.sy", "armBody.deformScaleY")
+    with (
+        patch.object(
+            inspection, "_inspect", wraps=getattr(inspection, "_inspect")
+        ) as scans,
+        patch.object(
+            _connections,
+            "_direct_connections",
+            wraps=getattr(_connections, "_direct_connections"),
+        ) as links,
+    ):
+        query = ctrl_shp.ShapeQuery("arm", "arm")
+        assert query.preview_shape(shape_type="Circle").would_change
+        (summary,) = query.summaries
+        body = summary.shape_for_role("main")
+        box = summary.shape_for_role("focus")
+        assert body and body.deformable and body.shape_type == "Cube"
+        assert box and not box.deformable and box.shape_type is None
+        assert query.deformation_for(box) is None
+        saved = query.deformation_for(body)
+        assert saved and len(saved.connections) == 2
+        assert summary.to_state().deformable
+        scans.assert_called_once()
+        links.assert_called_once()
+
+    # 新しい本体は別の接続元を優先し、失われたYだけを候補に残す
+    old = om.MObjectHandle(body.m_obj)
+    ctrl_shp.set_shape("arm", shape_type="Circle")
+    cmds.disconnectAttr("driver.sy", "armBody.deformScaleY")
+    cmds.connectAttr("other.sx", "armBody.deformScaleX", force=True)
+    after = ctrl_shp.ShapeQuery("arm", "hand", "other").summaries
+    new = after[0].shape_for_role("main")
+    assert not old.isValid() and new and new.shape_type == "Circle"
+    assert new.m_obj == _plug("armBody.deformScale").node()
+    with pytest.raises(ValueError, match="再照会"):
+        inputs.remember_restored_for_summaries(
+            summary, settings={"|arm": saved}
+        )
+    cmds.flushUndo()
+    with (
+        patch.object(inspection, "_controller_path") as paths,
+        patch.object(inspection, "_shape_children") as children,
+        patch.object(
+            deform_inputs,
+            "read_deformation",
+            wraps=getattr(deform_inputs, "read_deformation"),
+        ) as read,
+    ):
+        inputs.remember_restored_for_summaries(
+            *after, settings={"|arm": saved}
+        )
+        paths.assert_not_called()
+        children.assert_not_called()
+        read.assert_called_once()
+    assert cmds.undoInfo(query=True, undoQueueEmpty=True)
+    (current,) = inputs.states("arm")
+    assert current.candidate("deformScaleX") is None
+    assert current.candidate("deformScaleY") == saved.connections[1]
+    assert current.settings.connections[0].source_plug() == _plug("other.sx")
 
 
 def test_query_rechecks_output_lock_and_protection(

@@ -29,6 +29,8 @@ from .definition import (
 from .deformation import INPUTS, DeformationSettings, settings_from_query
 from .inspection import (
     ControllerInput,
+    ShapeNode,
+    ShapeRole,
     ShapeState,
     ShapeSummary,
     make_shape_state,
@@ -53,7 +55,6 @@ __all__ = [
 _Action = Literal["create", "replace", "delete", "reorder", "unchanged"]
 _Target = tuple[om.MDagPath, ControllerInput, ShapeSummary]
 DeleteScope = Literal["all", "focus"]
-ShapeRole = Literal["main", "focus"]
 _Scope = Literal["cube", "controller", "all", "focus", "main"]
 # 型 ID 順の shape_names() とは別に、形状タイプ欄とアイコンの表示順を揃える
 EDITABLE_MAINS: tuple[ShapeName, ...] = (
@@ -184,6 +185,13 @@ def deformable_main_definition(
     if definition is None or node_type != definition.deformable_node_type:
         return None
     return definition
+
+
+def deformable_definition(node_type: str) -> ShapeDefinition | None:
+    """変形入力を扱える本体とフォーカスの定義を返す。"""
+    if node_type == FOCUS_DEFINITION.deformable_node_type:
+        return FOCUS_DEFINITION
+    return deformable_main_definition(node_type)
 
 
 def _parent_error(path: om.MDagPath) -> str | None:
@@ -716,6 +724,23 @@ class ShapeQuery:
             )
         return self._states
 
+    def deformation_for(self, shape: ShapeNode) -> DeformationSettings | None:
+        """今回の事前確認で調べた直接接続を使い、対象の変形設定を取得する。
+
+        Args:
+            shape: この照会の `summaries` から取得したシェイプ。
+                シーン変更後は照会とシェイプの両方を取得し直す。
+
+        Returns:
+            本体またはフォーカスの変形設定。通常版や対象外の型は `None`。
+        """
+        definition = deformable_definition(shape.node_type)
+        if definition is None:
+            return None
+        return settings_from_query(
+            om.MFnDependencyNode(shape.m_obj), definition, self._connections
+        )
+
     def iter_deformations(
         self, *, role: ShapeRole = "main"
     ) -> Iterator[tuple[om.MObject, om.MObject, DeformationSettings]]:
@@ -733,37 +758,11 @@ class ShapeQuery:
         if role not in ("main", "focus"):
             raise ValueError(f"未定義の役割です: {role!r}")
         for _, _, summary in self._targets:
-            if role == "focus":
-                boxes = summary.focus_bounding_boxes
-                if not boxes:
-                    continue
-                if len(boxes) != 1:
-                    raise ValueError(
-                        f"{summary.controller_path} にFocusBoundingBoxが複数あります"
-                    )
-                shape = boxes[0]
-                definition = FOCUS_DEFINITION
-                node = om.MFnDependencyNode(shape)
-                if node.typeName != definition.deformable_node_type:
-                    continue
-            else:
-                mains = summary.main_shapes
-                if not mains:
-                    continue
-                if len(mains) != 1:
-                    raise ValueError(
-                        f"{summary.controller_path} に本体が複数あります"
-                    )
-                definition = deformable_main_definition(mains[0].node_type)
-                if definition is None:
-                    continue
-                shape = mains[0].m_obj
-                node = om.MFnDependencyNode(shape)
-            yield (
-                summary.controller,
-                shape,
-                settings_from_query(node, definition, self._connections),
-            )
+            shape = summary.shape_for_role(role)
+            if shape is not None:
+                settings = self.deformation_for(shape)
+                if settings is not None:
+                    yield summary.controller, shape.m_obj, settings
 
     def preview_shape(
         self, *, shape_type: str | None, deformable: bool | None = None

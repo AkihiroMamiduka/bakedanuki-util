@@ -29,14 +29,21 @@ from .deformation import (
     DeformConnection,
     DeformationSettings,
     capture_deformation_settings,
+    read_deformation,
 )
 from .inspection import (
     ControllerInput,
     ShapeState,
+    ShapeSummary,
     make_shape_state,
     unique_controller_summaries,
 )
-from .operation import ShapeQuery, ShapeRole, deformable_main_definition
+from .operation import (
+    ShapeQuery,
+    ShapeRole,
+    deformable_definition,
+    deformable_main_definition,
+)
 
 __all__ = ["DeformInputs", "DeformInputState"]
 
@@ -304,16 +311,43 @@ class DeformInputs:
             settings: 現在の親のフルパスと置換時に渡した変形設定の対応。
                 指定のない親は記録を変更しない。
         """
+        self.remember_restored_for_summaries(
+            *(s for _, _, s in unique_controller_summaries(controllers)),
+            settings=settings,
+        )
+
+    def remember_restored_for_summaries(
+        self,
+        *summaries: ShapeSummary,
+        settings: Mapping[str, DeformationSettings],
+    ) -> None:
+        """置換直後の実体を使い、親を再走査せずに再接続候補を記憶する。
+
+        Args:
+            *summaries: 置換後に取得した一意な親ごとの照会結果。
+                置換前の結果は同名でも使用しない。
+            settings: 現在の親のフルパスと退避した変形設定の対応。
+                指定した親の変形版だけ実際の入力を読み直す。
+
+        Raises:
+            ValueError: 対象が複数ある場合や、照会後に削除された場合。
+        """
         updates: dict[om.MObjectHandle, Memory] = {}
-        for target in self._targets(controllers):
-            path = target.state.controller_path
-            if path not in settings:
+        for summary in summaries:
+            shape = summary.shape_for_role(self._role)
+            saved = settings.get(summary.controller_path)
+            if shape is None or saved is None:
                 continue
-            saved = settings[path]
-            if target.scale_only:
+            definition = deformable_definition(shape.node_type)
+            if definition is None:
+                continue
+            if definition.scale_only:
                 saved = saved.for_scale()
-            current = capture_deformation_settings(target.shape)
-            memory = self._memory.get(target.parent, Memory()).copy()
+            current = read_deformation(
+                om.MFnDependencyNode(shape.m_obj), definition
+            )
+            parent = om.MObjectHandle(summary.controller)
+            memory = self._memory.get(parent, Memory()).copy()
 
             # 実際に接続された入力は以前の候補が再び現れないようにする
             for link in saved.connections:
@@ -326,7 +360,7 @@ class DeformInputs:
                 )
                 if mode in ("compound", "components"):
                     memory.selected[group] = mode
-            updates[target.parent] = memory
+            updates[parent] = memory
 
         # 全件の照合に成功してから、操作履歴が参照する以前の記録と入れ替える
         self._memory.update(updates)

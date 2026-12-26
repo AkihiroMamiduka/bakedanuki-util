@@ -9,6 +9,10 @@
 
 ### Added
 
+- `ShapeSummary.shape_for_role()` と `ShapeQuery.deformation_for()` で
+  [置換前のシェイプと変形入力](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#一括置換の前後で照会を分ける)を取得できます。
+  置換後は `DeformInputs.remember_restored_for_summaries()` で新しい実体から再接続候補を更新できます。
+  既存の API、シーン、個人設定の移行は不要です。
 - `ctrl_shp.focus_frame_states()` で、照会済みの親と枠から
   [調整枠の表示設定と編集可否](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#調整枠の表示設定と編集可否)
   をまとめて取得できます。既存の属性編集 API、シーン、個人設定の移行は不要です。

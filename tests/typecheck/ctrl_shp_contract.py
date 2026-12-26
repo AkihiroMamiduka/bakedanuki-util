@@ -143,9 +143,16 @@ def check_ctrl_shp(bd_nodes: bdu.Nodes) -> None:
     assert_type(summary.focus_bounding_boxes, tuple[om.MObject, ...])
     assert_type(summary.first_shape_index, int | None)
     assert_type(summary.focus_is_first, bool | None)
+    assert_type(summary.shape_for_role("focus"), ctrl_shp.ShapeNode | None)
+    assert_type(summary.to_state(), ctrl_shp.ShapeState)
+    assert_type(
+        inputs.remember_restored_for_summaries(summary, settings={}), None
+    )
     for node in summary.main_shapes:
         assert_type(node.m_obj, om.MObject)
         assert_type(node.node_type, str)
+        assert_type(node.shape_type, ctrl_shp.ShapeName | None)
+        assert_type(node.deformable, bool)
     state = assert_type(ctrl_shp.shape_state(joint), ctrl_shp.ShapeState)
     assert_type(
         ctrl_shp.shape_states("ctrl", joint, joint.m_obj),
@@ -530,6 +537,13 @@ def check_shape_edit(bd_nodes: bdu.Nodes) -> None:
         ctrl_shp.ShapeQuery("ctrl", joint, joint.m_obj), ctrl_shp.ShapeQuery
     )
     assert_type(query.summaries, tuple[ctrl_shp.ShapeSummary, ...])
+    for summary in query.summaries:
+        main = summary.shape_for_role("main")
+        if main is not None:
+            assert_type(
+                query.deformation_for(main),
+                ctrl_shp.DeformationSettings | None,
+            )
     assert_type(
         ctrl_shp.ShapeQuery(joint, share_connections_with=query),
         ctrl_shp.ShapeQuery,

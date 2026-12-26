@@ -185,6 +185,8 @@ for candidate in (ctrl_shp.names.CUBE, ctrl_shp.names.CIRCLE, None):
 `ShapeSummary.controller` は親の `MObject`、`main_shapes` は本体ごとの `ShapeNode` のタプルです。
 各本体の `m_obj` に実体、`node_type` に Maya の型名が入ります。`focus_bounding_boxes` は
 補助シェイプの `MObject` のタプルです。候補が複数ある場合も子の順に保持します。
+[一括置換の前後](#一括置換の前後で照会を分ける)で役割を指定する場合は
+`summary.shape_for_role("main")` または `summary.shape_for_role("focus")` を使えます。
 
 属性を操作する場合は従来どおり `query.states` や `shape_state()` を使います。
 `query.states` は初回の参照時に照会済みの実体から操作オブジェクトを生成し、
@@ -1842,6 +1844,43 @@ if all(len(s.focus_bounding_boxes) == 1 for s in states):
 置換後には `ShapeSummary` を取り直してください。実際の編集は従来どおり
 `set_values()` で最新の状態を確認します。[検証結果](node_operator/testing.md#工程6-14-4-調整枠の表示と編集可否)
 も参照してください。
+
+#### 一括置換の前後で照会を分ける
+
+置換前は、操作時の `ShapeQuery` で事前確認を行い、変更する親だけ設定を読みます。
+同じ照会内の `preview_shape()` や `preview_deformable()` で調べた直接接続を
+`deformation_for()` でも使用します。例は本体の版を切り替える直前の読み取りです。
+
+```python
+from bd_util.maya import ctrl_shp
+
+query = ctrl_shp.ShapeQuery("arm", "hand")
+preview = query.preview_deformable(deformable=False)
+preview.raise_for_errors()
+saved = {}
+for summary, change in zip(query.summaries, preview.changes, strict=True):
+    if change.skipped or change.action != "replace":
+        continue
+    body = summary.shape_for_role("main")
+    if body is not None and body.deformable:
+        saved[summary.controller_path] = query.deformation_for(body)
+```
+
+`shape_for_role()` は該当なしなら `None` を返し、同じ役割が複数ある場合や対象が削除済みなら
+`ValueError` を送出します。`ShapeNode.shape_type` は本体の形状名で、枠では `None` です。
+`ShapeNode.deformable` は両役で版を表します。通常版の `deformation_for()` は `None` です。
+削除前に静的な設定も退避する場合、`summary.to_state()` でその親だけ操作用の
+シェイプを作れます。元の `NodeOperator` と変更履歴を共有する場合は `query.states` を使います。
+
+置換を実行するときは通常の公開 API とコマンドがそれぞれ対象と保護条件を確認します。
+置換後は同じフルパスでも実体が変わります。変更した親を `shape_summary()` などで
+改めて照会し、本体と枠の旧実体から新実体への対応付けに使います。
+変形版への復元が成功した親について、同じ新しい照会結果を
+`inputs.remember_restored_for_summaries(*summaries, settings=settings)` に渡せます。
+`settings` は現在の親のフルパスと復元に使った `DeformationSettings` の対応です。
+実際に接続された入力を優先し、戻せなかった入力は再接続の候補に残します。
+親から照会する場合は従来の `inputs.remember_restored(*parents, settings=settings)` を使えます。
+[照会回数と検証内容](node_operator/testing.md#工程6-14-5-一括置換の前後の照会)も参照してください。
 
 #### 本体の設定を復元する順序
 

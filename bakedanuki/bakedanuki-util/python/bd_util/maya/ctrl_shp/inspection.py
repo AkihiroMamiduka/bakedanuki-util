@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from dataclasses import dataclass
-from typing import NamedTuple, TypeAlias, TypeVar, cast
+from typing import Literal, NamedTuple, TypeAlias, TypeVar, cast
 
 from maya.api import OpenMaya as om
 
@@ -38,6 +38,7 @@ __all__ = [
 ]
 
 ControllerInput: TypeAlias = str | om.MObject | NodeOperator
+ShapeRole = Literal["main", "focus"]
 _FocusBox: TypeAlias = (
     BdCtrlShpFocusBoundingBox | BdCtrlShpDeformableFocusBoundingBox
 )
@@ -57,10 +58,27 @@ def checked_shape(shape: object) -> tuple[ShapeDefinition, bool]:
 
 
 class ShapeNode(NamedTuple):
-    """親直下で見つけた本体の実体と Maya ノード型名。"""
+    """親直下で見つけた本体またはフォーカスの実体と Maya ノード型名。"""
 
     m_obj: om.MObject
     node_type: str
+
+    @property
+    def shape_type(self) -> ShapeName | None:
+        """両版に共通の形状名を返す。フォーカスや定義のない型は対象外。"""
+        definition = definition_for_node_type(self.node_type)
+        return None if definition is None else cast(ShapeName, definition.name)
+
+    @property
+    def deformable(self) -> bool:
+        """照会時のノード型が本体またはフォーカスの変形版かを返す。"""
+        definition = definition_for_node_type(
+            self.node_type, include_focus=True
+        )
+        return (
+            definition is not None
+            and self.node_type == definition.deformable_node_type
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -84,6 +102,50 @@ class ShapeSummary:
     focus_bounding_boxes: tuple[om.MObject, ...]
     first_shape_index: int | None = None
     focus_is_first: bool | None = None
+
+    def shape_for_role(self, role: ShapeRole) -> ShapeNode | None:
+        """親を再走査せず、指定した役割の実体と型だけを返す。
+
+        Args:
+            role: 本体は `"main"`、フォーカス範囲は `"focus"`。
+
+        Returns:
+            指定した役割のシェイプ。存在しない場合は `None`。
+
+        Raises:
+            ValueError: 役割が未定義、候補が複数、または取得後に削除された場合。
+        """
+        if role == "main":
+            if len(self.main_shapes) > 1:
+                raise ValueError(
+                    f"{self.controller_path} に本体が複数あります"
+                )
+            if not self.main_shapes:
+                return None
+            obj = self.main_shapes[0].m_obj
+        elif role == "focus":
+            if len(self.focus_bounding_boxes) > 1:
+                raise ValueError(
+                    f"{self.controller_path} にFocusBoundingBoxが複数あります"
+                )
+            if not self.focus_bounding_boxes:
+                return None
+            obj = self.focus_bounding_boxes[0]
+        else:
+            raise ValueError(f"未定義の役割です: {role!r}")
+
+        # Undo履歴に残る削除済みの実体を同名の新しいシェイプとして扱わない
+        if not om.MObjectHandle(obj).isValid():
+            raise ValueError(
+                f"{self.controller_path} の形状を再照会してください"
+            )
+        if role == "main":
+            return self.main_shapes[0]
+        return ShapeNode(obj, om.MFnDependencyNode(obj).typeName)
+
+    def to_state(self) -> ShapeState:
+        """直下を再走査せず、新規の変更履歴で操作用のシェイプを取得する。"""
+        return make_shape_state(self, self.controller)
 
 
 def _single(
