@@ -1,10 +1,14 @@
 # coding: utf-8
 """本体とフォーカスに同名の属性がある状態で編集対象と履歴を検証する。"""
 
+from unittest.mock import patch
+
 import pytest
 from maya import cmds
+from maya.api import OpenMaya as om
 
 from bd_util.maya import ctrl_shp
+from bd_util.maya.ctrl_shp import attribute_edit, inspection
 
 pytestmark = pytest.mark.maya
 
@@ -89,6 +93,9 @@ def test_focus_editability(parents):
     )
     assert not any(item.editable for item in items)
     assert len({item.reason for item in items}) == 4
+    for parent in ("absent", "duplicate"):
+        with pytest.raises(ValueError, match=parent):
+            ctrl_shp.focus_frame_states(ctrl_shp.shape_summary(parent))
     assert not ctrl_shp.can_negate_values(
         *names, names="offset1P", role="focus"
     )
@@ -97,6 +104,79 @@ def test_focus_editability(parents):
     assert cmds.undoInfo(query=True, undoQueueEmpty=True)
     cmds.lockNode("handBDFocusBBShape", lock=False)
     assert all(ctrl_shp.main_shape(p).offset1P.get() == 11 for p in parents)
+
+
+def test_frame_states_share_shapes_and_read_current_plugs(parents):
+    """親の再解決や子の再走査をせず、通常版と変形版の実際の値と制限を読む。"""
+    assert ctrl_shp.focus_frame_states() == ()
+    arm, hand = ctrl_shp.ShapeQuery(*parents).summaries
+    cmds.select("hand", replace=True)
+    cmds.setAttr("armBDFocusBBShape.showShape", True)
+    cmds.setAttr("armBDFocusBBShape.showShape", lock=True)
+    cmds.lockNode("handBDFocusBBShape", lock=True)
+    cmds.flushUndo()
+    expected = ctrl_shp.attribute_editability(
+        *parents, role="focus", names="showShape"
+    )
+    assert not any(t.editable for t in expected)
+
+    # 版ごとに1度だけ実属性の定義を調べ、入力した順と重複を保つ
+    with (
+        patch.object(inspection, "_controller_path") as resolve,
+        patch.object(inspection, "_shape_children") as children,
+        patch.object(
+            attribute_edit,
+            "_definition_error",
+            wraps=attribute_edit._definition_error,
+        ) as definitions,
+    ):
+        frames = ctrl_shp.focus_frame_states(hand, arm, hand)
+        resolve.assert_not_called()
+        children.assert_not_called()
+        assert definitions.call_count == 2
+    assert [f.target for f in frames] == [
+        expected[1],
+        expected[0],
+        expected[1],
+    ]
+    assert [f.show_shape for f in frames] == [False, True, False]
+    assert cmds.ls(selection=True) == ["hand"]
+    assert cmds.undoInfo(query=True, undoQueueEmpty=True)
+
+    # 解除後の状態を読み、表示後に再びロックされた属性は実行時に除外する
+    cmds.lockNode("handBDFocusBBShape", lock=False)
+    cmds.setAttr("armBDFocusBBShape.showShape", lock=False)
+    assert all(
+        frame.target.editable
+        for frame in ctrl_shp.focus_frame_states(arm, hand)
+    )
+    cmds.setAttr("armBDFocusBBShape.showShape", lock=True)
+    result = ctrl_shp.set_values(
+        *parents, role="focus", values={"showShape": False}
+    )
+    assert result.skipped == (expected[0],)
+    assert cmds.getAttr("armBDFocusBBShape.showShape")
+
+
+def test_frame_states_check_the_display_plug(parents):
+    """別属性への入力と、表示属性自体に入力がある場合の制限を区別する。"""
+    arm = ctrl_shp.shape_summary("arm")
+    cmds.connectAttr("hand.visibility", "armBDFocusBBShape.visibility")
+    (frame,) = ctrl_shp.focus_frame_states(arm)
+    assert frame.target.editable
+
+    # 現行の showShape は入力不可なので、入力のある実プラグから除外理由を得る
+    (box,) = arm.focus_bounding_boxes
+    node = om.MFnDagNode(box)
+    reason = attribute_edit.plug_error(node.findPlug("visibility", False))
+    assert reason == "入力接続があります。"
+    with patch.object(
+        attribute_edit, "plug_error", return_value=reason
+    ) as check:
+        (connected,) = ctrl_shp.focus_frame_states(arm)
+        check.assert_called_once_with(node.findPlug("showShape", False))
+    assert connected.target.reason == reason
+    assert connected.show_shape == frame.show_shape
 
 
 def test_wrong_role_or_group(parents):

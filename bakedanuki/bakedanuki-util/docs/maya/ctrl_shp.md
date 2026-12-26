@@ -1816,6 +1816,33 @@ python .\scripts\generate_ctrl_shp_icons.py --maya 2025 --publish
 次の表示更新や操作の実行には判定を持ち越しません。
 [照会回数と比較結果](node_operator/testing.md#工程6-14-3-形状候補と版変更の事前確認)も参照してください。
 
+#### 調整枠の表示設定と編集可否
+
+各親にフォーカスが1つずつある場合、`focus_frame_states()` で通常版と変形版を
+まとめて照会できます。同じ表示更新ですでに取得した `ShapeSummary` を渡してください。
+
+```python
+from bd_util.maya import ctrl_shp
+
+states = ctrl_shp.ShapeQuery("arm", "hand").summaries
+if all(len(s.focus_bounding_boxes) == 1 for s in states):
+    for frame in ctrl_shp.focus_frame_states(*states):
+        print(frame.target.controller_path, frame.show_shape, frame.target.editable)
+```
+
+戻り値は指定順の `tuple[FocusFrameState, ...]` です。`show_shape` は調整枠の
+`showShape` の現在値、`target` は `attribute_editability()` と同じ `AttributeTarget` です。
+ロック中など編集できない場合も値を読み、`target.reason` に理由を返します。
+枠がない親や複数の枠を持つ親を渡すと `ValueError` になります。
+枠の有無も含めて親ごとの除外理由を調べる場合は従来の
+`attribute_editability(*parents, names="showShape", role="focus")` を使います。
+
+通常版と変形版の属性定義を呼び出し内で型ごとに確認します。参照状態、枠のロックや
+インスタンス、プラグのロックと入力接続は個別に確認します。選択変更やシェイプの
+置換後には `ShapeSummary` を取り直してください。実際の編集は従来どおり
+`set_values()` で最新の状態を確認します。[検証結果](node_operator/testing.md#工程6-14-4-調整枠の表示と編集可否)
+も参照してください。
+
 #### 本体の設定を復元する順序
 
 1. `_build.apply_build()` は新しいシェイプを作成し、全件の子順を復元します。

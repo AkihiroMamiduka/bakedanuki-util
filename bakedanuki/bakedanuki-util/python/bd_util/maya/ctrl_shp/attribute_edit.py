@@ -7,7 +7,7 @@ from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass, replace
 from math import isfinite
 from struct import pack, unpack
-from typing import Literal, TypeAlias, cast
+from typing import Literal, NamedTuple, TypeAlias, cast
 
 from maya.api import OpenMaya as om
 
@@ -25,6 +25,7 @@ from .attributes import (
 from .definition import FOCUS_DEFINITION
 from .inspection import (
     ControllerInput,
+    ShapeSummary,
     controller_shapes,
     unique_controller_paths,
 )
@@ -34,7 +35,9 @@ from .settings import in_range, validate_setting_value
 __all__ = [
     "AttributeTarget",
     "AttributeEditResult",
+    "FocusFrameState",
     "attribute_editability",
+    "focus_frame_states",
     "can_negate_values",
     "get_controller_values",
 ]
@@ -71,6 +74,18 @@ class AttributeTarget:
     def editable(self) -> bool:
         """シェイプと属性の両方が編集条件を満たすかを返す。"""
         return self.reason is None
+
+
+class FocusFrameState(NamedTuple):
+    """調整枠の表示と、同じ `showShape` プラグの編集可否。
+
+    Attributes:
+        show_shape: 編集できない枠も含めた現在の表示設定。
+        target: 対象の親と属性、編集できない場合の理由。
+    """
+
+    show_shape: bool
+    target: AttributeTarget
 
 
 @dataclass(frozen=True, slots=True)
@@ -444,6 +459,55 @@ def attribute_editability(
     return tuple(
         t for t, _ in iter_targets(controllers, unique_names(names), role)
     )
+
+
+def focus_frame_states(
+    *summaries: ShapeSummary,
+) -> tuple[FocusFrameState, ...]:
+    """照会済みの親と枠を使い、調整枠の表示設定と編集可否を一緒に調べる。
+
+    同じ表示更新内でのみ使用する。親の再解決と子の走査を省き、参照状態、
+    ロック、入力接続と値は呼び出すたびに実体から取得する。
+
+    Args:
+        *summaries: 各親にフォーカスが1つある `ShapeQuery.summaries` の要素。
+
+    Returns:
+        指定順の結果。重複もそのまま残し、指定がなければ空のタプルを返す。
+
+    Raises:
+        ValueError: フォーカスが一意でない、または表示属性の定義が異なる場合。
+    """
+    attr = static_definitions(FOCUS_DEFINITION.name)["showShape"]
+    attributes: dict[str, om.MObject] = {}
+    frames: list[FocusFrameState] = []
+    for state in summaries:
+        boxes = state.focus_bounding_boxes
+        if len(boxes) != 1:
+            raise ValueError(
+                f"{state.controller_path} のフォーカスを1つに特定できません。"
+            )
+        shape = om.MFnDagNode(boxes[0])
+        node_type = shape.typeName
+
+        # 通常版と変形版で異なる実属性を、それぞれ一度だけ定義と照合する
+        if node_type not in attributes:
+            obj = om.MNodeClass(node_type).attribute(attr.name)
+            if error := _definition_error(obj, attr):
+                raise ValueError(f"{node_type}.{attr.name}  {error}")
+            attributes[node_type] = obj
+
+        # ロック中も混在表示には実際の値を含める
+        plug = shape.findPlug(attributes[node_type], False)
+        reason = _shape_error(om.MFnDagNode(state.controller), shape, "focus")
+        target = AttributeTarget(
+            state.controller_name,
+            state.controller_path,
+            attr.name,
+            reason or plug_error(plug),
+        )
+        frames.append(FocusFrameState(plug.asBool(), target))
+    return tuple(frames)
 
 
 def can_negate_values(

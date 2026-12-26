@@ -347,6 +347,12 @@ def check_attribute_queries() -> None:
 
 def check_focus_attribute_edit() -> None:
     """フォーカスの指定を一括編集・履歴付きドラッグの両方で受け付ける。"""
+    frames = assert_type(
+        ctrl_shp.focus_frame_states(*ctrl_shp.ShapeQuery("ctrl").summaries),
+        tuple[ctrl_shp.FocusFrameState, ...],
+    )
+    assert_type(frames[0].show_shape, bool)
+    assert_type(frames[0].target, ctrl_shp.AttributeTarget)
     assert_type(
         ctrl_shp.attribute_editability(
             "ctrl", names="showShape", role="focus"

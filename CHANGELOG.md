@@ -9,6 +9,9 @@
 
 ### Added
 
+- `ctrl_shp.focus_frame_states()` で、照会済みの親と枠から
+  [調整枠の表示設定と編集可否](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#調整枠の表示設定と編集可否)
+  をまとめて取得できます。既存の属性編集 API、シーン、個人設定の移行は不要です。
 - `ctrl_shp.icons.CUBE` などの定数と `ShapeDefinition.icon_path` で、
   [全32形状のアイコン](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#形状名とアイコンの公開api)の
   絶対パスを取得できます。通常版・変形版で1枚の透過 PNG を共有します。

@@ -5,8 +5,10 @@ from . import icons, names
 from .attribute_edit import (
     AttributeEditResult,
     AttributeTarget,
+    FocusFrameState,
     attribute_editability,
     can_negate_values,
+    focus_frame_states,
     get_controller_values,
 )
 from .attributes import (
@@ -106,9 +108,11 @@ __all__ = [
     "attribute_definition",
     "AttributeTarget",
     "AttributeEditResult",
+    "FocusFrameState",
     "ValueDragEdit",
     "ValueScaleEdit",
     "attribute_editability",
+    "focus_frame_states",
     "can_negate_values",
     "get_controller_values",
     "get_values",
