@@ -80,8 +80,19 @@
 | [Cube](../plugins/bdUtilNodes/src/nodes/BdShpLDeformableCubeSubSceneOverride.cpp) | `getPath()` と取得済みのパスの再利用 |
 | [フォーカス](../plugins/bdUtilNodes/src/nodes/BdCtrlShpFocusBoundingBoxGeometryOverride.cpp) | `readPaths()` で複数のパスを取得する処理と、その前のノード参照 |
 
-**未検証の最適化案**　有効性を毎回確認する方法と、初回や DAG 変更時に限定する方法の
-性能差は工程6-10-1では測っていません。`graphRevision` による確認の省略を検討する場合は、
+### 工程6-10-2で採用した処理
+
+変形版の5系統すべてで、構築時に `MObjectHandle` を保持します。`requiresUpdate()` の
+先頭で毎回 `isValid()` を調べ、無効で初回の描画項目もない場合は更新を見送ります。
+以前の描画を片付ける場合は更新を要求し、`update()` で有効性を再確認します。
+無効な場合はコンテナを空にして、次の表示時にパス、表示状態、変形を取得し直します。
+本体の `getSelectionPath()` で無効な対象を検出したときも、スタイルを読まずに空のパスを返します。
+フォーカスの調整枠は常に選択対象外です。
+
+描画済みの形状の削除と、初回描画前の削除では、Undo で復帰する際の結果が異なる場合があります。
+[3条件を分けた検証手順](testing-debugging.md#描画ノードの回帰チェック)で確認してください。
+
+**未検証の最適化案**　`graphRevision` による確認の省略を検討する場合は、
 通知が利用できない場合、削除、Undo／Redo を含めて再検証します。
 ホイールの速度制限、Undo の無効化、強制再描画、VP2 全体のリセットを通常の置換処理に
 加えると、他の操作や検証条件まで変わるため、描画側の判定と分けて扱います。

@@ -190,6 +190,31 @@ GUIの結果は検証したDLLの絶対path・buildと対応付け、配布先�
 検証記録には Maya のバージョン、実際に読み込んだプラグイン、描画 API、評価モード、
 Undo・表示・接続の条件と、プロセスの終了状況を残します。
 
+#### 変形版33型の削除と復元
+
+[shape_deletion_probe.py](../experiments/fixed_cube/shape_deletion_probe.py) を
+Maya 本体の**検証専用の新規シーン**で実行します。Undo 履歴を使用します。
+`bdUtilNodes` をロードし、原点を映した VP2 のパネルでグリッドと HUD を隠し、
+選択を解除します。次の `path` は実際のファイルの絶対パスに置き換えます。
+
+```python
+import runpy
+
+path = r"D:/develop/bakedanuki_dev/bakedanuki-util/native/maya/experiments/fixed_cube/shape_deletion_probe.py"
+runpy.run_path(path)["run"]("modelPanel4", mode="delete")
+```
+
+| `mode` | 照合する画像 |
+| --- | --- |
+| `delete` | 初回描画前の削除後に背景と一致。最後に対照用 Sphere が表示され、通常の削除で消える。 |
+| `undo` | 描画後に削除。Undo で元画像と UUID が一致し、Redo で背景に戻る。 |
+| `early_undo` | 初回描画前に削除。Undo で UUID が復帰し、背景と異なる画像が得られるか、続いて Redo で背景に戻るかを検査。 |
+
+非同期で動作するため、各条件は別々に実行し、結果が出るまでパネルを操作しません。
+返される画素数は `delete` で削除後、他の2条件で Undo 後の背景との差です。
+初回描画前の Undo は独立して判定します。
+[工程6-10-2の検証結果](../../../bakedanuki/bakedanuki-util/docs/maya/node_operator/testing.md#工程6-10-2-変形版の描画要求と削除後の表示)
+
 ### Gallery の描画比較
 
 `bdCtrlShp_Gallery` の描画比較は次のファイルに分かれています。

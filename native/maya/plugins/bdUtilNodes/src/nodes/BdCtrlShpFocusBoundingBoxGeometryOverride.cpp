@@ -18,6 +18,7 @@
 #include <maya/MFrameContext.h>
 #include <maya/MHWGeometry.h>
 #include <maya/MHWGeometryUtilities.h>
+#include <maya/MObjectHandle.h>
 #include <maya/MPxGeometryOverride.h>
 #include <maya/MPxSubSceneOverride.h>
 #include <maya/MSelectionMask.h>
@@ -226,6 +227,8 @@ public:
     DrawAPI supportedDrawAPIs() const override { return kAllDevices; }
 
     bool requiresUpdate(const MSubSceneContainer& container, const MFrameContext& frame) const override {
+        // 初回描画前に削除されたノードは Undo 履歴に残っていても描画しない
+        if (!object_.isValid()) return buffers_ || container.count() != 0;
         // 非表示時はパスや行列を読まない。DAG 境界はノード側で独立に計算する。
         if (node_ && node_->previewNeedsUpdate(geometry_.revision))
             geometry_ = node_->previewGeometry();
@@ -257,7 +260,7 @@ public:
     }
 
     void update(MSubSceneContainer& container, const MFrameContext&) override {
-        if (!node_ || !geometry_.visible || pending_.empty()) {
+        if (!object_.isValid() || !node_ || !geometry_.visible || pending_.empty()) {
             clear(container);
             visibility_.clear();
             paths_.clear();
@@ -327,7 +330,7 @@ private:
         // DAG の変更を監視できない場合は、毎回 Maya から取得する。
         if (graph && graph == pathRevision_) return true;
         paths_.clear();
-        if (!MDagPath::getAllPathsTo(object_, paths_) || !paths_.length()) {
+        if (!MDagPath::getAllPathsTo(object_.object(), paths_) || !paths_.length()) {
             pathRevision_ = 0;
             pending_.clear();
             return false;
@@ -345,7 +348,7 @@ private:
         current_.clear();
     }
 
-    MObject object_;
+    const MObjectHandle object_;
     Node* node_;
     mutable Node::Geometry geometry_;
     mutable Node::MatrixSample sample_;

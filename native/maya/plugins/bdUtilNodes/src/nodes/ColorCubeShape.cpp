@@ -36,6 +36,7 @@
 #include <maya/MHWGeometry.h>
 #include <maya/MMatrix.h>
 #include <maya/MNodeCacheSetupInfo.h>
+#include <maya/MObjectHandle.h>
 #include <maya/MPxGeometryOverride.h>
 #include <maya/MPxLocatorNode.h>
 #include <maya/MPxSubSceneOverride.h>
@@ -982,6 +983,8 @@ public:
     DrawAPI supportedDrawAPIs() const override { return kAllDevices; }
 
     bool requiresUpdate(const MSubSceneContainer& container, const MFrameContext& frame) const override {
+        // 初回描画前に削除されたノードは Undo 履歴に残っていても描画しない
+        if (!object_.isValid()) return ready_ || container.count() != 0;
         const bool readDrawEarly = node_ && draw_.values.transparency == 1.0f &&
             !current_.appearance.display.visible && !current_.appearance.display.selectable;
         if (readDrawEarly) {
@@ -1037,6 +1040,15 @@ public:
     }
 
     void update(MSubSceneContainer& container, const MFrameContext&) override {
+        // Undo で復帰するときはパス・表示状態・変形を再取得する
+        if (!object_.isValid()) {
+            container.clear();
+            ready_ = false;
+            pathRevision_ = 0;
+            display_ = {};
+            scale_.stamp = 0;
+            return;
+        }
         const auto& display = pending_.appearance.display;
         if (!display.visible) {
             disableItems(container, bufferFill_);
@@ -1098,6 +1110,10 @@ public:
     }
 
     bool getSelectionPath(const MRenderItem& item, MDagPath& path) const override {
+        if (!object_.isValid()) {
+            path = MDagPath();
+            return true;
+        }
         const auto id = item.InternalObjectId();
         if (id != 0 && (id == itemIds_[templateItemGroup] || id == itemIds_[itemCount + templateItemGroup])) {
             path = MDagPath();
@@ -1191,7 +1207,7 @@ private:
             if (status) return true;
         }
         pathRevision_ = 0;
-        if (!MDagPath::getAPathTo(object_, pending_.path)) return false;
+        if (!MDagPath::getAPathTo(object_.object(), pending_.path)) return false;
         pending_.matrix = pending_.path.inclusiveMatrix(&status);
         if (!status) return false;
         pathRevision_ = graph;
@@ -1324,7 +1340,7 @@ private:
         return true;
     }
 
-    const MObject object_;
+    const MObjectHandle object_;
     const Node* node_;
     mutable SceneState pending_;
     mutable typename Node::ScaleSample scale_;

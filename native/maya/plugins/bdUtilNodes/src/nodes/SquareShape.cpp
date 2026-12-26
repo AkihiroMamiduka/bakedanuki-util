@@ -73,6 +73,7 @@
 #include <maya/MFrameContext.h>
 #include <maya/MHWGeometry.h>
 #include <maya/MNodeCacheSetupInfo.h>
+#include <maya/MObjectHandle.h>
 #include <maya/MPxGeometryOverride.h>
 #include <maya/MPxLocatorNode.h>
 #include <maya/MPxSubSceneOverride.h>
@@ -1196,6 +1197,8 @@ public:
     DrawAPI supportedDrawAPIs() const override { return kAllDevices; }
 
     bool requiresUpdate(const MSubSceneContainer& container, const MFrameContext& frame) const override {
+        // 初回描画前に削除されたノードは Undo 履歴に残っていても描画しない
+        if (!object_.isValid()) return ready_ || container.count() != 0;
         const auto* node = deformation_.node;
         const bool readDrawEarly = node && deformation_.draw.values.transparency == 1.0f &&
             !current_.display.visible && !current_.display.selectable;
@@ -1257,6 +1260,15 @@ public:
     }
 
     void update(MSubSceneContainer& container, const MFrameContext&) override {
+        // Undo で復帰するときはパス・表示状態・変形を再取得する
+        if (!object_.isValid()) {
+            container.clear();
+            ready_ = false;
+            pathRevision_ = 0;
+            display_ = {};
+            deformation_.sample.revision = 0;
+            return;
+        }
         if (!pending_.display.visible) {
             disableItems(container);
             current_ = pending_;
@@ -1322,6 +1334,10 @@ public:
     }
 
     bool getSelectionPath(const MRenderItem& item, MDagPath& path) const override {
+        if (!object_.isValid()) {
+            path = MDagPath();
+            return true;
+        }
         const auto name = item.name();
         if (name == templateStrokeItemName || name == templateFaceItemName) {
             path = MDagPath();
@@ -1386,7 +1402,7 @@ private:
             if (status) return true;
         }
         pathRevision_ = 0;
-        if (!MDagPath::getAPathTo(object_, pending_.path)) return false;
+        if (!MDagPath::getAPathTo(object_.object(), pending_.path)) return false;
         pending_.matrix = pending_.path.inclusiveMatrix(&status);
         if (!status) return false;
         pathRevision_ = graph;
@@ -1444,7 +1460,7 @@ private:
         return true;
     }
 
-    MObject object_;
+    const MObjectHandle object_;
     mutable SceneState pending_;
     mutable displayCache::DisplayCache<DisplayState> display_;
     mutable std::uint64_t pathRevision_ = 0;

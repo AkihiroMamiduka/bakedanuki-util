@@ -33,6 +33,7 @@
 #include <maya/MHWGeometry.h>
 #include <maya/MHWGeometryUtilities.h>
 #include <maya/MMatrix.h>
+#include <maya/MObjectHandle.h>
 #include <maya/MPxSubSceneOverride.h>
 #include <maya/MSelectionMask.h>
 #include <maya/MShaderManager.h>
@@ -318,6 +319,8 @@ public:
     }
 
     bool requiresUpdate(const MSubSceneContainer& container, const MFrameContext& frame) const override {
+        // 初回描画前に削除されたノードは Undo 履歴に残っていても描画しない
+        if (!object_.isValid()) return ready_ || container.count() != 0;
 #ifdef BD_CUBE_PROFILE
         Scope scope(Method::subSceneRequiresUpdate);
 #endif
@@ -472,6 +475,18 @@ public:
     }
 
     void update(MSubSceneContainer& container, const MFrameContext& frame) override {
+        // Undo で復帰するときはパス・表示状態・変形を再取得する
+        if (!object_.isValid()) {
+            container.clear();
+            ready_ = geometryReady_ = false;
+            drawMatrixCache_.revision = 0;
+#ifdef BD_CUBE_CACHE_DISPLAY_STATE
+            cachedPathRevision_ = 0;
+            localValid_ = canSkip_ = false;
+            displayCache_ = {};
+#endif
+            return;
+        }
 #ifdef BD_CUBE_PROFILE
         Scope scope(Method::subSceneUpdate);
 #endif
@@ -638,6 +653,10 @@ public:
     }
 
     bool getSelectionPath([[maybe_unused]] const MRenderItem& item, MDagPath& path) const override {
+        if (!object_.isValid()) {
+            path = MDagPath();
+            return true;
+        }
         path = ready_ && current_.linesSelectable ? current_.path : MDagPath();
 #ifdef BD_CUBE_UNIFIED_DRAW
         if constexpr (Unified) {
@@ -1089,7 +1108,7 @@ private:
         if (knownPath) {
             state.path = *knownPath;
         } else {
-            const MFnDagNode node(object_, &status);
+            const MFnDagNode node(object_.object(), &status);
             if (!status || !node.getPath(state.path) || !state.path.isValid()) {
                 state.path = MDagPath();
                 return state;
@@ -1110,7 +1129,7 @@ private:
             return MGeometryUtilities::displayStatus(state.path);
         };
         const auto readValues = [&](DisplayStatus status) {
-            return readDisplay(state.path, MFnDagNode(object_), status,
+            return readDisplay(state.path, MFnDagNode(object_.object()), status,
                 (displayStyle & MFrameContext::kSelectionHighlighting) != 0);
         };
 #ifdef BD_CUBE_CACHE_DISPLAY_STATE
@@ -1151,7 +1170,7 @@ private:
         return state;
     }
 
-    MObject object_;
+    const MObjectHandle object_;
     BdShpLDeformableCubeNode* node_;
     std::shared_ptr<SharedResources> resources_;
     std::unique_ptr<MVertexBuffer> ownedVertices_;
