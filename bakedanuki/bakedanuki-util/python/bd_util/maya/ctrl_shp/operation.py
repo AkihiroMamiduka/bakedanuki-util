@@ -91,7 +91,7 @@ EDITABLE_MAINS: tuple[ShapeName, ...] = (
     names.GEAR,
 )
 _CUBE = shape_definition(names.CUBE)
-_EDITABLE_TYPES = {
+_EDITABLE_TYPES: dict[str, ShapeName] = {
     shape_definition(name).node_type_for(deformable=deformable): name
     for name in EDITABLE_MAINS
     for deformable in (False, True)
@@ -929,6 +929,11 @@ def delete_planned_shapes(bd_nodes: Nodes, plan: ShapePlan) -> None:
     """削除と置換に共通の、検証済みシェイプの切断・削除を確定する。"""
     if not plan.shapes:
         return
+
+    # 接続や値を変更する前のシェイプを描画対象として確定させる
+    from . import _pending_draw
+
+    _pending_draw.removing(plan.shapes)
 
     # 全対象の切断を Maya に反映するまで削除を予約しない
     manager = bd_nodes.modifier_manager

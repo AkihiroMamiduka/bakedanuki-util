@@ -205,6 +205,7 @@ def apply_build(bd_nodes: Nodes, request: BuildRequest) -> None:
         tuple[Shape, ShapeSummary, _Original | None, Settings | None]
     ] = []
     saved_inputs: list[tuple[om.MObject, DeformationSettings]] = []
+    deformable_shapes: list[om.MObject] = []
     for state, original, saved, definition in records:
         deformable = request.deformable
         if deformable is None:
@@ -214,6 +215,8 @@ def apply_build(bd_nodes: Nodes, request: BuildRequest) -> None:
             bd_nodes, state, original, saved, definition, deformable
         )
         created.append((shape, state, original, saved))
+        if deformable:
+            deformable_shapes.append(shape.m_obj)
         if deformable and saved is not None and saved.deformation is not None:
             extra = _inputs_to_restore(original, definition, saved.deformation)
             if extra is not None:
@@ -230,6 +233,8 @@ def apply_build(bd_nodes: Nodes, request: BuildRequest) -> None:
                 bd_nodes, state, None, box, FOCUS_DEFINITION, box.deformable
             )
             created.append((companion, state, None, box))
+            if box.deformable:
+                deformable_shapes.append(companion.m_obj)
             if box.deformation is not None:
                 saved_inputs.append((companion.m_obj, box.deformation))
     manager.do_it_dag()
@@ -288,3 +293,8 @@ def apply_build(bd_nodes: Nodes, request: BuildRequest) -> None:
     )
     for warning in warnings:
         om.MGlobal.displayWarning(warning)
+    if deformable_shapes:
+        # 登録済みの Maya コマンドもリロード後の監視先へ渡す
+        from . import _pending_draw
+
+        _pending_draw.created(deformable_shapes)

@@ -6,13 +6,14 @@ from __future__ import annotations
 import json
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import cast
+from typing import TypeVar, cast
 
 from maya.api import OpenMaya as om
 
 from ..mpx_cmd.base import MPxCommandBase
 from ._build import BuildRequest, Settings, apply_build
 from ._edit_command import DEFORM_COMMAND, FOCUS_COMMAND, EditRequest
+from ._pending_draw import DrawHistory
 from .attribute_edit import Edits, apply_edits
 from .definition import FOCUS_DEFINITION, shape_definition
 from .deformation import DeformConnection, DeformationSettings
@@ -117,7 +118,43 @@ def _syntax() -> om.MSyntax:
     return syntax
 
 
-class CreateCtrlShpCubesCommand(MPxCommandBase[BuildRequest]):
+_Params = TypeVar("_Params")
+
+
+class _ShapeCommand(MPxCommandBase[_Params]):
+    """初回操作と逆向きの履歴再生にも、変形版の削除前の判定を適用する。"""
+
+    _draw: DrawHistory
+
+    def doIt(self, args: om.MArgList) -> None:
+        """プラグイン登録後のリロードにも追従して履歴を取得する。"""
+        from . import _pending_draw
+
+        with _pending_draw.capture() as self._draw:
+            super().doIt(args)
+
+    def undoIt(self) -> None:
+        """新しい側の削除に備え、復帰した古い側を次の描画まで追跡する。"""
+        from . import _pending_draw
+
+        _pending_draw.before_removal(
+            self._draw.created, self._draw.removal_frame
+        )
+        super().undoIt()
+        _pending_draw.track(self._draw, undo=True)
+
+    def redoIt(self) -> None:
+        """初回実行と同じ側を同期し、再作成後の実体を追跡する。"""
+        from . import _pending_draw
+
+        _pending_draw.before_removal(
+            self._draw.removed, self._draw.removal_frame
+        )
+        super().redoIt()
+        _pending_draw.track(self._draw)
+
+
+class CreateCtrlShpCubesCommand(_ShapeCommand[BuildRequest]):
     """本体の作成と本体・フォーカスの置換をまとめて Undo／Redo する。"""
 
     COMMAND_NAME = "bdCreateCtrlShpCubes"
@@ -178,7 +215,7 @@ class _DeleteParams:
     scope: DeleteScope | None
 
 
-class DeleteCtrlShpCubesCommand(MPxCommandBase[_DeleteParams]):
+class DeleteCtrlShpCubesCommand(_ShapeCommand[_DeleteParams]):
     """本体とフォーカスの切断・削除をまとめて Undo／Redo する。"""
 
     COMMAND_NAME = "bdDeleteCtrlShpCubes"
@@ -226,7 +263,7 @@ class EditCtrlShpAttributesCommand(MPxCommandBase[Edits]):
         apply_edits(self.nodes, params)
 
 
-class _EditCommand(MPxCommandBase[EditRequest]):
+class _EditCommand(_ShapeCommand[EditRequest]):
     """変形入力とフォーカスの編集に共通の一時情報を履歴に同期する。"""
 
     _update: Callable[[bool], None] | None
