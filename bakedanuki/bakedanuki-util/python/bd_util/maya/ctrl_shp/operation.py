@@ -601,13 +601,24 @@ def _preview_deformable(
     deformable: bool,
     role: ShapeRole,
     connections_query: ConnectionQuery | None = None,
+    *,
+    all_removable: bool = False,
 ) -> ShapePreview:
     """単独照会と表示用の照会で、既存の役割だけを切り替える条件を共有する。"""
     if role not in ("main", "focus"):
         raise ValueError(f"未定義の役割です: {role!r}")
+    definition = None if role == "main" else FOCUS_DEFINITION
+    # 全件を削除できる場合、片方の版だけを替えても保護対象との配線は生じない
+    if all_removable and type(deformable) is bool:
+        return ShapePreview(
+            tuple(
+                _build_change(path, state, definition, deformable, True)
+                for path, _, state in targets
+            )
+        )
     return plan_build(
         targets,
-        None if role == "main" else FOCUS_DEFINITION,
+        definition,
         deformable,
         existing_only=True,
         connections_query=connections_query,
@@ -661,11 +672,13 @@ class ShapeQuery:
     親の実体ごとに最初の指定を採用し、生成時に子を一度だけ調べる。
     直接接続は必要になったシェイプから順に取得し、各候補の判定と
     `DeformInputs.states_for_query()` で共有する。
+    `preview_shapes()` で全親の本体と枠を削除可能と確認できた場合に限り、
+    同じ照会での版変更と枠削除の判定にもその結果を使う。
     選択や Undo 履歴は変更せず、プラグインもロードしない。
     シーンの変更をまたいで保持せず、次の更新では新しく作り直す。
     """
 
-    __slots__ = ("_targets", "_states", "_connections")
+    __slots__ = ("_targets", "_states", "_connections", "_verified_deletion")
 
     def __init__(
         self,
@@ -681,6 +694,7 @@ class ShapeQuery:
         """
         self._targets = tuple(unique_controller_summaries(controllers))
         self._states: tuple[ShapeState, ...] | None = None
+        self._verified_deletion: ShapePreview | None = None
         self._connections = (
             ConnectionQuery()
             if share_connections_with is None
@@ -773,7 +787,18 @@ class ShapeQuery:
         `None`、`editable_shape_names()` の順に、各親の変形状態を維持する
         `preview_shape` と同じ結果を返す。実行直前の再確認には使用しない。
         """
-        return _preview_shapes(self._targets, self._connections)
+        previews = _preview_shapes(self._targets, self._connections)
+        # 除外・中止があると、役割ごとに保護する親や切断する配線が異なる
+        deletion = previews[None]
+        self._verified_deletion = (
+            deletion
+            if all(
+                c.action == "delete" and c.reason is None and not c.skipped
+                for c in deletion.changes
+            )
+            else None
+        )
+        return previews
 
     def preview_deformable(
         self, *, deformable: bool, role: ShapeRole = "main"
@@ -788,11 +813,22 @@ class ShapeQuery:
             指定した役割がない親と同型の親は `unchanged` になる。
         """
         return _preview_deformable(
-            self._targets, deformable, role, self._connections
+            self._targets,
+            deformable,
+            role,
+            self._connections,
+            all_removable=self._verified_deletion is not None,
         )
 
     def preview_focus(self, *, enabled: bool) -> ShapePreview:
         """照会済みの親について、フォーカスの作成または単独削除を確認する。"""
+        # 全親に枠があるときだけ、親ごとの操作も全削除と同じになる
+        if (
+            enabled is False
+            and self._verified_deletion is not None
+            and all(s.focus_bounding_boxes for _, _, s in self._targets)
+        ):
+            return self._verified_deletion
         return _preview_focus(self._targets, enabled, self._connections)
 
     def preview_move_focus_first(self) -> ShapePreview:

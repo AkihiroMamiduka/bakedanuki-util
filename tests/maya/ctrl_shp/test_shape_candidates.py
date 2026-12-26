@@ -14,10 +14,23 @@ pytestmark = pytest.mark.maya
 
 def _previews(*parents):
     """候補順と、親ごとの操作・除外・中止理由が個別確認と一致するか調べる。"""
-    previews = ctrl_shp.ShapeQuery(*parents).preview_shapes()
+    query = ctrl_shp.ShapeQuery(*parents)
+    previews = query.preview_shapes()
     assert tuple(previews) == (None, *ctrl_shp.editable_shape_names())
     for name, preview in previews.items():
         assert preview == ctrl_shp.preview_shape(*parents, shape_type=name)
+
+    # 全削除の可否と、本体または枠だけを置換・削除する可否を区別する
+    for enabled in (False, True):
+        assert query.preview_focus(enabled=enabled) == ctrl_shp.preview_focus(
+            *parents, enabled=enabled
+        )
+        for role in ("main", "focus"):
+            assert query.preview_deformable(
+                role=role, deformable=enabled
+            ) == ctrl_shp.preview_deformable(
+                *parents, role=role, deformable=enabled
+            )
     return previews
 
 
@@ -67,6 +80,64 @@ def test_all_variants_share_link_checks_for_unlocked_inputs(bd_util_nodes):
         actions = [change.action for change in previews[name].changes]
         assert actions.count("unchanged") == 2
         assert actions.count("replace") == 62
+
+
+def test_candidates_share_deletion_checks_with_version_switches(bd_util_nodes):
+    """本体と枠の版が混在しても、全件削除可なら各実体の検査は一度で済む。"""
+    parents = ("arm", "hand")
+    for parent in parents:
+        cmds.createNode("transform", name=parent)
+    ctrl_shp.set_shape("arm", shape_type="Cube")
+    ctrl_shp.set_shape("hand", shape_type="Circle", deformable=True)
+    ctrl_shp.set_focus(*parents, enabled=True)
+    ctrl_shp.set_deformable("arm", role="focus", deformable=True)
+    cmds.connectAttr(
+        "handBDMainShape.deformScale", "armBDFocusBBShape.deformScale"
+    )
+    cmds.flushUndo()
+
+    with (
+        patch.object(
+            operation, "user_attributes", wraps=operation.user_attributes
+        ) as inspect,
+        patch.object(
+            operation, "_parent_error", wraps=operation._parent_error
+        ) as check_parent,
+        patch.object(
+            operation, "_shape_error", wraps=operation._shape_error
+        ) as check_shape,
+    ):
+        query = ctrl_shp.ShapeQuery(*parents)
+        query.preview_shapes()
+        assert query.preview_focus(enabled=False).would_change
+        for role in ("main", "focus"):
+            for value in (False, True):
+                assert query.preview_deformable(
+                    role=role, deformable=value
+                ).would_change
+        assert inspect.call_count == check_shape.call_count == 4
+        assert check_parent.call_count == 2
+    _previews(*parents)
+    with pytest.raises(TypeError, match="deformable"):
+        query.preview_deformable(deformable=1)
+    with pytest.raises(TypeError, match="enabled"):
+        query.preview_focus(enabled=0)
+    assert cmds.undoInfo(query=True, undoQueueEmpty=True)
+
+    # 絞り込みで共有するのは配線だけ。全削除の結果は別の対象へ渡さない
+    subset = ctrl_shp.ShapeQuery("arm", share_connections_with=query)
+    assert subset.preview_focus(enabled=False) == ctrl_shp.preview_focus(
+        "arm", enabled=False
+    )
+
+    # 事前確認後のロックは新しい照会と実行直前の検査で検出する
+    cmds.lockNode("armBDFocusBBShape", lock=True)
+    locked = ctrl_shp.ShapeQuery(*parents)
+    assert locked.preview_shapes()[None].errors
+    assert locked.preview_focus(enabled=False).errors
+    assert locked.preview_deformable(deformable=True).would_change
+    with pytest.raises(ValueError, match="ロック"):
+        ctrl_shp.set_focus(*parents, enabled=False)
 
 
 def test_candidates_share_protection_only_for_this_update(bd_util_nodes):
