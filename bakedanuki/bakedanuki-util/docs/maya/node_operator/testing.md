@@ -2247,10 +2247,24 @@ Maya 2025 standalone で、同じ候補を個別に判定する方法と一括�
 | 変形版 Cube・Circle 各500件、全て Matrix 接続と通常版の枠あり | 20.25 | 14.90 | 26.4% |
 | 全て本体なし | 3.21 | 2.68 | 16.3% |
 
-#### 工程6-8以降の検証計画
+#### 工程6-9 Cube・CircleでのUI総合確認
 
-- **Editor との照合（6-8～6-10）**　UI と Python API で各親の通常版・変形版、接続、
-  フォーカスの先頭配置、追加属性の保護、失敗時の巻き戻し、Undo／Redo 後の再編集を照合します。
+Maya 2025・2026・2027 の standalone で `tests/maya/ctrl_shp` の各566件が成功しました。
+Editor との照合は `bakedanuki-tools` の `tests/maya` に置き、util からは tools に依存しません。
+
+- Cube・Circle の通常版と変形版を同時に選び、代表を入れ替えて共通属性と固有属性を編集します。
+  `Offset` の初期化では、代表に表示されない属性もそれぞれの本体の既定値に戻り、
+  `rootSize` は維持されます。別の名前空間で同じ親に対して実行した Python API の結果と照合します。
+- 別の親の本体を接続元にした変形版フォーカスを含め、形状の置換、`None` による削除、
+  再作成と Undo／Redo の各段階で、接続方向とフォーカスの先頭配置を確認します。
+- `_build.reconnect_shapes` の実行直後に失敗させ、復元前のシーンと Undo 履歴が維持されることを確認します。
+  追加属性を持つ親を除外した置換でも同じ選択で再試行でき、Undo／Redo 後に共通属性を再編集できます。
+
+Maya 本体での操作結果と終了状況は `bakedanuki-tools` の `docs/testing.md`「工程6-9」に記載しています。
+
+#### 工程6-10以降の検証計画
+
+- **Editor との照合（6-10）**　工程6-9の確認を残りの形状にも広げます。
   ArcRadial の `partType` を `AtApex` にして Cube を経由し、ArcRadial に戻します。Cube で
   代替の初期値を保った場合は `AtApex` を復元し、`AtEnds` を選び直した場合はその変更を優先します。
 - **アイコン（6-11～6-12）**　`names` と `icons` の同名定数、`ShapeDefinition.icon_path` と
