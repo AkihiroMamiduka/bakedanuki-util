@@ -54,6 +54,64 @@ def test_shape_definitions_do_not_load_plugin(maya_cmds, monkeypatch):
         setattr(cube, "name", "Sphere")
 
 
+def test_shape_category_display_order():
+    """カテゴリ内とカテゴリ間の順序を固定し、全本体が1回ずつ現れることを確認する。"""
+    categories = ctrl_shp.shape_categories()
+    assert tuple((c.label, c.shape_names) for c in categories) == (
+        ("1D", ("Line",)),
+        ("2D", ("CrossLine", "Triangle", "Square", "Diamond", "Circle")),
+        (
+            "3D",
+            (
+                "CrossLine3Axis",
+                "Cube",
+                "Octahedron",
+                "Sphere",
+                "Cylinder",
+                "Capsule",
+            ),
+        ),
+        ("円弧", ("ArcRadial", "ArcAxial", "CrossArcRadial", "CrossArcAxial")),
+        (
+            "矢印2D",
+            (
+                "ArrowPlanar",
+                "SquareArrowPlanar",
+                "DiamondArrowPlanar",
+                "CircleArrowPlanar",
+            ),
+        ),
+        (
+            "矢印3D",
+            (
+                "SquareArrowAxial",
+                "DiamondArrowAxial",
+                "CircleArrowAxial",
+                "ArrowSpatial",
+                "SquareArrowSpatial",
+                "DiamondArrowSpatial",
+                "CircleArrowSpatial",
+            ),
+        ),
+        (
+            "軸カラー",
+            (
+                "ColorCube",
+                "ColorCornerCube",
+                "ColorCrossLine3Axis",
+                "ColorSphere",
+            ),
+        ),
+        ("設定", ("Gear",)),
+    )
+    display = ctrl_shp.editable_shape_names()
+    assert display == tuple(name for c in categories for name in c.shape_names)
+    assert len(display) == len(set(display)) == 32
+    assert set(display) == set(ctrl_shp.shape_names())
+    with pytest.raises(FrozenInstanceError):
+        setattr(categories[0], "label", "変更")
+
+
 def test_shape_constants_match_literal_and_registry():
     """全形状の大文字スネークケースの定数と `ShapeName` の過不足を検出する。"""
     names = ctrl_shp.shape_names()

@@ -21,8 +21,10 @@ from .attributes import (
 )
 from .definition import (
     FOCUS_DEFINITION,
+    ShapeCategory,
     ShapeDefinition,
     definition_for_node_type,
+    shape_categories,
     shape_definition,
     shape_names,
 )
@@ -86,11 +88,13 @@ __all__ = [
     "names",
     "icons",
     "ShapeName",
+    "ShapeCategory",
     "ShapeDefinition",
     "FOCUS_DEFINITION",
     "definition_for_node_type",
     "shape_definition",
     "shape_names",
+    "shape_categories",
     "editable_shape_names",
     "ShapeState",
     "ShapeNode",

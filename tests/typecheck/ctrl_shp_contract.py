@@ -18,6 +18,10 @@ _FocusBox = (
 def check_ctrl_shp(bd_nodes: bdu.Nodes) -> None:
     """リグ構築で使う名前と既存ノードから具体型を辿れることを確認する。"""
     assert_type(ctrl_shp.shape_names(), tuple[ctrl_shp.ShapeName, ...])
+    categories = ctrl_shp.shape_categories()
+    assert_type(categories, tuple[ctrl_shp.ShapeCategory, ...])
+    assert_type(categories[0].label, str)
+    assert_type(categories[0].shape_names, tuple[ctrl_shp.ShapeName, ...])
     assert_type(
         ctrl_shp.editable_shape_names(), tuple[ctrl_shp.ShapeName, ...]
     )

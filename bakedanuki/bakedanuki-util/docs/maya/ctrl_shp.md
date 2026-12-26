@@ -206,8 +206,8 @@ for candidate in (ctrl_shp.names.CUBE, ctrl_shp.names.CIRCLE, None):
 ### 工程6-7 形状候補の一括判定
 
 `shape_names()` は照会できる全32形状を型の定義順で返します。選択欄には
-`editable_shape_names()` が返す32形状を使います。基本立体、基本平面、線、軸カラー、
-円弧、各種矢印、Gear の順で、通常版と変形版は1つの候補を共有します。
+`editable_shape_names()` が返す[8カテゴリ順の32形状](#表示順とカテゴリの共通定義)を使います。
+通常版と変形版は1つの候補を共有します。
 
 `ShapeQuery.preview_shapes()` は先頭に削除の `None` を加え、全候補の判定を
 `dict[ShapeName | None, ShapePreview]` で返します。各値は同じ親に対して
@@ -1460,8 +1460,8 @@ Matrix は単独、回転順序は XYZ と独立です。Scale・Quat・Rotate �
 `bdCtrlShp_Gallery` は対象外です。フォーカスの2型は別の役割として維持します。
 [工程6-1～6-13](node_operator/roadmap.md#第6段階-形状の拡充)の検証結果は
 [全形状の総合確認と性能比較](node_operator/testing.md#工程6-13-全形状の総合確認と性能比較)にまとめました。
-工程6-14の高速化に続く[形状選択と表示の改善](#工程6-15-形状選択と表示操作性の改善)と
-[撮影環境の整備](#工程6-16-アイコン撮影環境の整備)は開発予定です。
+工程6-14の高速化に続き、[形状選択と表示の改善](#工程6-15-形状選択と表示操作性の改善)を進めています。
+[撮影環境の整備](#工程6-16-アイコン撮影環境の整備)はその後に行います。
 
 ### 工程6-2 全形状の定義と設定の照会
 
@@ -1903,12 +1903,12 @@ for summary, change in zip(query.summaries, preview.changes, strict=True):
 
 ### 工程6-15 形状選択と表示・操作性の改善
 
-以下は[開発予定](node_operator/roadmap.md#工程6-15-形状選択と表示操作性の改善)です。
-各工程の確認項目は[検証計画](node_operator/testing.md#工程6-15の検証計画)にまとめます。
+工程6-15-2まで実装しました。以降の[開発順](node_operator/roadmap.md#工程6-15-形状選択と表示操作性の改善)と
+[検証計画](node_operator/testing.md#工程6-15の検証計画)も参照してください。
 
 #### 表示順とカテゴリの共通定義
 
-工程6-15-2で、形状名定数を使って次の8カテゴリを `bd_util.maya.ctrl_shp` に定義します。
+工程6-15-2で追加した `shape_categories()` は、次の8カテゴリを `tuple[ShapeCategory, ...]` で返します。
 各行を左から右、上の行から下の行へ連結した順を `editable_shape_names()` で返します。
 型 ID 順の `shape_names()` と `ShapeName` の列挙順は維持します。
 
@@ -1923,10 +1923,20 @@ for summary, change in zip(query.summaries, preview.changes, strict=True):
 | 軸カラー | ColorCube、ColorCornerCube、ColorCrossLine3Axis、ColorSphere |
 | 設定 | Gear |
 
-通常版と変形版は同じ項目を共有します。`None` は Editor の削除項目、`Mixed` は混在表示で、
-どちらも32形状に含めません。形状タイプ、一覧、カテゴリ表示、撮影用の一覧には同じ順序を使います。
-形状追加時は、所属するカテゴリの表示位置を1か所で指定できるようにします。
-表示順を変更する際は、先頭を Cube と仮定する検証や計測を形状名による指定に改めます。
+```python
+from bd_util.maya import ctrl_shp
+
+for category in ctrl_shp.shape_categories():
+    print(category.label, category.shape_names)
+
+cube = ctrl_shp.names.CUBE
+index = ctrl_shp.editable_shape_names().index(cube)
+```
+
+各カテゴリの `label` は表示名、`shape_names` は通常版と変形版で共有する形状名のタプルです。
+形状タイプ、アイコン一覧、撮影用の一覧がこの順を共有します。`None` は Editor の削除項目、
+`Mixed` は混在表示で、どちらも32形状に含めません。特定の形状を扱う場合は上の例のように
+形状名定数を使います。`ShapeQuery.preview_shapes()` の結果も形状名で参照できます。
 
 工程6-15-4の[共通ボタン群](../ui/README.md#工程6-15-4-segmentedbuttongroup)は選択を
 1項目に保ち、配置を固定します。4列×2行のカテゴリ、選択中のカテゴリの形状を並べる処理、
@@ -1984,8 +1994,8 @@ Editor の起動時や通常操作時には撮影しません。
 | `native/maya/plugins/bdUtilNodes` | 両版を実装・登録し、`CtrlShpLocator::baseBounds()` で通常版と同じ静的な境界を返す。描画方式は通常版に Geometry Override、変形版に SubScene Override を基本とする |
 | [NodeOperator](node_operator/generator.md) | 両型の定義を生成し、必要な拡張は手書き側に加える |
 | [names.py](../../python/bd_util/maya/ctrl_shp/names.py) | 大文字スネークケースの定数と `__all__`、`ShapeName` の項目を型 ID 順に追加する。`shape_names()` はこの `Literal` から取得する |
-| [definition.py](../../python/bd_util/maya/ctrl_shp/definition.py) | 両版の型名と逆引きを確認し、Scale 専用なら `_SCALE_ONLY` に定数を追加する |
-| [operation.py](../../python/bd_util/maya/ctrl_shp/operation.py) | 作成・置換に対応した形状の定数を `EDITABLE_MAINS` の表示順に追加する。`editable_shape_names()` と一括判定の順序を照合する |
+| [definition.py](../../python/bd_util/maya/ctrl_shp/definition.py) | 両版の型名と逆引きを確認し、Scale 専用なら `_SCALE_ONLY` に定数を追加する。作成・置換に対応した形状は `_SHAPE_CATEGORIES` の該当カテゴリに表示したい順で1回だけ追加する |
+| [operation.py](../../python/bd_util/maya/ctrl_shp/operation.py) | `EDITABLE_MAINS` は上のカテゴリ定義から自動で決まる。`editable_shape_names()` と一括判定の順序を照合する |
 | [attributes.py](../../python/bd_util/maya/ctrl_shp/attributes.py) と設定処理 | 新しい区画・属性があれば `_MAIN_GROUPS` に表示順で追記し、両版の属性パス、単位、列挙項目と往復時の復元を照合する |
 | [置換テスト](../../../../tests/maya/ctrl_shp/test_all_shape_replacement.py) と Editor | 表示順、判定と実行の一致、両版の遷移、固有の区画・行の表示、変形入力の制限を確認する |
 | [属性構成の一覧](ctrl_shp_inventory.md) と [全型の照合テスト](../../../../tests/maya/ctrl_shp/test_ctrl_shp_attributes.py) | 両版の区画、共有する末端名、列挙項目と変形入力の差を確認し、該当する構成と件数を更新する |

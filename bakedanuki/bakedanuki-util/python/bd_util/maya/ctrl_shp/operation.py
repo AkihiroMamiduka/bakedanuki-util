@@ -24,6 +24,7 @@ from .definition import (
     FOCUS_DEFINITION,
     ShapeDefinition,
     definition_for_node_type,
+    shape_categories,
     shape_definition,
 )
 from .deformation import INPUTS, DeformationSettings, settings_from_query
@@ -56,40 +57,9 @@ _Action = Literal["create", "replace", "delete", "reorder", "unchanged"]
 _Target = tuple[om.MDagPath, ControllerInput, ShapeSummary]
 DeleteScope = Literal["all", "focus"]
 _Scope = Literal["cube", "controller", "all", "focus", "main"]
-# 型 ID 順の shape_names() とは別に、形状タイプ欄とアイコンの表示順を揃える
-EDITABLE_MAINS: tuple[ShapeName, ...] = (
-    names.CUBE,
-    names.SPHERE,
-    names.OCTAHEDRON,
-    names.CYLINDER,
-    names.CAPSULE,
-    names.SQUARE,
-    names.CIRCLE,
-    names.DIAMOND,
-    names.TRIANGLE,
-    names.LINE,
-    names.CROSS_LINE,
-    names.CROSS_LINE3_AXIS,
-    names.COLOR_CUBE,
-    names.COLOR_CORNER_CUBE,
-    names.COLOR_CROSS_LINE3_AXIS,
-    names.COLOR_SPHERE,
-    names.ARC_RADIAL,
-    names.ARC_AXIAL,
-    names.CROSS_ARC_RADIAL,
-    names.CROSS_ARC_AXIAL,
-    names.ARROW_PLANAR,
-    names.SQUARE_ARROW_PLANAR,
-    names.DIAMOND_ARROW_PLANAR,
-    names.CIRCLE_ARROW_PLANAR,
-    names.SQUARE_ARROW_AXIAL,
-    names.DIAMOND_ARROW_AXIAL,
-    names.CIRCLE_ARROW_AXIAL,
-    names.ARROW_SPATIAL,
-    names.SQUARE_ARROW_SPATIAL,
-    names.DIAMOND_ARROW_SPATIAL,
-    names.CIRCLE_ARROW_SPATIAL,
-    names.GEAR,
+# 選択欄と変更可否の一括判定で同じ表示順を使い回す
+EDITABLE_MAINS: tuple[ShapeName, ...] = tuple(
+    name for category in shape_categories() for name in category.shape_names
 )
 _CUBE = shape_definition(names.CUBE)
 _EDITABLE_TYPES: dict[str, ShapeName] = {

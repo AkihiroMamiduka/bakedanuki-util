@@ -9,6 +9,7 @@
 
 ### Added
 
+- `ctrl_shp.shape_categories()` で、形状選択に使う[8カテゴリと各カテゴリ内の形状名](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#表示順とカテゴリの共通定義)を表示順に取得できます。
 - `ShapeSummary.shape_for_role()` と `ShapeQuery.deformation_for()` で
   [置換前のシェイプと変形入力](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#一括置換の前後で照会を分ける)を取得できます。
   置換後は `DeformInputs.remember_restored_for_summaries()` で新しい実体から再接続候補を更新できます。
@@ -353,6 +354,9 @@
 
 ### Changed
 
+- `ctrl_shp.editable_shape_names()` と `ShapeQuery.preview_shapes()` の本体の表示順を
+  Line から Gear までのカテゴリ順に変更しました。先頭を Cube と仮定しているコードは
+  `ctrl_shp.names.CUBE` で指定してください。型 ID 順の `shape_names()`、シーン、設定は変更ありません。
 - `ctrl_shp.base_bounds()` と `fit_focus()` が[全32形状の通常版・変形版](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#工程6-6-全形状の変形前の範囲取得)に対応しました。
   これまで Cube だけに適用していた一括操作は、ほかの本体とフォーカスが揃った親も更新します。
   Cube に限る場合は `shape_state(parent).shape_type` で対象を絞ってください。
