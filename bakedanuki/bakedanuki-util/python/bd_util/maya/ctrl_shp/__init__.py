@@ -1,7 +1,7 @@
 # coding: utf-8
 """本体とフォーカス範囲の照会、通常版・変形版の置換と設定の復元。"""
 
-from . import names
+from . import icons, names
 from .attribute_edit import (
     AttributeEditResult,
     AttributeTarget,
@@ -82,6 +82,7 @@ from .value_scale_edit import ValueScaleEdit
 
 __all__ = [
     "names",
+    "icons",
     "ShapeName",
     "ShapeDefinition",
     "FOCUS_DEFINITION",

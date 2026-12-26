@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Literal, get_args
 
 from . import names
@@ -33,6 +34,19 @@ class ShapeDefinition:
     node_type: str
     deformable_node_type: str
     role: Literal["main", "focus"] = "main"
+
+    @property
+    def icon_path(self) -> Path:
+        """本体の通常版・変形版で共有する配布アイコンの絶対パスを返す。
+
+        Raises:
+            ValueError: フォーカス範囲または未定義の形状名の場合。
+        """
+        if self.role != "main" or self.name not in _ICON_PATHS:
+            raise ValueError(
+                f"本体のアイコンが定義されていません: {self.name!r}"
+            )
+        return _ICON_PATHS[self.name]
 
     @property
     def scale_only(self) -> bool:
@@ -66,6 +80,10 @@ _SCALE_ONLY = (
 
 # 型注釈と実行時の候補を同じ `Literal` から取得する
 _SHAPE_NAMES: tuple[ShapeName, ...] = get_args(ShapeName)
+_ICON_DIR = Path(__file__).absolute().with_name("icons")
+_ICON_PATHS: dict[str, Path] = {
+    name: _ICON_DIR / f"{name}.png" for name in _SHAPE_NAMES
+}
 _BY_NAME: dict[str, ShapeDefinition] = {
     name: ShapeDefinition(
         name, f"bdCtrlShp_{name}", f"bdCtrlShp_Deformable{name}"

@@ -1,6 +1,7 @@
 # coding: utf-8
 """個別形状の定義、役割別の取得結果、変更の事前確認と実行の型を固定する。"""
 
+from pathlib import Path
 from typing import Literal, assert_type
 
 from maya.api import OpenMaya as om
@@ -23,9 +24,13 @@ def check_ctrl_shp(bd_nodes: bdu.Nodes) -> None:
     assert_type(ctrl_shp.names.CUBE, Literal["Cube"])
     assert_type(ctrl_shp.names.COLOR_CORNER_CUBE, Literal["ColorCornerCube"])
     assert_type(ctrl_shp.names.CROSS_LINE3_AXIS, Literal["CrossLine3Axis"])
+    assert_type(ctrl_shp.icons.CUBE, Path)
+    assert_type(ctrl_shp.icons.COLOR_CORNER_CUBE, Path)
+    assert_type(ctrl_shp.icons.CROSS_LINE3_AXIS, Path)
     for name in ctrl_shp.shape_names():
         assert_type(name, ctrl_shp.ShapeName)
         definition = ctrl_shp.shape_definition(name)
+        assert_type(definition.icon_path, Path)
         assert_type(definition.scale_only, bool)
         assert_type(definition.has_deform_type, bool)
         item = ctrl_shp.MainSettings("body", (), shape_type=name)
