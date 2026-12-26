@@ -1460,6 +1460,8 @@ Matrix は単独、回転順序は XYZ と独立です。Scale・Quat・Rotate �
 `bdCtrlShp_Gallery` は対象外です。フォーカスの2型は別の役割として維持します。
 [工程6-1～6-13](node_operator/roadmap.md#第6段階-形状の拡充)の検証結果は
 [全形状の総合確認と性能比較](node_operator/testing.md#工程6-13-全形状の総合確認と性能比較)にまとめました。
+工程6-14の高速化に続く[形状選択と表示の改善](#工程6-15-形状選択と表示操作性の改善)と
+[撮影環境の整備](#工程6-16-アイコン撮影環境の整備)は開発予定です。
 
 ### 工程6-2 全形状の定義と設定の照会
 
@@ -1898,6 +1900,78 @@ for summary, change in zip(query.summaries, preview.changes, strict=True):
 
 公開 API の `queue_shape_settings()` は呼び出し元と modifier を共有します。
 まだプラグから読めない先行予約を上書きできるよう、同じ値でも必ず予約します。
+
+### 工程6-15 形状選択と表示・操作性の改善
+
+以下は[開発予定](node_operator/roadmap.md#工程6-15-形状選択と表示操作性の改善)です。
+各工程の確認項目は[検証計画](node_operator/testing.md#工程6-15の検証計画)にまとめます。
+
+#### 表示順とカテゴリの共通定義
+
+工程6-15-2で、形状名定数を使って次の8カテゴリを `bd_util.maya.ctrl_shp` に定義します。
+各行を左から右、上の行から下の行へ連結した順を `editable_shape_names()` で返します。
+型 ID 順の `shape_names()` と `ShapeName` の列挙順は維持します。
+
+| カテゴリ | 表示する順序 |
+| --- | --- |
+| 1D | Line |
+| 2D | CrossLine、Triangle、Square、Diamond、Circle |
+| 3D | CrossLine3Axis、Cube、Octahedron、Sphere、Cylinder、Capsule |
+| 円弧 | ArcRadial、ArcAxial、CrossArcRadial、CrossArcAxial |
+| 矢印2D | ArrowPlanar、SquareArrowPlanar、DiamondArrowPlanar、CircleArrowPlanar |
+| 矢印3D | SquareArrowAxial、DiamondArrowAxial、CircleArrowAxial、ArrowSpatial、SquareArrowSpatial、DiamondArrowSpatial、CircleArrowSpatial |
+| 軸カラー | ColorCube、ColorCornerCube、ColorCrossLine3Axis、ColorSphere |
+| 設定 | Gear |
+
+通常版と変形版は同じ項目を共有します。`None` は Editor の削除項目、`Mixed` は混在表示で、
+どちらも32形状に含めません。形状タイプ、一覧、カテゴリ表示、撮影用の一覧には同じ順序を使います。
+形状追加時は、所属するカテゴリの表示位置を1か所で指定できるようにします。
+表示順を変更する際は、先頭を Cube と仮定する検証や計測を形状名による指定に改めます。
+
+工程6-15-4の[共通ボタン群](../ui/README.md#工程6-15-4-segmentedbuttongroup)は選択を
+1項目に保ち、配置を固定します。4列×2行のカテゴリ、選択中のカテゴリの形状を並べる処理、
+設定の保存、ComboBox との同期は Editor が担当します。カテゴリを開くだけでは置換しません。
+工程6-15-5では[選択項目のハイライト](../ui/README.md#選択項目のハイライト)を再利用し、
+工程6-15-7では配布済みの64px画像から Editor がツリー用の16px表示を作ります。
+
+#### 本体の表示設定と角の描画
+
+- **6-15-6**　通常版・変形版の全本体で、既存の Maya 属性 `overrideDisplayType` を
+  `DrawOverride` グループの管理対象に加えます。`Normal`、`Template`、`Reference` を
+  属性照会、一括編集、設定の退避・復元で扱います。
+  Editor から表示タイプを変更すると `overrideEnabled` も有効にし、色とカラーモードを保ちます。
+  色変更時は表示タイプを保ち、上書きを無効にしても各設定値を残します。
+  シェイプ全体の表示タイプと、描画タブで線の一部を調整する `Template` 区画を区別します。
+  実装時は[工程6-1の属性構成](ctrl_shp_inventory.md)で集計した7項目との違いが分かるよう、
+  表示タイプを含む8項目で各型の管理項目数を再集計し、照合テストと資料に反映します。
+- **6-15-8**　ColorCornerCube の両版で `cornerWidth` を `Axis` から独立させます。
+  円弧の `Arc` と同じ位置に `Corner` を設け、`Scale` → `Corner` → `Fin` の順にします。
+  ノードの区切り、NodeOperator の定義、属性グループを揃え、属性名・型・初期値・最小値・
+  接続可否を維持します。[属性構成の記録](ctrl_shp_inventory.md)も実装時に更新します。
+- **6-15-9**　両版とも `drawStyle` が `Line` のときだけ角の塗りを両面にします。
+  `Fill` の角は従来の片面のままです。[描画方式](../../../../native/maya/docs/viewport2-guidelines.md)
+  は通常版で Geometry Override、変形版で SubScene Override を維持します。
+
+### 工程6-16 アイコン撮影環境の整備
+
+[既存の生成スクリプト](#アイコンの自動生成と配布)を基に、
+[撮影条件を共有する開発用ツール](node_operator/roadmap.md#工程6-16-アイコン撮影環境の整備)を計画しています。
+Editor の起動時や通常操作時には撮影しません。
+
+1. 形状別の既存設定を読み出し、プレビューと配布用生成で共通に使えるようにします。
+   例えば現行の ColorCornerCube では、方位角32度、仰角24度、`cornerWidth` は0.28cmです。
+2. [ModelEditorWidget](../ui/README.md#工程6-16-2-modeleditorwidget)で調整用のビューを
+   埋め込みます。標準の `persp` で構図を決め、撮影対象のローカル空間で見たカメラの向きを
+   専用の正投影カメラに反映します。撮影用の表示・投影設定は通常のビューから分離します。
+3. NodePicker で指定した本体から形状名と静的設定を読み取ります。親を指定した場合は
+   直下の本体を優先し、以降は浅い階層から最初の対象を探します。Gallery と両版の
+   フォーカスは除外します。この探索は撮影用に限定し、親直下を扱う通常の照会仕様を保ちます。
+4. 通常版ノードで変形前の形状を再現します。既存の高解像度撮影、背景との差分による
+   切り抜き、余白と線幅の調整を共有し、64pxの結果から一覧用32pxとツリー用16pxも確認します。
+5. 形状名、対象基準の撮影方向、初期値と異なる形状属性を JSON で交換します。
+   角度は度、距離は cm で扱い、コピー・貼り付けと既存設定からの読み込みで同じ構図を再現します。
+6. Corner の描画変更後に撮影条件を調整し、[検証計画](node_operator/testing.md#工程6-16の検証計画)
+   に従って見本を比較します。配布用 PNG の更新は、対象を指定して明示的に行います。
 
 ### 形状追加時のチェックリスト
 

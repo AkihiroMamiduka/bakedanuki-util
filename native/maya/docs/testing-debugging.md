@@ -218,6 +218,20 @@ runpy.run_path(path)["run"]("modelPanel4", mode="delete")
 [工程6-10-2の検証結果](../../../bakedanuki/bakedanuki-util/docs/maya/node_operator/testing.md#工程6-10-2-変形版の描画要求と削除後の表示)
 を参照してください。
 
+#### ColorCornerCube の検証計画（工程6-15-8・6-15-9）
+
+`bdCtrlShp_ColorCornerCube` と `bdCtrlShp_DeformableColorCornerCube` を対象に、
+次の変更を予定しています。
+
+- **6-15-8**　現在 `Axis` にある `cornerWidth` を独立した `Corner` 区画に移します。
+  Channel Box の区切りと bdCtrlShpEditor のグループがともに `Scale` → `Corner` → `Fin`
+  の順になり、属性名・型・初期値と保存済みの値が変わらないことを確認します。
+- **6-15-9**　現在は片面の角の塗りを、`drawStyle` が `Line` のときだけ両面にします。
+  `Fill` では片面を維持します。Part で一部が隠れる場合や負のスケールでも、
+  両スタイルを往復して表裏から色と境界を比較します。
+  [描画ノードの回帰チェック](#描画ノードの回帰チェック)に沿い、初回描画前の削除、
+  連続置換と Undo／Redo 後の表示も確認します。
+
 ### Gallery の描画比較
 
 `bdCtrlShp_Gallery` の描画比較は次のファイルに分かれています。
