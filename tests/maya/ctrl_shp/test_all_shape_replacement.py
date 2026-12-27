@@ -10,11 +10,11 @@ pytestmark = pytest.mark.maya
 
 
 def _check_pair(name, focus_ids):
-    """本体ごとの版、色、接続と、フォーカスの実体・順序を照合する。"""
+    """本体ごとの版、色、表示タイプ、接続と、フォーカスの実体・順序を照合する。"""
     assert cmds.nodeType("armBDMainShape") == f"bdCtrlShp_{name}"
     assert cmds.nodeType("handBDMainShape") == f"bdCtrlShp_Deformable{name}"
-    for parent, color, original in zip(
-        ("arm", "hand"), (21, 14), focus_ids, strict=True
+    for parent, color, display, original in zip(
+        ("arm", "hand"), (21, 14), (1, 2), focus_ids, strict=True
     ):
         main = parent + "BDMainShape"
         box = parent + "BDFocusBBShape"
@@ -22,6 +22,7 @@ def _check_pair(name, focus_ids):
         assert cmds.ls(box, uuid=True) == [original]
         assert cmds.getAttr(main + ".overrideEnabled")
         assert cmds.getAttr(main + ".overrideColor") == color
+        assert cmds.getAttr(main + ".overrideDisplayType") == display
     assert cmds.isConnected("driver.scale", "handBDMainShape.deformScale")
     assert cmds.isConnected("driver.matrix", "handBDFocusBBShape.deformMatrix")
 
@@ -37,9 +38,12 @@ def test_create_replace_delete_both_versions(bd_util_nodes, name):
     ctrl_shp.set_shape("hand", shape_type=name, deformable=True)
     ctrl_shp.set_focus(*parents, enabled=True)
     ctrl_shp.set_deformable("hand", role="focus", deformable=True)
-    for parent, color in zip(parents, (21, 14), strict=True):
-        cmds.setAttr(parent + "BDMainShape.overrideEnabled", True)
-        cmds.setAttr(parent + "BDMainShape.overrideColor", color)
+    for parent, color, display in zip(parents, (21, 14), (1, 2), strict=True):
+        ctrl_shp.set_values(
+            parent,
+            values={"overrideColor": color, "overrideDisplayType": display},
+            linked_values={"overrideEnabled": True},
+        )
     cmds.connectAttr("driver.scale", "handBDMainShape.deformScale")
     cmds.connectAttr("driver.matrix", "handBDFocusBBShape.deformMatrix")
     boxes = cmds.ls("armBDFocusBBShape", "handBDFocusBBShape", uuid=True)

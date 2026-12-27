@@ -357,6 +357,9 @@
 
 ### Changed
 
+- `bd_util.maya.ctrl_shp` の全32形状の通常版・変形版で、[描画オーバーライド](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#本体の表示設定と角の描画)に
+  `overrideDisplayType` を追加しました。属性照会と設定の退避で返す項目が本体ごとに1つ増えます。
+  項目数や位置を固定していた処理は属性名で参照してください。既存のシーンや個人設定の移行は不要です。
 - `ctrl_shp.editable_shape_names()` と `ShapeQuery.preview_shapes()` の本体の表示順を
   Line から Gear までのカテゴリ順に変更しました。先頭を Cube と仮定しているコードは
   `ctrl_shp.names.CUBE` で指定してください。型 ID 順の `shape_names()`、シーン、設定は変更ありません。

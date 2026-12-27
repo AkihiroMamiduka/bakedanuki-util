@@ -16,8 +16,8 @@ from bd_util.maya.ctrl_shp.settings import queue_shape_settings
 pytestmark = pytest.mark.maya
 
 
-def test_all_cube_settings_and_only_override_colors(bd_util_nodes):
-    """独自の保存可能な末端属性と色だけを取得し、追加属性を含めない。"""
+def test_all_cube_settings_and_draw_overrides(bd_util_nodes):
+    """独自の保存可能な末端属性と表示設定だけを取得し、追加属性を含めない。"""
     cmds.namespace(add="rig")
     name = cmds.createNode("bdCtrlShp_Cube", name="rig:customBody")
     cmds.addAttr(name, longName="extra", attributeType="double")
@@ -25,7 +25,7 @@ def test_all_cube_settings_and_only_override_colors(bd_util_nodes):
     settings = capture_main_settings(cube)
     assert settings.name == "customBody"
 
-    # 通常の locator から継承する属性ではカラー設定のみを対象にする
+    # 継承属性では描画オーバーライドの8項目だけを対象にする
     expected = {
         "overrideEnabled",
         "overrideRGBColors",
@@ -34,6 +34,7 @@ def test_all_cube_settings_and_only_override_colors(bd_util_nodes):
         "overrideColorG",
         "overrideColorB",
         "overrideColorA",
+        "overrideDisplayType",
     }
     locator = om.MNodeClass("locator")
     fn = om.MFnDependencyNode(cube.m_obj)
@@ -66,6 +67,7 @@ def test_queue_settings_keeps_units_and_uses_shared_modifier(bd_util_nodes):
         "overrideColorG": 0.5,
         "overrideColorB": 0.75,
         "overrideColorA": 0.5,
+        "overrideDisplayType": 2,
         "axis1": 4,
         "offset3N": 11.5,
         "geoRotateZ": 35.0,

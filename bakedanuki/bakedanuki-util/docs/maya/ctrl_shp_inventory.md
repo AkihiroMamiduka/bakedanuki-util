@@ -3,31 +3,37 @@
 [形状の拡充](ctrl_shp.md#第6段階-形状の拡充)に向け、Maya 2025・2026・2027 の
 `mayapy` で各年の `bdUtilNodes.mll` を読み、通常版32型・変形版32型を生成して調べました。
 [検証手順](node_operator/testing.md#工程6-1-本体64型の属性照合)で照合した定義は3世代で一致しました。
-Gallery とフォーカス2型は対象外です。ここでは属性の互換性を扱い、置換動作は工程6-3以降で確認します。
+Gallery とフォーカス2型は対象外です。
 
-- 通常版は **10通りの構成**です。末端属性のロングネームは全体で **80種類**、全形状共通で **30種類** です。
+**工程6-15-6の再集計**　工程6-1で管理していた DrawOverride の7項目に、Maya から継承する
+`overrideDisplayType` を加えました。全64型に共通するため、各型の管理項目数と形状間で
+共有できる項目数はそれぞれ1増えます。以下の表は追加後の値です。
+
+- 通常版は **10通りの構成**です。末端属性のロングネームは全体で **81種類**（旧80種類）、
+  全形状共通で **31種類**（旧30種類）です。
 - 同名の末端は全て型・単位・既定値・上下限が一致します。**親が違う Scale の4項目**と
   **項目名の集合が違う `partType`** は個別に扱います。
 - 通常版と変形版で共通部分の構成は同じです。**軸カラー4形状の変形版は Scale 専用**です。
 
 ## 形状別の構成
 
-表の項目数は通常版のチャンネルボックスの末端と、継承した DrawOverride の7項目を合計したものです。
-区切り、Compound の親、変形入力を含めません。構成は区切りごとの末端名とその順序で分類します。
-右端は実際に存在する区画と値の違いです。
+各型のチャンネルボックスの末端と、継承した DrawOverride の8項目を合計します。
+区切り、Compound の親、接続専用の変形入力は含めません。変形版は軸カラー4形状を除き、
+`deformType` が1項目加わります。32形状の合計は通常版2,224項目、変形版2,252項目です。
+構成は区切りごとの末端名とその順序で分類します。
 
-| 組 | 形状名 | 項目数 | 構成 |
-| --- | --- | ---: | --- |
-| A | Cube、Sphere、Octahedron、Cylinder、Capsule、SquareArrowAxial、DiamondArrowAxial、CircleArrowAxial、ArrowSpatial、SquareArrowSpatial、DiamondArrowSpatial、CircleArrowSpatial | 77 | Cube の全区画 |
-| B | Square、Circle、Diamond、Triangle、ArrowPlanar、SquareArrowPlanar、DiamondArrowPlanar、CircleArrowPlanar | 67 | A から `axisSwap` を除き、Offset 5項目、Scale 4項目 |
-| C | Line | 54 | B の Offset は軸1のみ。Scale 区画と `geoScale`・`axisScale` なし |
-| D | CrossLine | 63 | B から Scale 区画を除く |
-| E | CrossLine3Axis | 64 | D の Offset を6項目に変更 |
-| F | ColorCube | 71 | A から `geoRotate`・`axisRotate` を除く |
-| G | ColorCornerCube | 72 | F の Axis の末尾に `cornerWidth` を追加 |
-| H | ColorCrossLine3Axis、ColorSphere | 59 | F から Scale 区画を除く |
-| I | ArcRadial、ArcAxial、CrossArcRadial、CrossArcAxial | 59 | B の Scale の次に `arcAngle` の区画。Fin、GuideLine、`partMainSize`・`partSubSize`、`finTmp`・`guideTmp` なし。`partType` に `AtApex` を追加 |
-| J | Gear | 54 | B から Part、GuideLine、`partTmp`・`guideTmp` を除く |
+| 組 | 形状名 | 通常版 | 変形版 | 構成 |
+| --- | --- | ---: | ---: | --- |
+| A | Cube、Sphere、Octahedron、Cylinder、Capsule、SquareArrowAxial、DiamondArrowAxial、CircleArrowAxial、ArrowSpatial、SquareArrowSpatial、DiamondArrowSpatial、CircleArrowSpatial | 78 | 79 | Cube の全区画 |
+| B | Square、Circle、Diamond、Triangle、ArrowPlanar、SquareArrowPlanar、DiamondArrowPlanar、CircleArrowPlanar | 68 | 69 | A から `axisSwap` を除き、Offset 5項目、Scale 4項目 |
+| C | Line | 55 | 56 | B の Offset は軸1のみ。Scale 区画と `geoScale`・`axisScale` なし |
+| D | CrossLine | 64 | 65 | B から Scale 区画を除く |
+| E | CrossLine3Axis | 65 | 66 | D の Offset を6項目に変更 |
+| F | ColorCube | 72 | 72 | A から `geoRotate`・`axisRotate` を除く |
+| G | ColorCornerCube | 73 | 73 | F の Axis の末尾に `cornerWidth` を追加 |
+| H | ColorCrossLine3Axis、ColorSphere | 60 | 60 | F から Scale 区画を除く |
+| I | ArcRadial、ArcAxial、CrossArcRadial、CrossArcAxial | 60 | 61 | B の Scale の次に `arcAngle` の区画。Fin、GuideLine、`partMainSize`・`partSubSize`、`finTmp`・`guideTmp` なし。`partType` に `AtApex` を追加 |
+| J | Gear | 55 | 56 | B から Part、GuideLine、`partTmp`・`guideTmp` を除く |
 
 ### 区画と末端の順序
 
@@ -49,33 +55,35 @@ Cube の末尾は下線11個の区切りが9個の区切りより先に来ます
 | Transform | `rootSize`、`geoOffsetXYZ`、`geoRotateXYZ`、`geoScaleXYZ`、`axisOffset123`、`axisRotate123`、`axisScale123`、`size` |
 | Template | `bodyTmp`、`rateTmp`、`invertTmp`、`partTmp`、`finTmp`、`guideTmp`、`offsetTmp` |
 | Draw | `drawOnTop`、`transparency`、`drawStyle`、`drawWidth` |
-| DrawOverride（継承） | `overrideEnabled`、`overrideRGBColors`、`overrideColor`、`overrideColorR`、`overrideColorG`、`overrideColorB`、`overrideColorA` |
+| DrawOverride（継承） | `overrideEnabled`、`overrideRGBColors`、`overrideColor`、`overrideColorR`、`overrideColorG`、`overrideColorB`、`overrideColorA`、`overrideDisplayType` |
 
-本体の全設定のうち接続可能なのは `drawOnTop`、`transparency`、`drawWidth` と DrawOverride の7項目です。
-変形入力は別途扱います。軸カラーでもこの7項目を保持できます。固定の軸色と設定値の表示は区別します。
+本体の全設定のうち接続可能なのは `drawOnTop`、`transparency`、`drawWidth` と DrawOverride の8項目です。
+変形入力は別途扱います。軸カラーでもこの8項目を保持できます。固定の軸色と設定値の表示は区別します。
+`overrideDisplayType` は `0 Normal`（初期値）、`1 Template`、`2 Reference` の列挙属性です。
+シェイプ全体の表示タイプを指定し、線の一部を調整する Template 区画とは独立しています。
 
 ## 形状間で共有できる値
 
-全496組を比較しました。表は両方に存在し、型と単位が一致する末端の数です。
+通常版32形状の全496組を比較しました。表は両方に存在し、型と単位が一致する末端の数です。
 行・列は[構成表](#形状別の構成)の組に対応します。対角はその構成の項目数です。
 `partType` は共通の選択肢がある場合に1項目と数えています。
 
 | 組 | A | B | C | D | E | F | G | H | I | J |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| A | 77 | 66 | 54 | 62 | 64 | 71 | 71 | 59 | 57 | 53 |
-| B | 66 | 67 | 54 | 63 | 62 | 60 | 60 | 56 | 58 | 54 |
-| C | 54 | 54 | 54 | 54 | 54 | 48 | 48 | 48 | 45 | 41 |
-| D | 62 | 63 | 54 | 63 | 62 | 56 | 56 | 56 | 54 | 50 |
-| E | 64 | 62 | 54 | 62 | 64 | 58 | 58 | 58 | 53 | 49 |
-| F | 71 | 60 | 48 | 56 | 58 | 71 | 71 | 59 | 51 | 47 |
-| G | 71 | 60 | 48 | 56 | 58 | 71 | 72 | 59 | 51 | 47 |
-| H | 59 | 56 | 48 | 56 | 58 | 59 | 59 | 59 | 47 | 43 |
-| I | 57 | 58 | 45 | 54 | 53 | 51 | 51 | 47 | 59 | 49 |
-| J | 53 | 54 | 41 | 50 | 49 | 47 | 47 | 43 | 49 | 54 |
+| A | 78 | 67 | 55 | 63 | 65 | 72 | 72 | 60 | 58 | 54 |
+| B | 67 | 68 | 55 | 64 | 63 | 61 | 61 | 57 | 59 | 55 |
+| C | 55 | 55 | 55 | 55 | 55 | 49 | 49 | 49 | 46 | 42 |
+| D | 63 | 64 | 55 | 64 | 63 | 57 | 57 | 57 | 55 | 51 |
+| E | 65 | 63 | 55 | 63 | 65 | 59 | 59 | 59 | 54 | 50 |
+| F | 72 | 61 | 49 | 57 | 59 | 72 | 72 | 60 | 52 | 48 |
+| G | 72 | 61 | 49 | 57 | 59 | 72 | 73 | 60 | 52 | 48 |
+| H | 60 | 57 | 49 | 57 | 59 | 60 | 60 | 60 | 48 | 44 |
+| I | 58 | 59 | 46 | 55 | 54 | 52 | 52 | 48 | 60 | 50 |
+| J | 54 | 55 | 42 | 51 | 50 | 48 | 48 | 44 | 50 | 55 |
 
-例えば **Cube → Circle** は77項目中66項目が共通です。Cube 固有の11項目は
+例えば **Cube → Circle** は78項目中67項目が共通です。Cube 固有の11項目は
 `axisSwap`、`offset2P`・`offset2N` と Scale の8項目です。Circle 側だけの `offset2` は別に保持します。
-同じ54項目の Line と Gear でも共通なのは41項目です。項目数や表示位置で値を対応付けると誤ります。
+同じ55項目の Line と Gear でも共通なのは42項目です。項目数や表示位置で値を対応付けると誤ります。
 
 ### 互換判定で注意する差
 

@@ -62,7 +62,13 @@ def test_definitions_are_shared_without_loading_plugins(monkeypatch):
                 ctrl_shp.attribute_definition(
                     shape_type, name, deformable=True
                 )
-    for name in ("axisSwap", "drawStyle", "overrideEnabled", "size"):
+    for name in (
+        "axisSwap",
+        "drawStyle",
+        "overrideEnabled",
+        "overrideDisplayType",
+        "size",
+    ):
         with pytest.raises(ValueError):
             ctrl_shp.attribute_definition("FocusBoundingBox", name)
     with pytest.raises(ValueError):
@@ -91,7 +97,7 @@ def test_definitions_are_shared_without_loading_plugins(monkeypatch):
 
 
 def test_cube_groups_follow_channel_box_and_settings(bd_util_nodes):
-    """区切りごとの所属と順序を調べ、カラーを含めた保持範囲も確認する。"""
+    """区切りごとの所属と順序を調べ、描画オーバーライドの保持範囲も確認する。"""
     shape = cmds.createNode("bdCtrlShp_Cube")
     cube = bdu.Nodes().existing.bdCtrlShp_Cube(shape)
     groups = ctrl_shp.attribute_groups("Cube")
@@ -107,7 +113,7 @@ def test_cube_groups_follow_channel_box_and_settings(bd_util_nodes):
         ("shape", "Transform", 20),
         ("draw", "Template", 7),
         ("draw", "Draw", 4),
-        ("color", "DrawOverride", 7),
+        ("color", "DrawOverride", 8),
     ]
 
     # 継承属性と複合親を除き、区切りの名前順に並べ替えず表示順に分ける
@@ -126,9 +132,10 @@ def test_cube_groups_follow_channel_box_and_settings(bd_util_nodes):
     # 親や区切りを重複して数えず、復元時と同じ末端属性を一度ずつ扱う
     names = [a.name for g in groups for a in g.attributes]
     settings = ctrl_shp.capture_main_settings(cube)
-    assert len(names) == len(set(names)) == 77
-    colors = [a.name for a in groups[-1].attributes]
-    assert [n for n, _ in settings.values] == colors + names[: -len(colors)]
+    assert len(names) == len(set(names)) == 78
+    overrides = [a.name for a in groups[-1].attributes]
+    ordered = overrides + names[: -len(overrides)]
+    assert [n for n, _ in settings.values] == ordered
     assert tuple(ctrl_shp.get_values(cube).items()) == settings.values
 
 
@@ -182,7 +189,7 @@ def test_attribute_definitions_match_plugin(
     ] == channel_names
     names = [a.name for g in groups for a in g.attributes]
     assert len(names) == len(set(names))
-    assert len(names) == (77 if shape_type == "Cube" else 9) + int(deformable)
+    assert len(names) == (78 if shape_type == "Cube" else 9) + int(deformable)
     assert set(ctrl_shp.get_values(operator)) == set(names)
     if deformable:
         cmds.setAttr(f"{shape}.deformType", 3)
@@ -255,8 +262,8 @@ def _inventory(definition, inputs):
     ]
     assert custom - set(channels) == set(inputs), node_type
 
-    # 区切り・複合親を値の数に含めず、継承した描画色は別の区画にする
-    colors = [
+    # 区切り・複合親を値の数に含めず、継承した描画オーバーライドは別の区画にする
+    overrides = [
         "overrideEnabled",
         "overrideRGBColors",
         "overrideColor",
@@ -264,6 +271,7 @@ def _inventory(definition, inputs):
         "overrideColorG",
         "overrideColorB",
         "overrideColorA",
+        "overrideDisplayType",
     ]
     groups = [[]]
     for name in channels:
@@ -272,7 +280,7 @@ def _inventory(definition, inputs):
         elif not fn.findPlug(name, False).isCompound:
             groups[-1].append(name)
     assert all(groups), node_type
-    groups.append(colors)
+    groups.append(overrides)
 
     # 区画の並びと逆引き、静的な値の取得範囲を実ノードと照合する
     public = ctrl_shp.attribute_groups(definition.name, deformable=deformable)
@@ -291,11 +299,25 @@ def _inventory(definition, inputs):
                 is attr
             )
             fields[attr.name] = attr
-    assert set(ctrl_shp.get_values(node)) == set(fields)
+    values = ctrl_shp.get_values(node)
+    assert set(values) == set(fields)
+    display = fields["overrideDisplayType"]
+    assert display.default_value == values[display.name] == 0
+    assert display.enum_items == (
+        (0, "Normal"),
+        (1, "Template"),
+        (2, "Reference"),
+    )
 
     # 通常版と共有した末端も、変形版の生成済み定義と一致することを確認する
-    connectable = {"drawOnTop", "transparency", "drawWidth", *colors, *inputs}
-    for name in [*channels, *colors, *inputs]:
+    connectable = {
+        "drawOnTop",
+        "transparency",
+        "drawWidth",
+        *overrides,
+        *inputs,
+    }
+    for name in [*channels, *overrides, *inputs]:
         if not name.strip("_"):
             continue
         plug = fn.findPlug(name, False)
@@ -363,8 +385,8 @@ def test_body_attribute_inventory(bd_util_nodes):
 
     # 同じ項目数でも構成が異なるため、区切り位置と末端名の順序で分類する
     assert len(keys) == 32
-    assert len(definitions) == 80
-    assert len(set.intersection(*keys)) == 30
+    assert len(definitions) == 81
+    assert len(set.intersection(*keys)) == 31
     assert {
         (sum(map(len, layout)), frozenset(names))
         for layout, names in layouts.items()
@@ -372,24 +394,24 @@ def test_body_attribute_inventory(bd_util_nodes):
         (count, frozenset(members.split()))
         for count, members in (
             (
-                77,
+                78,
                 "Cube Sphere Octahedron Cylinder Capsule SquareArrowAxial "
                 "DiamondArrowAxial CircleArrowAxial ArrowSpatial "
                 "SquareArrowSpatial DiamondArrowSpatial CircleArrowSpatial",
             ),
             (
-                67,
+                68,
                 "Square Circle Diamond Triangle ArrowPlanar "
                 "SquareArrowPlanar DiamondArrowPlanar CircleArrowPlanar",
             ),
-            (54, "Line"),
-            (63, "CrossLine"),
-            (64, "CrossLine3Axis"),
-            (71, "ColorCube"),
-            (72, "ColorCornerCube"),
-            (59, "ColorCrossLine3Axis ColorSphere"),
-            (59, "ArcRadial ArcAxial CrossArcRadial CrossArcAxial"),
-            (54, "Gear"),
+            (55, "Line"),
+            (64, "CrossLine"),
+            (65, "CrossLine3Axis"),
+            (72, "ColorCube"),
+            (73, "ColorCornerCube"),
+            (60, "ColorCrossLine3Axis ColorSphere"),
+            (60, "ArcRadial ArcAxial CrossArcRadial CrossArcAxial"),
+            (55, "Gear"),
         )
     }
 

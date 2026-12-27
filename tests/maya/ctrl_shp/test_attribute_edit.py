@@ -550,7 +550,7 @@ def test_linked_values_reject_overlapping_names(bd_util_nodes):
 
 
 def test_restore_edited_shape_and_both_color_modes(bd_util_nodes):
-    """親を変えず、本体の両方の色と形状を最新の編集値から再作成する。"""
+    """親を変えず、両方の色と表示タイプを含めて本体を再作成する。"""
     shape = _cube("arm")
     cmds.setAttr("arm.overrideEnabled", True)
     cmds.setAttr("arm.overrideColor", 12)
@@ -560,6 +560,7 @@ def test_restore_edited_shape_and_both_color_modes(bd_util_nodes):
         "overrideColor": 31,
         "overrideColorR": 0.25,
         "overrideColorA": 0.5,
+        "overrideDisplayType": 1,
         "drawWidth": 3.0,
         "geoScaleY": 1.5,
     }
@@ -572,3 +573,54 @@ def test_restore_edited_shape_and_both_color_modes(bd_util_nodes):
     ctrl_shp.set_shape("arm", shape_type="Cube", main_settings={"|arm": saved})
     assert {k: cmds.getAttr(f"{shape}.{k}") for k in values} == values
     assert cmds.getAttr("arm.overrideColor") == 12
+
+
+def test_display_type_survives_disabled_override_and_reload(
+    bd_util_nodes, tmp_path
+):
+    """上書き無効時の色と表示タイプを変形版への切り替えと再読込後も保つ。"""
+    _cube("arm")
+    colors = {
+        "overrideRGBColors": True,
+        "overrideColor": 14,
+        "overrideColorR": 0.25,
+    }
+    ctrl_shp.set_values("arm", values=colors)
+    body = ctrl_shp.main_shape("arm")
+    before = dict(colors, overrideEnabled=False, overrideDisplayType=0)
+    assert ctrl_shp.get_values(body, *before) == before
+
+    # 表示タイプと上書きの有効化を一度に取り消し、色を維持する
+    cmds.flushUndo()
+    ctrl_shp.set_values(
+        "arm",
+        values={"overrideDisplayType": 2},
+        linked_values={"overrideEnabled": True},
+    )
+    enabled = dict(colors, overrideEnabled=True, overrideDisplayType=2)
+    assert ctrl_shp.get_values(body, *enabled) == enabled
+    cmds.undo()
+    assert cmds.undoInfo(query=True, undoQueueEmpty=True)
+    assert ctrl_shp.get_values(body, *before) == before
+    cmds.redo()
+    assert ctrl_shp.get_values(body, *enabled) == enabled
+
+    # 上書きが無効でも表示に使う値は次の本体に引き継ぐ
+    ctrl_shp.set_values("arm", values={"overrideEnabled": False})
+    disabled = dict(enabled, overrideEnabled=False)
+    assert ctrl_shp.get_values(body, *disabled) == disabled
+    ctrl_shp.set_deformable("arm", deformable=True)
+    deformed = ctrl_shp.main_shape("arm")
+    assert ctrl_shp.get_values(deformed, *disabled) == disabled
+    assert cmds.nodeType(deformed.name) == "bdCtrlShp_DeformableCube"
+
+    # Maya ASCII からノードを引き直し、色は維持したまま通常表示に戻す
+    path = str(tmp_path / "override.ma")
+    cmds.file(rename=path)
+    cmds.file(save=True, type="mayaAscii", force=True)
+    cmds.file(new=True, force=True)
+    cmds.file(path, open=True, force=True)
+    restored = ctrl_shp.main_shape("arm")
+    assert ctrl_shp.get_values(restored, *disabled) == disabled
+    ctrl_shp.reset_values("arm", names="overrideDisplayType")
+    assert ctrl_shp.get_values(restored, *before) == before

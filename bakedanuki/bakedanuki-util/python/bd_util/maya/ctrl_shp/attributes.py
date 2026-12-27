@@ -71,7 +71,7 @@ class AttributeGroup:
 
     Attributes:
         name: `Axis` などのグループ名。
-        category: 形状は `shape`、描画は `draw`、色は `color`、
+        category: 形状は `shape`、描画は `draw`、色と表示タイプは `color`、
             フォーカス範囲は `focus`、変形タイプは `deform`。
         attributes: 区切りや複合属性の親を除いた表示順の定義。
     """
@@ -188,6 +188,7 @@ _MAIN_GROUPS: tuple[_GroupSpec, ...] = (
             "overrideColor",
             *RGB_COMPONENTS,
             "overrideColorA",
+            "overrideDisplayType",
         ),
     ),
 )

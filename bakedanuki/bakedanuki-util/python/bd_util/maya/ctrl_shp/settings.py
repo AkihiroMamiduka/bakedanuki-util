@@ -49,7 +49,7 @@ __all__ = [
 
 @lru_cache(maxsize=len(shape_names()) + 1)
 def _static_attributes(shape_type: str) -> tuple[AttributeDefinition, ...]:
-    """両版の静的設定をカラーから始まる同じ順序で初回だけ組み立てる。"""
+    """両版の静的設定を描画オーバーライドから始まる順序で初回だけ組み立てる。"""
     groups = attribute_groups(shape_type)
     return tuple(
         attr
@@ -179,7 +179,7 @@ class _ShapeSettings(ABC):
 
 @dataclass(frozen=True, slots=True)
 class MainSettings(_ShapeSettings):
-    """本体の形状名と短名、カラー・形状・描画の値、変形入力の設定。
+    """本体の形状名と短名、描画オーバーライド・形状・描画の値、変形入力の設定。
 
     Attributes:
         shape_type: 通常版と変形版で共通の形状名。`names.CUBE` などを指定する。

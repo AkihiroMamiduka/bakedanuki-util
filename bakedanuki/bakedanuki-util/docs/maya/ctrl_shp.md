@@ -271,8 +271,8 @@ if (
 - `name` は名前空間を除いた本体の短名です。再作成時は親の現在の名前空間を使い、
   既存の子と名前が衝突した場合は Maya が連番を付けます。
 - `values` は属性名と値の組のタプルです。Cube 固有の形状・描画設定70項目と
-  `overrideEnabled`、`overrideRGBColors`、`overrideColor`、`overrideColorR/G/B/A` の
-  7項目を保持します。距離は cm、角度は度です。ユーザー追加属性などは復元しません。
+  `overrideEnabled`、`overrideRGBColors`、`overrideColor`、`overrideColorR/G/B/A`、
+  `overrideDisplayType` の8項目を保持します。距離は cm、角度は度です。ユーザー追加属性などは復元しません。
 - `main_settings` は作成時点の親の `controller_path` をキーにします。親の名前や階層が
   変わった場合はパスを取り直してください。新規作成時に指定がない場合は既定値を使い、
   [形状の置換時](#工程6-3-cube-と-circle-の形状間の置換)は互換性のある現在値を優先します。
@@ -337,7 +337,7 @@ Maya の属性型名、`unit` は距離が `"cm"`、角度が `"deg"`、それ�
 
 Cube 固有の形状59項目と描画11項目は、Channel Box の区切りと登録順を保ちます。
 区切り専用の enum と複合属性の親は除外し、複合属性は子ごとに数えます。
-`category` は形状が `"shape"`、描画が `"draw"`、カラーが `"color"` です。
+`category` は形状が `"shape"`、描画が `"draw"`、色と表示タイプが `"color"` です。
 
 | 区分 | グループ | 属性の並び | 項目数 |
 | --- | --- | --- | ---: |
@@ -352,7 +352,7 @@ Cube 固有の形状59項目と描画11項目は、Channel Box の区切りと�
 | 形状 | Transform | `rootSize`、`geo` 系、`axis` 系、`size`。各系は移動・回転・スケールの順 | 20 |
 | 描画 | Template | `bodyTmp`、`rateTmp`、`invertTmp`、`partTmp`、`finTmp`、`guideTmp`、`offsetTmp` | 7 |
 | 描画 | Draw | `drawOnTop`、`transparency`、`drawStyle`、`drawWidth` | 4 |
-| カラー | DrawOverride | `overrideEnabled`、`overrideRGBColors`、`overrideColor`、`overrideColorR`、`overrideColorG`、`overrideColorB`、`overrideColorA` | 7 |
+| 表示 | DrawOverride | `overrideEnabled`、`overrideRGBColors`、`overrideColor`、`overrideColorR`、`overrideColorG`、`overrideColorB`、`overrideColorA`、`overrideDisplayType` | 8 |
 
 ### 本体の現在値
 
@@ -368,11 +368,11 @@ if isinstance(cube, bdu.node_types.BdCtrlShpCube):
     values = ctrl_shp.get_values(cube, "geoRotateY", "overrideColorR")
     print(values["geoRotateY"], values["overrideColorR"])
     all_values = ctrl_shp.get_values(cube)
-    print(len(all_values))  # 77
+    print(len(all_values))  # 78
 ```
 
 - 属性名を指定すると最初の指定順で重複を除き、該当する値だけを取得します。
-  省略時は Cube ではカラー、形状、描画の順で77項目、フォーカス範囲では表示、軸、距離の順で
+  省略時は Cube では描画オーバーライド、形状、描画の順で78項目、フォーカス範囲では表示、軸、距離の順で
   9項目を取得します。変形版は軸カラー4形状を除いて末尾に `deformType` が加わります。
   表示順が必要なときは `attribute_groups()` を使います。
 - 値は `bool`、`int`、`float` のいずれかです。距離と角度は Maya の表示単位にかかわらず
@@ -709,7 +709,7 @@ finally:
 
 ### 工程4-12 カラー編集と一括反映
 
-bdCtrlShpEditorのカラータブでは、パレットとカラーピッカーに加え、
+bdCtrlShpEditorの表示タブでは、パレットとカラーピッカーに加え、
 数値入力、ホイール、Sliderや属性名からのドラッグなどで本体の色を編集したときも、
 編集した属性に応じて次の値を同じ操作で反映します。
 
@@ -717,6 +717,7 @@ bdCtrlShpEditorのカラータブでは、パレットとカラーピッカー�
 | --- | --- | --- |
 | `overrideColor` | `True` | `False`（インデックス） |
 | `overrideColorR`、`overrideColorG`、`overrideColorB`、`overrideColorA` | `True` | `True`（RGB） |
+| [`overrideDisplayType`](#本体の表示設定と角の描画) | `True` | 各本体の設定を維持 |
 
 `set_values`、`add_values`、`multiply_values`、`divide_values` では、`linked_values` に
 別の属性と絶対値を指定すると、[一括編集と復旧](#一括編集と復旧)の対象に含めます。
@@ -1050,7 +1051,7 @@ if saved is not None and saved.deformation is not None:
 無効にする場合の事前確認です。親の直下を再走査せず、役割がない親や既に指定の版の親は
 `unchanged` として返します。実行時は `set_deformable()` が対象を調べ直します。
 
-通常版と変形版の Cube をまとめて、形状・描画・カラーの共通77属性を編集できます。
+通常版と変形版の Cube をまとめて、形状・描画・表示の共通78属性を編集できます。
 [一括編集、初期化](#一括編集と復旧)、加算・乗算ドラッグでは、編集のたびに必要な属性の
 型・単位・列挙項目をノード型ごとに一度照合します。変形版の `get_values()` に含まれる
 `deformType` や接続専用の変形入力は対象外です。これらは [`DeformInputs`](#工程5-4-変形入力の編集)
@@ -1501,7 +1502,7 @@ for record in ctrl_shp.capture_settings("Rig:L_arm_ctrl", "Rig:R_arm_ctrl"):
 ```
 
 - `MainSettings.shape_type` は `"Circle"` などの形状名、`name` は名前空間を除いた短名です。
-  `node_type` は通常版・変形版を区別した Maya の型名です。`values` にはカラー、形状、描画の順で
+  `node_type` は通常版・変形版を区別した Maya の型名です。`values` には描画オーバーライド、形状、描画の順で
   静的な末端だけを保持します。手動で構築するときも、その形状の項目と範囲を検証します。
 - 軸カラー4形状の変形版は `deformScale` とその成分だけを持ちます。
   `deformation.deform_type` は方式を表す 1（Scale）です。存在しない `deformType` を
@@ -1538,7 +1539,7 @@ if saved.main is not None and saved.main.shape_type == ctrl_shp.names.CUBE:
     )
 ```
 
-- [共通する66項目](ctrl_shp_inventory.md#形状間で共有できる値)は置換直前の値を引き継ぎます。
+- [共通する67項目](ctrl_shp_inventory.md#形状間で共有できる値)は置換直前の値を引き継ぎます。
   `scale1P3` などは Compound の子と独立した属性の間でも、末端のロングネーム、型、単位で照合します。
   Cube の `offset2P`・`offset2N` と Circle の `offset2` は相互変換しません。
 - `main_settings` は**置換先の形状**の設定を指定します。異なる形状の設定は切断・削除前に拒否します。
@@ -1604,7 +1605,7 @@ ctrl_shp.reset_values(*parents, groups="Offset")
 
 | 指定 | Cube | Circle |
 | --- | --- | --- |
-| `names` を省略して照会 | 静的な77項目 | 静的な67項目 |
+| `names` を省略して照会 | 静的な78項目 | 静的な68項目 |
 | `scale1P3` | 複合属性の子。親のロックも確認 | 独立した末端属性 |
 | `scale1P2` | 照会・編集可能 | 照会では省略。編集は `skipped` |
 | `offset2` | 照会では省略。編集は `skipped` | 照会・編集可能 |
@@ -1903,7 +1904,7 @@ for summary, change in zip(query.summaries, preview.changes, strict=True):
 
 ### 工程6-15 形状選択と表示・操作性の改善
 
-工程6-15-4まで実装しました。以降の[開発順](node_operator/roadmap.md#工程6-15-形状選択と表示操作性の改善)と
+工程6-15-6まで実装しました。以降の[開発順](node_operator/roadmap.md#工程6-15-形状選択と表示操作性の改善)と
 [検証計画](node_operator/testing.md#工程6-15の検証計画)も参照してください。
 
 #### 表示順とカテゴリの共通定義
@@ -1947,14 +1948,27 @@ Editor のカテゴリ表示では、[共通ボタン群](../ui/README.md#工程
 
 #### 本体の表示設定と角の描画
 
-- **6-15-6**　通常版・変形版の全本体で、既存の Maya 属性 `overrideDisplayType` を
-  `DrawOverride` グループの管理対象に加えます。`Normal`、`Template`、`Reference` を
-  属性照会、一括編集、設定の退避・復元で扱います。
-  Editor から表示タイプを変更すると `overrideEnabled` も有効にし、色とカラーモードを保ちます。
-  色変更時は表示タイプを保ち、上書きを無効にしても各設定値を残します。
-  シェイプ全体の表示タイプと、描画タブで線の一部を調整する `Template` 区画を区別します。
-  実装時は[工程6-1の属性構成](ctrl_shp_inventory.md)で集計した7項目との違いが分かるよう、
-  表示タイプを含む8項目で各型の管理項目数を再集計し、照合テストと資料に反映します。
+**工程6-15-6 実装済み**　通常版・変形版の全本体で、Maya の `overrideDisplayType` を
+`DrawOverride` の末尾に追加しました。既定は `Normal`（0）で、`Template`（1）、
+`Reference`（2）を指定できます。描画タブで線の一部を調整する `Template` 区画とは独立です。
+[各型の管理項目数](ctrl_shp_inventory.md)は描画オーバーライド8項目を含めて再集計しました。
+
+表示タブと同じく、各本体の色とモードを維持して Template にするときは、
+`linked_values` で上書きの有効化を指定します。省略した場合、`set_values` は指定した値だけを変更します。
+
+```python
+from bd_util.maya import ctrl_shp
+
+ctrl_shp.set_values(
+    "arm_ctrl", "hand_ctrl",
+    values={"overrideDisplayType": 1},
+    linked_values={"overrideEnabled": True},
+)
+```
+
+上書きを無効にしても表示タイプと色の値は残ります。形状や版の置換時にも引き継ぎます。
+[設定・復元の検証](node_operator/testing.md#工程6-15-6-表示タイプの管理)も参照してください。
+
 - **6-15-8**　ColorCornerCube の両版で `cornerWidth` を `Axis` から独立させます。
   円弧の `Arc` と同じ位置に `Corner` を設け、`Scale` → `Corner` → `Fin` の順にします。
   ノードの区切り、NodeOperator の定義、属性グループを揃え、属性名・型・初期値・最小値・
