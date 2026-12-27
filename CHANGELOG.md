@@ -9,6 +9,10 @@
 
 ### Added
 
+- [`bd_util.maya.ui.ToolMenuBar`](bakedanuki/bakedanuki-util/docs/ui/README.md#工程6-16-3-1-開発メニューの共通化)
+  で開発用アクションを登録できます。登録があるバーでCtrl＋Alt＋Shift＋右クリックすると
+  「開発メニューを表示」を切り替えられます。初期値はOFFで、Mayaの年版別の共通設定に保存します。
+  既存ツールのメニューバーやホイール編集設定に移行作業はありません。
 - [`bd_util.maya.ui.ModelEditorWidget`](bakedanuki/bakedanuki-util/docs/ui/README.md#工程6-16-2-modeleditorwidget)
   で、MayaのモデルビューをQtのレイアウトに埋め込み、表示対象とカメラを切り替えて画像を取得できます。
   `get_model_panels()`、アクティブビューの検索、ハイライトの一括変更からは、この専用ビューを

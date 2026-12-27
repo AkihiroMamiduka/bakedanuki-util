@@ -7,6 +7,7 @@ from pathlib import Path
 from weakref import WeakValueDictionary
 
 from . import qt
+from ._bool_preference import read_bool, write_bool
 from .settings_path import SettingsPath
 
 __all__ = ["UnfocusedWheelSettings"]
@@ -22,37 +23,14 @@ class _Preference(qt.QObject):
         super().__init__()
         self._file = file
         self._key = key
-        raw = self._open().value(key, "", str)
-        self.value = raw == "1" if raw in ("0", "1") else default
-
-    def _open(self) -> qt.QtCore.QSettings:
-        """前回の保存エラーを引き継がないよう、操作ごとにINIを開く。"""
-        return qt.QtCore.QSettings(
-            str(self._file), qt.QtCore.QSettings.Format.IniFormat
-        )
+        self.value = read_bool(file, key, default)
 
     def set_value(self, value: bool | None) -> bool:
         """保存に成功した変更だけを通知し、継承時はキーを削除する。"""
         if value is self.value:
             return False
 
-        settings = self._open()
-        previous = settings.value(self._key)
-        if value is None:
-            settings.remove(self._key)
-        else:
-            settings.setValue(self._key, "1" if value else "0")
-        settings.sync()
-        if settings.status() != qt.QtCore.QSettings.Status.NoError:
-            # 同じファイルを使う別のQSettingsにも未保存の変更を残さない
-            if previous is None:
-                settings.remove(self._key)
-            else:
-                settings.setValue(self._key, previous)
-            raise RuntimeError(
-                f"ホイール編集設定を保存できません: {self._file}"
-            )
-
+        write_bool(self._file, self._key, value, "ホイール編集設定")
         self.value = value
         self.changed.emit()
         return True

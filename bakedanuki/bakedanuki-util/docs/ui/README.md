@@ -1255,9 +1255,33 @@ print(view.panel, view.camera, image.size())
 
 ### 工程6-16-3-1 開発メニューの共通化
 
-各ツールのメニューバーに、開発用アクションを登録して利用できる共通部品を用意する計画です。
-各ツールは項目名と実行内容を登録し、共通部品が表示操作、個人設定の保存・復元を引き受けます。
-最初の利用例は、bdCtrlShpEditor の **開発 → bdCtrlShpIconEditor** です。
+各ツールのメニューバーには `bd_util.maya.ui.ToolMenuBar` を使えます。
+通常の項目を `addMenu()` で追加した後に `add_development_action(項目名, 実行する関数)`
+を呼びます。開発用の項目は登録順に並びます。工程6-16-3-2で bdCtrlShpEditor から
+bdCtrlShpIconEditor を開くときにも、この部品を使います。
+
+Mayaのスクリプトエディタで試す例です。チェックの変更は実際の個人設定に保存されます。
+
+```python
+from bd_util.maya import ui
+from bd_util.ui import qt
+
+window = qt.QDialog(ui.get_main_window())
+window.setAttribute(qt.Qt.WidgetAttribute.WA_DeleteOnClose)
+window.resize(360, 120)
+layout = qt.QVBoxLayout(window)
+bar = ui.ToolMenuBar(window)
+layout.setMenuBar(bar)
+bar.addMenu(qt.QMenu("設定", bar))
+bar.addMenu(qt.QMenu("ヘルプ", bar))
+bar.add_development_action("動作確認", lambda: print("開発メニューから実行"))
+window.show()
+```
+
+実行関数には引数を渡しません。戻ってきた `QAction` でツールチップや有効状態を設定できます。
+通常の右クリック項目を加える場合は、`bar.context_menu_requested.connect(populate)`
+で関数を登録し、`populate(menu)` に渡される `QMenu` にその都度項目を追加します。
+表示と破棄はバーが担当します。項目がない場合は親ウィンドウの右クリック操作を維持します。
 
 | 開発用アクション | 起動時の共通設定 | 「開発」メニュー | 特殊な右クリックで「開発メニューを表示」 |
 | --- | --- | --- | --- |
@@ -1269,11 +1293,13 @@ print(view.panel, view.camera, image.size())
   右クリックメニューの末尾に「開発メニューを表示」を追加します。通常の右クリックは維持し、
   Dキーの押下追跡やMaya全体のショートカット登録は行いません。
 - チェックを切り替えると、そのツールの「開発」メニューをすぐに表示・非表示にします。
-  ヘルプメニューがある場合はその左に置きます。開発用アクションが0件なら空のメニューも
+  「ヘルプ」または「Help」がある場合はその左に置きます。開発用アクションが0件なら空のメニューも
   表示切り替え項目も作りません。
 - 表示設定はMayaの年版ごとに `userPrefDir/bakedanuki/tools/_common/ui.ini` に保存し、
-  同じ年版のツールで共有します。他の起動中のツールには次の起動時に反映します。
-  ツールの一覧や、全ウィンドウへの変更通知は必要ありません。
+  同じ年版のツールで共有します。キーは `preferences/development_menu_visible` です。
+  未保存や無効な値ではOFFとなります。書き込みに失敗した場合は警告を出し、元の表示を保ちます。
+  保存値は最初の開発用アクションを登録するときに読み込みます。起動中の他のツールは表示を保ち、
+  チェックも各画面の表示に従います。次に開くツールでは最後に保存した値が反映されます。
 - 表示設定は起動項目を見せるために使います。[ファイルの更新可否](../maya/ctrl_shp.md#開発環境の確認とファイル更新)
   は撮影ツールが操作時に別途確認します。メニューバーは生成スクリプトや形状定義に依存しません。
 

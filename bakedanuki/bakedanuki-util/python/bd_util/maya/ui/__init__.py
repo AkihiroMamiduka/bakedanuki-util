@@ -141,6 +141,7 @@ from .settings import (
     get_ui_settings_file,
     get_ui_settings_root,
 )
+from .tool_menu_bar import ToolMenuBar
 from .ui_state import MayaUiStateTracker
 from .window import MayaWindowController
 
@@ -148,6 +149,7 @@ __all__ = [
     "AttributePicker",
     "ModelEditorWidget",
     "NodePicker",
+    "ToolMenuBar",
     "ColorIndexPalette",
     "color_index_rgb",
     "get_model_panels",
