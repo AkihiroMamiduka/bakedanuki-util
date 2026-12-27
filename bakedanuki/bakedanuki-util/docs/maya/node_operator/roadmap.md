@@ -1258,7 +1258,7 @@ tools 単独の工程は、共通部品を使う順序が分かるように併�
 - [x] **6-15-6（util・tools）**　表示タブで[表示タイプ](testing.md#工程6-15-6-表示タイプの管理)を変更し、形状の置換・再作成後も色と表示タイプを復元できるようにした。
 - [x] **6-15-7（tools）**　コントローラーリストに16pxの形状アイコン、色見本、名前の順に並べ、変形版に印を付けた。
 - [x] **6-15-8（util・tools）**　ColorCornerCubeの両版で `cornerWidth` をScaleとFinの間の [Corner 区画](../ctrl_shp.md#colorcornercube-の-corner-区画)に移し、ノードと属性定義の順序を揃えた。
-- [ ] **6-15-9（util）**　ColorCornerCubeのLine時の両面描画。両版で角の塗りだけを両面化し、Fill時の片面描画を維持する。
+- [x] **6-15-9（util）**　ColorCornerCubeの両版で [Line のときだけ角の色面を両面表示](../ctrl_shp.md#colorcornercube-の角の両面表示)し、Fillの角は片面を維持した。
 - [ ] **6-15-10（tools・util）**　総合確認・性能比較。3版のMayaで選択・置換・描画・履歴を確認し、工程6-14-6の条件で比較する。
 
 #### 工程6-16 アイコン撮影環境の整備

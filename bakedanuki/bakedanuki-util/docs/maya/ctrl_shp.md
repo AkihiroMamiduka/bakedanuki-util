@@ -1905,7 +1905,7 @@ for summary, change in zip(query.summaries, preview.changes, strict=True):
 
 ### 工程6-15 形状選択と表示・操作性の改善
 
-工程6-15-8まで実装しました。以降の[開発順](node_operator/roadmap.md#工程6-15-形状選択と表示操作性の改善)と
+工程6-15-9まで実装しました。以降の[開発順](node_operator/roadmap.md#工程6-15-形状選択と表示操作性の改善)と
 [検証計画](node_operator/testing.md#工程6-15の検証計画)も参照してください。
 
 #### 表示順とカテゴリの共通定義
@@ -1988,9 +1988,17 @@ Maya を終了し、使用するバージョンの `bdUtilNodes.mll` と Python 
 `cornerWidth` は静的な `doubleLinear` で、既定値0.2 cm、下限0 cm、接続不可のままです。
 [属性構成](ctrl_shp_inventory.md#区画と末端の順序)と[区切り・初期化の検証](node_operator/testing.md#工程6-15-8-corner-区画の独立)も参照してください。
 
-**工程6-15-9 予定**　両版とも `drawStyle` が `Line` のときだけ角の塗りを両面にします。
-`Fill` の角は従来の片面のままです。[描画方式](../../../../native/maya/docs/viewport2-guidelines.md)
-は通常版で Geometry Override、変形版で SubScene Override を維持します。
+#### ColorCornerCube の角の両面表示
+
+**工程6-15-9 実装済み**　通常版と変形版で、`drawStyle` が `Line` のときに角の色面を
+表裏の両方から見られます。`Fill` の角は従来どおり片面です。切り替えは `drawStyle` に連動し、
+`cornerWidth` が0のときはどちらでも色面を描きません。`Part` で切り取った部分は裏側にも現れません。
+
+両版とも [共通の形状生成処理](../../../../native/maya/plugins/bdUtilNodes/src/nodes/ColorCubeStaticGeometry.inc)
+で角の表裏を決めます。[描画方式](../../../../native/maya/docs/viewport2-guidelines.md)は
+通常版が Geometry Override、変形版が SubScene Override です。
+ほかの形状と `bdCtrlShp_Gallery` の描画は変わりません。
+[表裏と表示切り替えの検証](node_operator/testing.md#工程6-15-9-colorcornercube-の角の両面表示)も参照してください。
 
 ### 工程6-16 アイコン撮影環境の整備
 

@@ -231,11 +231,36 @@ runpy.run_path(path)["run"]("modelPanel4", mode="delete")
 Editor の区画は Scale → Corner → Fin の順です。
 [属性定義と初期化の検証](../../../bakedanuki/bakedanuki-util/docs/maya/node_operator/testing.md#工程6-15-8-corner-区画の独立)も参照してください。
 
-**6-15-9 予定**　現在は片面の角の塗りを、`drawStyle` が `Line` のときだけ両面にします。
-`Fill` では片面を維持します。Part で一部が隠れる場合や負のスケールでも、
-両スタイルを往復して表裏から色と境界を比較します。
-[描画ノードの回帰チェック](#描画ノードの回帰チェック)に沿い、初回描画前の削除、
-連続置換と Undo／Redo 後の表示も確認します。
+**6-15-9 実装済み**　両版が共有する
+[ColorCubeStaticGeometry.inc](../plugins/bdUtilNodes/src/nodes/ColorCubeStaticGeometry.inc) の
+`buildMode()` で、`Line` の角の色面を追加するときだけ `appendFaces()` に両面描画を指定します。
+`Part` の切り取りが必要な場合は、切り取った後の形状を渡します。
+表の三角形が頂点を `a, b, c` の順に参照する場合、裏は同じ頂点を `a, c, b` の順に参照します。
+追加するのはインデックスだけです。`Fill` と共有する元の色面は片面のままです。
+
+- `drawStyle` が `Line` のときは、角を表裏から見て対応する軸色と範囲を照合します。
+  `Fill` の片面描画を検査するときは、本体の手前の面による遮蔽と区別できる視点を使います。
+- `Part` が色面と重なる条件では、切り取った範囲が裏側にも残っていないことを確認します。
+  負のスケール、幅0、スタイルの往復や Undo／Redo の後にも色面と本体の境界を調べます。
+- [描画ノードの回帰チェック](#描画ノードの回帰チェック)に沿い、初回描画前の削除と
+  連続置換後の表示も確認します。[検証記録](../../../bakedanuki/bakedanuki-util/docs/maya/node_operator/testing.md#工程6-15-9-colorcornercube-の角の両面表示)に
+  通常版と変形版、変形入力の接続の有無を分けて残します。
+
+[color_corner_probe.py](../experiments/fixed_cube/color_corner_probe.py) は、XYZ 各面の中央を
+正投影で調べます。裏側からの検査ではカメラのニアクリップ面を原点に置き、
+手前の本体を除きます。これで、Fill の角が本体に隠れただけでも合格するのを防げます。
+通常版は親のスケール、変形版は変形入力を1軸ずつ負にして同じ検査を繰り返します。
+
+検証専用の新規シーン（cm、度）で `bdUtilNodes` を読み込み、グリッドと HUD を隠して
+選択を解除します。表示中の VP2 パネル名とファイルの絶対パスを指定します。
+
+```python
+import runpy
+
+path = r"D:/develop/bakedanuki_dev/bakedanuki-util/native/maya/experiments/fixed_cube/color_corner_probe.py"
+check_colors = runpy.run_path(path)["run"]
+check_colors("modelPanel4")
+```
 
 ### Gallery の描画比較
 

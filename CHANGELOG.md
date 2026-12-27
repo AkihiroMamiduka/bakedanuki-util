@@ -357,6 +357,10 @@
 
 ### Changed
 
+- ColorCornerCube の通常版・変形版で、`drawStyle` が `Line` のときに
+  [角の色面を裏側からも確認できる](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#colorcornercube-の角の両面表示)ようにしました。
+  `Fill` の角は従来どおり片面です。Maya を終了して使用する版の `bdUtilNodes.mll` を更新してください。
+  既存のシーンにも反映され、ノードの作り直しや設定の移行は不要です。
 - ColorCornerCube の通常版・変形版で、`cornerWidth` を Axis から
   [独立した Corner 区画](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#colorcornercube-の-corner-区画)に移しました。
   Maya を終了し、利用する版の `bdUtilNodes.mll` と Python パッケージを一緒に更新してください。

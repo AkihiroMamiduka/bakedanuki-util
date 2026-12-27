@@ -27,7 +27,7 @@ public:
         const cube::AdjustmentTransform& transform, StaticMesh* faces = nullptr)
         : mesh_(mesh), lines_(lines), faces_(faces ? *faces : mesh), bounds_(bounds), transform_(transform) {}
 
-    bool appendFaces(const PartGeometry& geometry, bool useTemplate = false) {
+    bool appendFaces(const PartGeometry& geometry, bool useTemplate = false, bool forceDoubleSided = false) {
         bool hasFaces = false;
         for (const auto& part : geometry.fillParts) {
             const auto group = useTemplate ? templated : colorGroup(part.style);
@@ -39,7 +39,7 @@ public:
                 if (!valid(a) || !valid(b) || !valid(c) || ((b - a) ^ (c - a)).length() == 0.0) continue;
                 const auto first = vertex(a, group), second = vertex(b, group), third = vertex(c, group);
                 indices.insert(indices.end(), {first, second, third});
-                if (!part.singleSided) indices.insert(indices.end(), {first, third, second});
+                if (forceDoubleSided || !part.singleSided) indices.insert(indices.end(), {first, third, second});
                 hasFaces = true;
             }
         }
@@ -350,12 +350,13 @@ void buildMode(StaticMeshBuilder& builder, const ShapeSettings& settings, const 
         appendStrokes(builder, heads.geometry, {}, templates.part);
     }
     if (corner) {
+        // Fill と共有する元の面は片面のまま、Line の角にだけ逆巻きのインデックスを加える
         if (heads.volumes.empty()) {
-            builder.appendFaces(markers.faces);
+            builder.appendFaces(markers.faces, false, !fill);
         } else {
             auto visible = markers.faces;
             trimOptionGeometry(visible, heads.volumes, true);
-            builder.appendFaces(visible);
+            builder.appendFaces(visible, false, !fill);
         }
     }
     if (settings.fin) appendFin(builder, fin, fill, heads.volumes, templates.fin);

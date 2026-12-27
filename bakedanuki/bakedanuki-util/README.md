@@ -2545,8 +2545,10 @@ ColorCornerCube は、親 transform のローカル座標で `±0.5 cm` の Cube
 
 `cornerWidth` は角から各稜線に沿って測る静的な距離で、既定は `0.2 cm` です。
 通常版・変形版ともに、Scale と Fin の間の [Corner 区画](docs/maya/ctrl_shp.md#colorcornercube-の-corner-区画)で幅を調整します。
-色面は本体の面内に収まり、`cornerWidth = 0` にすると省略されます。色面は `drawStyle` が Line と Fill の両方で表示されます。
-Line では輪郭を色面の境界で止め、Fill では色面の領域を除いた本体を通常色で塗ります。
+色面は本体の面内に収まり、`cornerWidth = 0` にすると省略されます。
+`drawStyle` が Line のときは輪郭を色面の境界で止め、[角の色面を両面表示](docs/maya/ctrl_shp.md#colorcornercube-の角の両面表示)します。
+角が奥にあるときも、輪郭越しに赤・緑・青の面が見えます。
+Fill では角の色面は片面のまま、色面の領域を除いた本体を通常色で塗ります。
 `transparency` と `drawOnTop` は本体と角の色面に共通で適用します。
 
 形状調整、Wide、Part、Fin、補助線と描画の属性は ColorCube と共通です。変形版の `deformScale` は、
@@ -2562,6 +2564,7 @@ mod.do_it_dag()
 
 #### ColorCornerCube の既定形状の再生速度
 
+以下は工程6-15-9で Line の角を両面表示にする前の計測です。
 Maya 2026.3.3／OpenGL で各型1,000個を表示し、親 transform を再生しました。最小構成には `drawStyle` だけを登録し、
 両版で同じ角の色面と本体を描画しました。変形入力は未接続で、各モードを71実描画、5回ずつ計測しました。
 
