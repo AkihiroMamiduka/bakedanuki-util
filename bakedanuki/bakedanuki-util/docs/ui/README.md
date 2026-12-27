@@ -1249,6 +1249,8 @@ print(view.panel, view.camera, image.size())
   Mayaの実描画領域に従うため、ウィジェットのサイズと異なる場合があります。非表示中は
   `RuntimeError` になります。透過アイコンの生成には専用の `modelPanel` 名を
   [撮影用の session(view.panel)](../maya/ctrl_shp.md#撮影用パネルと完成見本) に渡します。
+  埋め込みビューの確認には `capture()` を使ってください。Maya 2025で親の `QWidget.grab()`
+  を使うと、実際の画面では正しい構図でも取得画像だけが歪む例がありました。
 - 一時的に隠す場合は `hide()` と `show()` で同じパネルを使えます。`dispose()`、親を含む
   ウィジェットの破棄、utilのリロード時にはパネルと専用の表示対象リストを解放します。
   `dispose()` は複数回呼べます。`is_disposed` が真になったら新しい部品を作成してください。
@@ -1257,8 +1259,8 @@ print(view.panel, view.camera, image.size())
 
 各ツールのメニューバーには `bd_util.maya.ui.ToolMenuBar` を使えます。
 通常の項目を `addMenu()` で追加した後に `add_development_action(項目名, 実行する関数)`
-を呼びます。開発用の項目は登録順に並びます。工程6-16-3-2で bdCtrlShpEditor から
-bdCtrlShpIconEditor を開くときにも、この部品を使います。
+を呼びます。開発用の項目は登録順に並びます。bdCtrlShpEditor ではこの部品に
+bdCtrlShpIconEditor の起動用関数を登録し、実行時にだけ撮影ツールを読み込みます。
 
 Mayaのスクリプトエディタで試す例です。チェックの変更は実際の個人設定に保存されます。
 
