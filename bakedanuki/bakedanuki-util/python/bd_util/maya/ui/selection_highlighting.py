@@ -21,14 +21,26 @@ __all__ = [
     "add_selection_highlighting_menu",
 ]
 
+# ModelEditorWidget が管理する専用ビューの表示条件を一括操作から保護する
+_embedded_panels: set[str] = set()
+
+
+def set_embedded_panel(panel: str, embedded: bool) -> None:
+    """専用パネルの生成・解放に合わせて一括操作からの除外を切り替える。"""
+    if embedded:
+        _embedded_panels.add(panel)
+    else:
+        _embedded_panels.discard(panel)
+
 
 def get_model_panels() -> tuple[str, ...]:
-    """非表示のビューも含む既存の `modelPanel` 名を返す。
+    """非表示のビューも含む通常の `modelPanel` 名を返す。
 
     Returns:
-        パネルが存在しない環境では空のタプル。
+        `ModelEditorWidget` の埋め込みビューを除いたパネル名。対象がなければ空のタプル。
     """
-    return tuple(cmds.getPanel(type="modelPanel") or ())
+    panels = cmds.getPanel(type="modelPanel") or ()
+    return tuple(panel for panel in panels if panel not in _embedded_panels)
 
 
 def _active_panel(panels: tuple[str, ...]) -> str | None:
@@ -48,7 +60,7 @@ def _active_panel(panels: tuple[str, ...]) -> str | None:
 
 
 def get_active_model_panel() -> str | None:
-    """アクティブな `modelPanel` 名を返す。一意に特定できなければ `None`。"""
+    """通常ビューのうちアクティブなパネル名を返す。特定できなければ `None`。"""
     return _active_panel(get_model_panels())
 
 
@@ -56,7 +68,7 @@ def get_selection_highlighting(panel: str) -> bool:
     """指定したモデルビューの「選択項目のハイライト」が有効かを返す。
 
     Args:
-        panel: `get_model_panels()` で取得できるパネル名。
+        panel: 埋め込みビューを含む任意の `modelPanel` 名。
     """
     return bool(
         cmds.modelEditor(panel, query=True, selectionHiliteDisplay=True)
@@ -67,7 +79,7 @@ def set_selection_highlighting(panel: str, enabled: bool) -> None:
     """指定したモデルビューの「選択項目のハイライト」を切り替える。
 
     Args:
-        panel: `get_model_panels()` で取得できるパネル名。
+        panel: 埋め込みビューを含む任意の `modelPanel` 名。
         enabled: 選択色で表示する場合は `True`。
     """
     if get_selection_highlighting(panel) != enabled:
@@ -75,7 +87,7 @@ def set_selection_highlighting(panel: str, enabled: bool) -> None:
 
 
 def set_all_selection_highlighting(enabled: bool) -> None:
-    """非表示のビューを含む全てのモデルビューの選択ハイライトを揃える。
+    """`get_model_panels()` が返す全ての通常ビューの選択ハイライトを揃える。
 
     Args:
         enabled: 選択色で表示する場合は `True`。
@@ -134,12 +146,17 @@ def add_selection_highlighting_menu(menu: qt.QMenu) -> None:
         except RuntimeError:
             pass
         else:
+
+            def apply_active(checked: bool) -> None:
+                """メニューを開いた時点の通常ビューにチェック状態を反映する。"""
+                _apply(panel, checked)
+
             if isinstance(camera, str) and camera:
                 name = camera.rpartition("|")[2]
                 active.setText(f"アクティブビュー（{name}）")
             active.setChecked(enabled)
             active.setEnabled(True)
-            active.triggered.connect(lambda checked: _apply(panel, checked))
+            active.triggered.connect(apply_active)
 
     # 一括操作では、ビューごとの現在値が混在していても指定した値に揃える
     all_views = qt.QMenu("全てのビュー", menu)

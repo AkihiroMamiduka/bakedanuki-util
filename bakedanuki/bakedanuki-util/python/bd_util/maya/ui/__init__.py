@@ -115,6 +115,7 @@ from .menu import (
     set_menu_auto_install_enabled,
     unregister_menu_owner,
 )
+from .model_editor import ModelEditorWidget
 from .attribute_picker import AttributePicker
 from .node_picker import NodePicker
 from .reopen import (
@@ -145,6 +146,7 @@ from .window import MayaWindowController
 
 __all__ = [
     "AttributePicker",
+    "ModelEditorWidget",
     "NodePicker",
     "ColorIndexPalette",
     "color_index_rgb",

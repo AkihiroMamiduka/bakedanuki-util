@@ -3,15 +3,14 @@
 
 from __future__ import annotations
 
-import ctypes
-from typing import Final, TypeAlias, cast
+from typing import Final, TypeAlias
 
 import numpy as np
-from maya.api import OpenMaya as om
 from maya.api import OpenMayaUI as omui
 from numpy.typing import NDArray
 
 from ....ui import qt
+from ..._viewport_image import read_rgba
 
 __all__ = [
     "RGB",
@@ -30,16 +29,11 @@ PADDING: Final = 5
 
 def capture(view: omui.M3dView) -> RGB:
     """指定ビューを再描画し、左上原点の RGB 配列を取得する。"""
-    view.refresh(False, True)
-    image = om.MImage()
-    view.readColorBuffer(image, True)
-    w, h = cast(tuple[int, int], image.getSize())
-    address = cast(int, image.pixels())
-    if not address or min(w, h) < 256:
+    w, h, data = read_rgba(view)
+    if min(w, h) < 256:
         raise RuntimeError(f"撮影領域が不足しています。{w}x{h}")
 
-    # MImage の破棄前に画素をコピーし、上下を反転してアルファを除く
-    data = ctypes.string_at(address, w * h * 4)
+    # ビューの上下を反転し、差分の計算に使う RGB だけを取り出す
     return np.frombuffer(data, dtype=np.uint8).reshape(h, w, 4)[::-1, :, :3]
 
 

@@ -9,6 +9,10 @@
 
 ### Added
 
+- [`bd_util.maya.ui.ModelEditorWidget`](bakedanuki/bakedanuki-util/docs/ui/README.md#工程6-16-2-modeleditorwidget)
+  で、MayaのモデルビューをQtのレイアウトに埋め込み、表示対象とカメラを切り替えて画像を取得できます。
+  `get_model_panels()`、アクティブビューの検索、ハイライトの一括変更からは、この専用ビューを
+  除外します。専用ビューを個別に操作する場合は `view.panel` を指定します。既存設定やシーンの移行は不要です。
 - `ctrl_shp.icon_capture` に[撮影用パネルと完成見本](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#撮影用パネルと完成見本)
   のAPIを追加しました。`session()` で正投影の透過画像を撮影し、`preview_image()` で
   16・32・64pxの見本を取得できます。配布用の生成スクリプトでも同じ撮影処理を使用します。

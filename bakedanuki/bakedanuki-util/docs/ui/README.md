@@ -110,8 +110,13 @@ Mayaの色設定をパレットの表示中に変更した場合は`refresh_colo
 
 - **アクティブビュー（persp）**　開いた時点のカメラ名とチェック状態を表示し、そのビューだけを
   切り替えます。`modelEditor` の `activeView` から対象を特定できない場合は無効になります。
-- **全てのビュー → ON／OFF**　実行時に存在する全ての `modelPanel` に同じ状態を指定します。
-  1画面表示で隠れているビューも含みます。対象がない場合は無効になります。
+- **全てのビュー → ON／OFF**　1画面表示で隠れているものも含め、通常のモデルビューに
+  同じ状態を指定します。対象がない場合は無効になります。
+
+[ModelEditorWidget](#工程6-16-2-modeleditorwidget) の専用ビューは、どちらの操作からも除外します。
+専用ビューだけがアクティブな場合、アクティブビューの項目は無効になります。
+個別に操作する場合は `get_selection_highlighting(view.panel)` や
+`view.set_display(selection_highlighting=True)` を使えます。
 
 Pythonからも同じ設定を操作できます。
 
@@ -1204,13 +1209,49 @@ group.show()
 
 ### 工程6-16-2 ModelEditorWidget
 
-`bd_util.maya.ui` に、Mayaのビューをウィンドウ内に埋め込む部品を用意する予定です。
-部品はカメラと表示対象の指定、ビューごとの表示設定、画像の取得、終了・リロード時の
-専用ビューとコールバックの破棄を担当します。
-[アイコン撮影](../maya/ctrl_shp.md#工程6-16-アイコン撮影環境の整備)の専用ビューは、
-[選択項目のハイライト](#選択項目のハイライト)の「全てのビュー」で一括変更しても、
-撮影用の表示設定を維持できるようにします。撮影対象の解決、属性の収集、
-アイコン用の画像処理は利用側が担当します。
+Maya 本体で `bd_util.maya.ui.ModelEditorWidget` をレイアウトに追加すると、
+メニューとツールバーのない専用の Viewport 2.0 を表示できます。
+スクリプトエディタからは次のように試せます。
+
+```python
+from bd_util.maya import ui
+from bd_util.ui import qt
+
+window = qt.QDialog(ui.get_main_window())
+window.setAttribute(qt.Qt.WidgetAttribute.WA_DeleteOnClose)
+window.resize(480, 400)
+layout = qt.QVBoxLayout(window)
+view = ui.ModelEditorWidget(window, camera="persp")
+layout.addWidget(view)
+window.show()
+```
+
+表示後に同じスクリプトエディタから実行します。
+
+```python
+view.set_camera("front")
+view.set_display(grid=True)
+image = view.capture()
+print(view.panel, view.camera, image.size())
+```
+
+- `camera` にはシーンにあるカメラのシェイプ、または直下にカメラが1つある親を指定します。
+  初期値は `persp` です。ビューごとにカメラを切り替えられます。同じカメラを使うビューには、
+  そのカメラ自体の移動や回転が反映されます。
+- `view.set_objects("pCube1", "pSphere1")` のように表示するDAGノードを指定できます。
+  引数なしの `view.set_objects()` で制限を解除します。シーンの選択は変わりません。
+  名前が重複する場合はDAGパスを渡してください。解決できない指定では `ValueError` が発生し、
+  直前の表示対象を維持します。
+- `grid`、`heads_up_display`、`selection_highlighting` は既定で全てOFFです。
+  作成時に指定でき、`set_display()` では指定した項目だけを更新します。
+  背景はMayaの設定を使います。通常ビューの[ハイライト操作](#選択項目のハイライト)から独立しています。
+- `capture()` は再描画したビューを左上原点の不透明な `QImage` で返します。寸法は
+  Mayaの実描画領域に従うため、ウィジェットのサイズと異なる場合があります。非表示中は
+  `RuntimeError` になります。透過アイコンの生成には専用の `modelPanel` 名を
+  [撮影用の session(view.panel)](../maya/ctrl_shp.md#撮影用パネルと完成見本) に渡します。
+- 一時的に隠す場合は `hide()` と `show()` で同じパネルを使えます。`dispose()`、親を含む
+  ウィジェットの破棄、utilのリロード時にはパネルと専用の表示対象リストを解放します。
+  `dispose()` は複数回呼べます。`is_disposed` が真になったら新しい部品を作成してください。
 
 ### 工程6-16-3-1 開発メニューの共通化
 

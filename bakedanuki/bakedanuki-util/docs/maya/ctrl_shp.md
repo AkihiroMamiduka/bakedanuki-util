@@ -2198,6 +2198,11 @@ assert ctrl_shp.IconCaptureSettings.from_json(text) == settings
 読み込み、他の物体が映らない撮影専用のモデルパネルを用意してください。
 例の `panel` はそのパネル名です。描画領域は縦横とも256px以上必要です。
 
+工程6-16-2で追加した [ModelEditorWidget](../ui/README.md#工程6-16-2-modeleditorwidget) では、
+表示後に `panel = view.panel` で取得できます。撮影時には一時的に作成する本体が映るように、
+既存の物体だけに絞り込む表示制限を解除してください。空の検証シーンであれば
+`view.set_objects()` で解除できます。`view.capture()` は背景を含む表示の確認に使います。
+
 ```python
 from bd_util.maya import ctrl_shp
 

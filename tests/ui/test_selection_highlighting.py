@@ -72,7 +72,7 @@ def test_active_view_uses_menu_snapshot_and_reopens(
     menu: qt.QMenu, panels: _Panels
 ) -> None:
     """表示したビューだけを変更し、次回は外部で変更したカメラと状態を読む。"""
-    menu.addAction("既存の項目")
+    menu.addMenu("既存の項目")
     ui.add_selection_highlighting_menu(menu)
     previous, section, active, submenu = menu.actions()
     assert previous.text() == "既存の項目"
@@ -111,12 +111,55 @@ def test_all_views_include_hidden_without_active_view(
     _, active, submenu = menu.actions()
     assert active.text() == "アクティブビュー" and not active.isEnabled()
     assert submenu.isEnabled()
-    on, off = submenu.menu().actions()
+    all_views = submenu.menu()
+    assert isinstance(all_views, qt.QMenu)
+    on, off = all_views.actions()
     assert (on.text(), off.text()) == ("ON", "OFF")
     on.trigger()
     assert all(panels.states.values())
     off.trigger()
     assert not any(panels.states.values())
+
+
+def test_embedded_view_requires_explicit_panel(
+    menu: qt.QMenu, panels: _Panels, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """専用ビューがアクティブでも、一括操作を通常ビューだけに適用する。"""
+    embedded = "modelPanel2"
+    monkeypatch.setattr(selection_highlighting, "_embedded_panels", {embedded})
+    assert ui.get_model_panels() == ("modelPanel1",)
+    assert ui.get_active_model_panel() is None
+    ui.add_selection_highlighting_menu(menu)
+    _, active, submenu = menu.actions()
+    assert not active.isEnabled() and submenu.isEnabled()
+    all_views = submenu.menu()
+    assert isinstance(all_views, qt.QMenu)
+    on, off = all_views.actions()
+    on.trigger()
+    off.trigger()
+    assert panels.edits == [("modelPanel1", True), ("modelPanel1", False)]
+
+    # 専用ビューは明示的な個別操作でのみ変更する
+    assert ui.get_selection_highlighting(embedded)
+    ui.set_selection_highlighting(embedded, False)
+    assert not ui.get_selection_highlighting(embedded)
+    panels.active = "modelPanel1"
+    assert ui.get_active_model_panel() == "modelPanel1"
+
+
+def test_only_embedded_views_disable_menu(
+    menu: qt.QMenu, panels: _Panels, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """専用ビューしかないときは、全てのビューも操作できない。"""
+    monkeypatch.setattr(
+        selection_highlighting, "_embedded_panels", set(panels.states)
+    )
+    assert ui.get_model_panels() == ()
+    ui.add_selection_highlighting_menu(menu)
+    _, active, submenu = menu.actions()
+    assert not active.isEnabled() and not submenu.isEnabled()
+    ui.set_all_selection_highlighting(False)
+    assert not panels.edits
 
 
 def test_menu_without_views(menu: qt.QMenu, panels: _Panels) -> None:

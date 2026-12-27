@@ -8,8 +8,8 @@ from typing import cast
 from maya.api import OpenMaya as om
 
 
-def resolve_node(name: str) -> om.MObject:
-    """名前や DAG パスが示すノードを一意に特定する。"""
+def _resolve(name: str) -> om.MSelectionList:
+    """ルートから解決した1件のパスを、インスタンスを区別したまま返す。"""
     parts = name.removeprefix("|").split("|")
     if any(
         not part
@@ -31,7 +31,21 @@ def resolve_node(name: str) -> om.MObject:
         raise ValueError("指定したノードが見つかりません") from exc
     if matches.length() != 1:
         raise ValueError("同名のノードがあります。DAG パスを指定してください")
-    return cast(om.MObject, matches.getDependNode(0))
+    return matches
+
+
+def resolve_node(name: str) -> om.MObject:
+    """名前や DAG パスが示すノードを一意に特定する。"""
+    return cast(om.MObject, _resolve(name).getDependNode(0))
+
+
+def resolve_dag_path(name: str) -> om.MDagPath:
+    """表示対象やカメラを一意に特定し、DAG 外のノードを除く。"""
+    matches = _resolve(name)
+    try:
+        return cast(om.MDagPath, matches.getDagPath(0))
+    except (RuntimeError, TypeError) as exc:
+        raise ValueError(f"DAG ノードを指定してください: {name}") from exc
 
 
 def display_name(node: om.MObject) -> str:
