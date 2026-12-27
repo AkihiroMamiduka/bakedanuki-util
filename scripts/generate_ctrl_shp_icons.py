@@ -4,9 +4,7 @@
 from __future__ import annotations
 
 import argparse
-import ctypes
 import json
-import math
 import os
 from pathlib import Path
 import shutil
@@ -20,8 +18,6 @@ ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = ROOT / "bakedanuki/bakedanuki-util"
 SHAPES_DIR = PACKAGE / "python/bd_util/maya/ctrl_shp/shapes"
 OUTPUT_KEY = "BD_CTRL_SHP_ICON_RUN"
-SIZE = 64
-PADDING = 5
 
 
 def _launch() -> None:
@@ -127,6 +123,8 @@ def _launch() -> None:
         )
     result = json.loads(success.read_text(encoding="utf-8"))
     if args.publish:
+        if args.shapes and set(args.shapes) != set(result["shapes"]):
+            raise RuntimeError("指定した形状と撮影結果が一致しません。")
         _publish(output, result["shapes"], result["icon_paths"])
         print(SHAPES_DIR)
     print(len(result["shapes"]), output / "preview.png")
@@ -135,9 +133,10 @@ def _launch() -> None:
 def _publish(
     output: Path, names: list[str], icon_paths: dict[str, str]
 ) -> None:
-    """撮影結果と形状別の配布先を全件確認してから、指定分の画像だけを更新する。"""
-    if not (output / "preview.png").is_file():
-        raise FileNotFoundError(output / "preview.png")
+    """指定した画像だけを配布し、途中で失敗した場合は更新済みの画像を戻す。"""
+    preview = output / "preview.png"
+    if not preview.is_file() or not preview.stat().st_size:
+        raise FileNotFoundError(preview)
 
     # 通常の Python 側では Maya を読み込まず、撮影時の定義が返した相対パスを使う
     root = SHAPES_DIR.resolve()
@@ -145,74 +144,45 @@ def _publish(
     for name in names:
         source = output / f"{name}.png"
         target = (root / icon_paths[name]).resolve()
-        if source.parent != output or not source.is_file():
+        if (
+            source.parent != output
+            or not source.is_file()
+            or not source.stat().st_size
+        ):
             raise FileNotFoundError(source)
         if (
             target.parent.parent != root
+            or target != root / icon_paths[name]
             or target.name != "icon.png"
             or not target.with_name("definition.py").is_file()
         ):
             raise ValueError(f"{name} のアイコン配布先が不正です。{target}")
         copies.append((source, target))
 
-    for source, target in copies:
-        shutil.copyfile(source, target)
+    # 配布先と同じボリュームに新旧の画像を全件そろえてから入れ替える
+    with tempfile.TemporaryDirectory(dir=root) as work:
+        staged: list[tuple[Path, Path, Path]] = []
+        for index, (source, target) in enumerate(copies):
+            new = Path(work) / f"{index}.png"
+            backup = Path(work) / f"{index}.old"
+            shutil.copyfile(source, new)
+            if target.exists():
+                shutil.copyfile(target, backup)
+            staged.append((new, target, backup))
 
-
-def _capture(view):
-    """VP2 の描画結果を左上原点の RGB 配列で読み込む。"""
-    import numpy as np
-    from maya.api import OpenMaya as om
-
-    view.refresh(False, True)
-    image = om.MImage()
-    view.readColorBuffer(image, True)
-    w, h = image.getSize()
-    if not image.pixels() or min(w, h) < 256:
-        raise RuntimeError(f"撮影領域が不足しています。{w}x{h}")
-    data = ctypes.string_at(image.pixels(), w * h * 4)
-    return np.frombuffer(data, dtype=np.uint8).reshape(h, w, 4)[::-1, :, :3]
-
-
-def _crop(rgb, background):
-    """背景と異なる部分を抽出し、画面からはみ出した場合は生成を止める。"""
-    import numpy as np
-
-    mask = np.any(rgb != background, axis=2)
-    y, x = np.nonzero(mask)
-    if not x.size:
-        raise RuntimeError("描画されていません。")
-    left, top, right, bottom = x.min(), y.min(), x.max() + 1, y.max() + 1
-    if min(left, top, mask.shape[1] - right, mask.shape[0] - bottom) < 2:
-        raise RuntimeError("形状が画面からはみ出しています。")
-    region = np.s_[top:bottom, left:right]
-    return np.dstack((rgb[region], mask[region].astype(np.uint8) * 255))
-
-
-def _icon(pixels):
-    """透過した状態で縮小し、非対称な形状も余白の中央に収める。"""
-    import numpy as np
-    from bd_util.ui import qt
-
-    h, w = pixels.shape[:2]
-    # 縮小前に余白を含めて正方形にし、線の端の被覆率を保つ
-    side = round(max(w, h) * SIZE / (SIZE - 2 * PADDING))
-    x, y = (side - w) // 2, (side - h) // 2
-    square = np.zeros((side, side, 4), dtype=np.uint8)
-    square[y : y + h, x : x + w] = pixels
-    image = qt.QImage(
-        square.tobytes(),
-        side,
-        side,
-        side * 4,
-        qt.QImage.Format.Format_RGBA8888,
-    )
-    return image.scaled(
-        SIZE,
-        SIZE,
-        qt.Qt.AspectRatioMode.IgnoreAspectRatio,
-        qt.Qt.TransformationMode.SmoothTransformation,
-    )
+        updated: list[tuple[Path, Path]] = []
+        try:
+            for new, target, backup in staged:
+                new.replace(target)
+                updated.append((target, backup))
+        except BaseException:
+            # 初めて配布した形状には復元する画像がない
+            for target, backup in reversed(updated):
+                if backup.exists():
+                    backup.replace(target)
+                else:
+                    target.unlink()
+            raise
 
 
 def _preview(images, output: Path) -> None:
@@ -244,13 +214,7 @@ def _generate(output: Path) -> dict[str, object]:
     requested = json.loads(
         (output / "shapes.json").read_text(encoding="utf-8")
     )
-    for name in requested:
-        ctrl_shp.shape_definition(name)
-    # 追加したばかりでまだ編集できない本体も末尾に含める
-    order = dict.fromkeys(
-        (*ctrl_shp.editable_shape_names(), *ctrl_shp.shape_names())
-    )
-    names = [n for n in order if not requested or n in requested]
+    names = ctrl_shp.icon_capture.shape_order(*requested)
     plugin = (
         PACKAGE
         / "plug-ins"
@@ -262,22 +226,8 @@ def _generate(output: Path) -> dict[str, object]:
     if not loaded.samefile(plugin):
         raise RuntimeError(f"別のプラグインが読み込まれました。{loaded}")
     panel = "modelPanel4"
-    # 専用シーンで撮影設定の単位を使い、ロールをカメラのローカル Z 軸に適用する
+    # Maya 全体の設定変更は使い捨ての撮影専用プロセス内に限定する
     cmds.currentUnit(linear="cm", angle="deg")
-    camera, lens = cmds.camera(orthographic=True)
-    cmds.xform(camera, rotateOrder="zxy")
-    cmds.modelPanel(panel, edit=True, camera=camera)
-    cmds.modelEditor(
-        panel,
-        edit=True,
-        rendererName="vp2Renderer",
-        grid=False,
-        headsUpDisplay=False,
-        selectionHiliteDisplay=False,
-        displayAppearance="smoothShaded",
-        pluginShapes=True,
-        locators=True,
-    )
     cmds.displayPref(displayGradient=False)
     cmds.displayRGBColor("background", 0, 0, 0)
     cmds.toggleAxis(origin=False)
@@ -286,57 +236,18 @@ def _generate(output: Path) -> dict[str, object]:
     cmds.setFocus(panel)
     cmds.select(clear=True)
     view = omui.M3dView.getM3dViewFromModelPanel(panel)
-    cmds.setAttr(
-        lens + ".orthographicWidth",
-        2.6 * max(1, view.portWidth() / view.portHeight()),
-    )
-    parent = cmds.createNode("transform", skipSelect=True)
     images = []
     icon_paths: dict[str, str] = {}
-    for name in names:
-        definition = ctrl_shp.shape_definition(name)
-        icon_paths[name] = definition.icon_path.relative_to(
-            SHAPES_DIR
-        ).as_posix()
-        settings = ctrl_shp.icon_capture_settings(name)
-        a = math.radians(settings.azimuth)
-        e = math.radians(settings.elevation)
-        cmds.setAttr(
-            camera + ".rotate",
-            -settings.elevation,
-            settings.azimuth,
-            settings.roll,
-        )
-        cmds.setAttr(
-            camera + ".translate",
-            10 * math.sin(a) * math.cos(e),
-            10 * math.sin(e),
-            10 * math.cos(a) * math.cos(e),
-        )
-        background = _capture(view)
-        shape = cmds.createNode(
-            definition.node_type,
-            parent=parent,
-            skipSelect=True,
-        )
-        cmds.setAttr(shape + ".overrideEnabled", True)
-        cmds.setAttr(shape + ".overrideRGBColors", True)
-        cmds.setAttr(shape + ".overrideColorRGB", 0.81, 0.89, 0.96)
-        for key, value in settings.attributes.items():
-            cmds.setAttr(f"{shape}.{key}", value)
-
-        # 最長辺の実測値から 32px 表示での線幅を揃える
-        measure = _crop(_capture(view), background)
-        width = max(measure.shape[:2]) * 1.45 / ((SIZE - 2 * PADDING) / 2)
-        cmds.setAttr(shape + ".drawWidth", width)
-        pixels = _crop(_capture(view), background)
-        icon = _icon(pixels)
-        if not icon.save(str(output / f"{name}.png")):
-            raise OSError(name)
-        images.append(icon)
-        cmds.delete(shape)
-        if (_capture(view) != background).any():
-            raise RuntimeError(f"{name} の削除後に描画が残っています。")
+    with ctrl_shp.icon_capture.session(panel) as capture:
+        for name in names:
+            definition = ctrl_shp.shape_definition(name)
+            icon_paths[name] = definition.icon_path.relative_to(
+                SHAPES_DIR
+            ).as_posix()
+            icon = capture(ctrl_shp.icon_capture_settings(name))
+            if not icon.save(str(output / f"{name}.png")):
+                raise OSError(name)
+            images.append(icon)
     _preview(images, output)
     return {
         "shapes": names,

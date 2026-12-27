@@ -97,7 +97,9 @@ class IconCaptureSettings:
     azimuth: float
     elevation: float
     roll: float = 0.0
-    attributes: Mapping[str, AttributeValue] = field(default_factory=dict)
+    attributes: Mapping[str, AttributeValue] = field(
+        default_factory=dict[str, AttributeValue]
+    )
 
     def __post_init__(self) -> None:
         """直接指定と JSON からの復元に同じ検証を適用する。"""

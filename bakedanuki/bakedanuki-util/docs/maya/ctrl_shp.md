@@ -1786,7 +1786,9 @@ python .\scripts\generate_ctrl_shp_icons.py --maya 2025 --publish
 プラグイン、描画環境と、撮影時の `ShapeDefinition.icon_path` から求めた `shapes/` 基準の
 相対パス（`icon_paths`）を記録します。例えば `Cube` の配布先は `cube/icon.png` です。
 `--publish` を付けた場合だけ、全指定形状の撮影と一覧の保存が終わってから配布します。
-作業用画像と配布先を全件確認し、該当する形状の `icon.png` にコピーします。
+一覧と全指定形状の画像・配布先を確認し、一時領域で新旧の画像を揃えてから
+対象の `icon.png` を差し替えます。途中で差し替えに失敗した場合は、更新した画像を
+逆順に戻します。撮影設定のJSONとPythonファイル、他の形状の画像は変更しません。
 形状名は大文字・小文字を区別します。
 
 撮影時の方位角・仰角・ロールと形状属性は、各形状の
@@ -2079,7 +2081,7 @@ ctrl_shp/
 | `definition.py` | 各形状の定義を明示的に集約し、形状名・ノード型名から検索できるようにする。8カテゴリと表示順はここで一元管理する |
 | `icons.py` | 各定義の `icon_path` を `CUBE` などの `Path` 定数として公開する |
 | `attributes.py` | 共通の区画とNodeOperatorの属性から各形状の属性構成を求める。共通規則で表せない情報が必要になったときだけ形状側に追加する |
-| `icon_capture/` | [撮影設定の読み出し・検証とJSONの読み書き](../../python/bd_util/maya/ctrl_shp/icon_capture/settings.py)。工程6-16-1-4で正投影での撮影と画像加工を共通化する |
+| `icon_capture/` | [撮影設定とJSONの読み書き](../../python/bd_util/maya/ctrl_shp/icon_capture/settings.py)、[正投影での撮影](../../python/bd_util/maya/ctrl_shp/icon_capture/capture.py)と[画像加工](../../python/bd_util/maya/ctrl_shp/icon_capture/_image.py)を共通化する |
 
 各形状は共通クラスのインスタンスを定義します。`shapes/__init__.py` での一括登録を避け、
 形状側から集約先の `names.py` や `definition.py` を逆に読み込まない構成にします。
@@ -2154,12 +2156,40 @@ assert ctrl_shp.IconCaptureSettings.from_json(text) == settings
 - ファイルが存在しない場合は `FileNotFoundError`、形状名の不一致や不正なJSON、
   未知・重複・不足したキー、対象外の属性、不正な値は読み込み時に `ValueError` になります。
 
-通常版の実ノードを専用の正投影カメラで撮影し、背景との差分による切り抜き、
-長辺に合わせた線幅、余白、透過と64pxへの縮小を共通化します。撮影後は形状を削除し、
-背景に戻ることを確認します。プレビューは同じ64pxの結果から32px・16pxの見本を作ります。
-専用Mayaの起動、出力先の管理と配布は既存の生成スクリプトが担当します。
-試し撮りは `build/ctrl_shp_icons/` 内に留め、`--publish` 時だけ、対象全件と一覧の生成に
-成功してから各形状の `icon.png` を更新します。手で調整した定義やJSONは上書きしません。
+##### 撮影用パネルと完成見本
+
+工程6-16-1-4からは `ctrl_shp.icon_capture` を使います。Maya 本体で `bdUtilNodes` を
+読み込み、他の物体が映らない撮影専用のモデルパネルを用意してください。
+例の `panel` はそのパネル名です。描画領域は縦横とも256px以上必要です。
+
+```python
+from bd_util.maya import ctrl_shp
+
+settings = ctrl_shp.icon_capture_settings(ctrl_shp.names.COLOR_CORNER_CUBE)
+with ctrl_shp.icon_capture.session(panel) as capture:
+    image = capture(settings)
+
+list_icon = ctrl_shp.icon_capture.preview_image(image, 32)
+tree_icon = ctrl_shp.icon_capture.preview_image(image, 16)
+```
+
+- `shape_order(*names)` は指定した本体を重複なく表示順に並べ、未対応の形状は型ID順で
+  末尾に加えます。省略時は全形状を返します。複数の条件を同じ撮影ブロックに渡すと、
+  カメラと本体の親を再利用できます。
+- `capture(settings)` は原点に通常版の実ノードを作り、撮影条件の静的な差分を適用します。
+  カメラの距離は10cm、正投影の短辺は2.6cmです。近接面は0.1cm、遠方面は10,000cmに
+  固定します。距離の表示単位がmのとき、カメラの初期近接面0.1mでは原点に重なるためです。
+- 空の背景との差から長辺を測定し、32px表示での線幅を揃えて再描画します。背景を透過し、
+  長辺の両端に約5pxずつ余白が付くように中央に配置して、64px四方の `QImage` を返します。
+  形状が映らない、端で欠ける、削除後に描画が残るなどの場合は生成を中止します。
+- `preview_image(image, size)` は同じ64pxの画像から16・32・64pxの見本を返します。
+  見本の作成に再撮影やディスクへの保存は不要です。
+
+撮影中はUndoの記録を一時停止するので、ブロック内では他の編集やユーザー入力待ちを行いません。
+例外時も一時ノードを削除し、パネルのカメラと変更した表示設定、Undoの状態を復元します。
+撮影用の画像処理モジュールは撮影または見本作成時に読み込みます。
+専用Mayaの起動、全体の背景色や軸表示、保存と配布は[生成スクリプト](../../../../scripts/generate_ctrl_shp_icons.py)
+の担当です。通常の試し撮りでは `build/ctrl_shp_icons/` 以下に出力します。
 
 ### 形状追加時のチェックリスト
 

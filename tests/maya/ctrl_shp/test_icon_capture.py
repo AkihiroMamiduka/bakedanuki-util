@@ -1,0 +1,144 @@
+# coding: utf-8
+"""本体の撮影順、カメラと一時ノード、縮小見本を確認する。"""
+
+from types import SimpleNamespace
+
+from maya import cmds
+from maya.api import OpenMaya as om
+import numpy as np
+import pytest
+
+from bd_util.maya import ctrl_shp
+from bd_util.maya.ctrl_shp import icon_capture, operation
+from bd_util.maya.ctrl_shp.icon_capture import _image, capture
+from bd_util.ui import qt
+
+pytestmark = pytest.mark.maya
+
+
+def test_capture_order(monkeypatch):
+    """指定順や重複に影響されず、未対応の本体は型ID順で末尾に加える。"""
+    assert icon_capture.shape_order() == ctrl_shp.editable_shape_names()
+    assert icon_capture.shape_order("Cube", "Line", "Cube") == ("Line", "Cube")
+    with pytest.raises(ValueError, match="未定義"):
+        icon_capture.shape_order("Cube", "FocusBoundingBox")
+
+    first = ("Sphere", "Square")
+    monkeypatch.setattr(operation, "editable_shape_names", lambda: first)
+    rest = tuple(n for n in ctrl_shp.shape_names() if n not in first)
+    assert icon_capture.shape_order() == first + rest
+
+
+def test_preview_sizes():
+    """配布画像の透明部分を残し、元画像を変えずに各寸法の見本を返す。"""
+    image = qt.QImage(64, 64, qt.QImage.Format.Format_RGBA8888)
+    image.fill(qt.QColor(200, 100, 60, 0))
+    for y in range(16, 48):
+        for x in range(16, 48):
+            image.setPixelColor(x, y, qt.QColor(200, 100, 60))
+    for size in (16, 32, 64):
+        preview = icon_capture.preview_image(image, size)
+        assert preview.width() == preview.height() == size
+        assert preview.pixelColor(0, 0).alpha() == 0
+        assert preview.pixelColor(size // 2, size // 2).alpha() == 255
+    assert image.width() == 64
+    with pytest.raises(ValueError, match="見本サイズ"):
+        icon_capture.preview_image(image, 48)
+    with pytest.raises(ValueError, match="撮影画像"):
+        icon_capture.preview_image(image.copy(0, 0, 32, 32), 16)
+
+
+@pytest.fixture(params=[("cm", "deg"), ("m", "rad")])
+def scene_units(bd_util_nodes, request):
+    """撮影に使う表示単位を切り替え、テスト終了時に戻す。"""
+    linear = cmds.currentUnit(query=True, linear=True)
+    angle = cmds.currentUnit(query=True, angle=True)
+    try:
+        cmds.currentUnit(linear=request.param[0], angle=request.param[1])
+        yield
+    finally:
+        cmds.currentUnit(linear=linear, angle=angle)
+
+
+@pytest.mark.parametrize("residual", [False, True])
+def test_capture_session(scene_units, monkeypatch, residual):
+    """実ノードを使い、削除後の残像検出時もカメラ、履歴と選択を元に戻す。"""
+    # standalone に存在しないパネルとカラーバッファだけを置き換える
+    view = SimpleNamespace(portWidth=lambda: 512, portHeight=lambda: 256)
+    views = SimpleNamespace(getM3dViewFromModelPanel=lambda panel: view)
+    monkeypatch.setattr(capture, "omui", SimpleNamespace(M3dView=views))
+    panel = {"camera": "persp", "grid": True}
+
+    def options(name, query=False, edit=False, **kwargs):
+        """パネルのカメラと表示オプションの変更を記録する。"""
+        assert name == "testPanel"
+        if query:
+            return panel.get(next(iter(kwargs)), False)
+        assert edit
+        panel.update(kwargs)
+
+    monkeypatch.setattr(cmds, "modelPanel", options)
+    monkeypatch.setattr(capture, "_model_editor", options)
+    images = []
+
+    def pixels(target):
+        """背景、仮の線幅、調整後の線幅、形状削除後の順に確認する。"""
+        assert target is view
+        camera = panel["camera"]
+        assert not panel["grid"]
+        angles = cmds.getAttr(camera + ".rotate")[0]
+        degrees = tuple(
+            om.MAngle(n, om.MAngle.uiUnit()).asDegrees() for n in angles
+        )
+        assert degrees == pytest.approx((-24, 32, 9))
+        lens = cmds.listRelatives(camera, shapes=True)[0]
+        assert cmds.getAttr(lens + ".orthographic")
+        for name, value in (
+            ("orthographicWidth", 5.2),
+            ("nearClipPlane", 0.1),
+            ("farClipPlane", 10000),
+        ):
+            actual = cmds.getAttr(f"{lens}.{name}")
+            assert om.MDistance.uiToInternal(actual) == pytest.approx(value)
+        image = np.zeros((256, 512, 3), dtype=np.uint8)
+        shapes = cmds.ls(type="bdCtrlShp_ColorCornerCube")
+        index = len(images)
+        if index in (1, 2):
+            assert len(shapes) == 1
+            shape = shapes[0]
+            corner = cmds.getAttr(shape + ".cornerWidth")
+            assert om.MDistance.uiToInternal(corner) == pytest.approx(0.28)
+            assert cmds.getAttr(shape + ".overrideEnabled")
+            if index == 2:
+                assert cmds.getAttr(shape + ".drawWidth") == pytest.approx(5.8)
+            image[10:118, 10:118] = 255
+        else:
+            assert not shapes
+            if residual and index == 3:
+                image[5, 5] = 1
+        images.append(image)
+        return image
+
+    monkeypatch.setattr(_image, "capture", pixels)
+    settings = ctrl_shp.IconCaptureSettings(
+        "ColorCornerCube", 32, 24, 9, {"cornerWidth": 0.28}
+    )
+    current = cmds.createNode("transform", name="selected")
+    before = sorted(cmds.ls(dag=True, long=True))
+    undo = cmds.undoInfo(query=True, state=True)
+    previous = cmds.undoInfo(query=True, undoName=True)
+    if residual:
+        with pytest.raises(RuntimeError, match="ColorCornerCube の削除後"):
+            with icon_capture.session("testPanel") as take:
+                take(settings)
+    else:
+        with icon_capture.session("testPanel") as take:
+            assert take(settings).width() == 64
+    assert len(images) == 4
+    assert sorted(cmds.ls(dag=True, long=True)) == before
+    assert cmds.ls(selection=True) == [current]
+    assert cmds.undoInfo(query=True, state=True) == undo
+    assert cmds.undoInfo(query=True, undoName=True) == previous
+    assert panel["camera"] == "persp" and panel["grid"]
+    with pytest.raises(RuntimeError, match="終了"):
+        take(settings)

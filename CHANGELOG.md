@@ -9,6 +9,10 @@
 
 ### Added
 
+- `ctrl_shp.icon_capture` に[撮影用パネルと完成見本](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#撮影用パネルと完成見本)
+  のAPIを追加しました。`session()` で正投影の透過画像を撮影し、`preview_image()` で
+  16・32・64pxの見本を取得できます。配布用の生成スクリプトでも同じ撮影処理を使用します。
+  既存の呼び出し方や配布画像の変更は不要です。
 - `ctrl_shp.icon_capture_settings(ctrl_shp.names.CUBE)` で、指定した形状の
   [アイコン撮影条件](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#撮影条件と生成処理の共有)を取得できます。
   `IconCaptureSettings.to_json()` と `IconCaptureSettings.from_json()` で同じ形式を共有できます。

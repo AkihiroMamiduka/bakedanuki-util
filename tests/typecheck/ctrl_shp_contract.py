@@ -10,6 +10,7 @@ from maya.api import OpenMaya as om
 import bd_util as bdu
 from bd_util.maya import ctrl_shp
 from bd_util.maya.ctrl_shp.shapes.cube import definition as cube_definition
+from bd_util.ui import qt
 
 _FocusBox = (
     bdu.node_types.BdCtrlShpFocusBoundingBox
@@ -273,6 +274,19 @@ def check_icon_capture_settings() -> None:
         ctrl_shp.IconCaptureSettings.from_json(text),
         ctrl_shp.IconCaptureSettings,
     )
+
+
+def check_icon_capture(panel: str) -> None:
+    """撮影順と専用ビューから取得する画像の型を固定する。"""
+    names = assert_type(
+        ctrl_shp.icon_capture.shape_order(ctrl_shp.names.CUBE),
+        tuple[ctrl_shp.ShapeName, ...],
+    )
+    with ctrl_shp.icon_capture.session(panel) as capture:
+        image = assert_type(
+            capture(ctrl_shp.icon_capture_settings(names[0])), qt.QImage
+        )
+    assert_type(ctrl_shp.icon_capture.preview_image(image, 16), qt.QImage)
 
 
 def check_controller_settings() -> None:
