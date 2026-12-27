@@ -23,9 +23,11 @@ if TYPE_CHECKING:
 
 __all__ = ["shape_order", "session", "preview_image"]
 
-# Maya の可変長の数値引数と、フラグごとに戻り値が異なる表示設定の境界
-_set_attr = cast(Callable[..., None], cmds.setAttr)
-_model_editor = cast(Callable[..., str | bool | None], cmds.modelEditor)
+
+def _set_attr(plug: str, *values: float) -> None:
+    """standalone 初期化前の定義参照でも使えるよう、撮影時にコマンドを取得する。"""
+    set_attr = cast(Callable[..., None], cmds.setAttr)
+    set_attr(plug, *values)
 
 
 def shape_order(*names: ShapeName) -> tuple[ShapeName, ...]:
@@ -189,12 +191,14 @@ def session(
             "pluginShapes": True,
             "locators": True,
         }
+        # 表示設定も Maya が初期化されてからコマンドを取得する
+        model_editor = cast(Callable[..., str | bool | None], cmds.modelEditor)
         original = {
-            key: _model_editor(panel, query=True, **{key: True})
+            key: model_editor(panel, query=True, **{key: True})
             for key in options
         }
-        cleanup.callback(_model_editor, panel, edit=True, **original)
-        _model_editor(panel, edit=True, **options)
+        cleanup.callback(model_editor, panel, edit=True, **original)
+        model_editor(panel, edit=True, **options)
         parent = cmds.createNode("transform", skipSelect=True)
         cleanup.callback(cmds.delete, parent)
         active = True

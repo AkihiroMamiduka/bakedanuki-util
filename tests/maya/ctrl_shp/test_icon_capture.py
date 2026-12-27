@@ -78,7 +78,7 @@ def test_capture_session(scene_units, monkeypatch, residual):
         panel.update(kwargs)
 
     monkeypatch.setattr(cmds, "modelPanel", options)
-    monkeypatch.setattr(capture, "_model_editor", options)
+    monkeypatch.setattr(cmds, "modelEditor", options)
     images = []
 
     def pixels(target):

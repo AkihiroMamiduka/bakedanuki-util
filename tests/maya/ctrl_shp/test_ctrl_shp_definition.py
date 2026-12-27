@@ -186,7 +186,7 @@ def test_shape_packages_match_registry():
 
 
 def test_shape_package_reload(tmp_path: Path) -> None:
-    """別プロセスで形状側から読み込み、再読み込み後の集約と逆引きを確認する。"""
+    """standalone 初期化前の定義参照と初期化・再読み込み後の逆引きを確認する。"""
     script = tmp_path / "reload_shapes.py"
     script.write_text(
         """
@@ -195,13 +195,19 @@ from importlib import import_module
 
 import maya.standalone
 
-maya.standalone.initialize(name="python")
 sys.path.insert(0, sys.argv[1])
-try:
-    from bd_util.maya.ctrl_shp.shapes.cube.definition import DEFINITION
-    import bd_util
-    from bd_util.maya import ctrl_shp as before
+from bd_util.maya.ctrl_shp.shapes.cube.definition import DEFINITION
+import bd_util
+from bd_util.maya import ctrl_shp as before
 
+# この時点では maya.cmds の撮影用コマンドは使えない
+assert before.shape_definition("Cube") is DEFINITION
+assert before.icon_capture.shape_order() == before.editable_shape_names()
+assert before.icon_capture_settings("Cube").shape_type == "Cube"
+assert "bd_util.maya.ctrl_shp.icon_capture._image" not in sys.modules
+
+maya.standalone.initialize(name="python")
+try:
     assert before.shape_definition("Cube") is DEFINITION
     bd_util.reload_package()
     from bd_util.maya import ctrl_shp as after
