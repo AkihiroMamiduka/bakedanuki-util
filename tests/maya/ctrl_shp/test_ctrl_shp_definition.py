@@ -185,8 +185,9 @@ def test_shape_packages_match_registry():
         assert direct.icon_path == definition.icon_path
 
 
-def test_shape_package_reload(tmp_path: Path) -> None:
-    """standalone 初期化前の定義参照と初期化・再読み込み後の逆引きを確認する。"""
+@pytest.mark.parametrize("first_import", ["cube", "ctrl_shp"])
+def test_shape_package_reload(tmp_path: Path, first_import: str) -> None:
+    """個別定義と公開APIの両方から、初期化前後と再読込後の参照を確認する。"""
     script = tmp_path / "reload_shapes.py"
     script.write_text(
         """
@@ -196,9 +197,13 @@ from importlib import import_module
 import maya.standalone
 
 sys.path.insert(0, sys.argv[1])
-from bd_util.maya.ctrl_shp.shapes.cube import DEFINITION
+if sys.argv[2] == "cube":
+    from bd_util.maya.ctrl_shp.shapes.cube import DEFINITION
+    from bd_util.maya import ctrl_shp as before
+else:
+    from bd_util.maya import ctrl_shp as before
+    from bd_util.maya.ctrl_shp.shapes.cube import DEFINITION
 import bd_util
-from bd_util.maya import ctrl_shp as before
 
 # 初回に読み込むのは各形状のパッケージと共通の定義だけ
 prefix = f"{before.__name__}.shapes."
@@ -211,7 +216,11 @@ assert loaded == expected | {"_shape_definition"}, loaded
 # この時点では maya.cmds の撮影用コマンドは使えない
 assert before.shape_definition("Cube") is DEFINITION
 assert before.icon_capture.shape_order() == before.editable_shape_names()
-assert before.icon_capture_settings("Cube").shape_type == "Cube"
+settings = {}
+for name in before.shape_names():
+    capture = before.icon_capture_settings(name)
+    assert capture.shape_type == name
+    settings[name] = capture.to_json()
 assert "bd_util.maya.ctrl_shp.icon_capture._image" not in sys.modules
 
 maya.standalone.initialize(name="python")
@@ -227,8 +236,10 @@ try:
         item = after.shape_definition(name)
         assert item is module.DEFINITION and item is not before.shape_definition(name)
         assert item.icon_path == getattr(after.icons, key)
+        assert after.icon_capture_settings(name).to_json() == settings[name]
         for node_type in (item.node_type, item.deformable_node_type):
             assert after.definition_for_node_type(node_type) is item
+    assert "bd_util.maya.ctrl_shp.icon_capture._image" not in sys.modules
 finally:
     maya.standalone.uninitialize()
 """,
@@ -237,7 +248,7 @@ finally:
     # 実行中の pytest が保持しているクラスやプラグインの参照を壊さない
     python_root = Path(ctrl_shp.__file__).resolve().parents[3]
     result = subprocess.run(
-        [sys.executable, "-B", str(script), str(python_root)],
+        [sys.executable, "-B", str(script), str(python_root), first_import],
         capture_output=True,
         encoding="utf-8",
         errors="replace",
