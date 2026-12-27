@@ -80,6 +80,47 @@ def test_all_attributes_and_group_defaults_in_another_namespace(
         cmds.namespace(set=":")
 
 
+def test_corner_width_reset_after_reload(bd_util_nodes, tmp_path):
+    """保存した両版の幅を読み戻し、Axis と Corner を個別に初期化する。"""
+    widths = {"arm": 0.375, "hand": 0.625}
+    for name, width in widths.items():
+        cmds.createNode("transform", name=name)
+        ctrl_shp.set_shape(
+            name, shape_type="ColorCornerCube", deformable=name == "hand"
+        )
+        ctrl_shp.set_values(
+            name, values={"cornerWidth": width, "axisSwap": True, "fin": True}
+        )
+
+    # 保存前のノードを参照せず、新しいシーンの設定だけを照合する
+    path = str(tmp_path / "corner.ma")
+    cmds.file(rename=path)
+    cmds.file(save=True, type="mayaAscii", force=True)
+    cmds.file(new=True, force=True)
+    cmds.file(path, open=True, force=True)
+
+    def check(*, swapped: bool, reset: bool) -> None:
+        """初期化していない区画や別の本体に値が混ざらないことを確認する。"""
+        for name, width in widths.items():
+            shape = ctrl_shp.main_shape(name)
+            values = ctrl_shp.get_values(
+                shape, "axisSwap", "cornerWidth", "fin"
+            )
+            assert values == {
+                "axisSwap": swapped,
+                "cornerWidth": 0.2 if reset else width,
+                "fin": True,
+            }
+
+    check(swapped=True, reset=False)
+    ctrl_shp.reset_values(*widths, groups="Axis")
+    check(swapped=False, reset=False)
+    ctrl_shp.reset_values(*widths, groups="Corner")
+    check(swapped=False, reset=True)
+    cmds.undo()
+    check(swapped=False, reset=False)
+
+
 def test_arc_specific_part_item_with_mixed_shapes(bd_util_nodes):
     """一部の形状にだけ存在する列挙項目を適用し、範囲外の入力は全体を止める。"""
     parents = ("body", "gear", "arc", "cross")

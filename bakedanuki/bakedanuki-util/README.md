@@ -2544,6 +2544,7 @@ ColorCornerCube は、親 transform のローカル座標で `±0.5 cm` の Cube
 | `bdCtrlShp_DeformableColorCornerCube` | SubScene |
 
 `cornerWidth` は角から各稜線に沿って測る静的な距離で、既定は `0.2 cm` です。
+通常版・変形版ともに、Scale と Fin の間の [Corner 区画](docs/maya/ctrl_shp.md#colorcornercube-の-corner-区画)で幅を調整します。
 色面は本体の面内に収まり、`cornerWidth = 0` にすると省略されます。色面は `drawStyle` が Line と Fill の両方で表示されます。
 Line では輪郭を色面の境界で止め、Fill では色面の領域を除いた本体を通常色で塗ります。
 `transparency` と `drawOnTop` は本体と角の色面に共通で適用します。

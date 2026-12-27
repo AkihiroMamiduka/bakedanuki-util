@@ -45,7 +45,8 @@ bool ShapeSettings::isDefault() const {
 
 MStatus ShapeAttributes::addSeparator() {
     static constexpr const char* names[] = {"_", "__", "___", "____", "_____", "______", "_______",
-        "________", "_________"};
+        "________", "_________", "__________"};
+    if (separatorCount_ >= std::size(names) || separatorCount_ >= separators_.size()) return MS::kFailure;
     MStatus status;
     MFnEnumAttribute enumeration;
     const auto* name = names[separatorCount_];
@@ -72,16 +73,6 @@ MStatus ShapeAttributes::initialize() {
     }
     status = addToggle("axisSwap", axisSwap_);
     if (!status) return status;
-    if (kind_ == ShapeKind::cornerCube) {
-        MFnUnitAttribute unit;
-        cornerWidth_ = unit.create("cornerWidth", "cornerWidth", MDistance(kDefaultCornerWidth,
-            MDistance::kCentimeters), &status);
-        if (!status) return status;
-        status = unit.setMin(0.0);
-        if (!status) return status;
-        status = addStaticAttribute(cornerWidth_);
-        if (!status) return status;
-    }
     status = addSeparator();
     if (!status) return status;
     for (const auto& limits : baseSpace_.limits) {
@@ -97,6 +88,18 @@ MStatus ShapeAttributes::initialize() {
             status = addStaticAttribute(attribute);
             if (!status) return status;
         }
+    }
+    if (kind_ == ShapeKind::cornerCube) {
+        status = addSeparator();
+        if (!status) return status;
+        MFnUnitAttribute unit;
+        cornerWidth_ = unit.create("cornerWidth", "cornerWidth", MDistance(kDefaultCornerWidth,
+            MDistance::kCentimeters), &status);
+        if (!status) return status;
+        status = unit.setMin(0.0);
+        if (!status) return status;
+        status = addStaticAttribute(cornerWidth_);
+        if (!status) return status;
     }
     status = initializeAdditions();
     if (!status) return status;

@@ -287,6 +287,17 @@ def _inventory(definition, inputs):
     assert [
         [a.name for a in g.attributes] for g in public
     ] == groups, node_type
+    # Corner はカラー系のうち角を描く形状だけにある独立した区画
+    names = [g.name for g in public]
+    if definition.name == "ColorCornerCube":
+        start = names.index("Scale")
+        assert names[start : start + 3] == ["Scale", "Corner", "Fin"]
+        assert public[start + 1].category == "shape"
+        assert groups[start + 1] == ["cornerWidth"]
+    else:
+        assert "Corner" not in names, node_type
+        assert "cornerWidth" not in channels, node_type
+
     fields = {}
     for group in public:
         for attr in group.attributes:

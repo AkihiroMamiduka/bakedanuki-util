@@ -357,6 +357,11 @@
 
 ### Changed
 
+- ColorCornerCube の通常版・変形版で、`cornerWidth` を Axis から
+  [独立した Corner 区画](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#colorcornercube-の-corner-区画)に移しました。
+  Maya を終了し、利用する版の `bdUtilNodes.mll` と Python パッケージを一緒に更新してください。
+  既存のシーンや幅の値の移行は不要です。従来 `groups="Axis"` で幅も初期化していた場合は、
+  `groups=("Axis", "Corner")` を指定してください。区画や属性の順番に依存する処理は名前で参照してください。
 - `bd_util.maya.ctrl_shp` の全32形状の通常版・変形版で、[描画オーバーライド](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#本体の表示設定と角の描画)に
   `overrideDisplayType` を追加しました。属性照会と設定の退避で返す項目が本体ごとに1つ増えます。
   項目数や位置を固定していた処理は属性名で参照してください。既存のシーンや個人設定の移行は不要です。

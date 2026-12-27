@@ -2913,7 +2913,7 @@ Undo／Redo 各31回と初回描画前の削除を戻す操作を確認しまし
 | 6-15-5 | 共通のハイライトメニューでアクティブビューと全ビューを区別し、アクティブビューの変更後にチェック状態を読み直す |
 | [6-15-6](#工程6-15-6-表示タイプの管理) | 本体64型で表示タイプの3つの列挙項目、初期値、照会・編集・初期化を照合する。色、RGBモード、表示タイプを個別に変更し、上書きの無効化、異なる形状や版への置換、削除と再作成、Undo／Redo、保存・再読込後の値と選択可否を調べる |
 | 6-15-7 | 全32形状のアイコンが取得でき、通常版と変形版が同じ画像を参照する。ツリーの識別マークが配布画像に入らないことを確認する |
-| 6-15-8 | ColorCornerCube の両版で区切りを含む登録順、属性定義と Channel Box の順序を照合する。既存の幅が維持され、ほかの形状に Corner が現れないことを確認する |
+| [6-15-8](#工程6-15-8-corner-区画の独立) | ColorCornerCube の両版で区切りを含む登録順、属性定義と Channel Box の順序を照合する。既存の幅が維持され、ほかの形状に Corner が現れないことを確認する |
 | 6-15-9 | [角の塗りの検証](../../../../../native/maya/docs/testing-debugging.md#colorcornercube-の検証計画工程6-15-86-15-9)に従い、正面・背面、Part、負のスケール、幅0、Line と Fill の往復、Undo／Redo を両版で確認する |
 | 6-15-10 | Maya 2025／2026／2027 で[描画ノードの回帰チェック](../../../../../native/maya/docs/testing-debugging.md#描画ノードの回帰チェック)を実施する。[工程6-14-6](#工程6-14-6-総合確認と改善前後の性能比較)の条件で選択と置換を再計測し、描画は変形入力の有無を分けて比較する |
 
@@ -2929,6 +2929,32 @@ Maya 2025／2026／2027 の `tests/maya/ctrl_shp` で各733件が成功しまし
   異なる形状への置換と削除を行って、Undo／Redo でも表示タイプ、色、変形入力、フォーカスを確認しました。
 - Maya 本体では Cube と DeformableCube の両方で、Normal だけがビューポートから選択でき、
   Template と Reference はツリーから親を選択して Normal に戻せました。
+
+#### 工程6-15-8 Corner 区画の独立
+
+[ColorCornerCube の幅](../ctrl_shp.md#colorcornercube-の-corner-区画)について、次のテストで
+ノードの登録順、区画と初期化の対象、保存後の値を照合します。
+
+- `tests/maya/node/operator/node/dag/shape/test_bd_ctrl_shp_color_corner_cube.py` で
+  両版の型 ID、幅の仕様、区切りの位置とロック・保存・接続の可否を調べます。
+  [ネイティブ側の確認手順](../../../../../native/maya/docs/testing-debugging.md#colorcornercube-の検証計画工程6-15-86-15-9)も参照してください。
+- `tests/maya/ctrl_shp/test_ctrl_shp_attributes.py` の `test_body_attribute_inventory` で
+  全形状の両版を照合します。ColorCornerCube だけに `Scale` → `Corner` → `Fin` の区画があり、
+  `Corner` の末端は `cornerWidth` だけです。
+- `tests/maya/ctrl_shp/test_attribute_edit.py` の `test_corner_width_reset_after_reload` で
+  通常版と変形版に異なる幅を設定し、Maya ASCII に保存して開き直します。`Axis` の初期化で幅を保ち、
+  `Corner` の初期化で幅だけが既定値に戻り、1回の Undo で各本体の元の幅を復元できることを確認します。
+
+**旧版シーンの読込**　Maya 2025.3.3／2026.3.3／2027.2 ごとに変更前のプラグインで
+通常版の幅を 0.375 cm、変形版を 0.0625 cm にし、Maya ASCII と Maya Binary に保存しました。
+各版の新しいプラグインで計6シーンを開き、両版の幅、`scale3N2`、`fin` と変形版の
+`driver.scale` から `deformScale` への接続を確認しました。登録順はどちらの形式でも
+`scale3N2` → `___` → `cornerWidth` → `____` → `fin` です。
+上記の3ファイルのテストは各バージョンで104件が成功しました。
+
+**統合検証**　`scripts\verify.cmd -IncludeNative` が成功しました。
+Maya 2025／2026／2027 の型検査、ネイティブビルドとテスト、UI 互換性テスト、
+Maya 2025 の全体テスト（10,330件成功、1,543件スキップ）を含みます。
 
 ### 工程6-16の検証計画
 

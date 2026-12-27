@@ -9,6 +9,9 @@ Gallery とフォーカス2型は対象外です。
 `overrideDisplayType` を加えました。全64型に共通するため、各型の管理項目数と形状間で
 共有できる項目数はそれぞれ1増えます。以下の表は追加後の値です。
 
+**工程6-15-8の区画変更**　ColorCornerCube の両版で、Axis の末尾にあった `cornerWidth` を
+[Corner 区画](ctrl_shp.md#colorcornercube-の-corner-区画)に移しました。区切りが1つ増え、末端の数と各形状との共通項目数は変わりません。
+
 - 通常版は **10通りの構成**です。末端属性のロングネームは全体で **81種類**（旧80種類）、
   全形状共通で **31種類**（旧30種類）です。
 - 同名の末端は全て型・単位・既定値・上下限が一致します。**親が違う Scale の4項目**と
@@ -30,7 +33,7 @@ Gallery とフォーカス2型は対象外です。
 | D | CrossLine | 64 | 65 | B から Scale 区画を除く |
 | E | CrossLine3Axis | 65 | 66 | D の Offset を6項目に変更 |
 | F | ColorCube | 72 | 72 | A から `geoRotate`・`axisRotate` を除く |
-| G | ColorCornerCube | 73 | 73 | F の Axis の末尾に `cornerWidth` を追加 |
+| G | ColorCornerCube | 73 | 73 | F の Scale と Fin の間に Corner 区画を追加 |
 | H | ColorCrossLine3Axis、ColorSphere | 60 | 60 | F から Scale 区画を除く |
 | I | ArcRadial、ArcAxial、CrossArcRadial、CrossArcAxial | 60 | 61 | B の Scale の次に `arcAngle` の区画。Fin、GuideLine、`partMainSize`・`partSubSize`、`finTmp`・`guideTmp` なし。`partType` に `AtApex` を追加 |
 | J | Gear | 55 | 56 | B から Part、GuideLine、`partTmp`・`guideTmp` を除く |
@@ -38,15 +41,17 @@ Gallery とフォーカス2型は対象外です。
 ### 区画と末端の順序
 
 `cmds.listAttr(channelBox=True)` の順に読み、`_` だけの属性で区切ります。
-Cube の末尾は下線11個の区切りが9個の区切りより先に来ます。下線の数で並べ替えると順序が変わります。
+末尾の Template と Draw の区切りは、Cube で下線11個・9個、ColorCornerCube で11個・10個の順です。
+下線の数で並べ替えると順序が変わります。
 下表の `XYZ` と `123` はそれぞれ3成分を表します。
 
 | 区画 | 末端の順序と差分 |
 | --- | --- |
-| Axis | `axis1`、`axis2`、A・F・G・H のみ `axisSwap`、G のみ `cornerWidth` |
+| Axis | `axis1`、`axis2`、A・F・G・H のみ `axisSwap` |
 | Offset | 6項目は `offset1P`、`offset1N`、`offset2P`、`offset2N`、`offset3P`、`offset3N`。5項目では軸2が `offset2` のみ。Line は先頭2項目だけ |
 | Scale | 12項目は `scale1P2`、`scale1P3`、`scale1N2`、`scale1N3`、`scale2P1`、`scale2P3`、`scale2N1`、`scale2N3`、`scale3P1`、`scale3P2`、`scale3N1`、`scale3N2`。4項目の構成は下記参照 |
-| 円弧のみ | `arcAngle` |
+| Arc（I のみ） | `arcAngle` |
+| Corner（G のみ） | `cornerWidth` |
 | Fin | `fin`、`finType`、`finOffsetH`、`finScaleW` |
 | Part | `part`、`partShape`、`partType`、`partOffset`、`partSize`、`partMainSize`、`partSubSize`、`partScaleL`、`partScaleW`、`partScaleH` |
 | Wide | `wide`、`wideWidth` |

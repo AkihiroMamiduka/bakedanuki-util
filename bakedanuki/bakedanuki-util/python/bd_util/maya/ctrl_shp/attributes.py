@@ -117,7 +117,7 @@ def _attribute(
 _OFFSET_NAMES = tuple(f"offset{i}{sign}" for i in "123" for sign in "PN")
 _GroupSpec: TypeAlias = tuple[_Category, str, tuple[str, ...]]
 _MAIN_GROUPS: tuple[_GroupSpec, ...] = (
-    ("shape", "Axis", ("axis1", "axis2", "axisSwap", "cornerWidth")),
+    ("shape", "Axis", ("axis1", "axis2", "axisSwap")),
     ("shape", "Offset", (*_OFFSET_NAMES[:2], "offset2", *_OFFSET_NAMES[2:])),
     (
         "shape",
@@ -131,6 +131,7 @@ _MAIN_GROUPS: tuple[_GroupSpec, ...] = (
         ),
     ),
     ("shape", "Arc", ("arcAngle",)),
+    ("shape", "Corner", ("cornerWidth",)),
     ("shape", "Fin", ("fin", "finType", "finOffsetH", "finScaleW")),
     (
         "shape",

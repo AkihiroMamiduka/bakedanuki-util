@@ -31,6 +31,7 @@ def _set_distances(maya_cmds, maya_om, node, **values):
 def test_color_corner_cube_schema_and_default_bounds(
     maya_cmds, maya_om, color_corner_cube
 ):
+    """両版の登録内容、角の幅の単位と既定値、境界を検証する。"""
     node, node_type, override, type_id = color_corner_cube
     assert f"drawdb/{override}/{node_type}" in maya_cmds.getClassification(
         node_type
@@ -58,13 +59,29 @@ def test_color_corner_cube_schema_and_default_bounds(
     )
     assert not maya_cmds.getAttr(f"{node}.cornerWidth", keyable=True)
     assert maya_cmds.getAttr(f"{node}.cornerWidth", channelBox=True)
-    order = maya_cmds.listAttr(node)
-    assert order.index("axisSwap") < order.index("cornerWidth")
     assert maya_cmds.attributeQuery("deformScale", node=node, exists=True) == (
         override == "subscene"
     )
     assert not maya_cmds.attributeQuery("deformMatrix", node=node, exists=True)
     assert _bounds(maya_om, node) == pytest.approx(_STOCK_BOUNDS)
+
+
+def test_corner_width_has_its_own_channel_group(maya_cmds, color_corner_cube):
+    """登録順と Channel Box の両方で Scale と Fin の間に幅だけを置く。"""
+    node, *_ = color_corner_cube
+    expected = ["scale3N2", "___", "cornerWidth", "____", "fin"]
+    channels = maya_cmds.listAttr(node, channelBox=True)
+    for order in (maya_cmds.listAttr(node), channels):
+        start = order.index("scale3N2")
+        assert order[start : order.index("fin") + 1] == expected
+
+    # 追加した区切りを含め、末尾の描画区画まで個別にロックする
+    separators = [name for name in channels if not name.strip("_")]
+    assert [len(name) for name in separators] == [*range(1, 10), 11, 10]
+    for name in separators:
+        assert maya_cmds.getAttr(f"{node}.{name}", lock=True)
+        assert not maya_cmds.attributeQuery(name, node=node, storable=True)
+        assert not maya_cmds.attributeQuery(name, node=node, connectable=True)
 
 
 @pytest.mark.parametrize("style", (0, 1), ids=("line", "fill"))

@@ -56,7 +56,7 @@ private:
     fixedCube::FinAttributes fin_;
     controllerTemplate::Attributes template_;
     MObject axisSwap_, cornerWidth_, finEnabled_, wide_, wideWidth_, guideLine_, offsetLine_;
-    std::array<MObject, 9> separators_;
+    std::array<MObject, 10> separators_;
     std::size_t separatorCount_ = 0;
 };
 

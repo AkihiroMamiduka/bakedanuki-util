@@ -1481,6 +1481,7 @@ name: ctrl_shp.ShapeName = ctrl_shp.names.COLOR_CORNER_CUBE
 definition = ctrl_shp.shape_definition(name)
 assert definition.scale_only and not definition.has_deform_type
 assert ctrl_shp.attribute_definition(name, "cornerWidth").unit == "cm"
+assert ctrl_shp.attribute_definition(name, "cornerWidth").group_name == "Corner"
 for group in ctrl_shp.attribute_groups(name, deformable=True):
     print(group.name, [attr.name for attr in group.attributes])
 ```
@@ -1904,7 +1905,7 @@ for summary, change in zip(query.summaries, preview.changes, strict=True):
 
 ### 工程6-15 形状選択と表示・操作性の改善
 
-工程6-15-6まで実装しました。以降の[開発順](node_operator/roadmap.md#工程6-15-形状選択と表示操作性の改善)と
+工程6-15-8まで実装しました。以降の[開発順](node_operator/roadmap.md#工程6-15-形状選択と表示操作性の改善)と
 [検証計画](node_operator/testing.md#工程6-15の検証計画)も参照してください。
 
 #### 表示順とカテゴリの共通定義
@@ -1969,13 +1970,27 @@ ctrl_shp.set_values(
 上書きを無効にしても表示タイプと色の値は残ります。形状や版の置換時にも引き継ぎます。
 [設定・復元の検証](node_operator/testing.md#工程6-15-6-表示タイプの管理)も参照してください。
 
-- **6-15-8**　ColorCornerCube の両版で `cornerWidth` を `Axis` から独立させます。
-  円弧の `Arc` と同じ位置に `Corner` を設け、`Scale` → `Corner` → `Fin` の順にします。
-  ノードの区切り、NodeOperator の定義、属性グループを揃え、属性名・型・初期値・最小値・
-  接続可否を維持します。[属性構成の記録](ctrl_shp_inventory.md)も実装時に更新します。
-- **6-15-9**　両版とも `drawStyle` が `Line` のときだけ角の塗りを両面にします。
-  `Fill` の角は従来の片面のままです。[描画方式](../../../../native/maya/docs/viewport2-guidelines.md)
-  は通常版で Geometry Override、変形版で SubScene Override を維持します。
+#### ColorCornerCube の Corner 区画
+
+**工程6-15-8 実装済み**　通常版と変形版の `cornerWidth` を `Axis` から独立させました。
+Channel Box では Scale の後の区切りと Fin の前の区切りの間に Corner Width があり、
+Editor と `attribute_groups("ColorCornerCube")` では `Scale` → `Corner` → `Fin` の順です。
+`Corner` は幅だけを持ち、ほかの形状には現れません。
+
+幅だけを初期化するには `ctrl_shp.reset_values("arm_ctrl", groups="Corner")` を使います。
+`groups="Axis"` は `axis1`、`axis2`、`axisSwap` だけを戻し、幅を保ちます。
+以前と同じ範囲を初期化する場合は `groups=("Axis", "Corner")` を指定してください。
+区画を通し番号で参照していたコードでは、全形状の候補を返す `attribute_group_names("shape")` にも
+`Corner` が加わるため、区画名や属性名を使ってください。
+
+Maya を終了し、使用するバージョンの `bdUtilNodes.mll` と Python パッケージを一緒に更新します。
+両版の `MTypeId` と属性名は変わらず、保存済みの幅はそのまま読み込めます。
+`cornerWidth` は静的な `doubleLinear` で、既定値0.2 cm、下限0 cm、接続不可のままです。
+[属性構成](ctrl_shp_inventory.md#区画と末端の順序)と[区切り・初期化の検証](node_operator/testing.md#工程6-15-8-corner-区画の独立)も参照してください。
+
+**工程6-15-9 予定**　両版とも `drawStyle` が `Line` のときだけ角の塗りを両面にします。
+`Fill` の角は従来の片面のままです。[描画方式](../../../../native/maya/docs/viewport2-guidelines.md)
+は通常版で Geometry Override、変形版で SubScene Override を維持します。
 
 ### 工程6-16 アイコン撮影環境の整備
 

@@ -375,8 +375,6 @@ class GeneratedBdCtrlShpDeformableColorCornerCube(Shape):
 
     axisSwap = BoolField(default_value=False)
 
-    cornerWidth = DoubleLinearField(default_value=0.2, min_value=0.0)
-
     offset1P = DoubleLinearField(default_value=0.5)
 
     offset1N = DoubleLinearField(default_value=0.5)
@@ -412,6 +410,8 @@ class GeneratedBdCtrlShpDeformableColorCornerCube(Shape):
     scale3N = Scale3NField(default_value=(1.0, 1.0))
     scale3N1 = scale3N.scale3N1
     scale3N2 = scale3N.scale3N2
+
+    cornerWidth = DoubleLinearField(default_value=0.2, min_value=0.0)
 
     fin = BoolField(default_value=False)
 

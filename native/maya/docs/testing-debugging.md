@@ -220,17 +220,22 @@ runpy.run_path(path)["run"]("modelPanel4", mode="delete")
 
 #### ColorCornerCube の検証計画（工程6-15-8・6-15-9）
 
-`bdCtrlShp_ColorCornerCube` と `bdCtrlShp_DeformableColorCornerCube` を対象に、
-次の変更を予定しています。
+`bdCtrlShp_ColorCornerCube` と `bdCtrlShp_DeformableColorCornerCube` を対象とします。
 
-- **6-15-8**　現在 `Axis` にある `cornerWidth` を独立した `Corner` 区画に移します。
-  Channel Box の区切りと bdCtrlShpEditor のグループがともに `Scale` → `Corner` → `Fin`
-  の順になり、属性名・型・初期値と保存済みの値が変わらないことを確認します。
-- **6-15-9**　現在は片面の角の塗りを、`drawStyle` が `Line` のときだけ両面にします。
-  `Fill` では片面を維持します。Part で一部が隠れる場合や負のスケールでも、
-  両スタイルを往復して表裏から色と境界を比較します。
-  [描画ノードの回帰チェック](#描画ノードの回帰チェック)に沿い、初回描画前の削除、
-  連続置換と Undo／Redo 後の表示も確認します。
+**6-15-8 実装済み**　[ColorCubeAttributes.cpp](../plugins/bdUtilNodes/src/nodes/ColorCubeAttributes.cpp)
+で `cornerWidth` を Axis から独立させました。ノードの登録順と Channel Box の表示順で
+`scale3N2` → `___` → `cornerWidth` → `____` → `fin` を確認します。
+区切りはロックした保存・接続不可の属性です。Template の区切りは下線11個のままで、
+その後に Draw の区切り（下線10個）が続きます。個数と登録順の両方を確認してください。
+既存のシーンを新しいプラグインで開き、幅の値を変更前と照合します。
+Editor の区画は Scale → Corner → Fin の順です。
+[属性定義と初期化の検証](../../../bakedanuki/bakedanuki-util/docs/maya/node_operator/testing.md#工程6-15-8-corner-区画の独立)も参照してください。
+
+**6-15-9 予定**　現在は片面の角の塗りを、`drawStyle` が `Line` のときだけ両面にします。
+`Fill` では片面を維持します。Part で一部が隠れる場合や負のスケールでも、
+両スタイルを往復して表裏から色と境界を比較します。
+[描画ノードの回帰チェック](#描画ノードの回帰チェック)に沿い、初回描画前の削除、
+連続置換と Undo／Redo 後の表示も確認します。
 
 ### Gallery の描画比較
 
