@@ -40,6 +40,15 @@ class ShapeDefinition:
         return _MAIN_SETTINGS[self.name].icon_path
 
     @property
+    def icon_capture_settings_path(self) -> Path:
+        """配布画像と同じ場所にある撮影設定の絶対パスを返す。
+
+        Raises:
+            ValueError: フォーカス範囲または未定義の形状名の場合。
+        """
+        return self.icon_path.with_name("icon_capture_settings.json")
+
+    @property
     def scale_only(self) -> bool:
         """変形版の入力が `deformScale` とその成分に限られる場合に真を返す。"""
         settings = _MAIN_SETTINGS.get(self.name)

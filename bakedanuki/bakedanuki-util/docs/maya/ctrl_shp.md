@@ -1789,7 +1789,8 @@ python .\scripts\generate_ctrl_shp_icons.py --maya 2025 --publish
 作業用画像と配布先を全件確認し、該当する形状の `icon.png` にコピーします。
 形状名は大文字・小文字を区別します。
 
-撮影時の方位角・仰角・追加属性は `_setup()` で調整します。平面は正面、立体は
+撮影時の方位角・仰角・ロールと形状属性は、各形状の
+[icon_capture_settings.json](#撮影条件と生成処理の共有) で調整します。平面は正面、立体は
 輪郭を見分けやすい向きから撮影します。円弧4形状は幅の方向を示すために
 `wide` を有効化し、`ColorCornerCube` は隅の色を見やすくしています。軸カラーは
 ノードの配色を使います。空のビューとの差から形状を切り出し、長辺に合わせて
@@ -2036,9 +2037,8 @@ Editor の起動時や通常操作時には撮影しません。
 [5つの作業](node_operator/roadmap.md#工程6-16-アイコン撮影環境の整備)ごとに
 [移行前後の検証](node_operator/testing.md#工程6-16-1-形状別ディレクトリへの移行の検証)を行います。
 
-**工程6-16-1-2までの配置**　32形状の `shapes/<形状>/` に `__init__.py`、`definition.py`、
-`icon.png` を配置しました。撮影条件は生成スクリプトの `_setup()` にあり、
-工程6-16-1-3で `icon_capture_settings.json` に移します。
+**工程6-16-1-3までの配置**　32形状それぞれに定義、配布画像、撮影条件を揃えました。
+配布時は `shapes/` 内の Python、PNG、JSON を一緒に更新してください。
 
 ##### 移行後の配置
 
@@ -2079,7 +2079,7 @@ ctrl_shp/
 | `definition.py` | 各形状の定義を明示的に集約し、形状名・ノード型名から検索できるようにする。8カテゴリと表示順はここで一元管理する |
 | `icons.py` | 各定義の `icon_path` を `CUBE` などの `Path` 定数として公開する |
 | `attributes.py` | 共通の区画とNodeOperatorの属性から各形状の属性構成を求める。共通規則で表せない情報が必要になったときだけ形状側に追加する |
-| `icon_capture/` | 撮影設定の読み出し・検証、正投影での撮影と画像加工。生成スクリプトと開発用プレビューが共用する |
+| `icon_capture/` | [撮影設定の読み出し・検証とJSONの読み書き](../../python/bd_util/maya/ctrl_shp/icon_capture/settings.py)。工程6-16-1-4で正投影での撮影と画像加工を共通化する |
 
 各形状は共通クラスのインスタンスを定義します。`shapes/__init__.py` での一括登録を避け、
 形状側から集約先の `names.py` や `definition.py` を逆に読み込まない構成にします。
@@ -2107,24 +2107,52 @@ DEFINITION: Final[ShapeDefinition] = main_definition(
 `ctrl_shp.names.CUBE`、`ctrl_shp.icons.CUBE`、`ctrl_shp.shape_definition(name)`、
 `ShapeDefinition.icon_path` の使い方を維持します。各形状の `definition.py` は自身の
 ディレクトリを渡し、`main_definition()` が `icon.png` の絶対パスを一度だけ組み立てます。
-パスの取得だけでは画像を読み込みません。工程6-16-1-3では同じディレクトリから
-`icon_capture_settings_path` も組み立てます。旧 `icons/Cube.png` を直接指定していた場合は
+同じディレクトリから `icon_capture_settings_path` も取得できます。
+パスの取得だけでは画像やJSONを読み込みません。旧 `icons/Cube.png` を直接指定していた場合は
 `ctrl_shp.icons.CUBE`、形状名が変数の場合は `ctrl_shp.shape_definition(name).icon_path`
 を使ってください。
 Editorは従来の画像キャッシュを使い、起動時や通常の形状操作で撮影用JSONを読み込みません。
 
 ##### 撮影条件と生成処理の共有
 
-現行の `_setup()` の分岐と既定値を、各形状の `icon_capture_settings.json` に移します。
-`Cube` は方位角32度・仰角24度、`Circle` は0度・90度、`ColorCornerCube` は
-32度・24度と `cornerWidth` 0.28cmです。円弧の幅など撮影のために変えた属性も移します。
-撮影専用の値はノードの初期値やEditorの編集設定から分離します。
+工程6-16-1-3で生成スクリプトの `_setup()` にあった全32形状の条件を、
+各形状の `icon_capture_settings.json` に移しました。例えば
+[ColorCornerCube](../../python/bd_util/maya/ctrl_shp/shapes/color_corner_cube/icon_capture_settings.json)
+は次の設定です。
 
-ファイルと工程6-16-5のクリップボードでは、同じJSON形式と読み書き処理を使います。
-形状名、対象のローカル空間での撮影方向、初期値と異なる静的な形状属性を保存し、
-角度は度、距離はcmに統一します。変形入力や接続は含めません。
-`IconCaptureSettings` と `ctrl_shp.icon_capture_settings(ctrl_shp.names.CUBE)` を
-型付きの取得方法として想定し、要求した形状の設定だけを読み込みます。キー名は実装時に確定します。
+```json
+{
+  "shapeType": "ColorCornerCube",
+  "camera": { "azimuth": 32.0, "elevation": 24.0, "roll": 0.0 },
+  "attributes": { "cornerWidth": 0.28 }
+}
+```
+
+```python
+from bd_util.maya import ctrl_shp
+
+name = ctrl_shp.names.COLOR_CORNER_CUBE
+path = ctrl_shp.shape_definition(name).icon_capture_settings_path
+settings = ctrl_shp.icon_capture_settings(name)
+text = settings.to_json()
+assert ctrl_shp.IconCaptureSettings.from_json(text) == settings
+```
+
+`icon_capture_settings()` は呼び出すたびに指定形状のファイルだけを UTF-8 で読みます。
+形状名は通常版・変形版で共通です。ファイルの読み書きと画面操作は独立しており、
+`to_json()` と `from_json()` はシーンや配布ファイルを変更しません。
+工程6-16-5のクリップボードにも同じ形式と変換処理を使用します。
+
+- `shapeType` は `Cube` などの本体名です。ファイルから取得するときは指定した形状と照合します。
+- `camera` は本体のローカル空間での方位角・仰角・ロールを度で指定します。
+  専用の正投影カメラでは回転順を ZXY とし、視線を維持してローカル Z 軸回りにロールします。
+  移行時は全形状のロールが0度です。
+- `attributes` には通常版の `shape` 区画にある末端属性をロングネームで指定します。
+  距離は cm、角度は度、列挙値は整数、真偽値は `true`／`false` です。初期値と同じ値は省き、
+  差分がなければ `{}` にします。円弧4形状は `wide` を有効にし `wideWidth` を0.23cmにします。
+  描画・表示・変形入力・接続は対象外です。
+- ファイルが存在しない場合は `FileNotFoundError`、形状名の不一致や不正なJSON、
+  未知・重複・不足したキー、対象外の属性、不正な値は読み込み時に `ValueError` になります。
 
 通常版の実ノードを専用の正投影カメラで撮影し、背景との差分による切り抜き、
 長辺に合わせた線幅、余白、透過と64pxへの縮小を共通化します。撮影後は形状を削除し、
@@ -2139,9 +2167,8 @@ Editorは従来の画像キャッシュを使い、起動時や通常の形状�
 から Editor に対応させるまでの更新箇所です。Python のファイル名は
 `bd_util/maya/ctrl_shp/` を基準とします。
 
-以下の表は現行の配置に対応します。[工程6-16-1の移行後](#移行後の配置)は、
-`shapes/<形状>/` の4ファイルを用意し、共通側の明示的な登録、定数・型の公開、
-カテゴリと表示順を確認します。各移行工程で該当する行と配布手順を更新します。
+[形状別の配置](#移行後の配置)に沿って `shapes/<形状>/` の4ファイルを用意し、
+共通側の明示的な登録、定数・型の公開、カテゴリと表示順を確認します。
 
 | 更新箇所 | 追加時の作業 |
 | --- | --- |
@@ -2154,6 +2181,7 @@ Editorは従来の画像キャッシュを使い、起動時や通常の形状�
 | [attributes.py](../../python/bd_util/maya/ctrl_shp/attributes.py) と設定処理 | 新しい区画・属性があれば `_MAIN_GROUPS` に表示順で追記し、両版の属性パス、単位、列挙項目と往復時の復元を照合する |
 | [置換テスト](../../../../tests/maya/ctrl_shp/test_all_shape_replacement.py) と Editor | 表示順、判定と実行の一致、両版の遷移、固有の区画・行の表示、変形入力の制限を確認する |
 | [属性構成の一覧](ctrl_shp_inventory.md) と [全型の照合テスト](../../../../tests/maya/ctrl_shp/test_ctrl_shp_attributes.py) | 両版の区画、共有する末端名、列挙項目と変形入力の差を確認し、該当する構成と件数を更新する |
+| `shapes/<形状>/icon_capture_settings.json` | [撮影条件](#撮影条件と生成処理の共有)に本体名・撮影方向・形状属性の差分を記入し、`icon_capture_settings()` で読み込めることを確認する |
 | [icons.py](../../python/bd_util/maya/ctrl_shp/icons.py)、`shapes/<形状>/icon.png` | `names` と同名の定数と `__all__` を追加し、[撮影・確認・配布](#アイコンの自動生成と配布)を行う |
 | `tests/typecheck`、`tests/maya/ctrl_shp`、Editor の関連テスト | 定義の過不足・重複、IDE 補完、画像の実在、往復置換、一括編集、復元、Undo／Redo を確認する |
 

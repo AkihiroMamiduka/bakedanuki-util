@@ -1,0 +1,9 @@
+{
+  "shapeType": "ColorCube",
+  "camera": {
+    "azimuth": 32.0,
+    "elevation": 24.0,
+    "roll": 0.0
+  },
+  "attributes": {}
+}

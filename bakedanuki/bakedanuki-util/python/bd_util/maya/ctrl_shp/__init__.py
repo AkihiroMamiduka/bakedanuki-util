@@ -48,6 +48,7 @@ from .facade import (
     set_values,
 )
 from .focus_range import FocusFitMode, base_bounds, fit_focus
+from .icon_capture import IconCaptureSettings, icon_capture_settings
 from .inspection import (
     ShapeNode,
     ShapeState,
@@ -87,6 +88,8 @@ from .value_scale_edit import ValueScaleEdit
 __all__ = [
     "names",
     "icons",
+    "IconCaptureSettings",
+    "icon_capture_settings",
     "ShapeName",
     "ShapeCategory",
     "ShapeDefinition",

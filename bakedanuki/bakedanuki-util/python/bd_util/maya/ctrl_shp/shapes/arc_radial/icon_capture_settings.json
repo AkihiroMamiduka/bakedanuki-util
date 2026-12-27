@@ -1,0 +1,12 @@
+{
+  "shapeType": "ArcRadial",
+  "camera": {
+    "azimuth": 0.0,
+    "elevation": 90.0,
+    "roll": 0.0
+  },
+  "attributes": {
+    "wide": true,
+    "wideWidth": 0.23
+  }
+}

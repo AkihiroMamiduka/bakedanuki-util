@@ -1,6 +1,7 @@
 # coding: utf-8
 """個別形状の定義、役割別の取得結果、変更の事前確認と実行の型を固定する。"""
 
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Literal, assert_type
 
@@ -252,6 +253,26 @@ def check_ctrl_shp(bd_nodes: bdu.Nodes) -> None:
             ),
             None,
         )
+
+
+def check_icon_capture_settings() -> None:
+    """撮影条件の取得と JSON の往復で形状名や属性値の型を保つ。"""
+    definition = ctrl_shp.shape_definition(ctrl_shp.names.CUBE)
+    assert_type(definition.icon_capture_settings_path, Path)
+    settings = assert_type(
+        ctrl_shp.icon_capture_settings(ctrl_shp.names.CUBE),
+        ctrl_shp.IconCaptureSettings,
+    )
+    assert_type(settings.shape_type, ctrl_shp.ShapeName)
+    assert_type(settings.azimuth, float)
+    assert_type(settings.elevation, float)
+    assert_type(settings.roll, float)
+    assert_type(settings.attributes, Mapping[str, ctrl_shp.AttributeValue])
+    text = assert_type(settings.to_json(), str)
+    assert_type(
+        ctrl_shp.IconCaptureSettings.from_json(text),
+        ctrl_shp.IconCaptureSettings,
+    )
 
 
 def check_controller_settings() -> None:

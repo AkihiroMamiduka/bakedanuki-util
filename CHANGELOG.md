@@ -9,6 +9,11 @@
 
 ### Added
 
+- `ctrl_shp.icon_capture_settings(ctrl_shp.names.CUBE)` で、指定した形状の
+  [アイコン撮影条件](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#撮影条件と生成処理の共有)を取得できます。
+  `IconCaptureSettings.to_json()` と `IconCaptureSettings.from_json()` で同じ形式を共有できます。
+  各形状の `icon_capture_settings.json` は `definition.py`、`icon.png` と一緒に配布してください。
+  既存の撮影条件、配布画像、シーンや個人設定の移行は不要です。
 - [`bd_util.ui.SegmentedButtonGroup`](bakedanuki/bakedanuki-util/docs/ui/README.md#工程6-15-4-segmentedbuttongroup) で、
   1行または複数行に等幅で並べたボタンから1項目を選択できます。コードから選択を同期しても
   `activated` は発生しません。既存の呼び出し・シーン・設定の移行は不要です。

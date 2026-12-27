@@ -159,50 +159,6 @@ def _publish(
         shutil.copyfile(source, target)
 
 
-def _setup(name: str) -> tuple[float, float, dict[str, float]]:
-    """形状ごとの方位角、仰角、撮影用の属性値を返す。"""
-    from bd_util.maya.ctrl_shp import names
-
-    if name in (
-        names.SQUARE,
-        names.CIRCLE,
-        names.DIAMOND,
-        names.TRIANGLE,
-        names.LINE,
-        names.CROSS_LINE,
-        names.GEAR,
-        names.ARROW_PLANAR,
-        names.SQUARE_ARROW_PLANAR,
-        names.DIAMOND_ARROW_PLANAR,
-        names.CIRCLE_ARROW_PLANAR,
-    ):
-        return 0, 90, {}
-    if name in (
-        names.ARC_RADIAL,
-        names.ARC_AXIAL,
-        names.CROSS_ARC_RADIAL,
-        names.CROSS_ARC_AXIAL,
-    ):
-        # 既定の線が一致する円弧は、幅を持たせて方向を見せる
-        attrs = {"wide": True, "wideWidth": 0.23}
-        if name == names.ARC_RADIAL:
-            return 0, 90, attrs
-        if name == names.CROSS_ARC_RADIAL:
-            return 0, 30, attrs
-        if name == names.ARC_AXIAL:
-            return 42, 14, attrs
-        return -35, 34, attrs
-    if name == names.OCTAHEDRON:
-        return 0, 30, {}
-    if name in (names.CYLINDER, names.CAPSULE) or name.endswith(
-        ("ArrowSpatial", "ArrowAxial")
-    ):
-        return -28, 17, {}
-    if name == names.COLOR_CORNER_CUBE:
-        return 32, 24, {"cornerWidth": 0.28}
-    return 32, 24, {}
-
-
 def _capture(view):
     """VP2 の描画結果を左上原点の RGB 配列で読み込む。"""
     import numpy as np
@@ -306,7 +262,10 @@ def _generate(output: Path) -> dict[str, object]:
     if not loaded.samefile(plugin):
         raise RuntimeError(f"別のプラグインが読み込まれました。{loaded}")
     panel = "modelPanel4"
+    # 専用シーンで撮影設定の単位を使い、ロールをカメラのローカル Z 軸に適用する
+    cmds.currentUnit(linear="cm", angle="deg")
     camera, lens = cmds.camera(orthographic=True)
+    cmds.xform(camera, rotateOrder="zxy")
     cmds.modelPanel(panel, edit=True, camera=camera)
     cmds.modelEditor(
         panel,
@@ -339,9 +298,15 @@ def _generate(output: Path) -> dict[str, object]:
         icon_paths[name] = definition.icon_path.relative_to(
             SHAPES_DIR
         ).as_posix()
-        azimuth, elevation, attrs = _setup(name)
-        a, e = math.radians(azimuth), math.radians(elevation)
-        cmds.setAttr(camera + ".rotate", -elevation, azimuth, 0)
+        settings = ctrl_shp.icon_capture_settings(name)
+        a = math.radians(settings.azimuth)
+        e = math.radians(settings.elevation)
+        cmds.setAttr(
+            camera + ".rotate",
+            -settings.elevation,
+            settings.azimuth,
+            settings.roll,
+        )
         cmds.setAttr(
             camera + ".translate",
             10 * math.sin(a) * math.cos(e),
@@ -357,7 +322,7 @@ def _generate(output: Path) -> dict[str, object]:
         cmds.setAttr(shape + ".overrideEnabled", True)
         cmds.setAttr(shape + ".overrideRGBColors", True)
         cmds.setAttr(shape + ".overrideColorRGB", 0.81, 0.89, 0.96)
-        for key, value in attrs.items():
+        for key, value in settings.attributes.items():
             cmds.setAttr(f"{shape}.{key}", value)
 
         # 最長辺の実測値から 32px 表示での線幅を揃える
