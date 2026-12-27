@@ -18,6 +18,7 @@ import traceback
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = ROOT / "bakedanuki/bakedanuki-util"
+SHAPES_DIR = PACKAGE / "python/bd_util/maya/ctrl_shp/shapes"
 OUTPUT_KEY = "BD_CTRL_SHP_ICON_RUN"
 SIZE = 64
 PADDING = 5
@@ -124,14 +125,38 @@ def _launch() -> None:
         raise RuntimeError(
             f"撮影用 Maya の終了を確認してください。{code=}, {output}"
         )
-    files = json.loads(success.read_text(encoding="utf-8"))["shapes"]
+    result = json.loads(success.read_text(encoding="utf-8"))
     if args.publish:
-        icons = PACKAGE / "python/bd_util/maya/ctrl_shp/icons"
-        icons.mkdir(exist_ok=True)
-        for name in files:
-            shutil.copyfile(output / f"{name}.png", icons / f"{name}.png")
-        print(icons)
-    print(len(files), output / "preview.png")
+        _publish(output, result["shapes"], result["icon_paths"])
+        print(SHAPES_DIR)
+    print(len(result["shapes"]), output / "preview.png")
+
+
+def _publish(
+    output: Path, names: list[str], icon_paths: dict[str, str]
+) -> None:
+    """撮影結果と形状別の配布先を全件確認してから、指定分の画像だけを更新する。"""
+    if not (output / "preview.png").is_file():
+        raise FileNotFoundError(output / "preview.png")
+
+    # 通常の Python 側では Maya を読み込まず、撮影時の定義が返した相対パスを使う
+    root = SHAPES_DIR.resolve()
+    copies: list[tuple[Path, Path]] = []
+    for name in names:
+        source = output / f"{name}.png"
+        target = (root / icon_paths[name]).resolve()
+        if source.parent != output or not source.is_file():
+            raise FileNotFoundError(source)
+        if (
+            target.parent.parent != root
+            or target.name != "icon.png"
+            or not target.with_name("definition.py").is_file()
+        ):
+            raise ValueError(f"{name} のアイコン配布先が不正です。{target}")
+        copies.append((source, target))
+
+    for source, target in copies:
+        shutil.copyfile(source, target)
 
 
 def _setup(name: str) -> tuple[float, float, dict[str, float]]:
@@ -308,7 +333,12 @@ def _generate(output: Path) -> dict[str, object]:
     )
     parent = cmds.createNode("transform", skipSelect=True)
     images = []
+    icon_paths: dict[str, str] = {}
     for name in names:
+        definition = ctrl_shp.shape_definition(name)
+        icon_paths[name] = definition.icon_path.relative_to(
+            SHAPES_DIR
+        ).as_posix()
         azimuth, elevation, attrs = _setup(name)
         a, e = math.radians(azimuth), math.radians(elevation)
         cmds.setAttr(camera + ".rotate", -elevation, azimuth, 0)
@@ -320,7 +350,7 @@ def _generate(output: Path) -> dict[str, object]:
         )
         background = _capture(view)
         shape = cmds.createNode(
-            ctrl_shp.shape_definition(name).node_type,
+            definition.node_type,
             parent=parent,
             skipSelect=True,
         )
@@ -345,6 +375,7 @@ def _generate(output: Path) -> dict[str, object]:
     _preview(images, output)
     return {
         "shapes": names,
+        "icon_paths": icon_paths,
         "version": cmds.about(installedVersion=True),
         "plugin": str(loaded),
         "device": cmds.ogs(deviceInformation=True),

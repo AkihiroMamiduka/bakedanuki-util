@@ -23,7 +23,7 @@
 - `ctrl_shp.icons.CUBE` などの定数と `ShapeDefinition.icon_path` で、
   [全32形状のアイコン](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#形状名とアイコンの公開api)の
   絶対パスを取得できます。通常版・変形版で1枚の透過 PNG を共有します。
-  配布時は `bd_util/maya/ctrl_shp/icons/` を含めてください。シーンや設定の移行は不要です。
+  配布時は各形状の `bd_util/maya/ctrl_shp/shapes/<形状>/icon.png` を含めてください。
 - `ctrl_shp` で[全32形状の通常版・変形版](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#工程6-10-全32形状の操作)を
   作成・置換・削除し、一括編集できます。`attribute_group_names()` で区画の順序、
   `DeformInputState.scale_only` で軸カラーの入力制限を調べられます。
@@ -357,6 +357,11 @@
 
 ### Changed
 
+- bdCtrlShp の[配布画像](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#アイコンの自動生成と配布)を
+  `ctrl_shp/icons/<形状名>.png` から `ctrl_shp/shapes/<形状>/icon.png` に移動しました。
+  32形状の画像を Python と一緒に更新してください。旧パスを直接指定していた場合は
+  `ctrl_shp.icons.CUBE` や `ctrl_shp.shape_definition(name).icon_path` を使ってください。
+  公開APIの呼び出し、シーンや設定の移行は不要です。
 - ColorCornerCube の通常版・変形版で、`drawStyle` が `Line` のときに
   [角の色面を裏側からも確認できる](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#colorcornercube-の角の両面表示)ようにしました。
   `Fill` の角は従来どおり片面です。Maya を終了して使用する版の `bdUtilNodes.mll` を更新してください。

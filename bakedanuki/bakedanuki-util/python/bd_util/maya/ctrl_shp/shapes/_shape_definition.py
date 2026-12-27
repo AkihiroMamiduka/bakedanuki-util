@@ -64,13 +64,14 @@ class _MainSettings:
 
 
 _MAIN_SETTINGS: dict[str, _MainSettings] = {}
-_ICON_DIR = Path(__file__).absolute().parents[1] / "icons"
 
 
-def main_definition(name: str, *, scale_only: bool = False) -> ShapeDefinition:
-    """本体の形状別設定を記録し、共通の命名規則で両版の定義を作る。"""
+def main_definition(
+    name: str, directory: Path, *, scale_only: bool = False
+) -> ShapeDefinition:
+    """形状別ディレクトリから配布パスを決め、両版の共通定義を作る。"""
     # 同名の定義を再作成しても既存の定義の設定を変更しない
-    settings = _MainSettings(scale_only, _ICON_DIR / f"{name}.png")
+    settings = _MainSettings(scale_only, directory.absolute() / "icon.png")
     if _MAIN_SETTINGS.setdefault(name, settings) != settings:
         raise ValueError(f"同名の形状に異なる設定があります: {name!r}")
     return ShapeDefinition(

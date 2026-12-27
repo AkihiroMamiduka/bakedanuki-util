@@ -1758,9 +1758,11 @@ Cube と Circle の置換から順に次の規則を適用します。
 
 ### アイコンの自動生成と配布
 
-工程6-11では通常版の実ノードを正投影の Viewport 2.0 で撮影し、[配布先](../../python/bd_util/maya/ctrl_shp/icons/)
-に全32形状の透過 PNG を同梱します。各画像は64×64pxです。ツールの起動時に撮影は行いません。
-ここでは現行の手順を説明します。形状別の配置への移行は[工程6-16-1](#工程6-16-1-既存アイコン生成処理の整理と撮影条件の共通化)で行います。
+通常版の実ノードを正投影の Viewport 2.0 で撮影し、全32形状の透過 PNG を同梱します。
+各画像は64×64pxで、ツールの起動時に撮影は行いません。
+[工程6-16-1-2](#工程6-16-1-既存アイコン生成処理の整理と撮影条件の共通化)から、
+各形状の `definition.py` と同じ場所に [Cube の例](../../python/bd_util/maya/ctrl_shp/shapes/cube/icon.png)
+のように `icon.png` を置きます。配布時は `shapes/` 配下の Python と画像を一緒に更新してください。
 
 開発時はリポジトリ直下から [生成スクリプト](../../../../scripts/generate_ctrl_shp_icons.py) を
 実行します。Windows の Python から専用設定の Maya 本体を別プロセスで起動します。
@@ -1771,7 +1773,7 @@ Cube と Circle の置換から順に次の規則を適用します。
 # 全形状を試しに撮影する
 python .\scripts\generate_ctrl_shp_icons.py
 
-# 指定した形状だけ撮影し、配布先の同名 PNG だけを更新する
+# 指定した形状だけ撮影し、各形状の icon.png を更新する
 python .\scripts\generate_ctrl_shp_icons.py --publish Cube ColorCornerCube
 
 # カメラや共通の線幅を見直したときは全件を更新する
@@ -1780,9 +1782,12 @@ python .\scripts\generate_ctrl_shp_icons.py --maya 2025 --publish
 
 実行ごとに `build/ctrl_shp_icons/` 以下に新しいフォルダーを作ります。
 `preview.png` には上段に64px、下段に32pxの画像が形状タイプと同じ順で並びます。
-`result.json` に形状名、Maya の版、プラグイン、描画環境を記録します。
-`--publish` を付けた場合だけ、全指定形状の撮影と一覧の保存が終わってから
-該当する PNG を配布先にコピーします。形状名は大文字・小文字を区別します。
+作業用の個別画像は `Cube.png` などの形状名で保存します。`result.json` には形状名、Maya の版、
+プラグイン、描画環境と、撮影時の `ShapeDefinition.icon_path` から求めた `shapes/` 基準の
+相対パス（`icon_paths`）を記録します。例えば `Cube` の配布先は `cube/icon.png` です。
+`--publish` を付けた場合だけ、全指定形状の撮影と一覧の保存が終わってから配布します。
+作業用画像と配布先を全件確認し、該当する形状の `icon.png` にコピーします。
+形状名は大文字・小文字を区別します。
 
 撮影時の方位角・仰角・追加属性は `_setup()` で調整します。平面は正面、立体は
 輪郭を見分けやすい向きから撮影します。円弧4形状は幅の方向を示すために
@@ -2031,9 +2036,9 @@ Editor の起動時や通常操作時には撮影しません。
 [5つの作業](node_operator/roadmap.md#工程6-16-アイコン撮影環境の整備)ごとに
 [移行前後の検証](node_operator/testing.md#工程6-16-1-形状別ディレクトリへの移行の検証)を行います。
 
-**工程6-16-1-1までの配置**　32形状の `shapes/<形状>/` に `__init__.py` と `definition.py` を
-配置しました。配布画像は引き続き `icons/<形状名>.png`、撮影条件は生成スクリプトの
-`_setup()` にあります。画像は工程6-16-1-2、撮影条件は工程6-16-1-3で移します。
+**工程6-16-1-2までの配置**　32形状の `shapes/<形状>/` に `__init__.py`、`definition.py`、
+`icon.png` を配置しました。撮影条件は生成スクリプトの `_setup()` にあり、
+工程6-16-1-3で `icon_capture_settings.json` に移します。
 
 ##### 移行後の配置
 
@@ -2088,7 +2093,9 @@ ctrl_shp/
 ```python
 Name: TypeAlias = Literal["Cube"]
 NAME: Final[Name] = "Cube"
-DEFINITION: Final[ShapeDefinition] = main_definition(NAME)
+DEFINITION: Final[ShapeDefinition] = main_definition(
+    NAME, Path(__file__).parent
+)
 ```
 
 [共通の `main_definition()`](../../python/bd_util/maya/ctrl_shp/shapes/_shape_definition.py) が
@@ -2099,10 +2106,11 @@ DEFINITION: Final[ShapeDefinition] = main_definition(NAME)
 
 `ctrl_shp.names.CUBE`、`ctrl_shp.icons.CUBE`、`ctrl_shp.shape_definition(name)`、
 `ShapeDefinition.icon_path` の使い方を維持します。各形状の `definition.py` は自身の
-ディレクトリを定義に渡し、共通クラスが `icon_path` と `icon_capture_settings_path` を組み立てます。
-パスの取得だけでは画像もJSONも読み込みません。画像は `icons/Cube.png` から
-`shapes/cube/icon.png` へ内容を変えずに移します。旧パスを直接指定している場合は
-公開APIに切り替えます。移行時に配布先の変更と切り替え方法を `CHANGELOG.md` に記録します。
+ディレクトリを渡し、`main_definition()` が `icon.png` の絶対パスを一度だけ組み立てます。
+パスの取得だけでは画像を読み込みません。工程6-16-1-3では同じディレクトリから
+`icon_capture_settings_path` も組み立てます。旧 `icons/Cube.png` を直接指定していた場合は
+`ctrl_shp.icons.CUBE`、形状名が変数の場合は `ctrl_shp.shape_definition(name).icon_path`
+を使ってください。
 Editorは従来の画像キャッシュを使い、起動時や通常の形状操作で撮影用JSONを読み込みません。
 
 ##### 撮影条件と生成処理の共有
@@ -2139,14 +2147,14 @@ Editorは従来の画像キャッシュを使い、起動時や通常の形状�
 | --- | --- |
 | `native/maya/plugins/bdUtilNodes` | 両版を実装・登録し、`CtrlShpLocator::baseBounds()` で通常版と同じ静的な境界を返す。描画方式は通常版に Geometry Override、変形版に SubScene Override を基本とする |
 | [NodeOperator](node_operator/generator.md) | 両型の定義を生成し、必要な拡張は手書き側に加える |
-| `shapes/<形状>/` | 小文字のスネークケースでディレクトリを作り、`__init__.py` と `definition.py` を置く。`Name`、`NAME`、`DEFINITION` を定義し、Scale 専用なら `main_definition(NAME, scale_only=True)` を使う |
+| `shapes/<形状>/` | 小文字のスネークケースでディレクトリを作り、`__init__.py` と `definition.py` を置く。`Name`、`NAME`、`DEFINITION` を定義し、`main_definition(NAME, Path(__file__).parent)` に Scale 専用なら `scale_only=True` を加える |
 | [names.py](../../python/bd_util/maya/ctrl_shp/names.py) | 形状側の `NAME` を大文字スネークケースの定数として再公開し、`__all__` に加える。個別の `Name` を `ShapeName` の型ID順に追加する。`shape_names()` はこの `Literal` から取得する |
 | [definition.py](../../python/bd_util/maya/ctrl_shp/definition.py) | 形状側の `DEFINITION` を読み込み、`_DEFINITIONS` に `ShapeName` と同じ順で加える。両版からの逆引きを確認する。`_SHAPE_CATEGORIES` には該当カテゴリの表示順で1回だけ加える |
 | [operation.py](../../python/bd_util/maya/ctrl_shp/operation.py) | `EDITABLE_MAINS` は上のカテゴリ定義から自動で決まる。`editable_shape_names()` と一括判定の順序を照合する |
 | [attributes.py](../../python/bd_util/maya/ctrl_shp/attributes.py) と設定処理 | 新しい区画・属性があれば `_MAIN_GROUPS` に表示順で追記し、両版の属性パス、単位、列挙項目と往復時の復元を照合する |
 | [置換テスト](../../../../tests/maya/ctrl_shp/test_all_shape_replacement.py) と Editor | 表示順、判定と実行の一致、両版の遷移、固有の区画・行の表示、変形入力の制限を確認する |
 | [属性構成の一覧](ctrl_shp_inventory.md) と [全型の照合テスト](../../../../tests/maya/ctrl_shp/test_ctrl_shp_attributes.py) | 両版の区画、共有する末端名、列挙項目と変形入力の差を確認し、該当する構成と件数を更新する |
-| [icons.py](../../python/bd_util/maya/ctrl_shp/icons.py)、`icons/` | `names` と同名の定数と `__all__` を追加し、[撮影・確認・配布](#アイコンの自動生成と配布)を行う |
+| [icons.py](../../python/bd_util/maya/ctrl_shp/icons.py)、`shapes/<形状>/icon.png` | `names` と同名の定数と `__all__` を追加し、[撮影・確認・配布](#アイコンの自動生成と配布)を行う |
 | `tests/typecheck`、`tests/maya/ctrl_shp`、Editor の関連テスト | 定義の過不足・重複、IDE 補完、画像の実在、往復置換、一括編集、復元、Undo／Redo を確認する |
 
 **Python の定義は当面手書きで管理します。** 形状の追加頻度と定義量を踏まえ、更新漏れを

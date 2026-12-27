@@ -10,30 +10,40 @@ from bd_util.maya import ctrl_shp
 
 pytestmark = pytest.mark.maya
 
-_ICON_DIR = Path(ctrl_shp.__file__).resolve().parent / "icons"
+_PACKAGE = Path(ctrl_shp.__file__).resolve().parent
 
 
 def test_icon_constants_match_both_node_types(maya_cmds, monkeypatch):
-    """本体名と同じ定数から両版のパスをロードなしで取得できる。"""
+    """プラグインや画像を読み込まずに両版の絶対パスを取得できる。"""
 
     def reject_load(*args, **kwargs):
         """パスの参照に伴うプラグインのロードを検出する。"""
         pytest.fail("アイコンの照会で loadPlugin が呼び出されました")
 
+    original_open = Path.open
+
+    def reject_image_open(path, *args, **kwargs):
+        """パスの取得時に配布画像を開いた場合は失敗させる。"""
+        if path.suffix.lower() == ".png":
+            pytest.fail(f"アイコンの照会で画像を開きました: {path}")
+        return original_open(path, *args, **kwargs)
+
     monkeypatch.setattr(maya_cmds, "loadPlugin", reject_load)
+    monkeypatch.setattr(Path, "open", reject_image_open)
     keys = set(ctrl_shp.names.__all__) - {"ShapeName"}
     assert {getattr(ctrl_shp.names, key) for key in keys} == set(
         ctrl_shp.shape_names()
     )
     assert "icons" in ctrl_shp.__all__
-    assert len(ctrl_shp.icons.__all__) == len(keys)
+    assert len(ctrl_shp.icons.__all__) == len(keys) == 32
     assert set(ctrl_shp.icons.__all__) == keys
     annotations = get_type_hints(ctrl_shp.icons)
     for key in keys:
         name = getattr(ctrl_shp.names, key)
         path = getattr(ctrl_shp.icons, key)
         assert annotations[key] == Final[Path]
-        assert path == _ICON_DIR / f"{name}.png"
+        assert path.is_absolute()
+        assert path == _PACKAGE / "shapes" / key.lower() / "icon.png"
         definition = ctrl_shp.shape_definition(name)
         assert definition.icon_path == path
         for deformable in (False, True):
@@ -54,14 +64,14 @@ def test_distributed_icons_are_distinct_transparent_squares():
     """全形状に同寸で透明な余白のある固有の PNG が1枚ずつある。"""
     from bd_util.ui import qt
 
-    # Windows でもファイル名の大文字・小文字を区別して照合する
-    names = ctrl_shp.shape_names()
-    assert {path.name for path in _ICON_DIR.glob("*.png")} == {
-        f"{name}.png" for name in names
-    }
+    # 旧配置の残存や大文字・小文字の違いも検出する
+    assert {
+        path.relative_to(_PACKAGE).as_posix()
+        for path in _PACKAGE.rglob("*.png")
+    } == {f"shapes/{key.lower()}/icon.png" for key in ctrl_shp.icons.__all__}
 
     images = {}
-    for name in names:
+    for name in ctrl_shp.shape_names():
         path = ctrl_shp.shape_definition(name).icon_path
         data = path.read_bytes()
         assert data.startswith(b"\x89PNG\r\n\x1a\n"), name
