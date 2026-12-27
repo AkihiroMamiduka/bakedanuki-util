@@ -3,101 +3,80 @@
 
 from typing import Literal, TypeAlias
 
-from .shapes.cube.definition import NAME as CUBE, Name as _Cube
-from .shapes.square.definition import NAME as SQUARE, Name as _Square
-from .shapes.line.definition import NAME as LINE, Name as _Line
-from .shapes.color_cube.definition import (
-    NAME as COLOR_CUBE,
-    Name as _ColorCube,
-)
-from .shapes.arc_radial.definition import (
-    NAME as ARC_RADIAL,
-    Name as _ArcRadial,
-)
-from .shapes.arc_axial.definition import NAME as ARC_AXIAL, Name as _ArcAxial
-from .shapes.cross_line.definition import (
-    NAME as CROSS_LINE,
-    Name as _CrossLine,
-)
-from .shapes.cross_line3_axis.definition import (
+from .shapes.cube import NAME as CUBE, Name as _Cube
+from .shapes.square import NAME as SQUARE, Name as _Square
+from .shapes.line import NAME as LINE, Name as _Line
+from .shapes.color_cube import NAME as COLOR_CUBE, Name as _ColorCube
+from .shapes.arc_radial import NAME as ARC_RADIAL, Name as _ArcRadial
+from .shapes.arc_axial import NAME as ARC_AXIAL, Name as _ArcAxial
+from .shapes.cross_line import NAME as CROSS_LINE, Name as _CrossLine
+from .shapes.cross_line3_axis import (
     NAME as CROSS_LINE3_AXIS,
     Name as _CrossLine3Axis,
 )
-from .shapes.color_corner_cube.definition import (
+from .shapes.color_corner_cube import (
     NAME as COLOR_CORNER_CUBE,
     Name as _ColorCornerCube,
 )
-from .shapes.color_cross_line3_axis.definition import (
+from .shapes.color_cross_line3_axis import (
     NAME as COLOR_CROSS_LINE3_AXIS,
     Name as _ColorCrossLine3Axis,
 )
-from .shapes.color_sphere.definition import (
-    NAME as COLOR_SPHERE,
-    Name as _ColorSphere,
-)
-from .shapes.circle.definition import NAME as CIRCLE, Name as _Circle
-from .shapes.sphere.definition import NAME as SPHERE, Name as _Sphere
-from .shapes.diamond.definition import NAME as DIAMOND, Name as _Diamond
-from .shapes.triangle.definition import NAME as TRIANGLE, Name as _Triangle
-from .shapes.octahedron.definition import (
-    NAME as OCTAHEDRON,
-    Name as _Octahedron,
-)
-from .shapes.cylinder.definition import NAME as CYLINDER, Name as _Cylinder
-from .shapes.capsule.definition import NAME as CAPSULE, Name as _Capsule
-from .shapes.cross_arc_radial.definition import (
+from .shapes.color_sphere import NAME as COLOR_SPHERE, Name as _ColorSphere
+from .shapes.circle import NAME as CIRCLE, Name as _Circle
+from .shapes.sphere import NAME as SPHERE, Name as _Sphere
+from .shapes.diamond import NAME as DIAMOND, Name as _Diamond
+from .shapes.triangle import NAME as TRIANGLE, Name as _Triangle
+from .shapes.octahedron import NAME as OCTAHEDRON, Name as _Octahedron
+from .shapes.cylinder import NAME as CYLINDER, Name as _Cylinder
+from .shapes.capsule import NAME as CAPSULE, Name as _Capsule
+from .shapes.cross_arc_radial import (
     NAME as CROSS_ARC_RADIAL,
     Name as _CrossArcRadial,
 )
-from .shapes.cross_arc_axial.definition import (
+from .shapes.cross_arc_axial import (
     NAME as CROSS_ARC_AXIAL,
     Name as _CrossArcAxial,
 )
-from .shapes.arrow_planar.definition import (
-    NAME as ARROW_PLANAR,
-    Name as _ArrowPlanar,
-)
-from .shapes.square_arrow_planar.definition import (
+from .shapes.arrow_planar import NAME as ARROW_PLANAR, Name as _ArrowPlanar
+from .shapes.square_arrow_planar import (
     NAME as SQUARE_ARROW_PLANAR,
     Name as _SquareArrowPlanar,
 )
-from .shapes.diamond_arrow_planar.definition import (
+from .shapes.diamond_arrow_planar import (
     NAME as DIAMOND_ARROW_PLANAR,
     Name as _DiamondArrowPlanar,
 )
-from .shapes.circle_arrow_planar.definition import (
+from .shapes.circle_arrow_planar import (
     NAME as CIRCLE_ARROW_PLANAR,
     Name as _CircleArrowPlanar,
 )
-from .shapes.square_arrow_axial.definition import (
+from .shapes.square_arrow_axial import (
     NAME as SQUARE_ARROW_AXIAL,
     Name as _SquareArrowAxial,
 )
-from .shapes.diamond_arrow_axial.definition import (
+from .shapes.diamond_arrow_axial import (
     NAME as DIAMOND_ARROW_AXIAL,
     Name as _DiamondArrowAxial,
 )
-from .shapes.circle_arrow_axial.definition import (
+from .shapes.circle_arrow_axial import (
     NAME as CIRCLE_ARROW_AXIAL,
     Name as _CircleArrowAxial,
 )
-from .shapes.arrow_spatial.definition import (
-    NAME as ARROW_SPATIAL,
-    Name as _ArrowSpatial,
-)
-from .shapes.square_arrow_spatial.definition import (
+from .shapes.arrow_spatial import NAME as ARROW_SPATIAL, Name as _ArrowSpatial
+from .shapes.square_arrow_spatial import (
     NAME as SQUARE_ARROW_SPATIAL,
     Name as _SquareArrowSpatial,
 )
-from .shapes.diamond_arrow_spatial.definition import (
+from .shapes.diamond_arrow_spatial import (
     NAME as DIAMOND_ARROW_SPATIAL,
     Name as _DiamondArrowSpatial,
 )
-from .shapes.circle_arrow_spatial.definition import (
+from .shapes.circle_arrow_spatial import (
     NAME as CIRCLE_ARROW_SPATIAL,
     Name as _CircleArrowSpatial,
 )
-from .shapes.gear.definition import NAME as GEAR, Name as _Gear
+from .shapes.gear import NAME as GEAR, Name as _Gear
 
 __all__ = [
     "ShapeName",

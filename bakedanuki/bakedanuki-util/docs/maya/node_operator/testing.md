@@ -3161,7 +3161,7 @@ Maya本体での検査は、旧版と現行版とも結果保存後の終了待�
 **6-16-1-1　定義と登録**
 
 - テスト時だけ `shapes/` の形状ディレクトリを列挙し、明示的な登録と双方向に照合します。
-  `__init__.py` や `definition.py` の欠落、形状名・ノード型の重複、登録漏れ、
+  定義ファイルの欠落（この時点では `__init__.py` と `definition.py`）、形状名・ノード型の重複、登録漏れ、
   `names` の定数・`__all__`・`ShapeName` との不一致を検出します。
 - `test_ctrl_shp_definition.py` で `get_args(ShapeName)` と `shape_names()` の型ID順、
   8カテゴリの表示順、カテゴリの重複と不足を別々に確認します。通常版・変形版の64型から
@@ -3195,8 +3195,8 @@ Maya 2025.3.3 で `python .\scripts\generate_ctrl_shp_icons.py --maya 2025` を�
 
 撮影結果の `icon_paths` を使い、隔離した配布先で3形状だけの更新、全32形状の更新、
 不正な出力先の検出時に更新を開始しないことを確認しました。
-`tests/dev/maya/test_generate_ctrl_shp_icons.py` でも指定外の画像と `definition.py` を保護する
-挙動を一時ディレクトリで検査します。
+`tests/dev/maya/test_generate_ctrl_shp_icons.py` でも指定外の画像と形状定義を保護する
+挙動を一時ディレクトリで検査します。定義ファイルは工程6-16-1-6で `__init__.py` に変わりました。
 
 **6-16-1-3　撮影設定**
 
@@ -3337,8 +3337,8 @@ Maya 2025.3.3 の本体で以下を確認しました。
 toolsの `docs/testing.md` の工程6-16-1-7に記録しています。
 
 試作のA案には旧パスから再公開する `definition.py` が残っていました。Maya 2025で両案の
-型契約と再読み込みを確認しましたが、[採用するA案](../ctrl_shp.md#形状別の定義を統合する計画)
-では旧ファイルも廃止するため、改めて検証します。
+型契約と再読み込みを確認しました。[採用したA案](../ctrl_shp.md#工程6-16-1-6-形状別の定義の統合)では
+旧ファイルを廃止したため、試作の計測結果と区別します。
 
 `maya.api.OpenMayaUI` をビュー操作まで遅らせる案も試しました。Maya 2025の
 standalone初期化前には `ctrl_shp` の読み込みが222.21msから138.27msに減りましたが、
@@ -3349,11 +3349,23 @@ standalone初期化前には `ctrl_shp` の読み込みが222.21msから138.27ms
 
 - `test_ctrl_shp_definition.py` で個別パッケージを直接読み込みます。全32形状の
   `__init__.py`、`icon.png`、`icon_capture_settings.json` が揃い、旧 `definition.py` が
-  残らないことを確認します。ディレクトリの列挙はテスト時に限ります。
+  残らないことを確認します。ディレクトリの列挙はテスト時に限ります。別プロセスで
+  Mayaの初期化前にCubeから読み込み、`sys.modules` に現れる `shapes` 配下のモジュールが
+  各形状と `_shape_definition` だけであること、再読み込み後に定義を引き直せることも検査します。
 - `tests/typecheck/ctrl_shp_contract.py` も個別パッケージから取得する形に変更し、
   `Name`、`NAME`、`DEFINITION`、共通の `ShapeName`、定数と画像パスの型を照合します。
   `tests/dev/maya/test_generate_ctrl_shp_icons.py` では、配布時に保護する定義ファイルを
   `__init__.py` に変更し、画像更新が定義や撮影設定を上書きしないことを検査します。
+  配布先の1つでも `__init__.py` が欠けていれば、先頭の画像も更新しません。
+
+**確認結果**　Maya 2025／2026／2027で関連テストが各61件通過しました。各バージョンで
+初期化前の `mayapy` から `from bd_util.maya import ctrl_shp` を実行し、工程6-16-1-5の構成と
+統合後の `sys.modules` を比較しました。`shapes` 自身を除く配下は65個から33個になり、
+個別の `definition` は32個から0個になりました。所要時間の比較は工程6-16-1-7で行います。
+
+全32形状の旧 `definition.py` と新 `__init__.py` の内容は一致しました。工程6-16-1-5で
+撮影したMaya 2025の画像を隔離した配布先に再配布し、更新後の画像・定義・撮影条件の
+計96ファイルが配布内容と一致することも確認しました。
 
 ##### 工程6-16-1-7 全32形状の互換性と性能の再確認
 

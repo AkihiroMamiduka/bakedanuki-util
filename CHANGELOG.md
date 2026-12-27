@@ -16,7 +16,7 @@
 - `ctrl_shp.icon_capture_settings(ctrl_shp.names.CUBE)` で、指定した形状の
   [アイコン撮影条件](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#撮影条件と生成処理の共有)を取得できます。
   `IconCaptureSettings.to_json()` と `IconCaptureSettings.from_json()` で同じ形式を共有できます。
-  各形状の `icon_capture_settings.json` は `definition.py`、`icon.png` と一緒に配布してください。
+  各形状の `icon_capture_settings.json` は `__init__.py`、`icon.png` と一緒に配布してください。
   既存の撮影条件、配布画像、シーンや個人設定の移行は不要です。
 - [`bd_util.ui.SegmentedButtonGroup`](bakedanuki/bakedanuki-util/docs/ui/README.md#工程6-15-4-segmentedbuttongroup) で、
   1行または複数行に等幅で並べたボタンから1項目を選択できます。コードから選択を同期しても
@@ -369,6 +369,12 @@
 
 ### Changed
 
+- bdCtrlShp の[全32形状の定義](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#工程6-16-1-6-形状別の定義の統合)を
+  `shapes/<形状>/__init__.py` に統合しました。配布先に旧 `shapes/<形状>/definition.py` を
+  残さず更新してください。共通の `ctrl_shp/definition.py` は引き続き必要です。
+  個別の定義を直接読み込む場合は、例えば `from bd_util.maya.ctrl_shp.shapes.cube.definition import DEFINITION`
+  を `from bd_util.maya.ctrl_shp.shapes.cube import DEFINITION` に変更してください。
+  `ctrl_shp.shape_definition()`、定数、アイコンパス、シーンや保存設定の移行は不要です。
 - bdCtrlShp の[配布画像](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#アイコンの自動生成と配布)を
   `ctrl_shp/icons/<形状名>.png` から `ctrl_shp/shapes/<形状>/icon.png` に移動しました。
   32形状の画像を Python と一緒に更新してください。旧パスを直接指定していた場合は

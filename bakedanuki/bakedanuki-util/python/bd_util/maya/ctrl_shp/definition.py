@@ -9,60 +9,40 @@ from typing import get_args
 from . import names
 from .names import ShapeName
 from .shapes._shape_definition import ShapeDefinition
-from .shapes.cube.definition import DEFINITION as _CUBE
-from .shapes.square.definition import DEFINITION as _SQUARE
-from .shapes.line.definition import DEFINITION as _LINE
-from .shapes.color_cube.definition import DEFINITION as _COLOR_CUBE
-from .shapes.arc_radial.definition import DEFINITION as _ARC_RADIAL
-from .shapes.arc_axial.definition import DEFINITION as _ARC_AXIAL
-from .shapes.cross_line.definition import DEFINITION as _CROSS_LINE
-from .shapes.cross_line3_axis.definition import DEFINITION as _CROSS_LINE3_AXIS
-from .shapes.color_corner_cube.definition import (
-    DEFINITION as _COLOR_CORNER_CUBE,
-)
-from .shapes.color_cross_line3_axis.definition import (
+from .shapes.cube import DEFINITION as _CUBE
+from .shapes.square import DEFINITION as _SQUARE
+from .shapes.line import DEFINITION as _LINE
+from .shapes.color_cube import DEFINITION as _COLOR_CUBE
+from .shapes.arc_radial import DEFINITION as _ARC_RADIAL
+from .shapes.arc_axial import DEFINITION as _ARC_AXIAL
+from .shapes.cross_line import DEFINITION as _CROSS_LINE
+from .shapes.cross_line3_axis import DEFINITION as _CROSS_LINE3_AXIS
+from .shapes.color_corner_cube import DEFINITION as _COLOR_CORNER_CUBE
+from .shapes.color_cross_line3_axis import (
     DEFINITION as _COLOR_CROSS_LINE3_AXIS,
 )
-from .shapes.color_sphere.definition import DEFINITION as _COLOR_SPHERE
-from .shapes.circle.definition import DEFINITION as _CIRCLE
-from .shapes.sphere.definition import DEFINITION as _SPHERE
-from .shapes.diamond.definition import DEFINITION as _DIAMOND
-from .shapes.triangle.definition import DEFINITION as _TRIANGLE
-from .shapes.octahedron.definition import DEFINITION as _OCTAHEDRON
-from .shapes.cylinder.definition import DEFINITION as _CYLINDER
-from .shapes.capsule.definition import DEFINITION as _CAPSULE
-from .shapes.cross_arc_radial.definition import DEFINITION as _CROSS_ARC_RADIAL
-from .shapes.cross_arc_axial.definition import DEFINITION as _CROSS_ARC_AXIAL
-from .shapes.arrow_planar.definition import DEFINITION as _ARROW_PLANAR
-from .shapes.square_arrow_planar.definition import (
-    DEFINITION as _SQUARE_ARROW_PLANAR,
-)
-from .shapes.diamond_arrow_planar.definition import (
-    DEFINITION as _DIAMOND_ARROW_PLANAR,
-)
-from .shapes.circle_arrow_planar.definition import (
-    DEFINITION as _CIRCLE_ARROW_PLANAR,
-)
-from .shapes.square_arrow_axial.definition import (
-    DEFINITION as _SQUARE_ARROW_AXIAL,
-)
-from .shapes.diamond_arrow_axial.definition import (
-    DEFINITION as _DIAMOND_ARROW_AXIAL,
-)
-from .shapes.circle_arrow_axial.definition import (
-    DEFINITION as _CIRCLE_ARROW_AXIAL,
-)
-from .shapes.arrow_spatial.definition import DEFINITION as _ARROW_SPATIAL
-from .shapes.square_arrow_spatial.definition import (
-    DEFINITION as _SQUARE_ARROW_SPATIAL,
-)
-from .shapes.diamond_arrow_spatial.definition import (
-    DEFINITION as _DIAMOND_ARROW_SPATIAL,
-)
-from .shapes.circle_arrow_spatial.definition import (
-    DEFINITION as _CIRCLE_ARROW_SPATIAL,
-)
-from .shapes.gear.definition import DEFINITION as _GEAR
+from .shapes.color_sphere import DEFINITION as _COLOR_SPHERE
+from .shapes.circle import DEFINITION as _CIRCLE
+from .shapes.sphere import DEFINITION as _SPHERE
+from .shapes.diamond import DEFINITION as _DIAMOND
+from .shapes.triangle import DEFINITION as _TRIANGLE
+from .shapes.octahedron import DEFINITION as _OCTAHEDRON
+from .shapes.cylinder import DEFINITION as _CYLINDER
+from .shapes.capsule import DEFINITION as _CAPSULE
+from .shapes.cross_arc_radial import DEFINITION as _CROSS_ARC_RADIAL
+from .shapes.cross_arc_axial import DEFINITION as _CROSS_ARC_AXIAL
+from .shapes.arrow_planar import DEFINITION as _ARROW_PLANAR
+from .shapes.square_arrow_planar import DEFINITION as _SQUARE_ARROW_PLANAR
+from .shapes.diamond_arrow_planar import DEFINITION as _DIAMOND_ARROW_PLANAR
+from .shapes.circle_arrow_planar import DEFINITION as _CIRCLE_ARROW_PLANAR
+from .shapes.square_arrow_axial import DEFINITION as _SQUARE_ARROW_AXIAL
+from .shapes.diamond_arrow_axial import DEFINITION as _DIAMOND_ARROW_AXIAL
+from .shapes.circle_arrow_axial import DEFINITION as _CIRCLE_ARROW_AXIAL
+from .shapes.arrow_spatial import DEFINITION as _ARROW_SPATIAL
+from .shapes.square_arrow_spatial import DEFINITION as _SQUARE_ARROW_SPATIAL
+from .shapes.diamond_arrow_spatial import DEFINITION as _DIAMOND_ARROW_SPATIAL
+from .shapes.circle_arrow_spatial import DEFINITION as _CIRCLE_ARROW_SPATIAL
+from .shapes.gear import DEFINITION as _GEAR
 
 __all__ = [
     "ShapeDefinition",

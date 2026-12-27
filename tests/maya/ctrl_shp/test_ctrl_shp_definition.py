@@ -152,14 +152,14 @@ def test_shape_packages_match_registry():
         and not path.name.startswith(".")
     }
     assert directories == set(expected)
+    required = {"__init__.py", "icon.png", "icon_capture_settings.json"}
     for folder, name in expected.items():
         files = {p.name for p in (root / folder).iterdir() if p.is_file()}
-        assert {"__init__.py", "definition.py"} <= files, folder
+        assert required <= files, folder
+        assert "definition.py" not in files, folder
 
         # 個別の定数とリテラル型が公開名に一致することを確認する
-        module = import_module(
-            f".shapes.{folder}.definition", ctrl_shp.__name__
-        )
+        module = import_module(f".shapes.{folder}", ctrl_shp.__name__)
         assert set(module.__all__) == {"Name", "NAME", "DEFINITION"}
         assert len(module.__all__) == 3
         assert module.NAME == name
@@ -196,9 +196,17 @@ from importlib import import_module
 import maya.standalone
 
 sys.path.insert(0, sys.argv[1])
-from bd_util.maya.ctrl_shp.shapes.cube.definition import DEFINITION
+from bd_util.maya.ctrl_shp.shapes.cube import DEFINITION
 import bd_util
 from bd_util.maya import ctrl_shp as before
+
+# 初回に読み込むのは各形状のパッケージと共通の定義だけ
+prefix = f"{before.__name__}.shapes."
+loaded = {
+    key.removeprefix(prefix) for key in sys.modules if key.startswith(prefix)
+}
+expected = {key.lower() for key in before.icons.__all__}
+assert loaded == expected | {"_shape_definition"}, loaded
 
 # この時点では maya.cmds の撮影用コマンドは使えない
 assert before.shape_definition("Cube") is DEFINITION
@@ -215,7 +223,7 @@ try:
     assert before.shape_names() == after.shape_names()
     for key in after.icons.__all__:
         name = getattr(after.names, key)
-        module = import_module(f"{after.__name__}.shapes.{key.lower()}.definition")
+        module = import_module(f"{after.__name__}.shapes.{key.lower()}")
         item = after.shape_definition(name)
         assert item is module.DEFINITION and item is not before.shape_definition(name)
         assert item.icon_path == getattr(after.icons, key)

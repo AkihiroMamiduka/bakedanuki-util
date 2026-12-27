@@ -32,7 +32,7 @@ def _prepare(tmp_path: Path) -> tuple[ModuleType, Path, dict[str, str]]:
     for name, relative in paths.items():
         icon = root / relative
         icon.parent.mkdir(parents=True)
-        icon.with_name("definition.py").write_bytes(b"definition")
+        icon.with_name("__init__.py").write_bytes(b"definition")
         icon.with_name("icon_capture_settings.json").write_bytes(b"{}")
         icon.write_bytes(b"old")
         (output / f"{name}.png").write_bytes(name.encode())
@@ -46,7 +46,7 @@ def test_publish_only_requested_icons(tmp_path: Path) -> None:
 
     # 後続の配布先が不正なら先頭の画像も更新しない
     requested = ["Cube", "ColorCornerCube"]
-    invalid = {**paths, "ColorCornerCube": "color_corner_cube/definition.py"}
+    invalid = {**paths, "ColorCornerCube": "color_corner_cube/__init__.py"}
     with pytest.raises(ValueError):
         generator._publish(output, requested, invalid)
     assert (root / paths["Cube"]).read_bytes() == b"old"
@@ -56,9 +56,20 @@ def test_publish_only_requested_icons(tmp_path: Path) -> None:
         icon = root / relative
         expected = name.encode() if name in requested else b"old"
         assert icon.read_bytes() == expected
-        assert icon.with_name("definition.py").read_bytes() == b"definition"
+        assert icon.with_name("__init__.py").read_bytes() == b"definition"
         settings = icon.with_name("icon_capture_settings.json")
         assert settings.read_bytes() == b"{}"
+
+
+def test_publish_requires_shape_package(tmp_path: Path) -> None:
+    """後続の配布先に形状定義がなければ、先頭の画像も更新しない。"""
+    generator, output, paths = _prepare(tmp_path)
+    root = tmp_path / "shapes"
+    (root / paths["ColorCornerCube"]).with_name("__init__.py").unlink()
+    with pytest.raises(ValueError, match="ColorCornerCube"):
+        generator._publish(output, list(paths), paths)
+    for relative in paths.values():
+        assert (root / relative).read_bytes() == b"old"
 
 
 @pytest.mark.parametrize("missing", ["preview.png", "ColorCornerCube.png"])

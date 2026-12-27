@@ -154,7 +154,7 @@ def _publish(
             target.parent.parent != root
             or target != root / icon_paths[name]
             or target.name != "icon.png"
-            or not target.with_name("definition.py").is_file()
+            or not target.with_name("__init__.py").is_file()
         ):
             raise ValueError(f"{name} のアイコン配布先が不正です。{target}")
         copies.append((source, target))

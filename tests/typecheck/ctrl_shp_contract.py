@@ -9,7 +9,7 @@ from maya.api import OpenMaya as om
 
 import bd_util as bdu
 from bd_util.maya import ctrl_shp
-from bd_util.maya.ctrl_shp.shapes.cube import definition as cube_definition
+from bd_util.maya.ctrl_shp.shapes import cube as cube_definition
 from bd_util.ui import qt
 
 _FocusBox = (
