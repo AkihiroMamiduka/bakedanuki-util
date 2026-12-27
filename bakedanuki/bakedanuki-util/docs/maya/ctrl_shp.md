@@ -1905,8 +1905,9 @@ for summary, change in zip(query.summaries, preview.changes, strict=True):
 
 ### 工程6-15 形状選択と表示・操作性の改善
 
-工程6-15-9まで実装しました。以降の[開発順](node_operator/roadmap.md#工程6-15-形状選択と表示操作性の改善)と
-[検証計画](node_operator/testing.md#工程6-15の検証計画)も参照してください。
+工程6-15-10まで完了しました。Maya 2025／2026／2027での表示の復元、
+ColorCornerCube の初回描画と連続更新の計測は[総合確認と性能比較](node_operator/testing.md#工程6-15-10-総合確認と性能比較)に記録しました。
+次は[アイコン撮影環境の整備](#工程6-16-アイコン撮影環境の整備)を予定しています。
 
 #### 表示順とカテゴリの共通定義
 
