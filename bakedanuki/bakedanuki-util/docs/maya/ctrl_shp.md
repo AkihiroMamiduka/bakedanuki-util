@@ -1903,7 +1903,7 @@ for summary, change in zip(query.summaries, preview.changes, strict=True):
 
 ### 工程6-15 形状選択と表示・操作性の改善
 
-工程6-15-2まで実装しました。以降の[開発順](node_operator/roadmap.md#工程6-15-形状選択と表示操作性の改善)と
+工程6-15-4まで実装しました。以降の[開発順](node_operator/roadmap.md#工程6-15-形状選択と表示操作性の改善)と
 [検証計画](node_operator/testing.md#工程6-15の検証計画)も参照してください。
 
 #### 表示順とカテゴリの共通定義
@@ -1938,9 +1938,10 @@ index = ctrl_shp.editable_shape_names().index(cube)
 `Mixed` は混在表示で、どちらも32形状に含めません。特定の形状を扱う場合は上の例のように
 形状名定数を使います。`ShapeQuery.preview_shapes()` の結果も形状名で参照できます。
 
-工程6-15-4の[共通ボタン群](../ui/README.md#工程6-15-4-segmentedbuttongroup)は選択を
-1項目に保ち、配置を固定します。4列×2行のカテゴリ、選択中のカテゴリの形状を並べる処理、
-設定の保存、ComboBox との同期は Editor が担当します。カテゴリを開くだけでは置換しません。
+Editor のカテゴリ表示では、[共通ボタン群](../ui/README.md#工程6-15-4-segmentedbuttongroup)に
+8カテゴリを4列×2行で並べます。`activated` を受け取ると、そのカテゴリの形状を
+1行に表示します。カテゴリを開くだけでは形状を置換しません。ComboBox などで形状が
+変わった場合は `set_current_index()` で通知せずに同期します。表示形式は Editor が保存します。
 工程6-15-5では[選択項目のハイライト](../ui/README.md#選択項目のハイライト)を再利用し、
 工程6-15-7では配布済みの64px画像から Editor がツリー用の16px表示を作ります。
 

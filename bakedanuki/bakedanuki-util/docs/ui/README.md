@@ -1172,19 +1172,35 @@ indicator.setToolTip("未接続")
 接続元が異なっても、全件が接続中なら青緑を使います。
 ノードと属性を組み合わせた `PlugPicker` は、両部品の利用状況を見て検討します。
 
-## 第6段階 形状選択と撮影用の共通部品の計画
-
-以下の2部品は開発予定です。現時点では公開していません。
+## 第6段階 形状選択と撮影用の共通部品
 
 ### 工程6-15-4 SegmentedButtonGroup
 
-`bd_util.ui` に、タブと同様に常に1項目だけを選べるボタン群を用意する予定です。
-`QToolButton` と排他的な `QButtonGroup` を `QGridLayout` に配置する案です。
-項目と列数の指定で1行にも複数行にも配置でき、各列を同じ幅に揃え、選択を切り替えても位置を固定します。
-複数行でも同じ場所をクリックして目的の項目に戻れるようにするためです。
+`bd_util.ui.SegmentedButtonGroup` は、同じ幅のボタンから常に1項目だけを選ぶ部品です。
+先頭を選んだ状態で表示し、別の項目を選んでも行や列の位置を保ちます。
+
+```python
+from bd_util.ui import SegmentedButtonGroup
+
+group = SegmentedButtonGroup(("正面", "側面", "上面", "背面"), columns=2)
+group.activated.connect(print)
+group.set_current_index(2)  # 通知せずに上面を選ぶ
+group.button(2).setToolTip("上から見る")
+group.show()
+```
+
+項目は左上から右へ並び、`columns` 個ごとに次の行へ移ります。省略すると1行です。
+`button_height` は1行の高さで、既定は16論理pxです。Mayaの表示倍率に合わせる場合は
+`bd_util.maya.ui.maya_standard_control_height(parent)` の戻り値を渡します。
+
+- `current_index()` は選択中の項目の番号を0始まりで返します。
+- `activated` は、選択中の項目を再度押した場合も含め、押した項目の番号を通知します。
+  `set_current_index(index)` で外部の選択に同期しても、この通知は発生しません。
+- `button(index)` は各項目の `QToolButton` を返します。Tab移動ではボタン群を飛ばし、
+  右クリックは親のメニューで扱えます。
+
 [形状選択](../maya/ctrl_shp.md#工程6-15-形状選択と表示操作性の改善)では
-8カテゴリを4列×2行に並べ、1行の高さは16pxを目安にします。
-カテゴリの定義や、選択に応じたアイコンの切り替えは利用側が担当します。
+8カテゴリを4列×2行に並べます。カテゴリの定義やアイコンの切り替えは利用側が担当します。
 
 ### 工程6-16-2 ModelEditorWidget
 

@@ -60,6 +60,7 @@ from bd_util.ui import (
     CollapsibleGroup,
     GroupBox,
     SearchableComboBox,
+    SegmentedButtonGroup,
     StatusIndicator,
     PathLineEdit,
     add_menu_section,
@@ -268,6 +269,13 @@ assert_type(indicator.color, str)
 assert_type(indicator.diameter, int)
 assert_type(indicator.set_color("#D65C5C"), None)
 assert_type(indicator.set_diameter(10), None)
+segments = SegmentedButtonGroup(
+    ("A", "B", "C"), facade_combo, columns=2, button_height=18
+)
+assert_type(segments.activated, qt.QtCore.SignalInstance)
+assert_type(segments.current_index(), int)
+assert_type(segments.set_current_index(1), None)
+assert_type(segments.button(1), qt.QToolButton)
 search_combo = SearchableComboBox(parent=None)
 assert_type(search_combo.search_edit, qt.QLineEdit)
 assert_type(search_combo.results_view, qt.QListView)

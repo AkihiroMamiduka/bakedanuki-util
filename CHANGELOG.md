@@ -9,6 +9,9 @@
 
 ### Added
 
+- [`bd_util.ui.SegmentedButtonGroup`](bakedanuki/bakedanuki-util/docs/ui/README.md#工程6-15-4-segmentedbuttongroup) で、
+  1行または複数行に等幅で並べたボタンから1項目を選択できます。コードから選択を同期しても
+  `activated` は発生しません。既存の呼び出し・シーン・設定の移行は不要です。
 - `ctrl_shp.shape_categories()` で、形状選択に使う[8カテゴリと各カテゴリ内の形状名](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#表示順とカテゴリの共通定義)を表示順に取得できます。
 - `ShapeSummary.shape_for_role()` と `ShapeQuery.deformation_for()` で
   [置換前のシェイプと変形入力](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#一括置換の前後で照会を分ける)を取得できます。
