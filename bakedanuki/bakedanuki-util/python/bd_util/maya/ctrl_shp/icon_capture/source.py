@@ -1,8 +1,9 @@
 # coding: utf-8
-"""シーンの本体からアイコン撮影用の静的な形状を取得する。"""
+"""シーンの本体とカメラから変形前の形状と撮影方向を取得する。"""
 
 from __future__ import annotations
 
+import math
 from typing import cast
 
 from maya.api import OpenMaya as om
@@ -13,29 +14,38 @@ from ..definition import definition_for_node_type
 from ..names import ShapeName
 from .settings import IconCaptureSettings, shape_attribute_definitions
 
-__all__ = ["resolve_source", "settings_from_source"]
+__all__ = ["resolve_source", "settings_from_source", "settings_from_camera"]
 
 
-def _source(value: str | om.MObject) -> tuple[om.MObject, ShapeName]:
-    """本体の実体と、通常版・変形版で共通の形状名を一緒に返す。"""
-    node = (
-        node_selection(value).getDependNode(0)
-        if isinstance(value, str)
-        else value
-    )
+def _path(value: str | om.MObject, *, unique: bool = False) -> om.MDagPath:
+    """ワールド座標を使う場合はインスタンスの経路を明示してもらう。"""
+    if isinstance(value, str):
+        selection = node_selection(value)
+        if selection.getDependNode(0).hasFn(om.MFn.kDagNode):
+            return cast(om.MDagPath, selection.getDagPath(0))
+        raise ValueError("DAG ノードを指定してください")
+    node = value
     if not om.MObjectHandle(node).isValid() or not node.hasFn(om.MFn.kDagNode):
-        raise ValueError("シーン内の本体シェイプまたは親を指定してください")
+        raise ValueError("シーン内の DAG ノードを指定してください")
+    path = om.MDagPath.getAPathTo(node)
+    if unique and path.isInstanced():
+        raise ValueError("インスタンスは DAG パスで指定してください")
+    return cast(om.MDagPath, path)
+
+
+def _source(path: om.MDagPath) -> tuple[om.MDagPath, ShapeName]:
+    """本体の経路と、通常版・変形版で共通の形状名を一緒に返す。"""
 
     # 本体の直接指定では自分自身、親の指定では浅い階層から子の順に調べる
     shapes = om.MItDag()
-    shapes.reset(node, om.MItDag.kBreadthFirst, om.MFn.kShape)
+    shapes.reset(path, om.MItDag.kBreadthFirst, om.MFn.kShape)
     while not shapes.isDone():
         shape = cast(om.MObject, shapes.currentItem())
         definition = definition_for_node_type(
             om.MFnDependencyNode(shape).typeName
         )
         if definition is not None:
-            return shape, cast(ShapeName, definition.name)
+            return shapes.getPath(), cast(ShapeName, definition.name)
         shapes.next()
     raise ValueError("撮影対象の bdCtrlShp 本体シェイプが見つかりません")
 
@@ -50,7 +60,23 @@ def resolve_source(value: str | om.MObject) -> om.MObject:
     Raises:
         ValueError: 指定が曖昧、無効、または本体が見つからない場合。
     """
-    return _source(value)[0]
+    return cast(om.MObject, _source(_path(value))[0].node())
+
+
+def _settings(
+    shape: om.MDagPath,
+    name: ShapeName,
+    azimuth: float,
+    elevation: float,
+    roll: float,
+) -> IconCaptureSettings:
+    """撮影用の形状属性を現在の値から読み直す。"""
+    node = om.MFnDependencyNode(shape.node())
+    attributes = {
+        attr.name: read_value(node.findPlug(attr.name, False), attr.attr_type)
+        for attr in shape_attribute_definitions(name).values()
+    }
+    return IconCaptureSettings(name, azimuth, elevation, roll, attributes)
 
 
 def settings_from_source(
@@ -75,10 +101,54 @@ def settings_from_source(
     Raises:
         ValueError: 本体を特定できない場合、撮影方向や属性値が不正な場合。
     """
-    shape, name = _source(value)
-    node = om.MFnDependencyNode(shape)
-    attributes = {
-        attr.name: read_value(node.findPlug(attr.name, False), attr.attr_type)
-        for attr in shape_attribute_definitions(name).values()
-    }
-    return IconCaptureSettings(name, azimuth, elevation, roll, attributes)
+    return _settings(*_source(_path(value)), azimuth, elevation, roll)
+
+
+def _world_rotation(path: om.MDagPath) -> om.MMatrix:
+    """対象とカメラの移動、非一様スケールやシアーを相対回転から除く。"""
+    transform = om.MTransformationMatrix(path.inclusiveMatrix())
+    # Maya ではスケール 0 でもワールド行列に約 1e-12 が残る
+    if any(abs(s) <= 1e-11 for s in transform.scale(om.MSpace.kTransform)):
+        raise ValueError("スケールが 0 に近いため撮影方向を決定できません")
+    # asRotateMatrix() は非一様スケールを含むため、回転だけを取り出す
+    rotation = transform.rotation(asQuaternion=True)
+    return cast(om.MMatrix, rotation.asMatrix())
+
+
+def settings_from_camera(
+    value: str | om.MObject, camera: str | om.MObject
+) -> IconCaptureSettings:
+    """本体のローカル空間で見たカメラの向きと、変形前の形状を取得する。
+
+    撮影方向にはカメラの位置や画角を含めず、シーンや選択を変更しません。
+
+    Args:
+        value: `resolve_source()` と同じ本体または親。インスタンスは DAG パスで指定。
+        camera: カメラシェイプまたは直下にカメラを1つ持つ親の名前、DAG パス、実体。
+
+    Returns:
+        `session()` で同じ向きを再現できる方位角・仰角・ロール（度）と静的な形状設定。
+
+    Raises:
+        ValueError: 対象かカメラを特定できない場合、回転や形状属性が不正な場合。
+    """
+    shape, name = _source(_path(value, unique=True))
+    view = _path(camera, unique=True)
+    if not view.node().hasFn(om.MFn.kCamera):
+        count = sum(
+            view.child(i).hasFn(om.MFn.kCamera)
+            for i in range(view.childCount())
+        )
+        if count != 1:
+            raise ValueError("撮影方向の取得元にカメラを1つ指定してください")
+
+    # Maya の行ベクトルの積順で本体基準に戻し、撮影用カメラと同じ ZXY で分解する
+    relative = _world_rotation(view) * _world_rotation(shape).transpose()
+    angles = om.MEulerRotation.decompose(relative, om.MEulerRotation.kZXY)
+    return _settings(
+        shape,
+        name,
+        math.degrees(angles.y),
+        -math.degrees(angles.x),
+        math.degrees(angles.z),
+    )

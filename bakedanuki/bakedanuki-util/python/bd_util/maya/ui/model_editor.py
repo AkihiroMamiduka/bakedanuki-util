@@ -15,6 +15,7 @@ from maya.api import OpenMayaUI as omui
 from ..._dev.reload import register_reload_owner
 from ...ui import qt
 from .._viewport_image import read_rgba
+from .._viewport_objects import connection_name, set_members
 from ._node_picker_name import resolve_dag_path
 from .selection_highlighting import set_embedded_panel
 
@@ -55,7 +56,7 @@ class _Panel:
     def __init__(self) -> None:
         """他の画面と共有しないパネル名を準備する。"""
         self.name = "bdModelPanel" + uuid4().hex
-        self.connection = self.name + "Objects"
+        self.connection = connection_name(self.name)
         self.disposed = False
 
     def create(self, layout: str, camera: str) -> None:
@@ -196,9 +197,7 @@ class ModelEditorWidget(qt.QWidget):
         paths = [resolve_dag_path(name).fullPathName() for name in node_names]
         connection = self._panel.connection
         with _panel_edit():
-            cmds.selectionConnection(connection, edit=True, clear=True)
-            for path in paths:
-                cmds.selectionConnection(connection, edit=True, select=path)
+            set_members(connection, paths)
             cmds.modelEditor(
                 panel,
                 edit=True,

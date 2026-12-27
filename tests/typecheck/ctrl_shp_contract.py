@@ -283,6 +283,10 @@ def check_icon_capture(panel: str) -> None:
     )
     assert_type(ctrl_shp.icon_capture.resolve_source(source), om.MObject)
     assert_type(
+        ctrl_shp.icon_capture.settings_from_camera(source, "|persp"),
+        ctrl_shp.IconCaptureSettings,
+    )
+    assert_type(
         ctrl_shp.icon_capture.settings_from_source(
             source, azimuth=32, elevation=24, roll=5
         ),
@@ -291,6 +295,12 @@ def check_icon_capture(panel: str) -> None:
     names = assert_type(
         ctrl_shp.icon_capture.shape_order(ctrl_shp.names.CUBE),
         tuple[ctrl_shp.ShapeName, ...],
+    )
+    assert_type(
+        ctrl_shp.icon_capture.capture_preview(
+            panel, ctrl_shp.icon_capture_settings(names[0])
+        ),
+        qt.QImage,
     )
     with ctrl_shp.icon_capture.session(panel) as capture:
         image = assert_type(

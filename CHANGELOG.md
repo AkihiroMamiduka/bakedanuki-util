@@ -9,6 +9,9 @@
 
 ### Added
 
+- [アイコンの撮影](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#撮影用パネルと完成見本)に
+  `settings_from_camera()` と `capture_preview()` を追加しました。本体から見たカメラの向きを
+  取得し、作業シーンの他の物体を含めずに64pxの透過画像を作れます。既存の設定はそのまま使えます。
 - [`ctrl_shp.icon_capture`](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#撮影対象の本体を指定する)
   に `resolve_source()` と `settings_from_source()` を追加しました。本体または親から
   変形前の形状属性を取得できます。通常のシェイプ照会や既存のJSONに変更はありません。

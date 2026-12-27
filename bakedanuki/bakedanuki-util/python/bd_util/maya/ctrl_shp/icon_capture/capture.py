@@ -12,6 +12,7 @@ from maya import cmds
 from maya.api import OpenMaya as om
 from maya.api import OpenMayaUI as omui
 
+from ..._viewport_objects import connection_name, set_members
 from .._edit_plug import queue_value
 from ..attributes import attribute_definition
 from ..definition import shape_definition, shape_names
@@ -21,7 +22,7 @@ from .settings import IconCaptureSettings
 if TYPE_CHECKING:
     from ....ui import qt
 
-__all__ = ["shape_order", "session", "preview_image"]
+__all__ = ["shape_order", "session", "capture_preview", "preview_image"]
 
 
 def _set_attr(plug: str, *values: float) -> None:
@@ -155,6 +156,68 @@ def session(
     Raises:
         RuntimeError: ビューが小さい場合や撮影中に形状の欠けや残像を検出した場合。
     """
+    with _session(panel, isolate=False) as capture:
+        yield capture
+
+
+def capture_preview(panel: str, settings: IconCaptureSettings) -> qt.QImage:
+    """調整用パネルで撮影用の本体だけを表示し、透過画像を1枚作る。
+
+    Args:
+        panel: 表示中の埋め込みパネル名。縦横とも256px以上必要。
+        settings: 通常版で再現する形状属性とローカル空間の撮影方向。
+
+    Returns:
+        配布用の画像と同じ手順で撮影した64px四方の画像。
+
+    Raises:
+        RuntimeError: 撮影領域の不足、形状の欠け、残像などで撮影できない場合。
+    """
+    with _session(panel, isolate=True) as capture:
+        return capture(settings)
+
+
+def _isolate_parent(cleanup: ExitStack, panel: str, parent: str) -> None:
+    """シーンの選択を触らず、撮影中のパネルだけを一時的な親に限定する。"""
+    # 未制限のパネルでは mainListConnection の照会値が None になる
+    editor = cast(Callable[..., str | bool | None], cmds.modelEditor)
+    previous = editor(panel, query=True, mainListConnection=True)
+    selected = editor(panel, query=True, viewSelected=True)
+    if previous:
+        # 接続先を替えると Maya が元の専用リストを破棄するため、中身だけを戻す
+        if not isinstance(previous, str) or previous != connection_name(panel):
+            raise RuntimeError("外部の表示リストが接続されています。")
+        members = cast(
+            list[str] | None,
+            cmds.selectionConnection(previous, query=True, object=True),
+        )
+        cleanup.callback(editor, panel, edit=True, viewSelected=selected)
+        cleanup.callback(set_members, previous, members or ())
+        set_members(previous, (parent,))
+        if not selected:
+            cmds.modelEditor(panel, edit=True, viewSelected=True)
+        return
+
+    connection = cast(str, cmds.selectionConnection())
+    cleanup.callback(cmds.deleteUI, connection)
+    cleanup.callback(
+        editor,
+        panel,
+        edit=True,
+        mainListConnection=previous,
+        viewSelected=selected,
+    )
+    cmds.selectionConnection(connection, edit=True, select=parent)
+    cmds.modelEditor(
+        panel, edit=True, mainListConnection=connection, viewSelected=True
+    )
+
+
+@contextmanager
+def _session(
+    panel: str, *, isolate: bool
+) -> Generator[Callable[[IconCaptureSettings], qt.QImage]]:
+    """配布用の一括撮影と作業シーンでの見本に同じ撮影条件を使う。"""
     view = omui.M3dView.getM3dViewFromModelPanel(panel)
     width, height = view.portWidth(), view.portHeight()
     if min(width, height) < 256:
@@ -165,6 +228,9 @@ def session(
         if cmds.undoInfo(query=True, state=True):
             cmds.undoInfo(stateWithoutFlush=False)
             cleanup.callback(cmds.undoInfo, stateWithoutFlush=True)
+        if isolate and not cmds.file(query=True, modified=True):
+            # 見本用ノードだけで保存済みのシーンを変更扱いにしない
+            cleanup.callback(cmds.file, modified=False)
         camera = cmds.createNode("transform", skipSelect=True)
         cleanup.callback(cmds.delete, camera)
         lens = cmds.createNode("camera", parent=camera, skipSelect=True)
@@ -179,7 +245,11 @@ def session(
         )
 
         # 専用パネルだけを切り替え、カメラを削除する前に元に戻す
-        previous = cast(str, cmds.modelPanel(panel, query=True, camera=True))
+        previous = (
+            view.getCamera().fullPathName()
+            if isolate
+            else cast(str, cmds.modelPanel(panel, query=True, camera=True))
+        )
         cleanup.callback(cmds.modelPanel, panel, edit=True, camera=previous)
         cmds.modelPanel(panel, edit=True, camera=camera)
         options = {
@@ -191,6 +261,8 @@ def session(
             "pluginShapes": True,
             "locators": True,
         }
+        if isolate:
+            options["manipulators"] = False
         # 表示設定も Maya が初期化されてからコマンドを取得する
         model_editor = cast(Callable[..., str | bool | None], cmds.modelEditor)
         original = {
@@ -201,6 +273,8 @@ def session(
         model_editor(panel, edit=True, **options)
         parent = cmds.createNode("transform", skipSelect=True)
         cleanup.callback(cmds.delete, parent)
+        if isolate:
+            _isolate_parent(cleanup, panel, parent)
         active = True
 
         def capture(settings: IconCaptureSettings) -> qt.QImage:

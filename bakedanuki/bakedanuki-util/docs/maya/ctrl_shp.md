@@ -2213,10 +2213,38 @@ settings = ctrl_shp.icon_capture.settings_from_source(source)
   元のノード、選択、Undo 履歴は変更しません。
 - `azimuth`、`elevation`、`roll` には対象から見た撮影方向を度で指定できます。
   省略時はそれぞれ0度です。この関数はカメラの向きを読み取りません。
+- 工程6-16-4の `settings_from_camera(source, "|persp")` は、本体に対するカメラの相対回転を
+  撮影用カメラと同じZXY順で分解し、方位角（Y）、仰角（−X）、ロール（Z）を度で返します。
+  カメラの親またはカメラシェイプを渡せます。カメラの移動・画角や本体の移動を含めません。
+  インスタンスは `MObject` だけでは経路が決まらないので、このAPIにはDAGパスを渡します。
+  親に複数カメラがある場合やスケールが0に近く回転が決まらない場合は `ValueError` になります。
+  真上や真下では同じ構図を表す方位角とロールの組が複数あるため、復元した向きで比較します。
 
 ##### 撮影用パネルと完成見本
 
-工程6-16-1-4からは `ctrl_shp.icon_capture` を使います。Maya 本体で `bdUtilNodes` を
+工程6-16-4から、編集中のシーンでは `capture_preview()` を使えます。次の例は、
+Maya 本体で表示中の調整用 `ModelEditorWidget` を `view`、カメラを `|persp` としています。
+
+```python
+from bd_util.maya import ctrl_shp
+
+capture = ctrl_shp.icon_capture
+settings = capture.settings_from_camera("arm_ctrl", "|persp")
+image = capture.capture_preview(view.panel, settings)
+tree_icon = capture.preview_image(image, 16)
+```
+
+- 1回の呼び出しで通常版を撮影し、64px四方の透過画像をメモリ上に返します。ファイル保存はしません。
+- 調整用パネルの表示リストを撮影用の親に限定し、マニピュレータを隠します。
+  シーンの選択を使わず、他のビューや標準カメラの投影方法を変えません。
+- `set_objects()` による絞り込み中は専用リストを再利用し、撮影後にその内容を戻します。
+  外部の表示リストに接続されている場合は、そのリストを変更せず `RuntimeError` を返します。
+- 一時ノードと一時リストを破棄し、パネルのカメラ・表示対象・描画設定、Undoと
+  保存済みシーンの変更状態を戻します。撮影できないときも同じ後始末を行います。
+- 表示中のパネルが縦横256px以上必要です。撮影時の描画解像度はパネルの寸法に依存します。
+  配布用と同じ条件で比較する場合は、パネル寸法と描画設定も合わせてください。
+
+**配布用の一括撮影**　工程6-16-1-4からは `ctrl_shp.icon_capture` を使います。Maya 本体で `bdUtilNodes` を
 読み込み、他の物体が映らない撮影専用のモデルパネルを用意してください。
 例の `panel` はそのパネル名です。描画領域は縦横とも256px以上必要です。
 

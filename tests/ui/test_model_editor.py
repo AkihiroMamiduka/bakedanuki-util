@@ -8,7 +8,7 @@ from unittest.mock import MagicMock, call
 import pytest
 from maya.api import OpenMaya as om
 
-from bd_util.maya import ui
+from bd_util.maya import _viewport_objects, ui
 from bd_util.maya.ui import model_editor, selection_highlighting
 from bd_util.ui import qt
 
@@ -24,6 +24,7 @@ def panels(
     commands.selectionConnection.return_value = True
     commands.undoInfo.return_value = True
     monkeypatch.setattr(model_editor, "cmds", commands)
+    monkeypatch.setattr(_viewport_objects, "cmds", commands)
     monkeypatch.setattr(model_editor, "mel", MagicMock())
     monkeypatch.setattr(selection_highlighting, "cmds", commands)
     interactive = SimpleNamespace(kInteractive=0, mayaState=lambda: 0)

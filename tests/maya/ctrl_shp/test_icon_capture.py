@@ -142,3 +142,90 @@ def test_capture_session(scene_units, monkeypatch, residual):
     assert panel["camera"] == "persp" and panel["grid"]
     with pytest.raises(RuntimeError, match="終了"):
         take(settings)
+
+
+@pytest.mark.parametrize("modified", [False, True])
+@pytest.mark.parametrize("fails", [False, True])
+@pytest.mark.parametrize("filtered", [False, True])
+def test_preview_isolation(
+    bd_util_nodes, monkeypatch, modified, fails, filtered
+):
+    """撮影中は親だけに限定し、例外時も表示対象、選択と変更状態を戻す。"""
+    current = cmds.createNode("transform", name="keep")
+    before = sorted(cmds.ls(dag=True, long=True))
+    cmds.file(modified=modified)
+    panel = {
+        "camera": "|persp|perspShape",
+        "mainListConnection": "dedicatedObjects" if filtered else None,
+        "viewSelected": filtered,
+        "manipulators": True,
+    }
+    original = panel.copy()
+    connection = {"dedicatedObjects": [current, "top"]} if filtered else {}
+    view = SimpleNamespace(
+        portWidth=lambda: 512,
+        portHeight=lambda: 512,
+        getCamera=lambda: SimpleNamespace(
+            fullPathName=lambda: original["camera"]
+        ),
+    )
+    views = SimpleNamespace(getM3dViewFromModelPanel=lambda name: view)
+    monkeypatch.setattr(capture, "omui", SimpleNamespace(M3dView=views))
+
+    def options(name, query=False, edit=False, **kwargs):
+        """パネルとカメラの変更を追跡する。"""
+        assert name == "dedicated"
+        if query:
+            return panel.get(next(iter(kwargs)), False)
+        assert edit
+        if filtered:
+            assert "mainListConnection" not in kwargs
+        panel.update(kwargs)
+
+    def select(name=None, edit=False, select=None, clear=False, **kwargs):
+        """撮影用に作ったリストと専用パネルの既存リストを区別する。"""
+        if kwargs.get("query"):
+            assert kwargs["object"]
+            return connection[name].copy()
+        if not edit:
+            assert not filtered
+            connection["temp"] = []
+            return "temp"
+        if clear:
+            connection[name].clear()
+        else:
+            connection[name].append(select)
+
+    def render(view, camera, parent, settings):
+        """撮影時の対象を確認し、描画が失敗する場合も再現する。"""
+        name = "dedicatedObjects" if filtered else "temp"
+        assert connection == {name: [parent]}
+        assert panel["mainListConnection"] == name
+        assert panel["viewSelected"] and not panel["manipulators"]
+        assert cmds.ls(selection=True) == [current]
+        assert not cmds.undoInfo(query=True, state=True)
+        if fails:
+            raise RuntimeError("描画失敗")
+        return qt.QImage(64, 64, qt.QImage.Format.Format_RGBA8888)
+
+    monkeypatch.setattr(cmds, "modelPanel", options)
+    monkeypatch.setattr(cmds, "modelEditor", options)
+    monkeypatch.setattr(cmds, "selectionConnection", select)
+    monkeypatch.setattr(cmds, "deleteUI", connection.pop)
+    monkeypatch.setattr(capture, "_capture", render)
+    settings = ctrl_shp.icon_capture_settings("Cube")
+    if fails:
+        with pytest.raises(RuntimeError, match="描画失敗"):
+            icon_capture.capture_preview("dedicated", settings)
+    else:
+        assert (
+            icon_capture.capture_preview("dedicated", settings).width() == 64
+        )
+    assert connection == (
+        {"dedicatedObjects": [current, "top"]} if filtered else {}
+    )
+    assert all(panel[key] == value for key, value in original.items())
+    assert cmds.file(query=True, modified=True) == modified
+    assert cmds.ls(selection=True) == [current]
+    assert sorted(cmds.ls(dag=True, long=True)) == before
+    assert cmds.undoInfo(query=True, state=True)

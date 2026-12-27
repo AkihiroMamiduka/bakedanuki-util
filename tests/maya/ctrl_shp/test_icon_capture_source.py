@@ -1,5 +1,7 @@
 # coding: utf-8
-"""アイコン撮影専用の本体探索と、変形前の形状属性の取得を確認する。"""
+"""アイコン撮影用の本体探索、変形前の形状と撮影方向の取得を確認する。"""
+
+import math
 
 from maya import cmds
 from maya.api import OpenMaya as om
@@ -137,3 +139,96 @@ def test_read_static_source_without_editing(bd_util_nodes):
         assert settings.attributes["fin"] is True
     finally:
         cmds.currentUnit(linear=linear, angle=angle)
+
+
+def test_camera_relative_to_source(bd_util_nodes):
+    """シーンや履歴を変えず、親階層と非一様スケールを除いた撮影方向を読む。"""
+    root = cmds.createNode("transform")
+    parent = cmds.createNode("transform", parent=root)
+    body = cmds.createNode("bdCtrlShp_DeformableGear", parent=parent)
+    cmds.setAttr(body + ".rootSize", 1.5)
+    driver = cmds.createNode("transform")
+    cmds.connectAttr(driver + ".matrix", body + ".deformMatrix")
+    camera = cmds.createNode("transform", parent=root)
+    lens = cmds.createNode("camera", parent=camera)
+    cmds.setAttr(parent + ".translate", -2, 10, 3)
+    cmds.setAttr(parent + ".scale", 3, 2, 7)
+    cmds.setAttr(camera + ".translate", 12, 9, 2)
+    cmds.setAttr(camera + ".scale", 2, 4, 3)
+    cmds.setAttr(root + ".rotate", 15, 35, -70)
+    cmds.xform(camera, rotateOrder="zxy")
+    cmds.setAttr(camera + ".rotate", -28, 130, 35)
+    cmds.select(driver)
+    unit = cmds.currentUnit(query=True, angle=True)
+    try:
+        cmds.currentUnit(angle="rad")
+        cmds.flushUndo()
+        for source, view in ((body, _node(lens)), (_node(parent), camera)):
+            settings = icon_capture.settings_from_camera(source, view)
+            assert settings.shape_type == "Gear"
+            assert settings.attributes == {"rootSize": 1.5}
+            assert (
+                settings.azimuth,
+                settings.elevation,
+                settings.roll,
+            ) == pytest.approx((130, 28, 35))
+        assert cmds.isConnected(driver + ".matrix", body + ".deformMatrix")
+        assert cmds.ls(selection=True) == [driver]
+        assert cmds.undoInfo(query=True, undoQueueEmpty=True)
+
+        # カメラの移動では変化せず、本体の回転だけを反映する
+        cmds.setAttr(camera + ".translate", -13, -7, -5)
+        cmds.setAttr(parent + ".rotateY", math.radians(30))
+        result = icon_capture.settings_from_camera(root, lens)
+        assert result.azimuth == pytest.approx(100)
+    finally:
+        cmds.currentUnit(angle=unit)
+
+
+@pytest.mark.parametrize("elevation", (-90, 90))
+def test_camera_vertical(bd_util_nodes, elevation):
+    """真上・真下で方位角とロールの組が変化しても、画面の上下を再現する。"""
+    body = cmds.createNode("bdCtrlShp_Circle")
+    camera, lens = cmds.camera()
+    cmds.xform(camera, rotateOrder="zxy")
+    cmds.setAttr(camera + ".rotate", -elevation, 72, -10)
+    settings = icon_capture.settings_from_camera(body, lens)
+    expected = om.MDagPath.getAPathTo(_node(lens)).inclusiveMatrix()
+    actual = om.MEulerRotation(
+        math.radians(-settings.elevation),
+        math.radians(settings.azimuth),
+        math.radians(settings.roll),
+        om.MEulerRotation.kZXY,
+    )
+    assert actual.asMatrix().isEquivalent(expected, 1e-10)
+
+
+def test_camera_paths(bd_util_nodes):
+    """本体とカメラに複数の経路がある場合は明示した経路から姿勢を取得する。"""
+    left = cmds.createNode("transform")
+    right = cmds.createNode("transform")
+    cmds.setAttr(right + ".rotateY", 45)
+    body = cmds.createNode("bdCtrlShp_Cube", parent=left)
+    lens = cmds.createNode("camera", parent=left)
+    for child in (body, lens):
+        cmds.parent(child, right, shape=True, add=True)
+    result = icon_capture.settings_from_camera(
+        f"|{right}|{body}", f"|{left}|{lens}"
+    )
+    assert result.azimuth == pytest.approx(-45)
+    with pytest.raises(ValueError, match="DAG"):
+        icon_capture.settings_from_camera(_node(body), "|persp")
+
+
+def test_camera_not_available(bd_util_nodes):
+    """無効なカメラ、複数カメラを持つ親、回転を取り出せない場合は拒否する。"""
+    parent = cmds.createNode("transform")
+    body = cmds.createNode("bdCtrlShp_Cube", parent=parent)
+    camera, lens = cmds.camera()
+    cmds.createNode("camera", parent=camera)
+    for invalid in (parent, body, camera, cmds.createNode("network")):
+        with pytest.raises(ValueError):
+            icon_capture.settings_from_camera(body, invalid)
+    cmds.setAttr(parent + ".scaleZ", 0)
+    with pytest.raises(ValueError, match="スケール"):
+        icon_capture.settings_from_camera(body, lens)
