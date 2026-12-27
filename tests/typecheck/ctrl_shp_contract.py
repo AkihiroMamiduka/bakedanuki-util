@@ -8,6 +8,7 @@ from maya.api import OpenMaya as om
 
 import bd_util as bdu
 from bd_util.maya import ctrl_shp
+from bd_util.maya.ctrl_shp.shapes.cube import definition as cube_definition
 
 _FocusBox = (
     bdu.node_types.BdCtrlShpFocusBoundingBox
@@ -25,6 +26,8 @@ def check_ctrl_shp(bd_nodes: bdu.Nodes) -> None:
     assert_type(
         ctrl_shp.editable_shape_names(), tuple[ctrl_shp.ShapeName, ...]
     )
+    assert_type(cube_definition.NAME, cube_definition.Name)
+    assert_type(cube_definition.DEFINITION, ctrl_shp.ShapeDefinition)
     assert_type(ctrl_shp.names.CUBE, Literal["Cube"])
     assert_type(ctrl_shp.names.COLOR_CORNER_CUBE, Literal["ColorCornerCube"])
     assert_type(ctrl_shp.names.CROSS_LINE3_AXIS, Literal["CrossLine3Axis"])

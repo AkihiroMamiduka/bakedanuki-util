@@ -2031,6 +2031,10 @@ Editor の起動時や通常操作時には撮影しません。
 [5つの作業](node_operator/roadmap.md#工程6-16-アイコン撮影環境の整備)ごとに
 [移行前後の検証](node_operator/testing.md#工程6-16-1-形状別ディレクトリへの移行の検証)を行います。
 
+**工程6-16-1-1までの配置**　32形状の `shapes/<形状>/` に `__init__.py` と `definition.py` を
+配置しました。配布画像は引き続き `icons/<形状名>.png`、撮影条件は生成スクリプトの
+`_setup()` にあります。画像は工程6-16-1-2、撮影条件は工程6-16-1-3で移します。
+
 ##### 移行後の配置
 
 `bd_util/maya/ctrl_shp/` からの相対位置です。通常版と変形版で1つのディレクトリを共有します。
@@ -2079,6 +2083,20 @@ ctrl_shp/
 定数と型は引き続き手書きで明示し、`__all__`、IDE補完と参照検索を保ちます。
 通常の実行時にはディレクトリを探索せず、登録漏れはテストで検出します。
 
+[Cube](../../python/bd_util/maya/ctrl_shp/shapes/cube/definition.py) の定義例です。
+
+```python
+Name: TypeAlias = Literal["Cube"]
+NAME: Final[Name] = "Cube"
+DEFINITION: Final[ShapeDefinition] = main_definition(NAME)
+```
+
+[共通の `main_definition()`](../../python/bd_util/maya/ctrl_shp/shapes/_shape_definition.py) が
+形状名から通常版と変形版のノード型名を組み立てます。
+[ColorCornerCube](../../python/bd_util/maya/ctrl_shp/shapes/color_corner_cube/definition.py)
+など軸カラー4形状は `scale_only=True` を渡します。同じ形状名で `ShapeDefinition` を
+直接構築した場合も、その形状の変形制限と画像パスを参照できます。
+
 `ctrl_shp.names.CUBE`、`ctrl_shp.icons.CUBE`、`ctrl_shp.shape_definition(name)`、
 `ShapeDefinition.icon_path` の使い方を維持します。各形状の `definition.py` は自身の
 ディレクトリを定義に渡し、共通クラスが `icon_path` と `icon_capture_settings_path` を組み立てます。
@@ -2121,8 +2139,9 @@ Editorは従来の画像キャッシュを使い、起動時や通常の形状�
 | --- | --- |
 | `native/maya/plugins/bdUtilNodes` | 両版を実装・登録し、`CtrlShpLocator::baseBounds()` で通常版と同じ静的な境界を返す。描画方式は通常版に Geometry Override、変形版に SubScene Override を基本とする |
 | [NodeOperator](node_operator/generator.md) | 両型の定義を生成し、必要な拡張は手書き側に加える |
-| [names.py](../../python/bd_util/maya/ctrl_shp/names.py) | 大文字スネークケースの定数と `__all__`、`ShapeName` の項目を型 ID 順に追加する。`shape_names()` はこの `Literal` から取得する |
-| [definition.py](../../python/bd_util/maya/ctrl_shp/definition.py) | 両版の型名と逆引きを確認し、Scale 専用なら `_SCALE_ONLY` に定数を追加する。作成・置換に対応した形状は `_SHAPE_CATEGORIES` の該当カテゴリに表示したい順で1回だけ追加する |
+| `shapes/<形状>/` | 小文字のスネークケースでディレクトリを作り、`__init__.py` と `definition.py` を置く。`Name`、`NAME`、`DEFINITION` を定義し、Scale 専用なら `main_definition(NAME, scale_only=True)` を使う |
+| [names.py](../../python/bd_util/maya/ctrl_shp/names.py) | 形状側の `NAME` を大文字スネークケースの定数として再公開し、`__all__` に加える。個別の `Name` を `ShapeName` の型ID順に追加する。`shape_names()` はこの `Literal` から取得する |
+| [definition.py](../../python/bd_util/maya/ctrl_shp/definition.py) | 形状側の `DEFINITION` を読み込み、`_DEFINITIONS` に `ShapeName` と同じ順で加える。両版からの逆引きを確認する。`_SHAPE_CATEGORIES` には該当カテゴリの表示順で1回だけ加える |
 | [operation.py](../../python/bd_util/maya/ctrl_shp/operation.py) | `EDITABLE_MAINS` は上のカテゴリ定義から自動で決まる。`editable_shape_names()` と一括判定の順序を照合する |
 | [attributes.py](../../python/bd_util/maya/ctrl_shp/attributes.py) と設定処理 | 新しい区画・属性があれば `_MAIN_GROUPS` に表示順で追記し、両版の属性パス、単位、列挙項目と往復時の復元を照合する |
 | [置換テスト](../../../../tests/maya/ctrl_shp/test_all_shape_replacement.py) と Editor | 表示順、判定と実行の一致、両版の遷移、固有の区画・行の表示、変形入力の制限を確認する |

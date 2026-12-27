@@ -3169,6 +3169,13 @@ Maya本体での検査は、旧版と現行版とも結果保存後の終了待�
 - `tests/typecheck/ctrl_shp_contract.py` で `names.CUBE` の `Literal["Cube"]` を維持します。
   新規プロセスでのimportと再読み込みで循環参照や古い定義の取り残しがないことも確認します。
 
+**確認結果**　Maya 2025／2026／2027で `test_ctrl_shp_definition.py` と
+`test_ctrl_shp_icons.py` が各22件通過しました。`test_shape_package_reload` は
+別の mayapy で個別定義から読み込み、`bd_util.reload_package()` 後に各形状の
+`DEFINITION` が更新され、名前・両版の型から同じ新しい定義を引けることを確認します。
+Maya 2025で移行前後を比較し、32形状の名前と順序、ノード型、変形制限、8カテゴリの
+表示順、各PNGのファイル名とSHA-256、生成スクリプトの `_setup()` の戻り値が一致しました。
+
 **6-16-1-2　画像とパス**
 
 - `test_ctrl_shp_icons.py` の配布先を形状別に更新します。旧 `icons/<形状名>.png` と

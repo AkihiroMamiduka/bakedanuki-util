@@ -4,14 +4,25 @@
 from __future__ import annotations
 
 import re
+import subprocess
+import sys
 from dataclasses import FrozenInstanceError
-from typing import Literal, get_args, get_origin
+from importlib import import_module
+from pathlib import Path
+from typing import Final, Literal, get_args, get_origin, get_type_hints
 
 import pytest
 
 from bd_util.maya import ctrl_shp
 
 pytestmark = pytest.mark.maya
+
+_AXIS_COLOR_NAMES = (
+    "ColorCube",
+    "ColorCornerCube",
+    "ColorCrossLine3Axis",
+    "ColorSphere",
+)
 
 
 def test_shape_definitions_do_not_load_plugin(maya_cmds, monkeypatch):
@@ -93,15 +104,7 @@ def test_shape_category_display_order():
                 "CircleArrowSpatial",
             ),
         ),
-        (
-            "軸カラー",
-            (
-                "ColorCube",
-                "ColorCornerCube",
-                "ColorCrossLine3Axis",
-                "ColorSphere",
-            ),
-        ),
+        ("軸カラー", _AXIS_COLOR_NAMES),
         ("設定", ("Gear",)),
     )
     display = ctrl_shp.editable_shape_names()
@@ -115,6 +118,7 @@ def test_shape_category_display_order():
 def test_shape_constants_match_literal_and_registry():
     """全形状の大文字スネークケースの定数と `ShapeName` の過不足を検出する。"""
     names = ctrl_shp.shape_names()
+    assert ctrl_shp.ShapeName is ctrl_shp.names.ShapeName
     assert get_origin(ctrl_shp.ShapeName) is Literal
     assert get_args(ctrl_shp.ShapeName) == names
     constants = {
@@ -126,6 +130,106 @@ def test_shape_constants_match_literal_and_registry():
         re.sub(r"(?<!^)(?=[A-Z])", "_", name).upper(): name for name in names
     }
     assert set(ctrl_shp.names.__all__) == {"ShapeName", *constants}
+    assert len(ctrl_shp.names.__all__) == len(constants) + 1
+
+
+def test_shape_packages_match_registry():
+    """形状別の定義と公開名を照合し、ディレクトリと登録の過不足を検出する。"""
+    root = Path(ctrl_shp.__file__).resolve().parent / "shapes"
+    assert (root / "__init__.py").is_file()
+    expected = {
+        key.lower(): getattr(ctrl_shp.names, key)
+        for key in ctrl_shp.names.__all__
+        if key != "ShapeName"
+    }
+
+    # 未登録の形状や定義ファイルの欠落も検出するため、ディレクトリから調べる
+    directories = {
+        path.name
+        for path in root.iterdir()
+        if path.is_dir()
+        and path.name != "__pycache__"
+        and not path.name.startswith(".")
+    }
+    assert directories == set(expected)
+    for folder, name in expected.items():
+        files = {p.name for p in (root / folder).iterdir() if p.is_file()}
+        assert {"__init__.py", "definition.py"} <= files, folder
+
+        # 個別の定数とリテラル型が公開名に一致することを確認する
+        module = import_module(
+            f".shapes.{folder}.definition", ctrl_shp.__name__
+        )
+        assert set(module.__all__) == {"Name", "NAME", "DEFINITION"}
+        assert len(module.__all__) == 3
+        assert module.NAME == name
+        assert get_origin(module.Name) is Literal
+        assert get_args(module.Name) == (name,)
+        hints = get_type_hints(module)
+        assert get_origin(hints["NAME"]) is Final
+        assert get_args(hints["NAME"]) == (module.Name,)
+        assert hints["DEFINITION"] == Final[ctrl_shp.ShapeDefinition]
+
+        # 名前からの検索で各形状の定義そのものを返す
+        definition = ctrl_shp.shape_definition(name)
+        assert definition is module.DEFINITION
+        assert type(definition) is ctrl_shp.ShapeDefinition
+        assert definition.name == name and definition.role == "main"
+        assert definition.scale_only is (name in _AXIS_COLOR_NAMES)
+
+        # 従来のコンストラクタから同名の定義を作っても同じ設定を参照できる
+        direct = ctrl_shp.ShapeDefinition(
+            name, definition.node_type, definition.deformable_node_type
+        )
+        assert direct.scale_only is definition.scale_only
+        assert direct.icon_path == definition.icon_path
+
+
+def test_shape_package_reload(tmp_path: Path) -> None:
+    """別プロセスで形状側から読み込み、再読み込み後の集約と逆引きを確認する。"""
+    script = tmp_path / "reload_shapes.py"
+    script.write_text(
+        """
+import sys
+from importlib import import_module
+
+import maya.standalone
+
+maya.standalone.initialize(name="python")
+sys.path.insert(0, sys.argv[1])
+try:
+    from bd_util.maya.ctrl_shp.shapes.cube.definition import DEFINITION
+    import bd_util
+    from bd_util.maya import ctrl_shp as before
+
+    assert before.shape_definition("Cube") is DEFINITION
+    bd_util.reload_package()
+    from bd_util.maya import ctrl_shp as after
+
+    assert before.shape_names() == after.shape_names()
+    for key in after.icons.__all__:
+        name = getattr(after.names, key)
+        module = import_module(f"{after.__name__}.shapes.{key.lower()}.definition")
+        item = after.shape_definition(name)
+        assert item is module.DEFINITION and item is not before.shape_definition(name)
+        assert item.icon_path == getattr(after.icons, key)
+        for node_type in (item.node_type, item.deformable_node_type):
+            assert after.definition_for_node_type(node_type) is item
+finally:
+    maya.standalone.uninitialize()
+""",
+        encoding="utf-8",
+    )
+    # 実行中の pytest が保持しているクラスやプラグインの参照を壊さない
+    python_root = Path(ctrl_shp.__file__).resolve().parents[3]
+    result = subprocess.run(
+        [sys.executable, "-B", str(script), str(python_root)],
+        capture_output=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=60,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
 
 
 def test_all_main_node_types_match_plugin(maya_cmds, maya_om, bd_util_nodes):
@@ -147,7 +251,6 @@ def test_all_main_node_types_match_plugin(maya_cmds, maya_om, bd_util_nodes):
     type_ids = []
     for name in ctrl_shp.shape_names():
         definition = ctrl_shp.shape_definition(name)
-        assert definition.name == name
         assert definition.node_type == f"bdCtrlShp_{name}"
         assert definition.deformable_node_type == f"bdCtrlShp_Deformable{name}"
         deformed = maya_om.MNodeClass(definition.deformable_node_type)
@@ -170,7 +273,8 @@ def test_all_main_node_types_match_plugin(maya_cmds, maya_om, bd_util_nodes):
             )
             actual.add(node_type)
     assert actual == expected
-    assert type_ids == sorted(type_ids)
+    assert len(actual) == len(type_ids) == 2 * len(ctrl_shp.shape_names())
+    assert type_ids == sorted(set(type_ids))
 
 
 @pytest.mark.parametrize(

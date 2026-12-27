@@ -4,11 +4,65 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from pathlib import Path
-from typing import Literal, get_args
+from typing import get_args
 
 from . import names
 from .names import ShapeName
+from .shapes._shape_definition import ShapeDefinition
+from .shapes.cube.definition import DEFINITION as _CUBE
+from .shapes.square.definition import DEFINITION as _SQUARE
+from .shapes.line.definition import DEFINITION as _LINE
+from .shapes.color_cube.definition import DEFINITION as _COLOR_CUBE
+from .shapes.arc_radial.definition import DEFINITION as _ARC_RADIAL
+from .shapes.arc_axial.definition import DEFINITION as _ARC_AXIAL
+from .shapes.cross_line.definition import DEFINITION as _CROSS_LINE
+from .shapes.cross_line3_axis.definition import DEFINITION as _CROSS_LINE3_AXIS
+from .shapes.color_corner_cube.definition import (
+    DEFINITION as _COLOR_CORNER_CUBE,
+)
+from .shapes.color_cross_line3_axis.definition import (
+    DEFINITION as _COLOR_CROSS_LINE3_AXIS,
+)
+from .shapes.color_sphere.definition import DEFINITION as _COLOR_SPHERE
+from .shapes.circle.definition import DEFINITION as _CIRCLE
+from .shapes.sphere.definition import DEFINITION as _SPHERE
+from .shapes.diamond.definition import DEFINITION as _DIAMOND
+from .shapes.triangle.definition import DEFINITION as _TRIANGLE
+from .shapes.octahedron.definition import DEFINITION as _OCTAHEDRON
+from .shapes.cylinder.definition import DEFINITION as _CYLINDER
+from .shapes.capsule.definition import DEFINITION as _CAPSULE
+from .shapes.cross_arc_radial.definition import DEFINITION as _CROSS_ARC_RADIAL
+from .shapes.cross_arc_axial.definition import DEFINITION as _CROSS_ARC_AXIAL
+from .shapes.arrow_planar.definition import DEFINITION as _ARROW_PLANAR
+from .shapes.square_arrow_planar.definition import (
+    DEFINITION as _SQUARE_ARROW_PLANAR,
+)
+from .shapes.diamond_arrow_planar.definition import (
+    DEFINITION as _DIAMOND_ARROW_PLANAR,
+)
+from .shapes.circle_arrow_planar.definition import (
+    DEFINITION as _CIRCLE_ARROW_PLANAR,
+)
+from .shapes.square_arrow_axial.definition import (
+    DEFINITION as _SQUARE_ARROW_AXIAL,
+)
+from .shapes.diamond_arrow_axial.definition import (
+    DEFINITION as _DIAMOND_ARROW_AXIAL,
+)
+from .shapes.circle_arrow_axial.definition import (
+    DEFINITION as _CIRCLE_ARROW_AXIAL,
+)
+from .shapes.arrow_spatial.definition import DEFINITION as _ARROW_SPATIAL
+from .shapes.square_arrow_spatial.definition import (
+    DEFINITION as _SQUARE_ARROW_SPATIAL,
+)
+from .shapes.diamond_arrow_spatial.definition import (
+    DEFINITION as _DIAMOND_ARROW_SPATIAL,
+)
+from .shapes.circle_arrow_spatial.definition import (
+    DEFINITION as _CIRCLE_ARROW_SPATIAL,
+)
+from .shapes.gear.definition import DEFINITION as _GEAR
 
 __all__ = [
     "ShapeDefinition",
@@ -21,63 +75,11 @@ __all__ = [
 ]
 
 
-@dataclass(frozen=True, slots=True)
-class ShapeDefinition:
-    """同じ役割と形状を持つ通常版と変形版の定義。
-
-    Attributes:
-        name: `Cube` などの両版で共通の形状名。
-        node_type: 通常版の Maya ノード型名。
-        deformable_node_type: 変形版の Maya ノード型名。
-        role: 本体は `main`、フォーカス範囲は `focus`。
-    """
-
-    name: str
-    node_type: str
-    deformable_node_type: str
-    role: Literal["main", "focus"] = "main"
-
-    @property
-    def icon_path(self) -> Path:
-        """本体の通常版・変形版で共有する配布アイコンの絶対パスを返す。
-
-        Raises:
-            ValueError: フォーカス範囲または未定義の形状名の場合。
-        """
-        if self.role != "main" or self.name not in _ICON_PATHS:
-            raise ValueError(
-                f"本体のアイコンが定義されていません: {self.name!r}"
-            )
-        return _ICON_PATHS[self.name]
-
-    @property
-    def scale_only(self) -> bool:
-        """変形版の入力が `deformScale` とその成分に限られる場合に真を返す。"""
-        return self.name in _SCALE_ONLY
-
-    @property
-    def has_deform_type(self) -> bool:
-        """変形版で `deformType` を選択できる場合に真を返す。"""
-        return not self.scale_only
-
-    def node_type_for(self, *, deformable: bool) -> str:
-        """`deformable` が真なら変形版、偽なら通常版のノード型名を返す。"""
-        return self.deformable_node_type if deformable else self.node_type
-
-
 FOCUS_DEFINITION = ShapeDefinition(
     "FocusBoundingBox",
     "bdCtrlShp_FocusBoundingBox",
     "bdCtrlShp_DeformableFocusBoundingBox",
     role="focus",
-)
-
-
-_SCALE_ONLY = (
-    names.COLOR_CUBE,
-    names.COLOR_CORNER_CUBE,
-    names.COLOR_CROSS_LINE3_AXIS,
-    names.COLOR_SPHERE,
 )
 
 
@@ -162,19 +164,49 @@ _SHAPE_CATEGORIES = (
 
 # 型注釈と実行時の候補を同じ `Literal` から取得する
 _SHAPE_NAMES: tuple[ShapeName, ...] = get_args(ShapeName)
-_ICON_DIR = Path(__file__).absolute().with_name("icons")
-_ICON_PATHS: dict[str, Path] = {
-    name: _ICON_DIR / f"{name}.png" for name in _SHAPE_NAMES
-}
-_BY_NAME: dict[str, ShapeDefinition] = {
-    name: ShapeDefinition(
-        name, f"bdCtrlShp_{name}", f"bdCtrlShp_Deformable{name}"
-    )
-    for name in _SHAPE_NAMES
-}
+
+# ディレクトリの走査を行わず、本体の定義を型 ID 順に集約する
+_DEFINITIONS = (
+    _CUBE,
+    _SQUARE,
+    _LINE,
+    _COLOR_CUBE,
+    _ARC_RADIAL,
+    _ARC_AXIAL,
+    _CROSS_LINE,
+    _CROSS_LINE3_AXIS,
+    _COLOR_CORNER_CUBE,
+    _COLOR_CROSS_LINE3_AXIS,
+    _COLOR_SPHERE,
+    _CIRCLE,
+    _SPHERE,
+    _DIAMOND,
+    _TRIANGLE,
+    _OCTAHEDRON,
+    _CYLINDER,
+    _CAPSULE,
+    _CROSS_ARC_RADIAL,
+    _CROSS_ARC_AXIAL,
+    _ARROW_PLANAR,
+    _SQUARE_ARROW_PLANAR,
+    _DIAMOND_ARROW_PLANAR,
+    _CIRCLE_ARROW_PLANAR,
+    _SQUARE_ARROW_AXIAL,
+    _DIAMOND_ARROW_AXIAL,
+    _CIRCLE_ARROW_AXIAL,
+    _ARROW_SPATIAL,
+    _SQUARE_ARROW_SPATIAL,
+    _DIAMOND_ARROW_SPATIAL,
+    _CIRCLE_ARROW_SPATIAL,
+    _GEAR,
+)
+if tuple(item.name for item in _DEFINITIONS) != _SHAPE_NAMES:
+    raise ValueError("本体の定義と ShapeName の登録内容または順序が異なります")
+
+_BY_NAME = {definition.name: definition for definition in _DEFINITIONS}
 _BY_NODE_TYPE = {
     node_type: definition
-    for definition in (*_BY_NAME.values(), FOCUS_DEFINITION)
+    for definition in (*_DEFINITIONS, FOCUS_DEFINITION)
     for node_type in (definition.node_type, definition.deformable_node_type)
 }
 
