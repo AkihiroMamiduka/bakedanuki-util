@@ -8,7 +8,7 @@ from contextlib import contextmanager
 from typing import cast
 from uuid import uuid4
 
-from maya import cmds
+from maya import cmds, mel
 from maya.api import OpenMaya as om
 from maya.api import OpenMayaUI as omui
 
@@ -60,6 +60,9 @@ class _Panel:
 
     def create(self, layout: str, camera: str) -> None:
         """専用パネルを指定レイアウトに作り、Maya の UI 作成先を戻す。"""
+        # 初回のバー更新より先に閉じても Maya が終了処理を呼べるようにする
+        if not mel.eval('exists "cleanupModelPanelBar"'):
+            mel.eval('source "updateModelPanelBar.mel"')
         previous = cast(str, cmds.setParent(query=True))
         menu = cast(str, cmds.setParent(query=True, menu=True))
         try:
@@ -94,6 +97,7 @@ class ModelEditorWidget(qt.QWidget):
 
     カメラはシーンの既存ノードを使用する。カメラの移動は共有先にも反映される。
     表示対象、グリッド、HUD、選択ハイライトはこのパネルだけで設定する。
+    親ウィンドウと親レイアウトには生成前に `setObjectName()` で名前を付ける。
     """
 
     def __init__(

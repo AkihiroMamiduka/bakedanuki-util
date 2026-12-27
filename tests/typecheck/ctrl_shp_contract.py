@@ -278,6 +278,16 @@ def check_icon_capture_settings() -> None:
 
 def check_icon_capture(panel: str) -> None:
     """撮影順と専用ビューから取得する画像の型を固定する。"""
+    source = assert_type(
+        ctrl_shp.icon_capture.resolve_source("arm"), om.MObject
+    )
+    assert_type(ctrl_shp.icon_capture.resolve_source(source), om.MObject)
+    assert_type(
+        ctrl_shp.icon_capture.settings_from_source(
+            source, azimuth=32, elevation=24, roll=5
+        ),
+        ctrl_shp.IconCaptureSettings,
+    )
     names = assert_type(
         ctrl_shp.icon_capture.shape_order(ctrl_shp.names.CUBE),
         tuple[ctrl_shp.ShapeName, ...],

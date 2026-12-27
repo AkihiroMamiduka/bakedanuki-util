@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from typing import cast
 from weakref import ref
 
@@ -28,10 +28,13 @@ class NodePicker(qt.QWidget):
     `committed` は空欄・無効な名前も含め、ユーザーの指定が確定したときだけ
     通知する。次の選択を取得するときは `picking_changed(True)` から
     `picking_changed(False)` までの間に確定を通知する。
+    `node_resolver` を使って入力を拒否した場合は直前の指定を保ち、
+    `committed` の代わりに `rejected` で理由を通知する。
     """
 
     changed = qt.Signal()
     committed = qt.Signal()
+    rejected = qt.Signal(str)
     picking_changed = qt.Signal(bool)
 
     def __init__(
@@ -40,6 +43,7 @@ class NodePicker(qt.QWidget):
         *,
         allow_pick_next: bool = False,
         node_types: Iterable[str] = (),
+        node_resolver: Callable[[om.MObject], om.MObject] | None = None,
     ) -> None:
         """取得ボタンと名前欄を横に並べる。
 
@@ -48,12 +52,15 @@ class NodePicker(qt.QWidget):
             allow_pick_next: 右クリックから次の選択を取得する機能を有効にする。
             node_types: 許可する Maya のノード型名。完全一致で判定し、空なら
                 全ての型を許可する。型名を1つだけ文字列で指定してもよい。
+            node_resolver: 入力したノードから実際に追跡するノードを返す関数。
+                指定できない場合は `ValueError` を送出する。空欄では呼ばない。
         """
         super().__init__(parent)
         self._types = (
             (node_types,) if isinstance(node_types, str) else tuple(node_types)
         )
         self._allow_pick_next = allow_pick_next
+        self._node_resolver = node_resolver
         self._handle: om.MObjectHandle | None = None
         self._name = ""
         self._error = ""
@@ -125,7 +132,11 @@ class NodePicker(qt.QWidget):
 
         Args:
             value: ノードの名前または実体。`None` と空文字列で指定を解除する。
-                一意に解決できない文字列は無効な指定として表示する。
+                既定では一意に解決できない文字列を無効な指定として表示する。
+
+        Raises:
+            ValueError: `node_resolver` を指定し、名前の解決や変換に失敗した場合。
+                直前の指定を維持し、`rejected` は通知しない。
         """
         self.cancel_pick()
         self._assign(value)
@@ -159,9 +170,15 @@ class NodePicker(qt.QWidget):
             try:
                 node = resolve_node(name) if name else None
             except ValueError as exc:
+                if self._node_resolver is not None:
+                    raise
                 node, error = None, str(exc)
         else:
             node = value
+
+        # 元の監視を外す前に、親から子への変換などを完了する
+        if node is not None and self._node_resolver is not None:
+            node = self._node_resolver(node)
         handle = om.MObjectHandle(node) if node is not None else None
         if handle is not None and (
             not handle.isValid()
@@ -264,6 +281,11 @@ class NodePicker(qt.QWidget):
         """利用側が編集対象を固定したまま確定を処理できる順で通知する。"""
         try:
             self._assign(value)
+        except ValueError as error:
+            # ダイアログでフォーカスを移す前に下書きを戻し、二重確定を防ぐ
+            self._show_name()
+            self.rejected.emit(str(error))
+        else:
             self.committed.emit()
         finally:
             self.cancel_pick()

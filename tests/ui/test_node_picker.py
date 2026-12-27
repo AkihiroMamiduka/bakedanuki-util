@@ -6,6 +6,7 @@ from typing import cast
 
 import pytest
 from maya import cmds
+from maya.api import OpenMaya as om
 
 from bd_util.maya.ui import NodePicker
 from bd_util.ui import qt
@@ -48,6 +49,46 @@ def picker(maya_standalone: None) -> Iterator[NodePicker]:
             widget.deleteLater()
         _flush()
         _scene(new=True, force=True)
+
+
+def test_resolver_checks_candidate_before_replacing(
+    picker: NodePicker,
+) -> None:
+    """変換後のノードだけを追跡し、失敗時は元の監視と表示を保つ。"""
+    cmds.createNode("transform", name="child", parent="arm", skipSelect=True)
+
+    def child(node: om.MObject) -> om.MObject:
+        """子が1つだけあればその実体を返す。"""
+        parent = om.MFnDagNode(node)
+        if parent.childCount() != 1:
+            raise ValueError("子が1つある親を指定してください")
+        return cast(om.MObject, parent.child(0))
+
+    field = NodePicker(picker, node_resolver=child)
+    changes: list[str] = []
+    commits: list[str] = []
+    errors: list[str] = []
+    field.changed.connect(lambda: changes.append(field.node_name))
+    field.committed.connect(lambda: commits.append(field.node_name))
+    field.rejected.connect(errors.append)
+    field.set_node("arm")
+    assert changes == ["child"] and not commits
+    with pytest.raises(ValueError, match="子が1つ"):
+        field.set_node("hand")
+    assert not errors and field.node_name == "child"
+
+    # 名前解決と変換の失敗をそれぞれ試し、改名の通知先を確かめる
+    for name in ("missing", "hand"):
+        field.line_edit.setText(name)
+        field.line_edit.editingFinished.emit()
+        assert field.line_edit.text() == "child"
+    assert len(errors) == 2 and not commits and changes == ["child"]
+    cmds.rename("child", "newChild")
+    _flush()
+    assert changes == ["child", "newChild"]
+    field.line_edit.clear()
+    field.line_edit.editingFinished.emit()
+    assert commits == [""] and field.node is None
 
 
 def test_text_commits_once_and_escape_discards_draft(

@@ -10,7 +10,7 @@ from math import isfinite
 from types import MappingProxyType
 from typing import Self, cast
 
-from ..attributes import AttributeValue, attribute_groups
+from ..attributes import AttributeDefinition, AttributeValue, attribute_groups
 from ..definition import shape_definition, shape_names
 from ..names import ShapeName
 from ..settings import validate_setting_value
@@ -51,6 +51,18 @@ def _number(value: object, name: str) -> float:
     return number
 
 
+def shape_attribute_definitions(
+    shape_type: ShapeName,
+) -> dict[str, AttributeDefinition]:
+    """シーンからの取得と JSON の検証を同じ形状タブの末端属性に限定する。"""
+    return {
+        attr.name: attr
+        for group in attribute_groups(shape_type)
+        if group.category == "shape"
+        for attr in group.attributes
+    }
+
+
 def _shape_attributes(
     shape_type: ShapeName, raw: object
 ) -> Mapping[str, AttributeValue]:
@@ -59,13 +71,7 @@ def _shape_attributes(
     if not values:
         return MappingProxyType({})
 
-    # 形状タブの末端属性に限定し、描画設定や変形入力を持ち込まない
-    definitions = {
-        attr.name: attr
-        for group in attribute_groups(shape_type)
-        if group.category == "shape"
-        for attr in group.attributes
-    }
+    definitions = shape_attribute_definitions(shape_type)
     changes: dict[str, AttributeValue] = {}
     for name, value in values.items():
         attr = definitions.get(name)

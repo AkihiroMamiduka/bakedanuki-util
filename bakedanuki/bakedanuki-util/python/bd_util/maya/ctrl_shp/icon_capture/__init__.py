@@ -3,10 +3,13 @@
 
 from .capture import preview_image, session, shape_order
 from .settings import IconCaptureSettings, icon_capture_settings
+from .source import resolve_source, settings_from_source
 
 __all__ = [
     "IconCaptureSettings",
     "icon_capture_settings",
+    "resolve_source",
+    "settings_from_source",
     "shape_order",
     "session",
     "preview_image",

@@ -9,6 +9,12 @@
 
 ### Added
 
+- [`ctrl_shp.icon_capture`](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#撮影対象の本体を指定する)
+  に `resolve_source()` と `settings_from_source()` を追加しました。本体または親から
+  変形前の形状属性を取得できます。通常のシェイプ照会や既存のJSONに変更はありません。
+- `NodePicker` の任意引数 `node_resolver` で、確定前に指定を変換できます。
+  変換を拒否したときは直前の指定を保ち、`rejected` で理由を通知します。
+  既存の呼び出しに変更は不要です。
 - [`bd_util.maya.ui.ToolMenuBar`](bakedanuki/bakedanuki-util/docs/ui/README.md#工程6-16-3-1-開発メニューの共通化)
   で開発用アクションを登録できます。登録があるバーでCtrl＋Alt＋Shift＋右クリックすると
   「開発メニューを表示」を切り替えられます。初期値はOFFで、Mayaの年版別の共通設定に保存します。
@@ -341,6 +347,9 @@
 
 ### Fixed
 
+- `ModelEditorWidget` を最初のバー更新より先に閉じた場合にも、
+  Maya 標準の終了処理を呼べるようにしました。埋め込み時は
+  [親レイアウトにも名前を付けてください](bakedanuki/bakedanuki-util/docs/ui/README.md#工程6-16-2-modeleditorwidget)。
 - `mayapy` で `maya.standalone.initialize()` より前に `bd_util.maya.ctrl_shp` を
   読み込めるようにしました。アイコン撮影に使う `setAttr` と `modelEditor` は撮影時に取得します。
   形状定義と撮影条件の参照に Maya の初期化は不要です。既存コードの移行は不要です。

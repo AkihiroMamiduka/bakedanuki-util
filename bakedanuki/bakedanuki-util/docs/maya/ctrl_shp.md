@@ -2192,6 +2192,28 @@ assert ctrl_shp.IconCaptureSettings.from_json(text) == settings
 - ファイルが存在しない場合は `FileNotFoundError`、形状名の不一致や不正なJSON、
   未知・重複・不足したキー、対象外の属性、不正な値は読み込み時に `ValueError` になります。
 
+##### 撮影対象の本体を指定する
+
+工程6-16-3-3で、アイコン用の本体を探す処理と、現在の形状設定を読み取る処理を分けました。
+どちらにもノード名、一意な DAG パス、または `MObject` を渡せます。
+
+```python
+from bd_util.maya import ctrl_shp
+
+source = ctrl_shp.icon_capture.resolve_source("arm_ctrl")
+settings = ctrl_shp.icon_capture.settings_from_source(source)
+```
+
+- 本体を渡すとそのまま返します。親を渡すと、直下から浅い順に調べ、同じ深さでは
+  DAG の子順で最初の本体を返します。Gallery と両版のフォーカスは対象外です。
+  名前が曖昧な場合や本体が見つからない場合は `ValueError` になります。
+  通常の `main_shape()` は引き続き直下だけを調べ、複数本体をエラーにします。
+- `settings_from_source()` は呼び出した時点の「形状」タブの静的属性から、
+  初期値との差分だけを cm と度で取得します。変形入力や接続、描画・表示設定を含めません。
+  元のノード、選択、Undo 履歴は変更しません。
+- `azimuth`、`elevation`、`roll` には対象から見た撮影方向を度で指定できます。
+  省略時はそれぞれ0度です。この関数はカメラの向きを読み取りません。
+
 ##### 撮影用パネルと完成見本
 
 工程6-16-1-4からは `ctrl_shp.icon_capture` を使います。Maya 本体で `bdUtilNodes` を

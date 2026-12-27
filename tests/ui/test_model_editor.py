@@ -24,6 +24,7 @@ def panels(
     commands.selectionConnection.return_value = True
     commands.undoInfo.return_value = True
     monkeypatch.setattr(model_editor, "cmds", commands)
+    monkeypatch.setattr(model_editor, "mel", MagicMock())
     monkeypatch.setattr(selection_highlighting, "cmds", commands)
     interactive = SimpleNamespace(kInteractive=0, mayaState=lambda: 0)
     monkeypatch.setattr(
@@ -37,6 +38,23 @@ def test_batch_has_no_model_panel(maya_standalone: None) -> None:
     """QApplication が存在しても standalone でパネルを作らない。"""
     with pytest.raises(RuntimeError, match="Maya 本体"):
         ui.ModelEditorWidget()
+
+
+def test_first_panel_prepares_cleanup(
+    panels: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """バーを更新せず閉じても、終了用の標準 MEL が未定義にならない。"""
+    evaluate = MagicMock(side_effect=[0, None, 1])
+    monkeypatch.setattr(model_editor.mel, "eval", evaluate)
+    for _ in range(2):
+        view = ui.ModelEditorWidget()
+        view.dispose()
+        view.deleteLater()
+    assert evaluate.call_args_list == [
+        call('exists "cleanupModelPanelBar"'),
+        call('source "updateModelPanelBar.mel"'),
+        call('exists "cleanupModelPanelBar"'),
+    ]
 
 
 def test_camera_objects_and_display(panels: MagicMock) -> None:

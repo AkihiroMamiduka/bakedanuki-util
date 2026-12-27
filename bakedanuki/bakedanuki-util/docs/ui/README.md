@@ -1065,6 +1065,16 @@ picker.show()
 | `committed` | ユーザーが指定を確定したときに通知。空欄・無効な名前も含む。表示同期や改名・削除では通知しない |
 | `button` / `line_edit` | 取得ボタンと名前の入力欄 |
 
+入力した親から子を特定する場合などは、`node_resolver` に `MObject` を受け取って
+追跡対象の `MObject` を返す関数を渡せます。例として、アイコン撮影では
+[`ctrl_shp.icon_capture.resolve_source`](../maya/ctrl_shp.md#撮影対象の本体を指定する) を指定します。
+直接入力、選択、ドロップのいずれも変換に成功した結果だけを表示・追跡します。
+
+この関数を指定した場合、名前解決や変換が `ValueError` で失敗すると、入力を元に戻し
+`rejected(str)` で理由を通知します。`changed` と `committed` は発生しません。
+`set_node()` からの失敗は通知せず例外を呼び出し側に返します。空欄は変換を通さず解除します。
+関数を省略した場合は従来どおり無効な名前も表示します。
+
 `allow_pick_next=True` で「>」の右クリックに「次に選択したノードを取得」を追加します。
 `start_pick()` でも開始でき、`is_picking` で待機状態を取得できます。待機は同時に1欄です。
 利用側では `picking_changed(True)` から `picking_changed(False)` まで編集対象を固定できます。
@@ -1219,12 +1229,19 @@ from bd_util.ui import qt
 
 window = qt.QDialog(ui.get_main_window())
 window.setAttribute(qt.Qt.WidgetAttribute.WA_DeleteOnClose)
+window.setObjectName("bdPreviewWindow")
 window.resize(480, 400)
 layout = qt.QVBoxLayout(window)
+layout.setObjectName("bdPreviewLayout")
 view = ui.ModelEditorWidget(window, camera="persp")
 layout.addWidget(view)
 window.show()
 ```
+
+**埋め込み前にウィンドウと親レイアウトに名前を付けます。** 名前のないレイアウトがあると、
+Maya が生成する UI パスに `||` が入り、終了時の `cleanupModelPanelBar` で構文エラーに
+なることがあります。ビューの名前だけでは解消しません。初回のバー更新より先に閉じる場合に備え、
+共通部品は終了処理が未定義のときだけ標準の `updateModelPanelBar.mel` を読み込みます。
 
 表示後に同じスクリプトエディタから実行します。
 

@@ -493,7 +493,10 @@ assert_type(ui_state_tracker.dispose(), None)
 
 callback_owner = SampleWindow()
 node_picker = NodePicker(
-    callback_owner, allow_pick_next=True, node_types=("transform", "joint")
+    callback_owner,
+    allow_pick_next=True,
+    node_types=("transform", "joint"),
+    node_resolver=lambda node: node,
 )
 assert_type(node_picker.button, QtWidgets.QPushButton)
 assert_type(node_picker.line_edit, QtWidgets.QLineEdit)
