@@ -1760,6 +1760,7 @@ Cube と Circle の置換から順に次の規則を適用します。
 
 工程6-11では通常版の実ノードを正投影の Viewport 2.0 で撮影し、[配布先](../../python/bd_util/maya/ctrl_shp/icons/)
 に全32形状の透過 PNG を同梱します。各画像は64×64pxです。ツールの起動時に撮影は行いません。
+ここでは現行の手順を説明します。形状別の配置への移行は[工程6-16-1](#工程6-16-1-既存アイコン生成処理の整理と撮影条件の共通化)で行います。
 
 開発時はリポジトリ直下から [生成スクリプト](../../../../scripts/generate_ctrl_shp_icons.py) を
 実行します。Windows の Python から専用設定の Maya 本体を別プロセスで起動します。
@@ -2022,11 +2023,99 @@ Editor の起動時や通常操作時には撮影しません。
 6. Corner の描画変更後に撮影条件を調整し、[検証計画](node_operator/testing.md#工程6-16の検証計画)
    に従って見本を比較します。配布用 PNG の更新は、対象を指定して明示的に行います。
 
+#### 工程6-16-1 既存アイコン生成処理の整理と撮影条件の共通化
+
+**移行計画**　形状名、固有の定義、配布画像と撮影条件を、形状を追加するときに一緒に確認できる
+場所へまとめます。工程6-16-1では既存の32形状の見た目と撮影条件を維持します。
+構図の調整と配布画像の撮り直しは工程6-16-6で行います。
+[5つの作業](node_operator/roadmap.md#工程6-16-アイコン撮影環境の整備)ごとに
+[移行前後の検証](node_operator/testing.md#工程6-16-1-形状別ディレクトリへの移行の検証)を行います。
+
+##### 移行後の配置
+
+`bd_util/maya/ctrl_shp/` からの相対位置です。通常版と変形版で1つのディレクトリを共有します。
+本体32形状を対象とし、Gallery とフォーカスは含めません。
+
+```text
+ctrl_shp/
+├── shapes/
+│   ├── __init__.py
+│   ├── _shape_definition.py
+│   ├── cube/
+│   │   ├── __init__.py
+│   │   ├── definition.py
+│   │   ├── icon.png
+│   │   └── icon_capture_settings.json
+│   ├── circle/
+│   ├── color_corner_cube/
+│   └── …
+├── icon_capture/
+├── definition.py
+├── names.py
+├── icons.py
+└── attributes.py
+```
+
+`circle/` や `color_corner_cube/` など、全形状のディレクトリに `cube/` と同じ4ファイルを置きます。
+ディレクトリ名は小文字のスネークケース、公開する形状名は従来どおり `Cube`、
+`ColorCornerCube` などです。撮影条件のファイル名は `icon_capture_settings.json` に統一します。
+
+##### 形状の定義と公開API
+
+| 場所 | 管理する情報 |
+| --- | --- |
+| `shapes/_shape_definition.py` | 各形状が使う共通データクラス `ShapeDefinition`。通常版・変形版の型名の規則と、形状ディレクトリから画像・撮影設定のパスを得る処理 |
+| `shapes/<形状>/definition.py` | 形状名 `NAME` とそのリテラル型、`DEFINITION`、形状固有の設定。例えば `color_corner_cube` で `scale_only=True` を指定する |
+| `names.py` | 形状側の名前を `CUBE` などの定数として再公開し、`ShapeName` に集約する。`shape_names()` の型ID順を維持する |
+| `definition.py` | 各形状の定義を明示的に集約し、形状名・ノード型名から検索できるようにする。8カテゴリと表示順はここで一元管理する |
+| `icons.py` | 各定義の `icon_path` を `CUBE` などの `Path` 定数として公開する |
+| `attributes.py` | 共通の区画とNodeOperatorの属性から各形状の属性構成を求める。共通規則で表せない情報が必要になったときだけ形状側に追加する |
+| `icon_capture/` | 撮影設定の読み出し・検証、正投影での撮影と画像加工。生成スクリプトと開発用プレビューが共用する |
+
+各形状は共通クラスのインスタンスを定義します。`shapes/__init__.py` での一括登録を避け、
+形状側から集約先の `names.py` や `definition.py` を逆に読み込まない構成にします。
+例えば `cube/definition.py` が名前を定義し、`names.py` が
+`from .shapes.cube.definition import NAME as CUBE` で公開します。
+定数と型は引き続き手書きで明示し、`__all__`、IDE補完と参照検索を保ちます。
+通常の実行時にはディレクトリを探索せず、登録漏れはテストで検出します。
+
+`ctrl_shp.names.CUBE`、`ctrl_shp.icons.CUBE`、`ctrl_shp.shape_definition(name)`、
+`ShapeDefinition.icon_path` の使い方を維持します。各形状の `definition.py` は自身の
+ディレクトリを定義に渡し、共通クラスが `icon_path` と `icon_capture_settings_path` を組み立てます。
+パスの取得だけでは画像もJSONも読み込みません。画像は `icons/Cube.png` から
+`shapes/cube/icon.png` へ内容を変えずに移します。旧パスを直接指定している場合は
+公開APIに切り替えます。移行時に配布先の変更と切り替え方法を `CHANGELOG.md` に記録します。
+Editorは従来の画像キャッシュを使い、起動時や通常の形状操作で撮影用JSONを読み込みません。
+
+##### 撮影条件と生成処理の共有
+
+現行の `_setup()` の分岐と既定値を、各形状の `icon_capture_settings.json` に移します。
+`Cube` は方位角32度・仰角24度、`Circle` は0度・90度、`ColorCornerCube` は
+32度・24度と `cornerWidth` 0.28cmです。円弧の幅など撮影のために変えた属性も移します。
+撮影専用の値はノードの初期値やEditorの編集設定から分離します。
+
+ファイルと工程6-16-5のクリップボードでは、同じJSON形式と読み書き処理を使います。
+形状名、対象のローカル空間での撮影方向、初期値と異なる静的な形状属性を保存し、
+角度は度、距離はcmに統一します。変形入力や接続は含めません。
+`IconCaptureSettings` と `ctrl_shp.icon_capture_settings(ctrl_shp.names.CUBE)` を
+型付きの取得方法として想定し、要求した形状の設定だけを読み込みます。キー名は実装時に確定します。
+
+通常版の実ノードを専用の正投影カメラで撮影し、背景との差分による切り抜き、
+長辺に合わせた線幅、余白、透過と64pxへの縮小を共通化します。撮影後は形状を削除し、
+背景に戻ることを確認します。プレビューは同じ64pxの結果から32px・16pxの見本を作ります。
+専用Mayaの起動、出力先の管理と配布は既存の生成スクリプトが担当します。
+試し撮りは `build/ctrl_shp_icons/` 内に留め、`--publish` 時だけ、対象全件と一覧の生成に
+成功してから各形状の `icon.png` を更新します。手で調整した定義やJSONは上書きしません。
+
 ### 形状追加時のチェックリスト
 
 [ネイティブノードの開発ガイド](../../../../native/maya/experiments/fixed_cube/README.md#cube-extension-guide)
 から Editor に対応させるまでの更新箇所です。Python のファイル名は
 `bd_util/maya/ctrl_shp/` を基準とします。
+
+以下の表は現行の配置に対応します。[工程6-16-1の移行後](#移行後の配置)は、
+`shapes/<形状>/` の4ファイルを用意し、共通側の明示的な登録、定数・型の公開、
+カテゴリと表示順を確認します。各移行工程で該当する行と配布手順を更新します。
 
 | 更新箇所 | 追加時の作業 |
 | --- | --- |
