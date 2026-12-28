@@ -404,10 +404,15 @@
 
 ### Changed
 
+- `ctrl_shp.icon_capture.settings_from_camera()` に `panel=` を追加し、
+  [Lineの線幅](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#工程6-16-5-9-線幅の指定保存撮影)を
+  本体の投影寸法に合わせて保存・撮影できます。JSONでは撮影用の `lineWidthRatio` と
+  本体復元用の `attributes.drawWidth` を使います。従来の呼び出しとJSONは移行不要です。
+  新しい線幅設定を共有する場合は、読み込み先と生成環境の `bakedanuki-util` も更新してください。
 - [アイコン撮影設定](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#撮影設定と描画の追加計画)の
   `attributes` に `drawStyle` を追加しました。Fill（1）のときだけ保存します。従来のJSONは移行不要です。
   `apply_settings()` は省略時にLineへ戻します。旧版ではFillを含むJSONを読み込めないため、
-  共有先の `bakedanuki-util` も更新してください。線幅の設定と配布済みの画像は変わりません。
+  共有先の `bakedanuki-util` も更新してください。配布済みの画像は変わりません。
 
 - bdCtrlShp の[全32形状の定義](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#工程6-16-1-6-形状別の定義の統合)を
   `shapes/<形状>/__init__.py` に統合しました。配布先に旧 `shapes/<形状>/definition.py` を

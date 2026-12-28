@@ -96,7 +96,42 @@ def test_capture_draw_style_difference():
         text = settings.to_json()
         expected = {**shape, "drawStyle": 1} if style else shape
         assert json.loads(text)["attributes"] == expected
+        assert "lineWidthRatio" not in json.loads(text)
         assert ctrl_shp.IconCaptureSettings.from_json(text) == settings
+
+
+@pytest.mark.parametrize("width", [1, 4.25, 57])
+def test_capture_line_width_round_trip(width):
+    """割合と元の線幅を別々に共有し、1pxのときも割合だけは保持する。"""
+    ratio = 0.3290669284519905
+    settings = ctrl_shp.IconCaptureSettings(
+        "ColorCube",
+        32,
+        24,
+        attributes={"drawStyle": 0, "drawWidth": width},
+        line_width_ratio=ratio,
+    )
+    text = settings.to_json()
+    assert json.loads(text) == {
+        "shapeType": "ColorCube",
+        "camera": {"azimuth": 32, "elevation": 24, "roll": 0},
+        "attributes": {"drawWidth": width} if width != 1 else {},
+        "lineWidthRatio": ratio,
+    }
+    assert ctrl_shp.IconCaptureSettings.from_json(text) == settings
+
+
+@pytest.mark.parametrize(
+    "ratio", [True, 0, -0.5, float("nan"), float("inf"), "0.1"]
+)
+def test_invalid_line_width_ratio(ratio):
+    """直接指定と JSON のどちらでも正の有限数以外の割合を拒否する。"""
+    with pytest.raises(ValueError, match="lineWidthRatio"):
+        ctrl_shp.IconCaptureSettings("Cube", 32, 24, line_width_ratio=ratio)
+    data = ctrl_shp.IconCaptureSettings("Cube", 32, 24).to_dict()
+    data["lineWidthRatio"] = ratio
+    with pytest.raises(ValueError, match="lineWidthRatio"):
+        ctrl_shp.IconCaptureSettings.from_json(json.dumps(data))
 
 
 def test_capture_settings_reload_and_validation(tmp_path, monkeypatch):
@@ -173,6 +208,13 @@ def test_unavailable_capture_settings(tmp_path, monkeypatch):
         {"attributes": {"drawStyle": 1.0}},
         {"attributes": {"drawStyle": "Fill"}},
         {"attributes": {"drawWidth": 57}},
+        {"attributes": {"drawWidth": 1}},
+        {"lineWidthRatio": None},
+        {"lineWidthRatio": 0.1, "attributes": {"drawStyle": 1}},
+        {"lineWidthRatio": 0.1, "attributes": {"drawWidth": 0.99}},
+        {"lineWidthRatio": 0.1, "attributes": {"drawWidth": True}},
+        {"lineWidthRatio": 0.1, "attributes": {"drawWidth": float("nan")}},
+        {"lineWidthRatio": 0.1, "attributes": {"drawWidth": 1e40}},
         {"attributes": {"deformType": 1}},
         {"attributes": {"geoOffset": [1, 2, 3]}},
         {"attributes": {"axis1": 999}},

@@ -163,6 +163,22 @@ def test_save_draw_style_only(checkout: Path) -> None:
     assert target.read_text(encoding="utf-8") == original
 
 
+def test_save_line_width_ratio_only(checkout: Path) -> None:
+    """ドリーによる割合だけの変更を保存し、自動調整に戻すと元のJSONに戻る。"""
+    target = checkout / _CUBE / _JSON
+    original = target.read_text(encoding="utf-8")
+    for ratio in (0.01, 0.02, None):
+        settings = ctrl_shp.IconCaptureSettings(
+            "Cube", 32.00000000000001, 24, 7e-15, line_width_ratio=ratio
+        )
+        icon_capture.save_settings("Cube", settings)
+        saved = ctrl_shp.icon_capture_settings("Cube")
+        assert saved == ctrl_shp.IconCaptureSettings(
+            "Cube", 32, 24, line_width_ratio=ratio
+        )
+    assert target.read_text(encoding="utf-8") == original
+
+
 def test_distribution_cannot_save(
     checkout: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

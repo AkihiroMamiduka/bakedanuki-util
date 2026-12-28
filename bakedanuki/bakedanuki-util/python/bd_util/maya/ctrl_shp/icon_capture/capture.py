@@ -17,7 +17,9 @@ from .._edit_plug import queue_value
 from ..attributes import attribute_definition
 from ..definition import shape_definition, shape_names
 from ..names import ShapeName
+from . import _line_width
 from .settings import IconCaptureSettings
+from .source import relative_rotation
 
 if TYPE_CHECKING:
     from ....ui import qt
@@ -103,6 +105,9 @@ def _set_shape(shape: str, settings: IconCaptureSettings) -> None:
     node = om.MFnDependencyNode(selection.getDependNode(0))
     modifier = om.MDGModifier()
     for name, value in settings.attributes.items():
+        # 調整用の元のピクセル値は本体への復元専用とし、撮影用には換算値を使う
+        if name == "drawWidth":
+            continue
         attr = attribute_definition(settings.shape_type, name)
         plug = node.findPlug(name, False)
         queue_value(modifier, plug, attr.attr_type, value)
@@ -128,7 +133,16 @@ def _capture(
         _set_shape(shape, settings)
         # Line は既定値のため、保存された差分に描画スタイルがなくても線幅を揃える
         if settings.attributes.get("drawStyle", 0) == 0:
-            width = _image.draw_width(_image.capture(view), background)
+            if settings.line_width_ratio is None:
+                width = _image.draw_width(_image.capture(view), background)
+            else:
+                width = _line_width.capture_width(
+                    shape,
+                    relative_rotation(settings),
+                    settings.line_width_ratio,
+                    view.portWidth(),
+                    view.portHeight(),
+                )
             _set_attr(shape + ".drawWidth", width)
         image = _image.icon(_image.capture(view), background)
     finally:
@@ -243,7 +257,9 @@ def _session(
         _set_attr(lens + ".farClipPlane", om.MDistance.internalToUI(10000))
         _set_attr(
             lens + ".orthographicWidth",
-            om.MDistance.internalToUI(2.6 * max(1, width / height)),
+            om.MDistance.internalToUI(
+                _line_width.ORTHO_SPAN * max(1, width / height)
+            ),
         )
 
         # 専用パネルだけを切り替え、カメラを削除する前に元に戻す

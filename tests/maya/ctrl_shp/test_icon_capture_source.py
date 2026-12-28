@@ -2,6 +2,8 @@
 """アイコン撮影用の本体探索、変形前の形状と撮影方向の取得を確認する。"""
 
 import math
+from types import SimpleNamespace
+from unittest.mock import Mock
 
 from maya import cmds
 from maya.api import OpenMaya as om
@@ -9,6 +11,7 @@ import pytest
 
 from bd_util.maya import ctrl_shp
 from bd_util.maya.ctrl_shp import icon_capture
+from bd_util.maya.ctrl_shp.icon_capture import _line_width
 
 pytestmark = pytest.mark.maya
 
@@ -193,6 +196,100 @@ def test_camera_relative_to_source(bd_util_nodes):
         assert result.azimuth == pytest.approx(100)
     finally:
         cmds.currentUnit(angle=unit)
+
+
+@pytest.fixture
+def adjustment_view(bd_util_nodes, monkeypatch):
+    """実カメラの位置に追従し、クリップ座標の w が奥行きになる透視ビューを用意する。"""
+    camera, lens = cmds.camera()
+    path = om.MDagPath.getAPathTo(_node(lens))
+    cmds.setAttr(camera + ".tz", om.MDistance.internalToUI(2.5))
+    projection = om.MMatrix(
+        (1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, -1, 0, 0, -0.2, 0)
+    )
+    view = SimpleNamespace(
+        getCamera=lambda: path,
+        portWidth=lambda: 513,
+        portHeight=lambda: 400,
+        updateViewingParameters=Mock(),
+        modelViewMatrix=path.inclusiveMatrixInverse,
+        projectionMatrix=lambda: projection,
+    )
+    lookup = Mock(return_value=view)
+    monkeypatch.setattr(_line_width, "_view", lookup)
+    return camera, lookup
+
+
+def test_camera_line_width(adjustment_view):
+    """変形前の境界を親の変換と透視投影に通し、丸めずに縦横の長辺を使う。"""
+    camera, lookup = adjustment_view
+    parent = cmds.createNode("transform")
+    body = cmds.createNode("bdCtrlShp_DeformableCube", parent=parent)
+    driver = cmds.createNode("transform")
+    cmds.setAttr(driver + ".sx", 3)
+    cmds.connectAttr(driver + ".matrix", body + ".deformMatrix")
+    cmds.setAttr(parent + ".sx", 2)
+    cmds.flushUndo()
+    read = icon_capture.settings_from_camera
+
+    # 手前の面の奥行き2cm、幅2cmを513pxのビューで投影する
+    initial = read(parent, camera, panel="adjustment")
+    lookup.assert_called_once_with("adjustment")
+    lookup.return_value.updateViewingParameters.assert_called_once_with()
+    assert initial.attributes == {}
+    assert initial.line_width_ratio == pytest.approx(1 / 256.5)
+    assert cmds.undoInfo(query=True, undoQueueEmpty=True)
+
+    # 線を太くしても分母は変わらず、カメラを引くと割合だけが変わる
+    cmds.setAttr(body + ".drawWidth", 57)
+    thick = read(body, camera, panel="adjustment")
+    assert thick.attributes == {"drawWidth": 57}
+    assert thick.line_width_ratio == pytest.approx(57 / 256.5)
+    cmds.setAttr(camera + ".tz", om.MDistance.internalToUI(4.5))
+    far = read(body, camera, panel="adjustment")
+    assert far.attributes == thick.attributes
+    assert far.line_width_ratio == pytest.approx(57 / 128.25)
+    cmds.setAttr(parent + ".sy", 3)
+    tall = read(body, camera, panel="adjustment")
+    assert tall.line_width_ratio == pytest.approx(57 / 150)
+    assert cmds.getAttr(body + ".drawWidth") == 57
+
+
+def test_automatic_and_fill_skip_view(adjustment_view):
+    """自動調整と Fill は線幅を取り込まず、無効なパネルでも照会しない。"""
+    camera, lookup = adjustment_view
+    body = cmds.createNode("bdCtrlShp_ColorCube")
+    cmds.setAttr(body + ".drawWidth", 57)
+    auto = icon_capture.settings_from_camera(body, camera)
+    assert auto.line_width_ratio is None and auto.attributes == {}
+    cmds.setAttr(body + ".drawStyle", 1)
+    fill = icon_capture.settings_from_camera(body, camera, panel="missing")
+    assert fill.line_width_ratio is None
+    assert fill.attributes == {"drawStyle": 1}
+    lookup.assert_not_called()
+
+
+def test_invalid_line_width_projection(adjustment_view):
+    """描画領域や投影寸法が空のとき、カメラをまたぐときは割合の取得を中止する。"""
+    camera, lookup = adjustment_view
+    body = cmds.createNode("bdCtrlShp_Cube")
+    view = lookup.return_value
+    view.portHeight = lambda: 0
+    with pytest.raises(ValueError):
+        icon_capture.settings_from_camera(body, camera, panel="adjustment")
+
+    view.portHeight = lambda: 400
+    cmds.setAttr(camera + ".tz", 0)
+    with pytest.raises(ValueError):
+        icon_capture.settings_from_camera(body, camera, panel="adjustment")
+
+    # カメラの前方でも、全頂点が同じ位置に投影されるときは換算できない
+    cmds.setAttr(camera + ".tz", om.MDistance.internalToUI(2.5))
+    view.projectionMatrix = lambda: om.MMatrix(
+        (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -1, -1, 0, 0, -0.2, 0)
+    )
+    with pytest.raises(ValueError):
+        icon_capture.settings_from_camera(body, camera, panel="adjustment")
 
 
 @pytest.mark.parametrize("elevation", (-90, 90))

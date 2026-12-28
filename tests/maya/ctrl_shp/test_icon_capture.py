@@ -61,9 +61,13 @@ def scene_units(bd_util_nodes, request):
 
 
 @pytest.mark.parametrize("residual", [False, True])
-@pytest.mark.parametrize("style", [0, 1], ids=["line", "fill"])
-def test_capture_session(scene_units, monkeypatch, residual, style):
-    """両スタイルの撮影回数と、残像検出時もカメラ、履歴と選択が戻ることを確認する。"""
+@pytest.mark.parametrize(
+    "style,ratio",
+    [(0, None), (0, 0.26), (0, 0.001), (1, None)],
+    ids=["auto", "viewport", "minimum", "fill"],
+)
+def test_capture_session(scene_units, monkeypatch, residual, style, ratio):
+    """線幅と撮影回数、残像検出時もカメラ、履歴と選択が戻ることを確認する。"""
     # standalone に存在しないパネルとカラーバッファだけを置き換える
     view = SimpleNamespace(portWidth=lambda: 512, portHeight=lambda: 256)
     views = SimpleNamespace(getM3dViewFromModelPanel=lambda panel: view)
@@ -81,8 +85,8 @@ def test_capture_session(scene_units, monkeypatch, residual, style):
     monkeypatch.setattr(cmds, "modelPanel", options)
     monkeypatch.setattr(cmds, "modelEditor", options)
     images = []
-    # 背景と削除後の確認に加え、Line のときだけ本撮影の前に線幅を測る
-    shot = 2 if style == 0 else 1
+    # 自動調整だけ本撮影の前に線幅を測り、他は背景・本撮影・削除後の3回
+    shot = 2 if style == 0 and ratio is None else 1
 
     def pixels(target):
         """実ノードの撮影時の描画スタイルと線幅、削除後の状態を確認する。"""
@@ -114,6 +118,15 @@ def test_capture_session(scene_units, monkeypatch, residual, style):
             assert cmds.getAttr(shape + ".overrideEnabled")
             assert cmds.getAttr(shape + ".drawStyle") == style
             width = 5.8 if index == 2 else 1.0
+            if ratio is not None:
+                # 実カメラから見た一辺1cmの立方体の外寸と短辺256pxで検算する
+                bounds = om.MBoundingBox(
+                    om.MPoint(-0.5, -0.5, -0.5), om.MPoint(0.5, 0.5, 0.5)
+                )
+                path = om.MSelectionList().add(lens).getDagPath(0)
+                bounds.transformUsing(path.inclusiveMatrixInverse())
+                length = max(bounds.width, bounds.height) * 256 / 2.6
+                width = max(1.0, ratio * length)
             assert cmds.getAttr(shape + ".drawWidth") == pytest.approx(width)
             image[10:118, 10:118] = 255
         else:
@@ -124,8 +137,12 @@ def test_capture_session(scene_units, monkeypatch, residual, style):
         return image
 
     monkeypatch.setattr(_image, "capture", pixels)
+    attributes = {"cornerWidth": 0.28, "drawStyle": style}
+    if ratio is not None:
+        # 復元用の元の線幅と撮影用に換算した線幅を区別する
+        attributes["drawWidth"] = 57.0
     settings = ctrl_shp.IconCaptureSettings(
-        "ColorCornerCube", 32, 24, 9, {"cornerWidth": 0.28, "drawStyle": style}
+        "ColorCornerCube", 32, 24, 9, attributes, line_width_ratio=ratio
     )
     current = cmds.createNode("transform", name="selected")
     before = sorted(cmds.ls(dag=True, long=True))

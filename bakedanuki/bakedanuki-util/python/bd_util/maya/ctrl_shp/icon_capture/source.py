@@ -12,6 +12,7 @@ from ...node._selection import node_selection
 from .._edit_plug import read_value
 from ..definition import definition_for_node_type
 from ..names import ShapeName
+from . import _line_width
 from .settings import IconCaptureSettings, capture_attribute_definitions
 
 __all__ = ["resolve_source", "settings_from_source", "settings_from_camera"]
@@ -72,14 +73,22 @@ def _settings(
     azimuth: float,
     elevation: float,
     roll: float,
+    width_view: tuple[om.MDagPath, str] | None = None,
 ) -> IconCaptureSettings:
-    """形状属性と描画スタイルを現在の値から読み直す。"""
+    """形状属性と描画スタイルを取得し、Line の指定時だけ投影寸法を測る。"""
     node = om.MFnDependencyNode(shape.node())
     attributes = {
         attr.name: read_value(node.findPlug(attr.name, False), attr.attr_type)
         for attr in capture_attribute_definitions(name).values()
     }
-    return IconCaptureSettings(name, azimuth, elevation, roll, attributes)
+    ratio = None
+    if width_view is not None and attributes["drawStyle"] == 0:
+        width = node.findPlug("drawWidth", False).asFloat()
+        attributes["drawWidth"] = width
+        ratio = _line_width.camera_ratio(shape, *width_view, width)
+    return IconCaptureSettings(
+        name, azimuth, elevation, roll, attributes, line_width_ratio=ratio
+    )
 
 
 def settings_from_source(
@@ -144,7 +153,10 @@ def camera_path(camera: str | om.MObject) -> om.MDagPath:
 
 
 def settings_from_camera(
-    value: str | om.MObject, camera: str | om.MObject
+    value: str | om.MObject,
+    camera: str | om.MObject,
+    *,
+    panel: str | None = None,
 ) -> IconCaptureSettings:
     """本体のローカル空間で見たカメラの向きと、変形前の形状を取得する。
 
@@ -153,12 +165,16 @@ def settings_from_camera(
     Args:
         value: `resolve_source()` と同じ本体または親。インスタンスは DAG パスで指定。
         camera: カメラシェイプまたは直下にカメラを1つ持つ親の名前、DAG パス、実体。
+        panel: 線幅を合わせるモデルパネル名。省略時は線幅を自動調整する。
+            Fill では指定してもパネルを照会しない。
 
     Returns:
         方位角・仰角・ロール（度）と、形状属性と `drawStyle` の差分。
+        Line でパネルを指定した場合は元の線幅と、投影した長辺に対する割合も含む。
 
     Raises:
-        ValueError: 対象かカメラを特定できない場合、回転や形状属性が不正な場合。
+        ValueError: 対象・カメラ・投影が無効な場合、回転や形状属性が不正な場合。
+        RuntimeError: 変形前の境界やビューの情報を取得できない場合。
     """
     shape, name = source_path(value, unique=True)
     view = camera_path(camera)
@@ -172,4 +188,5 @@ def settings_from_camera(
         math.degrees(angles.y),
         -math.degrees(angles.x),
         math.degrees(angles.z),
+        (view, panel) if panel is not None else None,
     )

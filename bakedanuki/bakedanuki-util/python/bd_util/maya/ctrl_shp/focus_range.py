@@ -3,13 +3,11 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
-from math import isfinite
-from typing import Literal, TypeAlias, cast
+from typing import Literal, TypeAlias
 
-from maya import cmds
 from maya.api import OpenMaya as om
 
+from ._base_bounds import shape_bounds
 from .attribute_edit import (
     AttributeEditResult,
     AttributeTarget,
@@ -50,29 +48,7 @@ def _body_error(state: ShapeSummary) -> str | None:
 def _bounds(state: ShapeSummary) -> om.MBoundingBox:
     """ネイティブ側で描画と共通の静的形状を評価し、cm 単位で受け取る。"""
     path = om.MFnDagNode(state.main_shapes[0].m_obj).fullPathName()
-    command = cast(
-        Callable[[str], Sequence[float]] | None,
-        getattr(cmds, "bdCtrlShpBaseBounds", None),
-    )
-    if command is None:
-        raise RuntimeError(
-            "範囲取得には bdCtrlShpBaseBounds が必要です。"
-            "bdUtilNodes.mll を更新して Maya を再起動してください。"
-        )
-    try:
-        values = command(path)
-    except RuntimeError as error:
-        raise RuntimeError(
-            f"{path} の変形前の境界を取得できません。"
-            "全形状に対応した bdUtilNodes.mll を使用してください。"
-        ) from error
-    if (
-        len(values) != 6
-        or not all(map(isfinite, values))
-        or any(values[i] > values[i + 3] for i in range(3))
-    ):
-        raise RuntimeError(f"{path} の変形前の境界が不正です。")
-    return om.MBoundingBox(om.MPoint(*values[:3]), om.MPoint(*values[3:]))
+    return shape_bounds(path)
 
 
 def base_bounds(controller: ControllerInput) -> om.MBoundingBox:

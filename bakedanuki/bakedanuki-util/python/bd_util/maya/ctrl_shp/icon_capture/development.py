@@ -138,7 +138,13 @@ def save_settings(
     if relative_rotation(settings).isEquivalent(
         relative_rotation(previous), 1e-12
     ):
-        if settings.attributes == previous.attributes:
+        # ドリーだけでも変化する線幅の割合を含め、構図以外は新しい値を使う
+        settings = replace(
+            settings,
+            azimuth=previous.azimuth,
+            elevation=previous.elevation,
+            roll=previous.roll,
+        )
+        if settings == previous:
             return target
-        settings = replace(previous, attributes=settings.attributes)
     return json_file.write(target, settings.to_dict(), create_parents=False)
