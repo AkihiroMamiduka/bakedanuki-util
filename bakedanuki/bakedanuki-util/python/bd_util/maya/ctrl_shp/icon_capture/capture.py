@@ -179,6 +179,9 @@ def session(
 def capture_preview(panel: str, settings: IconCaptureSettings) -> qt.QImage:
     """調整用パネルで撮影用の本体だけを表示し、透過画像を1枚作る。
 
+    作成直後の変形版が見本に写り込まないよう、カメラと表示対象を
+    切り替える前に、指定したパネルだけを一度再描画します。
+
     Args:
         panel: 表示中の埋め込みパネル名。縦横とも256px以上必要。
         settings: 通常版で再現する形状属性、描画スタイルとローカル空間の撮影方向。
@@ -238,6 +241,10 @@ def _session(
     width, height = view.portWidth(), view.portHeight()
     if min(width, height) < 256:
         raise RuntimeError(f"撮影領域が不足しています。{width}x{height}")
+
+    if isolate:
+        # 変形版の初回描画が撮影用の背景に残らないよう、元のビューで先に描く
+        view.refresh(False, True)
 
     with ExitStack() as cleanup:
         # 一時ノードを既存の履歴に残さず、準備途中の失敗でも逆順で片付ける

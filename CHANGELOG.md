@@ -365,6 +365,9 @@
 
 ### Fixed
 
+- `ctrl_shp.icon_capture.capture_preview()` で、作成直後の変形版が背景に残り、
+  見本が欠けたり「描画されていません。」と表示されたりする問題を修正しました。
+  呼び出し方と撮影設定の変更は不要です。
 - `ModelEditorWidget` を最初のバー更新より先に閉じた場合にも、
   Maya 標準の終了処理を呼べるようにしました。埋め込み時は
   [親レイアウトにも名前を付けてください](bakedanuki/bakedanuki-util/docs/ui/README.md#工程6-16-2-modeleditorwidget)。

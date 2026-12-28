@@ -2,6 +2,7 @@
 """本体の撮影順、カメラと一時ノード、縮小見本を確認する。"""
 
 from types import SimpleNamespace
+from unittest.mock import Mock
 
 from maya import cmds
 from maya.api import OpenMaya as om
@@ -69,7 +70,9 @@ def scene_units(bd_util_nodes, request):
 def test_capture_session(scene_units, monkeypatch, residual, style, ratio):
     """線幅と撮影回数、残像検出時もカメラ、履歴と選択が戻ることを確認する。"""
     # standalone に存在しないパネルとカラーバッファだけを置き換える
-    view = SimpleNamespace(portWidth=lambda: 512, portHeight=lambda: 256)
+    view = SimpleNamespace(
+        portWidth=lambda: 512, portHeight=lambda: 256, refresh=Mock()
+    )
     views = SimpleNamespace(getM3dViewFromModelPanel=lambda panel: view)
     monkeypatch.setattr(capture, "omui", SimpleNamespace(M3dView=views))
     panel = {"camera": "persp", "grid": True}
@@ -156,6 +159,7 @@ def test_capture_session(scene_units, monkeypatch, residual, style, ratio):
         with icon_capture.session("testPanel") as take:
             assert take(settings).width() == 64
     assert len(images) == shot + 2
+    view.refresh.assert_not_called()
     assert sorted(cmds.ls(dag=True, long=True)) == before
     assert cmds.ls(selection=True) == [current]
     assert cmds.undoInfo(query=True, state=True) == undo
@@ -165,13 +169,37 @@ def test_capture_session(scene_units, monkeypatch, residual, style, ratio):
         take(settings)
 
 
+@pytest.mark.parametrize(
+    "height,error", [(255, "撮影領域が不足"), (256, "再描画失敗")]
+)
+def test_preview_before_setup(monkeypatch, height, error):
+    """寸法不足なら再描画せず、再描画の失敗時も撮影準備を始めない。"""
+    view = SimpleNamespace(
+        portWidth=lambda: 512,
+        portHeight=lambda: height,
+        refresh=Mock(side_effect=RuntimeError("再描画失敗")),
+    )
+    views = SimpleNamespace(getM3dViewFromModelPanel=lambda name: view)
+    monkeypatch.setattr(capture, "omui", SimpleNamespace(M3dView=views))
+    commands = Mock()
+    monkeypatch.setattr(capture, "cmds", commands)
+    settings = ctrl_shp.icon_capture_settings("Cube")
+    with pytest.raises(RuntimeError, match=error):
+        icon_capture.capture_preview("dedicated", settings)
+    if height < 256:
+        view.refresh.assert_not_called()
+    else:
+        view.refresh.assert_called_once_with(False, True)
+    assert commands.mock_calls == []
+
+
 @pytest.mark.parametrize("modified", [False, True])
 @pytest.mark.parametrize("fails", [False, True])
 @pytest.mark.parametrize("filtered", [False, True])
 def test_preview_isolation(
     bd_util_nodes, monkeypatch, modified, fails, filtered
 ):
-    """撮影中は親だけに限定し、例外時も表示対象、選択と変更状態を戻す。"""
+    """元の表示を一度描いてから撮影用の親に限定し、例外時も元に戻す。"""
     current = cmds.createNode("transform", name="keep")
     before = sorted(cmds.ls(dag=True, long=True))
     cmds.file(modified=modified)
@@ -183,14 +211,36 @@ def test_preview_isolation(
     }
     original = panel.copy()
     connection = {"dedicatedObjects": [current, "top"]} if filtered else {}
+    events = []
+
+    def assert_original_state():
+        """再描画時と撮影終了時の表示とシーンを、開始前と照合する。"""
+        assert connection == (
+            {"dedicatedObjects": [current, "top"]} if filtered else {}
+        )
+        assert all(panel[key] == value for key, value in original.items())
+        assert cmds.file(query=True, modified=True) == modified
+        assert cmds.ls(selection=True) == [current]
+        assert sorted(cmds.ls(dag=True, long=True)) == before
+        assert cmds.undoInfo(query=True, state=True)
+
+    def refresh(all_views, force):
+        """撮影用ノードの作成や表示の切り替えに先立ち、指定ビューだけを描く。"""
+        assert all_views is False and force is True
+        assert panel == original
+        assert_original_state()
+        events.append("refresh")
+
     view = SimpleNamespace(
         portWidth=lambda: 512,
         portHeight=lambda: 512,
+        refresh=refresh,
         getCamera=lambda: SimpleNamespace(
             fullPathName=lambda: original["camera"]
         ),
     )
-    views = SimpleNamespace(getM3dViewFromModelPanel=lambda name: view)
+    lookup = Mock(return_value=view)
+    views = SimpleNamespace(getM3dViewFromModelPanel=lookup)
     monkeypatch.setattr(capture, "omui", SimpleNamespace(M3dView=views))
 
     def options(name, query=False, edit=False, **kwargs):
@@ -217,8 +267,10 @@ def test_preview_isolation(
         else:
             connection[name].append(select)
 
-    def render(view, camera, parent, settings):
+    def render(target, camera, parent, settings):
         """撮影時の対象を確認し、描画が失敗する場合も再現する。"""
+        assert target is view
+        events.append("capture")
         name = "dedicatedObjects" if filtered else "temp"
         assert connection == {name: [parent]}
         assert panel["mainListConnection"] == name
@@ -242,11 +294,6 @@ def test_preview_isolation(
         assert (
             icon_capture.capture_preview("dedicated", settings).width() == 64
         )
-    assert connection == (
-        {"dedicatedObjects": [current, "top"]} if filtered else {}
-    )
-    assert all(panel[key] == value for key, value in original.items())
-    assert cmds.file(query=True, modified=True) == modified
-    assert cmds.ls(selection=True) == [current]
-    assert sorted(cmds.ls(dag=True, long=True)) == before
-    assert cmds.undoInfo(query=True, state=True)
+    lookup.assert_called_once_with("dedicated")
+    assert events == ["refresh", "capture"]
+    assert_original_state()
