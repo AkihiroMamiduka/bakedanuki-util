@@ -2504,9 +2504,12 @@ print(settings.line_width_ratio, settings.to_json())
 **工程6-18-2 実装済み**　[`bd_util.ui.SectionGroup`](../ui/README.md#固定見出しのグループ) を追加し、
 折りたたみグループと見出しの描画を共有します。
 
-**工程6-18-3以降の計画**　表示タブの Draw Override は
-Editor 上で Color と Display に分け、`DrawOverride` の設定構造は維持します。
-Joint の `drawStyle` は親の `joint` を対象とし、本体の `drawStyle` と区別します。
+**工程6-18-3 実装済み**　Editor の表示タブで Draw Override の中を Color と Display に分けました。
+設定は従来どおり `DrawOverride` の8項目です。親の初期化はグループ名を指定し、
+Color と Display の初期化はそれぞれの属性名を `reset_values()` に渡します。
+このため、固定見出しからの初期化で `overrideEnabled` は変わりません。
+
+**工程6-18-4以降の計画**　Joint の `drawStyle` は親の `joint` を対象とし、本体の `drawStyle` と区別します。
 [フォーカス範囲の取得](#工程5-13-範囲取得と変形設定のコピー)は
 `fit_focus()` の `shape`・`center`・`contain` の3方式を維持します。
 
