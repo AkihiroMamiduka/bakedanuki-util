@@ -2015,7 +2015,8 @@ Maya を終了し、使用するバージョンの `bdUtilNodes.mll` と Python 
 
 [既存の生成スクリプト](#アイコンの自動生成と配布)を使い、撮影条件の調整から保存・再撮影までを
 [bdCtrlShpIconEditor](node_operator/roadmap.md#工程6-16-アイコン撮影環境の整備) で行えます。
-以下は工程6-16-5-5までの仕様です。Draw StyleとDraw Widthへの対応は
+工程6-16-5-6で「撮影設定」に表記を統一し、比較欄と設定欄には[共通の横線](../ui/README.md#仕切り線の共通化)を使っています。
+Draw StyleとDraw Widthへの対応は
 [追加計画](#撮影設定と描画の追加計画)、起動処理の共通化は[工程6-17](process.md)にまとめます。
 tools 側がスクリプトと bdCtrlShpEditor の[共通開発メニュー](../ui/README.md#工程6-16-3-1-開発メニューの共通化)
 に起動経路を用意します。bdCtrlShpEditor の通常起動時や形状変更時には撮影しません。
@@ -2394,8 +2395,7 @@ python .\scripts\generate_ctrl_shp_icons.py --maya 2027 --publish Cube
 
 #### 撮影設定と描画の追加計画
 
-**工程6-16-5-6〜6-16-5-10で実装予定**　撮影ツールの「撮影情報」を「撮影設定」に揃え、
-[仕切り線](../ui/README.md#仕切り線の共通化)を共通化します。撮影に使う描画属性は
+**工程6-16-5-7〜6-16-5-10で実装予定**　撮影に使う描画属性は
 `drawStyle` と `drawWidth` の2項目に限定します。透過、手前表示、Template関連、
 カラー、変形入力、接続は引き続き対象外です。
 

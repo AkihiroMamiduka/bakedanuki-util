@@ -108,6 +108,7 @@ from .settings_path import SettingsPath
 from .group_box import GroupBox
 from .searchable_combo_box import SearchableComboBox
 from .segmented_button_group import SegmentedButtonGroup
+from .separator import HorizontalSeparator, VerticalSeparator
 from .status_indicator import StatusIndicator
 from .collapsible_group import CollapsibleGroup
 from .menu import add_menu_section
@@ -159,6 +160,8 @@ __all__ = [
     "GroupBox",
     "SearchableComboBox",
     "SegmentedButtonGroup",
+    "HorizontalSeparator",
+    "VerticalSeparator",
     "StatusIndicator",
     "CollapsibleGroup",
     "PathLineEdit",

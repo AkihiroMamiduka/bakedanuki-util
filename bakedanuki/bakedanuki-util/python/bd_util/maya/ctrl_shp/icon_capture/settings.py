@@ -1,5 +1,5 @@
 # coding: utf-8
-"""形状別の配布ファイルと撮影情報の共有に使う JSON の読み書き。"""
+"""形状別の配布ファイルと撮影設定の共有に使う JSON の読み書き。"""
 
 from __future__ import annotations
 

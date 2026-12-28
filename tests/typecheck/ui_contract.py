@@ -61,6 +61,8 @@ from bd_util.ui import (
     GroupBox,
     SearchableComboBox,
     SegmentedButtonGroup,
+    HorizontalSeparator,
+    VerticalSeparator,
     StatusIndicator,
     PathLineEdit,
     add_menu_section,
@@ -235,6 +237,10 @@ assert_type(PathLineEdit("C:/work").isReadOnly(), bool)
 assert_type(GroupBox(), GroupBox)
 assert_type(GroupBox(qt.QWidget()), GroupBox)
 assert_type(GroupBox("フィルター", qt.QWidget()).title(), str)
+assert_type(HorizontalSeparator(), HorizontalSeparator)
+assert_type(HorizontalSeparator(qt.QWidget()), HorizontalSeparator)
+assert_type(VerticalSeparator(), VerticalSeparator)
+assert_type(VerticalSeparator(qt.QWidget()), VerticalSeparator)
 group = CollapsibleGroup(
     "Axis", qt.QWidget(), expanded=False, header_height=24
 )

@@ -9,6 +9,9 @@
 
 ### Added
 
+- `bd_util.ui` に[横線と縦線](bakedanuki/bakedanuki-util/docs/ui/README.md#仕切り線の共通化)を表示する
+  `HorizontalSeparator` と `VerticalSeparator` を追加しました。`add_menu_section()` の
+  見出しも同じ横線を使用します。既存の呼び出しや個人設定の変更は不要です。
 - [アイコンの再撮影](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#開発環境の確認とファイル更新)用に
   `ctrl_shp.icon_capture.publish_command()` を追加しました。操作中のMayaと同じ年版で
   指定した1形状を更新するための引数を返します。既存の撮影設定やコマンドに変更はありません。

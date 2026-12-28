@@ -8,6 +8,7 @@ from typing import cast
 
 from . import qt
 from ._heading import heading_color
+from .separator import HorizontalSeparator
 
 __all__ = ["add_menu_section"]
 
@@ -48,9 +49,7 @@ def add_menu_section(menu: qt.QMenu, text: str) -> qt.QtWidgets.QWidgetAction:
     )
     label.setPalette(palette)
     layout.addWidget(label)
-    line = qt.QtWidgets.QFrame(header)
-    line.setFrameShape(qt.QtWidgets.QFrame.Shape.HLine)
-    layout.addWidget(line, 1)
+    layout.addWidget(HorizontalSeparator(header), 1)
     section.setDefaultWidget(header)
     cast(Callable[[qt.QAction], None], getattr(menu, "addAction"))(section)
     return section
