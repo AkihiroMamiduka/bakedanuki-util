@@ -13,7 +13,7 @@ from .._edit_plug import queue_value, read_value
 from ..attribute_edit import plug_error, stored_value
 from ..attributes import AttributeValue
 from .settings import IconCaptureSettings, shape_attribute_definitions
-from .source import camera_path, source_path, world_rotation
+from .source import camera_path, relative_rotation, source_path, world_rotation
 
 __all__ = ["apply_settings"]
 
@@ -71,13 +71,7 @@ def _camera_changes(
         raise ValueError("カメラの下にある本体には適用できません。")
 
     # 正投影撮影と同じ ZXY から、調整用カメラ固有の回転順に変換する
-    relative = om.MEulerRotation(
-        -math.radians(settings.elevation),
-        math.radians(settings.azimuth),
-        math.radians(settings.roll),
-        om.MEulerRotation.kZXY,
-    )
-    world = relative.asMatrix() * world_rotation(shape)
+    world = relative_rotation(settings) * world_rotation(shape)
     order = node.findPlug("rotateOrder", False).asShort()
     rotation = om.MEulerRotation.decompose(world, order)
     rotation = rotation.closestSolution(node.rotation())

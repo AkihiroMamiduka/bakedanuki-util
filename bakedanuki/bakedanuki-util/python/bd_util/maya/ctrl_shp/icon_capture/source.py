@@ -107,6 +107,16 @@ def settings_from_source(
     return _settings(*source_path(value), azimuth, elevation, roll)
 
 
+def relative_rotation(settings: IconCaptureSettings) -> om.MMatrix:
+    """本体基準の撮影方向を、適用と保存の照合で共通の回転行列に直す。"""
+    return om.MEulerRotation(
+        -math.radians(settings.elevation),
+        math.radians(settings.azimuth),
+        math.radians(settings.roll),
+        om.MEulerRotation.kZXY,
+    ).asMatrix()
+
+
 def world_rotation(path: om.MDagPath) -> om.MMatrix:
     """対象とカメラの移動、非一様スケールやシアーを相対回転から除く。"""
     transform = om.MTransformationMatrix(path.inclusiveMatrix())

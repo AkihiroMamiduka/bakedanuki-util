@@ -2307,7 +2307,7 @@ tree_icon = ctrl_shp.icon_capture.preview_image(image, 16)
 
 #### 開発環境の確認とファイル更新
 
-工程6-16-5-2以降の計画です。生成スクリプトは自身の配置から撮影設定の読み込み元と
+工程6-16-5-2から撮影設定の保存に対応しました。生成スクリプトは自身の配置から撮影設定の読み込み元と
 画像の更新先を決めます。例えば、配布版の JSON を編集して別の開発版のスクリプトを
 実行すると、開発版の JSON で撮影され、画像も開発版にしか反映されません。
 この取り違えを防ぐため、util 側で次の位置関係を確認します。
@@ -2330,8 +2330,30 @@ bakedanuki-util/                         開発リポジトリ
    対象形状ディレクトリに収まることを実パスで確認します。JSON の `shapeType` も対象と照合し、
    クリップボードから更新パスを受け取りません。
 
+次の例は作業シーンのCubeと `persp` から調整結果を取得し、**開発版のJSONを上書きします**。
+Pythonから実行する場合、画面内に収まるかは保存前に `capture_preview()` などで確認してください。
+
+```python
+from bd_util.maya import ctrl_shp
+
+capture = ctrl_shp.icon_capture
+name = ctrl_shp.names.CUBE
+root = capture.development_root(name)
+settings = capture.settings_from_camera("arm_ctrl", "|persp")
+path = capture.save_settings(name, settings)
+```
+
+- `development_root()` は確認できた開発ルートを返します。`save_settings()` は独立して同じ確認を
+  行い、既存のJSONと引数の形状名が一致する場合のみ対象のファイルを更新し、そのパスを返します。
+  ファイルの欠落、リンク先の不一致、既存の設定が不正な場合は更新しません。
+- `IconCaptureSettings.to_dict()` は `to_json()` と同じ項目を返します。形状属性は初期値との差分です。
+  カメラの向きは回転行列で照合し、再取得時の角度の丸め誤差だけでは書き換えません。
+  形状属性だけを編集したときは、ファイルにある角度の表記を保ちます。
+- 変更がある場合は `json_file.write()` で同じディレクトリに一時ファイルを作り、書き込み後に
+  置き換えます。保存の失敗時は元のJSONを保ちます。MayaのUndoの対象にはなりません。
+
 配布環境や照合できない環境でも、対象指定、比較、設定の取得・コピー・貼り付けは利用できます。
-ファイルを更新する次の3操作は無効にし、理由をツールチップで案内します。
+ファイルを更新する操作は無効にし、理由をツールチップで案内します。
 開発メニューの表示だけで書き込みを許可せず、実行時にも更新先を確認します。
 
 | bdCtrlShpIconEditor の操作 | util 側の処理 |

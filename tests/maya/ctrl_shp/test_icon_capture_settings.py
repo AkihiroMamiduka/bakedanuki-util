@@ -40,49 +40,32 @@ def test_only_requested_settings_are_read(monkeypatch, maya_cmds):
     assert reads == [ctrl_shp.icons.CUBE.with_name(_FILE)]
 
 
-def test_distributed_settings_match_original_capture():
-    """従来の全32形状の撮影角度・追加属性が個別の JSON に移っている。"""
+def test_distributed_settings_match_shapes():
+    """各形状の現在の構図が共有用の形式で再現でき、他の形状と混ざらない。"""
     root = Path(ctrl_shp.__file__).resolve().parent / "shapes"
-    assert {p.relative_to(root).as_posix() for p in root.rglob(_FILE)} == {
-        f"{key.lower()}/{_FILE}" for key in ctrl_shp.icons.__all__
+    paths = {p for p in root.rglob(_FILE)}
+    expected = {
+        root / key.lower() / _FILE: getattr(ctrl_shp.names, key)
+        for key in ctrl_shp.icons.__all__
     }
-    directions = {
-        (0, 90): (
-            "Square Circle Diamond Triangle Line CrossLine Gear ArrowPlanar "
-            "SquareArrowPlanar DiamondArrowPlanar CircleArrowPlanar ArcRadial"
-        ),
-        (0, 30): "CrossArcRadial Octahedron",
-        (42, 14): "ArcAxial",
-        (-35, 34): "CrossArcAxial",
-        (-28, 17): (
-            "Cylinder Capsule ArrowSpatial SquareArrowSpatial "
-            "DiamondArrowSpatial CircleArrowSpatial SquareArrowAxial "
-            "DiamondArrowAxial CircleArrowAxial"
-        ),
-        (32, 24): (
-            "Cube CrossLine3Axis Sphere ColorCube ColorCornerCube "
-            "ColorCrossLine3Axis ColorSphere"
-        ),
-    }
-    seen = set()
-    for (azimuth, elevation), names in directions.items():
-        for name in names.split():
-            attrs = {}
-            if "Arc" in name:
-                attrs = {"wide": True, "wideWidth": 0.23}
-            elif name == "ColorCornerCube":
-                attrs = {"cornerWidth": 0.28}
-            settings = ctrl_shp.icon_capture_settings(name)
-            assert settings == ctrl_shp.IconCaptureSettings(
-                name, azimuth, elevation, attributes=attrs
-            ), name
-            path = ctrl_shp.shape_definition(name).icon_capture_settings_path
-            assert json.loads(path.read_text(encoding="utf-8")) == json.loads(
-                settings.to_json()
-            ), name
-            seen.add(name)
-    assert seen == set(ctrl_shp.shape_names())
-    assert len(seen) == 32
+    assert paths == set(expected)
+    assert set(expected.values()) == set(ctrl_shp.shape_names())
+    assert len(expected) == 32
+
+    # 構図の調整後も、配布ファイルと同じ形状・角度・初期値との差分を使う
+    for path, name in expected.items():
+        assert (
+            ctrl_shp.shape_definition(name).icon_capture_settings_path == path
+        )
+        settings = ctrl_shp.icon_capture_settings(name)
+        assert settings.shape_type == name
+        assert json.loads(path.read_text(encoding="utf-8")) == json.loads(
+            settings.to_json()
+        ), name
+        assert (
+            ctrl_shp.IconCaptureSettings.from_json(settings.to_json())
+            == settings
+        )
 
 
 def test_capture_json_round_trip():

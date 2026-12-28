@@ -269,6 +269,14 @@ def check_icon_capture_settings() -> None:
     assert_type(settings.elevation, float)
     assert_type(settings.roll, float)
     assert_type(settings.attributes, Mapping[str, ctrl_shp.AttributeValue])
+    assert_type(settings.to_dict(), dict[str, object])
+    assert_type(
+        ctrl_shp.icon_capture.development_root(settings.shape_type), Path
+    )
+    assert_type(
+        ctrl_shp.icon_capture.save_settings(settings.shape_type, settings),
+        Path,
+    )
     text = assert_type(settings.to_json(), str)
     assert_type(
         ctrl_shp.IconCaptureSettings.from_json(text),

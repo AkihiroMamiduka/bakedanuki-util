@@ -119,9 +119,9 @@ class IconCaptureSettings:
         changes = _shape_attributes(self.shape_type, self.attributes)
         object.__setattr__(self, "attributes", changes)
 
-    def to_json(self) -> str:
-        """配布ファイルとクリップボードで共用する JSON 文字列を返す。"""
-        data = {
+    def to_dict(self) -> dict[str, object]:
+        """撮影設定の保存とクリップボードで共用する辞書を返す。"""
+        return {
             "shapeType": self.shape_type,
             "camera": {
                 "azimuth": self.azimuth,
@@ -130,7 +130,12 @@ class IconCaptureSettings:
             },
             "attributes": dict(self.attributes),
         }
-        return json.dumps(data, indent=2, ensure_ascii=False, allow_nan=False)
+
+    def to_json(self) -> str:
+        """配布ファイルとクリップボードで共用する JSON 文字列を返す。"""
+        return json.dumps(
+            self.to_dict(), indent=2, ensure_ascii=False, allow_nan=False
+        )
 
     @classmethod
     def from_json(cls, text: str) -> Self:

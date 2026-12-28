@@ -9,6 +9,10 @@
 
 ### Added
 
+- [開発環境でのアイコン撮影設定の保存](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#開発環境の確認とファイル更新)に
+  `ctrl_shp.icon_capture.development_root()`、`save_settings()` と
+  `IconCaptureSettings.to_dict()` を追加しました。保存先は読み込み中の開発版の対象形状に限ります。
+  既存のJSONはそのまま使用でき、PNGとシーンは変わりません。
 - 取得済みの[アイコン撮影条件の適用](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#撮影条件を本体とカメラへ適用する)に
   `ctrl_shp.icon_capture.apply_settings()` を追加しました。指定した本体とカメラの変更を
   1回でUndoできます。Maya 2025〜2027の `bdUtilCommands.py` を同時に更新してください。
