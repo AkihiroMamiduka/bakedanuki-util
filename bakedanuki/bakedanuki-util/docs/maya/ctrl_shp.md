@@ -2575,6 +2575,13 @@ Offset Line の判定には `geoOffset` と `axisOffset` の計6成分に加え�
 `fit_focus()` の引数と計算は従来どおりで、`mode` を省略したときは常に `shape` を使います。
 原点中心で幅を保つ場合は `center`、原点中心で形状全体を含める場合は `contain` を指定します。
 
+**工程6-18-7 [総合確認](node_operator/testing.md#工程6-18-7-総合確認)**
+
+`line_condition_attributes()` は監視する末端属性を返します。Maya で `geoOffset` を一括設定すると、
+親の複合属性だけが変更通知に届くことがあります。Editor ではその子属性も監視対象と照合します。
+また、本体を複数の親で共有すると、シェイプから得た最初の DAG パスが選択中の親を通るとは限りません。
+`role="joint"` の読み取り・書き込みには対象の joint を直接指定します。
+
 ### 工程6-19 Offsetのマッチ機能
 
 **計画**　指定した `transform` または `joint` の原点をワールド座標で取得し、
