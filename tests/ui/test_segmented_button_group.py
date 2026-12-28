@@ -21,7 +21,16 @@ def owner(qt_application: qt.QApplication) -> Iterator[qt.QWidget]:
 @pytest.mark.parametrize("columns", [None, 4, 3])
 def test_fixed_grid(owner: qt.QWidget, columns: int | None) -> None:
     """1行・4列2行・端数行で、表示名の長さや選択が列幅に影響しない。"""
-    labels = ("1D", "2D", "3D", "円弧", "矢印2D", "矢印3D", "軸カラー", "設定")
+    labels = (
+        "1D",
+        "2D",
+        "3D",
+        "円弧",
+        "矢印2D",
+        "矢印3D",
+        "軸カラー",
+        "その他",
+    )
     group = SegmentedButtonGroup(labels, owner, columns=columns)
     layout = qt.QVBoxLayout(owner)
     layout.setContentsMargins(0, 0, 0, 0)

@@ -105,7 +105,7 @@ def test_shape_category_display_order():
             ),
         ),
         ("軸カラー", _AXIS_COLOR_NAMES),
-        ("設定", ("Gear",)),
+        ("その他", ("Gear",)),
     )
     display = ctrl_shp.editable_shape_names()
     assert display == tuple(name for c in categories for name in c.shape_names)

@@ -413,6 +413,9 @@
 
 ### Changed
 
+- `ctrl_shp.shape_categories()` が返す Gear の[カテゴリ表示名](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#表示順とカテゴリの共通定義)を
+  「設定」から「その他」に変更しました。`label` で比較している場合は比較する文字列を更新してください。
+  形状名、所属、表示順は同じです。シーンや個人設定の移行は不要です。
 - `ctrl_shp.icon_capture.settings_from_camera()` に `panel=` を追加し、
   [Lineの線幅](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#工程6-16-5-9-線幅の指定保存撮影)を
   本体の投影寸法に合わせて保存・撮影できます。JSONでは撮影用の `lineWidthRatio` と

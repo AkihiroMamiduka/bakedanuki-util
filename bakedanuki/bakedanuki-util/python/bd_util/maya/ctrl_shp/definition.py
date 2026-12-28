@@ -139,7 +139,7 @@ _SHAPE_CATEGORIES = (
             names.COLOR_SPHERE,
         ),
     ),
-    ShapeCategory("設定", (names.GEAR,)),
+    ShapeCategory("その他", (names.GEAR,)),
 )
 
 # 型注釈と実行時の候補を同じ `Literal` から取得する

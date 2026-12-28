@@ -1934,7 +1934,7 @@ ColorCornerCube の初回描画と連続更新の計測は[総合確認と性能
 | 矢印2D | ArrowPlanar、SquareArrowPlanar、DiamondArrowPlanar、CircleArrowPlanar |
 | 矢印3D | SquareArrowAxial、DiamondArrowAxial、CircleArrowAxial、ArrowSpatial、SquareArrowSpatial、DiamondArrowSpatial、CircleArrowSpatial |
 | 軸カラー | ColorCube、ColorCornerCube、ColorCrossLine3Axis、ColorSphere |
-| 設定 | Gear |
+| その他 | Gear |
 
 ```python
 from bd_util.maya import ctrl_shp
@@ -2496,8 +2496,12 @@ print(settings.line_width_ratio, settings.to_json())
 工程6-18〜6-21は[第6段階の追加計画](node_operator/roadmap.md#第6段階の追加計画)です。
 [共通UI部品](../ui/README.md#工程6-18から6-21の共通部品の計画)と[検証計画](node_operator/testing.md#工程6-18から6-21の検証計画)も参照してください。
 
-**計画**　[カテゴリ](#表示順とカテゴリの共通定義)の「設定」を「その他」に改めます。
-軸カラー4形状の変形版は引き続き Scale 専用です。表示タブの Draw Override は
+**工程6-18-1 実装済み**　Gear の[カテゴリ](#表示順とカテゴリの共通定義)の表示名を
+「設定」から「その他」に変更しました。形状の所属と表示順は同じです。
+軸カラー4形状の変形版は引き続き Scale 専用です。Editor ではこれらだけを選択した場合も
+変形タイプの候補を開いて Scale を確認できます。選び直しても値や接続は変わりません。
+
+**工程6-18-2以降の計画**　表示タブの Draw Override は
 Editor 上で Color と Display に分け、`DrawOverride` の設定構造は維持します。
 Joint の `drawStyle` は親の `joint` を対象とし、本体の `drawStyle` と区別します。
 [フォーカス範囲の取得](#工程5-13-範囲取得と変形設定のコピー)は
