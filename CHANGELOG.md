@@ -9,6 +9,9 @@
 
 ### Added
 
+- [アイコンの再撮影](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#開発環境の確認とファイル更新)用に
+  `ctrl_shp.icon_capture.publish_command()` を追加しました。操作中のMayaと同じ年版で
+  指定した1形状を更新するための引数を返します。既存の撮影設定やコマンドに変更はありません。
 - [開発環境でのアイコン撮影設定の保存](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#開発環境の確認とファイル更新)に
   `ctrl_shp.icon_capture.development_root()`、`save_settings()` と
   `IconCaptureSettings.to_dict()` を追加しました。保存先は読み込み中の開発版の対象形状に限ります。

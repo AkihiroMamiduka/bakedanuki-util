@@ -1,8 +1,9 @@
 # coding: utf-8
-"""開発用の形状別ディレクトリに限って撮影条件を保存することを確認する。"""
+"""開発用の形状別ディレクトリに限定した撮影条件の保存と再撮影の準備。"""
 
 import os
 from pathlib import Path
+import sys
 
 import pytest
 
@@ -47,6 +48,79 @@ def checkout(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 def _snapshot(root: Path) -> dict[Path, bytes]:
     """更新対象以外の変更や失敗時の作業ファイルの残存も検出する。"""
     return {p: p.read_bytes() for p in root.rglob("*") if p.is_file()}
+
+
+@pytest.fixture
+def launcher(checkout: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """パスに空白を含む Maya の隣に仮の実行ファイルを置く。"""
+    directory = checkout.parent / "Maya bin"
+    directory.mkdir()
+    monkeypatch.setattr(sys, "executable", str(directory / "maya.exe"))
+    mayapy = directory / "mayapy.exe"
+    mayapy.touch()
+    return mayapy
+
+
+def _install_plugin(checkout: Path, year: int) -> None:
+    """指定した年版のプラグインだけを仮の開発パッケージに配置する。"""
+    directory = (
+        checkout / "bakedanuki/bakedanuki-util/plug-ins" / f"maya{year}"
+    )
+    directory.mkdir(parents=True)
+    (directory / "bdUtilNodes.mll").touch()
+
+
+@pytest.mark.parametrize("year", [2025, 2026, 2027])
+def test_publish_command(
+    checkout: Path, launcher: Path, monkeypatch: pytest.MonkeyPatch, year: int
+) -> None:
+    """実行中の年版と対象1形状を指定し、生成前にファイルを変更しない。"""
+    monkeypatch.setattr(development, "maya_major_version", lambda: year)
+    _install_plugin(checkout, year)
+    original = _snapshot(checkout)
+    assert icon_capture.publish_command("Cube") == (
+        str(launcher),
+        "-I",
+        "-S",
+        "-X",
+        "utf8",
+        str(checkout / _SCRIPT),
+        "--maya",
+        str(year),
+        "--publish",
+        "Cube",
+    )
+    assert _snapshot(checkout) == original
+    # 以前の照合結果を流用せず、同じ開発コピーに属するかを再確認する
+    (checkout / _SCRIPT).unlink()
+    with pytest.raises(ValueError, match=_SCRIPT.name):
+        icon_capture.publish_command("Cube")
+
+
+@pytest.mark.usefixtures("launcher")
+@pytest.mark.parametrize("year, installed", [(2024, 2024), (2027, 2026)])
+def test_publish_rejects_wrong_version(
+    checkout: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    year: int,
+    installed: int,
+) -> None:
+    """未対応の年版や別年版のプラグインを撮影に使わない。"""
+    monkeypatch.setattr(development, "maya_major_version", lambda: year)
+    _install_plugin(checkout, installed)
+    with pytest.raises(ValueError, match=str(year)):
+        icon_capture.publish_command("Cube")
+
+
+def test_publish_requires_mayapy(
+    checkout: Path, launcher: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """所定の実行ファイルがない場合は環境変数から代替を探さない。"""
+    monkeypatch.setattr(development, "maya_major_version", lambda: 2025)
+    _install_plugin(checkout, 2025)
+    launcher.unlink()
+    with pytest.raises(ValueError, match="mayapy"):
+        icon_capture.publish_command("Cube")
 
 
 def test_save_settings(checkout: Path) -> None:

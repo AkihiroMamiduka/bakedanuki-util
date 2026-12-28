@@ -274,6 +274,10 @@ def check_icon_capture_settings() -> None:
         ctrl_shp.icon_capture.development_root(settings.shape_type), Path
     )
     assert_type(
+        ctrl_shp.icon_capture.publish_command(settings.shape_type),
+        tuple[str, ...],
+    )
+    assert_type(
         ctrl_shp.icon_capture.save_settings(settings.shape_type, settings),
         Path,
     )

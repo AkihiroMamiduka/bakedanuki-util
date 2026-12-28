@@ -1768,7 +1768,7 @@ Cube と Circle の置換から順に次の規則を適用します。
 実行します。Windows の Python から専用設定の Maya 本体を別プロセスで起動します。
 コマンドで `--maya` を省略した場合の既定は Maya 2025 で、対象年の
 `plug-ins/maya<年>/bdUtilNodes.mll` と VP2 が必要です。起動中の Maya のシーンや設定には触れません。
-[bdCtrlShpIconEditor からの再撮影](#開発環境の確認とファイル更新)では操作中の年版を明示する計画です。
+[bdCtrlShpIconEditor からの再撮影](#開発環境の確認とファイル更新)では操作中の年版を明示します。
 
 ```powershell
 # 全形状を試しに撮影する
@@ -2362,7 +2362,21 @@ path = capture.save_settings(name, settings)
 | 保存済みの設定で再撮影 | ディスク上の JSON を使って対象の `icon.png` だけを更新する。編集中の設定は保存しない |
 | 保存してアイコンを更新 | JSON の保存に成功した場合だけ、同じ形状を保存済みの設定で再撮影する |
 
-工程6-16-5-3では tools から[生成コマンド](#アイコンの自動生成と配布)を非同期で実行します。
+工程6-16-5-3から、tools は次のように[生成コマンド](#アイコンの自動生成と配布)を取得します。
+
+```python
+from bd_util.maya import ctrl_shp
+
+command = ctrl_shp.icon_capture.publish_command(ctrl_shp.names.CUBE)
+program, *arguments = command
+```
+
+`publish_command()` は実行ファイルと引数を `tuple[str, ...]` で返します。呼び出し時に
+開発ルート、設定、対象年版の `bdUtilNodes.mll` と、起動中の Maya と同じディレクトリの
+`mayapy.exe` を確認します。この関数の呼び出しだけでは起動もファイル更新もしません。
+tools はシェルを介さずに `mayapy.exe -I -S -X utf8` とスクリプトの絶対パス、年版、
+公開対象を渡します。コマンドの終了コードが 0 のときだけ更新成功として扱います。
+
 例えば Maya 2027 で Cube を更新する場合、確認した util の開発ルートで次の指定を使います。
 
 ```powershell

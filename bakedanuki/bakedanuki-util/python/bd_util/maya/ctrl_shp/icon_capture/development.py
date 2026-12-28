@@ -1,22 +1,25 @@
 # coding: utf-8
-"""読み込み中の開発パッケージに限定したアイコン撮影設定の保存。"""
+"""読み込み中の開発パッケージに限定した撮影設定の保存と再撮影の準備。"""
 
 from __future__ import annotations
 
 from dataclasses import replace
 from pathlib import Path
+import sys
 
 from .... import __file__ as _package_file
 from ....py import json_file
+from ...node._maya_version import SUPPORTED_MAYA_VERSIONS, maya_major_version
 from .. import names
 from ..definition import shape_definition
 from ..names import ShapeName
 from .settings import IconCaptureSettings, icon_capture_settings
 from .source import relative_rotation
 
-__all__ = ["development_root", "save_settings"]
+__all__ = ["development_root", "publish_command", "save_settings"]
 
-_PACKAGE = Path("bakedanuki/bakedanuki-util/python/bd_util")
+_MODULE = Path("bakedanuki/bakedanuki-util")
+_PACKAGE = _MODULE / "python/bd_util"
 _GENERATOR = Path("scripts/generate_ctrl_shp_icons.py")
 
 
@@ -66,6 +69,46 @@ def development_root(shape_type: ShapeName) -> Path:
         OSError: ファイルを確認できない場合。
     """
     return _target(shape_type)[0]
+
+
+def publish_command(shape_type: ShapeName) -> tuple[str, ...]:
+    """実行中の Maya と同じ年版で1形状を再撮影するコマンドを組み立てる。
+
+    起動のたびに開発環境を確認できるよう、呼び出しごとに配置を調べます。
+    この関数ではプロセスを起動せず、設定や画像も書き換えません。
+
+    Args:
+        shape_type: 保存済みの撮影設定でアイコンを更新する本体の形状名。
+
+    Returns:
+        実行ファイルの絶対パスと、シェルを介さずに渡す引数の並び。
+
+    Raises:
+        ValueError: 開発環境、撮影設定、年版、実行ファイルの配置が不正な場合。
+        OSError: ファイルを確認できない場合。
+    """
+    root = development_root(shape_type)
+    year = maya_major_version()
+    if year not in SUPPORTED_MAYA_VERSIONS:
+        raise ValueError(f"Maya {year} でのアイコン撮影には対応していません。")
+    _check_file(root / _MODULE / f"plug-ins/maya{year}/bdUtilNodes.mll")
+
+    # PATH 上の別年版や操作中の Maya の Python 設定に依存しない
+    mayapy = Path(sys.executable).with_name("mayapy.exe")
+    if not mayapy.is_absolute() or not mayapy.is_file():
+        raise ValueError(f"Maya {year} の mayapy を確認できません。{mayapy}")
+    return (
+        str(mayapy),
+        "-I",
+        "-S",
+        "-X",
+        "utf8",
+        str(root / _GENERATOR),
+        "--maya",
+        str(year),
+        "--publish",
+        shape_type,
+    )
 
 
 def save_settings(
