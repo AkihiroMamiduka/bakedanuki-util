@@ -404,6 +404,11 @@
 
 ### Changed
 
+- [アイコン撮影設定](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#撮影設定と描画の追加計画)の
+  `attributes` に `drawStyle` を追加しました。Fill（1）のときだけ保存します。従来のJSONは移行不要です。
+  `apply_settings()` は省略時にLineへ戻します。旧版ではFillを含むJSONを読み込めないため、
+  共有先の `bakedanuki-util` も更新してください。線幅の設定と配布済みの画像は変わりません。
+
 - bdCtrlShp の[全32形状の定義](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#工程6-16-1-6-形状別の定義の統合)を
   `shapes/<形状>/__init__.py` に統合しました。配布先に旧 `shapes/<形状>/definition.py` を
   残さず更新してください。共通の `ctrl_shp/definition.py` は引き続き必要です。

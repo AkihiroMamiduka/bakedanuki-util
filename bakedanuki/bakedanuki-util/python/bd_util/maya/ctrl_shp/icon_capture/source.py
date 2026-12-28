@@ -12,7 +12,7 @@ from ...node._selection import node_selection
 from .._edit_plug import read_value
 from ..definition import definition_for_node_type
 from ..names import ShapeName
-from .settings import IconCaptureSettings, shape_attribute_definitions
+from .settings import IconCaptureSettings, capture_attribute_definitions
 
 __all__ = ["resolve_source", "settings_from_source", "settings_from_camera"]
 
@@ -73,11 +73,11 @@ def _settings(
     elevation: float,
     roll: float,
 ) -> IconCaptureSettings:
-    """撮影用の形状属性を現在の値から読み直す。"""
+    """形状属性と描画スタイルを現在の値から読み直す。"""
     node = om.MFnDependencyNode(shape.node())
     attributes = {
         attr.name: read_value(node.findPlug(attr.name, False), attr.attr_type)
-        for attr in shape_attribute_definitions(name).values()
+        for attr in capture_attribute_definitions(name).values()
     }
     return IconCaptureSettings(name, azimuth, elevation, roll, attributes)
 
@@ -98,8 +98,8 @@ def settings_from_source(
         roll: カメラのローカル Z 軸回りの回転角（度）。既定は 0 度。
 
     Returns:
-        形状属性の初期値との差分を cm と度で保持する撮影条件。
-        色、描画設定、変形入力や接続は読み取らない。
+        形状属性と `drawStyle` の初期値との差分を保持する撮影条件。
+        距離は cm、角度は度。線幅、色、変形入力や接続は含めない。
 
     Raises:
         ValueError: 本体を特定できない場合、撮影方向や属性値が不正な場合。
@@ -155,7 +155,7 @@ def settings_from_camera(
         camera: カメラシェイプまたは直下にカメラを1つ持つ親の名前、DAG パス、実体。
 
     Returns:
-        `session()` で同じ向きを再現できる方位角・仰角・ロール（度）と静的な形状設定。
+        方位角・仰角・ロール（度）と、形状属性と `drawStyle` の差分。
 
     Raises:
         ValueError: 対象かカメラを特定できない場合、回転や形状属性が不正な場合。

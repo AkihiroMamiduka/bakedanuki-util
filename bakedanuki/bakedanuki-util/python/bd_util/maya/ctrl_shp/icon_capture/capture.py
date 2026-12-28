@@ -90,7 +90,7 @@ def _set_camera(camera: str, settings: IconCaptureSettings) -> None:
 
 
 def _set_shape(shape: str, settings: IconCaptureSettings) -> None:
-    """通常版に撮影用の色と、表示単位に依存しない形状差分を設定する。"""
+    """通常版に撮影用の色、形状属性の差分と描画スタイルを設定する。"""
     _set_attr(shape + ".overrideEnabled", True)
     _set_attr(shape + ".overrideRGBColors", True)
     _set_attr(shape + ".overrideColorRGB", 0.81, 0.89, 0.96)
@@ -115,7 +115,7 @@ def _capture(
     parent: str,
     settings: IconCaptureSettings,
 ) -> qt.QImage:
-    """背景と比較し、線幅を調整してから撮影して削除後の描画も検査する。"""
+    """Line だけ線幅を調整し、どちらの描画スタイルでも削除後の残像を調べる。"""
     from . import _image
 
     definition = shape_definition(settings.shape_type)
@@ -126,8 +126,10 @@ def _capture(
     )
     try:
         _set_shape(shape, settings)
-        width = _image.draw_width(_image.capture(view), background)
-        _set_attr(shape + ".drawWidth", width)
+        # Line は既定値のため、保存された差分に描画スタイルがなくても線幅を揃える
+        if settings.attributes.get("drawStyle", 0) == 0:
+            width = _image.draw_width(_image.capture(view), background)
+            _set_attr(shape + ".drawWidth", width)
         image = _image.icon(_image.capture(view), background)
     finally:
         cmds.delete(shape)
@@ -165,7 +167,7 @@ def capture_preview(panel: str, settings: IconCaptureSettings) -> qt.QImage:
 
     Args:
         panel: 表示中の埋め込みパネル名。縦横とも256px以上必要。
-        settings: 通常版で再現する形状属性とローカル空間の撮影方向。
+        settings: 通常版で再現する形状属性、描画スタイルとローカル空間の撮影方向。
 
     Returns:
         配布用の画像と同じ手順で撮影した64px四方の画像。

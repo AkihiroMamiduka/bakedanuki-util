@@ -61,8 +61,9 @@ def scene_units(bd_util_nodes, request):
 
 
 @pytest.mark.parametrize("residual", [False, True])
-def test_capture_session(scene_units, monkeypatch, residual):
-    """実ノードを使い、削除後の残像検出時もカメラ、履歴と選択を元に戻す。"""
+@pytest.mark.parametrize("style", [0, 1], ids=["line", "fill"])
+def test_capture_session(scene_units, monkeypatch, residual, style):
+    """両スタイルの撮影回数と、残像検出時もカメラ、履歴と選択が戻ることを確認する。"""
     # standalone に存在しないパネルとカラーバッファだけを置き換える
     view = SimpleNamespace(portWidth=lambda: 512, portHeight=lambda: 256)
     views = SimpleNamespace(getM3dViewFromModelPanel=lambda panel: view)
@@ -80,9 +81,11 @@ def test_capture_session(scene_units, monkeypatch, residual):
     monkeypatch.setattr(cmds, "modelPanel", options)
     monkeypatch.setattr(cmds, "modelEditor", options)
     images = []
+    # 背景と削除後の確認に加え、Line のときだけ本撮影の前に線幅を測る
+    shot = 2 if style == 0 else 1
 
     def pixels(target):
-        """背景、仮の線幅、調整後の線幅、形状削除後の順に確認する。"""
+        """実ノードの撮影時の描画スタイルと線幅、削除後の状態を確認する。"""
         assert target is view
         camera = panel["camera"]
         assert not panel["grid"]
@@ -103,25 +106,26 @@ def test_capture_session(scene_units, monkeypatch, residual):
         image = np.zeros((256, 512, 3), dtype=np.uint8)
         shapes = cmds.ls(type="bdCtrlShp_ColorCornerCube")
         index = len(images)
-        if index in (1, 2):
+        if 1 <= index <= shot:
             assert len(shapes) == 1
             shape = shapes[0]
             corner = cmds.getAttr(shape + ".cornerWidth")
             assert om.MDistance.uiToInternal(corner) == pytest.approx(0.28)
             assert cmds.getAttr(shape + ".overrideEnabled")
-            if index == 2:
-                assert cmds.getAttr(shape + ".drawWidth") == pytest.approx(5.8)
+            assert cmds.getAttr(shape + ".drawStyle") == style
+            width = 5.8 if index == 2 else 1.0
+            assert cmds.getAttr(shape + ".drawWidth") == pytest.approx(width)
             image[10:118, 10:118] = 255
         else:
             assert not shapes
-            if residual and index == 3:
+            if residual and index == shot + 1:
                 image[5, 5] = 1
         images.append(image)
         return image
 
     monkeypatch.setattr(_image, "capture", pixels)
     settings = ctrl_shp.IconCaptureSettings(
-        "ColorCornerCube", 32, 24, 9, {"cornerWidth": 0.28}
+        "ColorCornerCube", 32, 24, 9, {"cornerWidth": 0.28, "drawStyle": style}
     )
     current = cmds.createNode("transform", name="selected")
     before = sorted(cmds.ls(dag=True, long=True))
@@ -134,7 +138,7 @@ def test_capture_session(scene_units, monkeypatch, residual):
     else:
         with icon_capture.session("testPanel") as take:
             assert take(settings).width() == 64
-    assert len(images) == 4
+    assert len(images) == shot + 2
     assert sorted(cmds.ls(dag=True, long=True)) == before
     assert cmds.ls(selection=True) == [current]
     assert cmds.undoInfo(query=True, state=True) == undo

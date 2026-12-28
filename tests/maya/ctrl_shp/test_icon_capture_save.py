@@ -150,6 +150,19 @@ def test_save_unchanged_direction(checkout: Path) -> None:
     )
 
 
+def test_save_draw_style_only(checkout: Path) -> None:
+    """構図を変えずに Fill へ切り替え、Line に戻すと元の JSON に戻る。"""
+    target = checkout / _CUBE / _JSON
+    original = target.read_text(encoding="utf-8")
+    for style in (1, 0):
+        settings = ctrl_shp.IconCaptureSettings(
+            "Cube", 32, 24, attributes={"drawStyle": style}
+        )
+        icon_capture.save_settings("Cube", settings)
+        assert ctrl_shp.icon_capture_settings("Cube") == settings
+    assert target.read_text(encoding="utf-8") == original
+
+
 def test_distribution_cannot_save(
     checkout: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

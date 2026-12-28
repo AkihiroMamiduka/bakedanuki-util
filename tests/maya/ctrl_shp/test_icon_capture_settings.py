@@ -86,6 +86,19 @@ def test_capture_json_round_trip():
     assert type(restored.attributes["axis1"]) is int
 
 
+def test_capture_draw_style_difference():
+    """ColorCube の Fill を整数で共有し、Line は従来の JSON と同じ形にする。"""
+    shape = {"wide": True, "wideWidth": 0.32}
+    for style in (0, 1):
+        settings = ctrl_shp.IconCaptureSettings(
+            "ColorCube", 32, 24, attributes={**shape, "drawStyle": style}
+        )
+        text = settings.to_json()
+        expected = {**shape, "drawStyle": 1} if style else shape
+        assert json.loads(text)["attributes"] == expected
+        assert ctrl_shp.IconCaptureSettings.from_json(text) == settings
+
+
 def test_capture_settings_reload_and_validation(tmp_path, monkeypatch):
     """ファイル変更を反映し、初期値と同じ値と重複したキーを区別する。"""
     path = tmp_path / _FILE
@@ -154,7 +167,12 @@ def test_unavailable_capture_settings(tmp_path, monkeypatch):
         {"attributes": {"wideWidth": -1.0}},
         {"attributes": {"rootSize": True}},
         {"attributes": {"overrideEnabled": True}},
-        {"attributes": {"drawStyle": 1}},
+        {"attributes": {"drawStyle": -1}},
+        {"attributes": {"drawStyle": 2}},
+        {"attributes": {"drawStyle": True}},
+        {"attributes": {"drawStyle": 1.0}},
+        {"attributes": {"drawStyle": "Fill"}},
+        {"attributes": {"drawWidth": 57}},
         {"attributes": {"deformType": 1}},
         {"attributes": {"geoOffset": [1, 2, 3]}},
         {"attributes": {"axis1": 999}},
@@ -163,7 +181,7 @@ def test_unavailable_capture_settings(tmp_path, monkeypatch):
     ],
 )
 def test_invalid_capture_json(invalid):
-    """本体の静的な形状属性に含まれない入力や不正な値を拒否する。"""
+    """撮影対象外の属性と、型や範囲の不正な値を拒否する。"""
     data = json.loads(ctrl_shp.IconCaptureSettings("Cube", 32, 24).to_json())
     with pytest.raises(ValueError):
         ctrl_shp.IconCaptureSettings.from_json(json.dumps({**data, **invalid}))

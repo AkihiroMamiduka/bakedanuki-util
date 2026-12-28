@@ -12,7 +12,7 @@ from .._edit_command import ICON_COMMAND, commit_edit
 from .._edit_plug import queue_value, read_value
 from ..attribute_edit import plug_error, stored_value
 from ..attributes import AttributeValue
-from .settings import IconCaptureSettings, shape_attribute_definitions
+from .settings import IconCaptureSettings, capture_attribute_definitions
 from .source import camera_path, relative_rotation, source_path, world_rotation
 
 __all__ = ["apply_settings"]
@@ -41,7 +41,7 @@ def _shape_changes(
         raise ValueError("撮影対象が参照、ロックまたはインスタンスです。")
 
     changes: list[_Change] = []
-    for attr in shape_attribute_definitions(settings.shape_type).values():
+    for attr in capture_attribute_definitions(settings.shape_type).values():
         plug = node.findPlug(attr.name, False)
         current = read_value(plug, attr.attr_type)
         value = settings.attributes.get(attr.name, attr.default_value)
@@ -114,13 +114,14 @@ def apply_settings(
 ) -> None:
     """同じ形状の本体と調整用カメラに撮影条件を適用する。
 
-    省略された形状属性は初期値に戻します。変形入力、色、描画設定やカメラの
-    投影方法は維持します。変更がある場合は1回の Undo で両方を戻せます。
+    省略された形状属性は初期値に、`drawStyle` は省略時に Line に戻します。
+    線幅、色、変形入力やカメラの投影方法は維持します。変更がある場合は
+    1回の Undo で本体とカメラを戻せます。
 
     Args:
         value: 本体またはその親の名前、DAG パス、実体。
         camera: ワールド直下のカメラの親またはシェイプ。
-        settings: 対象のローカル空間での向きと形状属性の差分。
+        settings: 対象のローカル空間での向き、形状属性と `drawStyle` の差分。
 
     Raises:
         ValueError: 形状が異なる、対象が編集できない、構図を再現できない場合。

@@ -37,13 +37,31 @@ def test_apply_distributed_settings(bd_util_nodes, name):
         parent = cmds.createNode("transform")
         body = cmds.createNode(node_type, parent=parent)
         cmds.setAttr(body + ".rootSize", 2.5)
+        style = settings.attributes.get("drawStyle", 0)
+        cmds.setAttr(body + ".drawStyle", 1 - style)
 
         icon_capture.apply_settings(parent, "|persp", settings)
+        assert cmds.getAttr(body + ".drawStyle") == style
         actual = icon_capture.settings_from_camera(body, "|persp")
         assert actual.shape_type == name
         assert actual.attributes == pytest.approx(dict(settings.attributes))
         assert _orientation(actual).isEquivalent(_orientation(settings), 1e-9)
         assert cmds.nodeType(body) == node_type
+
+
+def test_apply_color_cube_fill(bd_util_nodes):
+    """ColorCube の太枠と Fill を通常版・変形版の両方で再現する。"""
+    attrs = {"wide": True, "wideWidth": 0.32, "drawStyle": 1}
+    settings = ctrl_shp.IconCaptureSettings(
+        "ColorCube", 32, 24, attributes=attrs
+    )
+    definition = ctrl_shp.shape_definition("ColorCube")
+    for node_type in (definition.node_type, definition.deformable_node_type):
+        body = cmds.createNode(node_type)
+        icon_capture.apply_settings(body, "|persp", settings)
+        assert cmds.getAttr(body + ".drawStyle") == 1
+        actual = icon_capture.settings_from_camera(body, "|persp")
+        assert actual.attributes == pytest.approx(attrs)
 
 
 def test_apply_scene_units_and_undo(bd_util_nodes):
@@ -65,6 +83,7 @@ def test_apply_scene_units_and_undo(bd_util_nodes):
         cmds.connectAttr(driver + ".matrix", body + ".deformMatrix")
         cmds.setAttr(body + ".rootSize", 2.5)
         cmds.setAttr(body + ".drawStyle", 1)
+        cmds.setAttr(body + ".drawWidth", 57)
         cmds.setAttr(body + ".overrideEnabled", True)
         cmds.setAttr(body + ".overrideColor", 14)
         camera, lens = cmds.camera()
@@ -92,6 +111,7 @@ def test_apply_scene_units_and_undo(bd_util_nodes):
         actual = icon_capture.settings_from_camera(parent, camera)
         assert actual.attributes == pytest.approx(dict(settings.attributes))
         assert _orientation(actual).isEquivalent(_orientation(settings), 1e-9)
+        assert cmds.getAttr(body + ".drawStyle") == 0
 
         # カメラの視線は本体の原点を通り、撮影前の注視距離を保つ
         updated = _path(camera).inclusiveMatrix()
@@ -103,16 +123,18 @@ def test_apply_scene_units_and_undo(bd_util_nodes):
         # 撮影対象外の設定、接続、選択をそのまま残す
         assert cmds.listRelatives(parent, shapes=True) == [focus, body]
         assert cmds.isConnected(driver + ".matrix", body + ".deformMatrix")
-        assert cmds.getAttr(body + ".drawStyle") == 1
+        assert cmds.getAttr(body + ".drawWidth") == 57
         assert cmds.getAttr(body + ".overrideEnabled")
         assert cmds.getAttr(body + ".overrideColor") == 14
         assert cmds.ls(selection=True) == [driver]
 
         cmds.undo()
+        assert cmds.getAttr(body + ".drawStyle") == 1
         assert icon_capture.settings_from_source(body) == old
         assert _path(camera).inclusiveMatrix().isEquivalent(original)
         assert cmds.undoInfo(query=True, undoQueueEmpty=True)
         cmds.redo()
+        assert cmds.getAttr(body + ".drawStyle") == 0
         assert icon_capture.settings_from_camera(body, camera) == actual
         assert _path(camera).inclusiveMatrix().isEquivalent(updated)
     finally:
@@ -131,7 +153,8 @@ def test_reapply_does_not_add_history(bd_util_nodes):
 
 
 @pytest.mark.parametrize(
-    "reason", ["mismatch", "body_lock", "camera_lock", "camera_input"]
+    "reason",
+    ["mismatch", "body_lock", "style_lock", "camera_lock", "camera_input"],
 )
 def test_rejected_settings_leave_scene_intact(bd_util_nodes, reason):
     """一方を編集できないときは、書き込み可能な側も変更せず履歴を保つ。"""
@@ -140,6 +163,9 @@ def test_rejected_settings_leave_scene_intact(bd_util_nodes, reason):
     cmds.setAttr(body + ".rootSize", 2.5)
     if reason == "body_lock":
         cmds.setAttr(body + ".rootSize", lock=True)
+    elif reason == "style_lock":
+        cmds.setAttr(body + ".drawStyle", 1)
+        cmds.setAttr(body + ".drawStyle", lock=True)
     elif reason == "camera_lock":
         cmds.setAttr(camera + ".translateX", lock=True)
     elif reason == "camera_input":

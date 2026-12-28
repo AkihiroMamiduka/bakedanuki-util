@@ -51,27 +51,27 @@ def _number(value: object, name: str) -> float:
     return number
 
 
-def shape_attribute_definitions(
+def capture_attribute_definitions(
     shape_type: ShapeName,
 ) -> dict[str, AttributeDefinition]:
-    """シーンからの取得と JSON の検証を同じ形状タブの末端属性に限定する。"""
+    """取得・検証・復元で形状タブの末端属性と描画スタイルを共有する。"""
     return {
         attr.name: attr
         for group in attribute_groups(shape_type)
-        if group.category == "shape"
         for attr in group.attributes
+        if group.category == "shape" or attr.name == "drawStyle"
     }
 
 
-def _shape_attributes(
+def _capture_attributes(
     shape_type: ShapeName, raw: object
 ) -> Mapping[str, AttributeValue]:
-    """本体の静的な形状属性を検証し、初期値からの差分を保持する。"""
+    """撮影に使う属性を検証し、初期値からの差分を保持する。"""
     values = _record(raw, "attributes")
     if not values:
         return MappingProxyType({})
 
-    definitions = shape_attribute_definitions(shape_type)
+    definitions = capture_attribute_definitions(shape_type)
     changes: dict[str, AttributeValue] = {}
     for name, value in values.items():
         attr = definitions.get(name)
@@ -96,7 +96,8 @@ class IconCaptureSettings:
         azimuth: ローカル空間での方位角（度）。
         elevation: ローカル空間での仰角（度）。
         roll: カメラのローカル Z 軸回りの回転角（度）。
-        attributes: 初期値と異なる形状属性のロングネームと値。距離は cm、角度は度。
+        attributes: 形状属性と `drawStyle` の初期値からの差分。距離は cm、角度は度。
+            `drawStyle` は Line（0）で省略し、Fill（1）のときだけ保存する。
     """
 
     shape_type: ShapeName
@@ -116,7 +117,7 @@ class IconCaptureSettings:
             self, "elevation", _number(self.elevation, "elevation")
         )
         object.__setattr__(self, "roll", _number(self.roll, "roll"))
-        changes = _shape_attributes(self.shape_type, self.attributes)
+        changes = _capture_attributes(self.shape_type, self.attributes)
         object.__setattr__(self, "attributes", changes)
 
     def to_dict(self) -> dict[str, object]:

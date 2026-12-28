@@ -20,7 +20,7 @@ def _node(name: str) -> om.MObject:
 
 @pytest.mark.parametrize("name", ctrl_shp.shape_names())
 def test_all_main_shapes(bd_util_nodes, name):
-    """全形状の通常版・変形版とも、親と本体から同じ初期設定を取得する。"""
+    """全形状の通常版・変形版とも、初期設定と Fill の差分を取得する。"""
     definition = ctrl_shp.shape_definition(name)
     for node_type in (definition.node_type, definition.deformable_node_type):
         parent = cmds.createNode("joint")
@@ -31,6 +31,10 @@ def test_all_main_shapes(bd_util_nodes, name):
         expected = ctrl_shp.IconCaptureSettings(name, 0, 0)
         assert icon_capture.settings_from_source(parent) == expected
         assert icon_capture.settings_from_source(node) == expected
+        cmds.setAttr(body + ".drawStyle", 1)
+        assert icon_capture.settings_from_source(node).attributes == {
+            "drawStyle": 1
+        }
 
 
 def test_source_search_order(bd_util_nodes):
@@ -102,19 +106,25 @@ def test_source_names(bd_util_nodes):
 
 
 def test_read_static_source_without_editing(bd_util_nodes):
-    """変形入力・描画・カラーを除き、シーンや履歴を変えずに最新の差分を読む。"""
+    """変形入力・線幅・カラーを除き、シーンや履歴を変えずに最新の差分を読む。"""
     parent = cmds.createNode("transform")
     body = cmds.createNode("bdCtrlShp_DeformableCube", parent=parent)
     driver = cmds.createNode("transform")
     cmds.connectAttr(driver + ".matrix", body + ".deformMatrix")
-    cmds.setAttr(body + ".drawStyle", 1)
+    cmds.setAttr(body + ".drawWidth", 57)
     cmds.setAttr(body + ".overrideEnabled", True)
     cmds.select(driver)
     linear = cmds.currentUnit(query=True, linear=True)
     angle = cmds.currentUnit(query=True, angle=True)
     try:
         cmds.currentUnit(linear="cm", angle="deg")
-        attrs = {"geoRotateX": 35, "geoOffsetZ": 5.2, "fin": True, "axis1": 4}
+        attrs = {
+            "geoRotateX": 35,
+            "geoOffsetZ": 5.2,
+            "fin": True,
+            "axis1": 4,
+            "drawStyle": 1,
+        }
         for name, value in attrs.items():
             cmds.setAttr(f"{body}.{name}", value)
         cmds.currentUnit(linear="m", angle="rad")
