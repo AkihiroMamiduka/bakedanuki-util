@@ -5,19 +5,86 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 from pathlib import Path
 import shutil
-import subprocess
 import sys
 import tempfile
-import time
-import traceback
+from typing import TYPE_CHECKING, TypedDict, cast
+
+if TYPE_CHECKING:
+    from bd_util.ui import qt
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = ROOT / "bakedanuki/bakedanuki-util"
 SHAPES_DIR = PACKAGE / "python/bd_util/maya/ctrl_shp/shapes"
-OUTPUT_KEY = "BD_CTRL_SHP_ICON_RUN"
+
+
+class _CaptureResult(TypedDict):
+    """撮影結果のうち、配布対象を特定する項目。"""
+
+    shapes: list[str]
+    icon_paths: dict[str, str]
+
+
+def _shoot(year: str, output: Path) -> _CaptureResult:
+    """専用の Maya で撮影し、正常に完了した結果だけを保存する。"""
+    # 通常の Python と mayapy -I -S の両方で Maya に依存しない部分だけを読む
+    if TYPE_CHECKING:
+        from bd_util.maya import process
+    else:
+        directory = PACKAGE / "python/bd_util/maya"
+        sys.path.insert(0, str(directory))
+        try:
+            import process
+        finally:
+            sys.path.pop(0)
+        expected = directory / "process/__init__.py"
+        if not Path(process.__file__).samefile(expected):
+            raise ImportError(
+                f"別の起動処理が読み込まれました。{process.__file__}"
+            )
+
+    # UI からは起動中の mayapy と同じ場所、通常の Python では指定年の標準配置を使う
+    maya = None
+    if Path(sys.executable).name.lower() != "mayapy.exe":
+        maya = Path(f"C:/Program Files/Autodesk/Maya{year}/bin/maya.exe")
+    result = process.run_maya_function(
+        Path(__file__).resolve(),
+        _generate.__name__,
+        str(output),
+        year,
+        maya_path=maya,
+        batch=False,
+        visible=False,
+        isolated=True,
+        timeout=240,
+        log_path=output / "process.log",
+        env={
+            "PYTHONPATH": str(PACKAGE / "python"),
+            "MAYA_MODULE_PATH": str(ROOT / "bakedanuki/modules"),
+        },
+    )
+
+    # 結果保存後の終了待ちは、撮影中のタイムアウトとは区別する
+    if result.exit_timed_out:
+        print(
+            "結果保存後の終了待ちが長引いたため、撮影用 Maya を停止しました。",
+            file=sys.stderr,
+        )
+    if not result.success:
+        reason = (
+            result.traceback or result.error_message or "撮影に失敗しました。"
+        )
+        (output / "error.txt").write_text(reason, encoding="utf-8")
+        if result.timed_out:
+            raise TimeoutError(f"撮影が完了しませんでした。{output}")
+        raise RuntimeError(reason)
+    if not isinstance(result.return_value, dict):
+        raise RuntimeError("撮影結果を取得できませんでした。")
+    (output / "result.json").write_text(
+        json.dumps(result.return_value, indent=2), encoding="utf-8"
+    )
+    return cast(_CaptureResult, result.return_value)
 
 
 def _launch() -> None:
@@ -33,95 +100,18 @@ def _launch() -> None:
         "--publish", action="store_true", help="生成した画像を配布先に反映"
     )
     args = parser.parse_args()
-    maya = Path(f"C:/Program Files/Autodesk/Maya{args.maya}/bin/maya.exe")
     plugin = PACKAGE / f"plug-ins/maya{args.maya}/bdUtilNodes.mll"
-    for path in (maya, plugin):
-        if not path.is_file():
-            raise FileNotFoundError(path)
+    if not plugin.is_file():
+        raise FileNotFoundError(plugin)
 
     base = ROOT / "build/ctrl_shp_icons"
     base.mkdir(parents=True, exist_ok=True)
     output = Path(tempfile.mkdtemp(prefix=f"{args.maya}-", dir=base))
     print(output, flush=True)
-    env = os.environ.copy()
-    env.pop("QT_QPA_PLATFORM", None)
-    for key, name in (
-        ("MAYA_APP_DIR", "prefs"),
-        ("MAYA_ENV_DIR", "env"),
-        ("MAYA_PROJECT", "project"),
-        ("MAYA_SCRIPT_PATH", "scripts"),
-    ):
-        (output / name).mkdir()
-        env[key] = str(output / name)
-    env.update(
-        MAYA_SKIP_USERSETUP_PY="1",
-        MAYA_DISABLE_ADP="1",
-        PYTHONNOUSERSITE="1",
-        PYTHONDONTWRITEBYTECODE="1",
-        PYTHONPATH=str(PACKAGE / "python"),
-        MAYA_MODULE_PATH=str(ROOT / "bakedanuki/modules"),
-    )
-    env[OUTPUT_KEY] = str(output)
-    startup = output / "startup.mel"
-    script = Path(__file__).resolve().as_posix()
-    call = f"import runpy; runpy.run_path({script!r}, run_name='__icons__')"
-    startup.write_text(f"python({json.dumps(call)});\n", encoding="utf-8")
     (output / "shapes.json").write_text(
         json.dumps(args.shapes), encoding="utf-8"
     )
-    info = subprocess.STARTUPINFO()
-    info.dwFlags |= subprocess.STARTF_USESHOWWINDOW
-    info.wShowWindow = subprocess.SW_HIDE
-    success = output / "result.json"
-    error = output / "error.txt"
-    with (output / "process.log").open("wb") as log:
-        worker = subprocess.Popen(
-            [
-                str(maya),
-                "-noAutoloadPlugins",
-                "-proj",
-                env["MAYA_PROJECT"],
-                "-log",
-                str(output / "maya.log"),
-                "-script",
-                str(startup),
-            ],
-            cwd=output,
-            env=env,
-            startupinfo=info,
-            stdin=subprocess.DEVNULL,
-            stdout=log,
-            stderr=subprocess.STDOUT,
-        )
-        # 描画・保存の失敗と、保存した後の Maya の終了待ちを区別する
-        try:
-            deadline = time.monotonic() + 240
-            while worker.poll() is None and not (
-                success.exists() or error.exists()
-            ):
-                if time.monotonic() >= deadline:
-                    raise TimeoutError(f"撮影が完了しませんでした。{output}")
-                time.sleep(0.5)
-            try:
-                code = worker.wait(timeout=30)
-            except subprocess.TimeoutExpired:
-                print(
-                    "結果保存後の終了待ちが30秒を超えたため、撮影用 Maya を停止します。",
-                    file=sys.stderr,
-                )
-                code = None
-        finally:
-            if worker.poll() is None:
-                worker.terminate()
-                worker.wait(timeout=30)
-    if error.exists():
-        raise RuntimeError(error.read_text(encoding="utf-8"))
-    log = (output / "process.log").read_bytes()
-    if code or not success.is_file() or b"* CRASHED in " in log:
-        raise RuntimeError(
-            f"撮影用 Maya の終了を確認してください。{code=}, {output}"
-        )
-    result = json.loads(success.read_text(encoding="utf-8"))
+    result = _shoot(args.maya, output)
     if args.publish:
         if args.shapes and set(args.shapes) != set(result["shapes"]):
             raise RuntimeError("指定した形状と撮影結果が一致しません。")
@@ -138,7 +128,7 @@ def _publish(
     if not preview.is_file() or not preview.stat().st_size:
         raise FileNotFoundError(preview)
 
-    # 通常の Python 側では Maya を読み込まず、撮影時の定義が返した相対パスを使う
+    # 撮影時の定義が返した相対パスを確認してから更新先を決める
     root = SHAPES_DIR.resolve()
     copies: list[tuple[Path, Path]] = []
     for name in names:
@@ -185,7 +175,7 @@ def _publish(
             raise
 
 
-def _preview(images, output: Path) -> None:
+def _preview(images: list[qt.QImage], output: Path) -> None:
     """形状タイプの順で配布サイズと一覧表示サイズを並べる。"""
     from bd_util.ui import qt
 
@@ -205,24 +195,27 @@ def _preview(images, output: Path) -> None:
         raise OSError(output)
 
 
-def _generate(output: Path) -> dict[str, object]:
+def _generate(directory: str, year: str) -> dict[str, object]:
     """専用シーンで本体を1つずつ描画し、空のビューとの比較で検査する。"""
     from maya import cmds
     from maya.api import OpenMayaUI as omui
     from bd_util.maya import ctrl_shp
 
+    # 実行元の年版や開発コピーを取り違えていた場合は画像を作らない
+    if str(cmds.about(majorVersion=True)) != year:
+        raise RuntimeError(f"撮影用 Maya の年版が {year} と異なります。")
+    if not Path(ctrl_shp.__file__).parent.samefile(SHAPES_DIR.parent):
+        raise RuntimeError(
+            f"別の開発コピーが読み込まれました。{ctrl_shp.__file__}"
+        )
+    output = Path(directory)
     requested = json.loads(
         (output / "shapes.json").read_text(encoding="utf-8")
     )
     names = ctrl_shp.icon_capture.shape_order(*requested)
-    plugin = (
-        PACKAGE
-        / "plug-ins"
-        / f"maya{cmds.about(majorVersion=True)}"
-        / "bdUtilNodes.mll"
-    )
+    plugin = PACKAGE / f"plug-ins/maya{year}/bdUtilNodes.mll"
     cmds.loadPlugin(str(plugin), quiet=True)
-    loaded = Path(cmds.pluginInfo("bdUtilNodes", query=True, path=True))
+    loaded = Path(str(cmds.pluginInfo("bdUtilNodes", query=True, path=True)))
     if not loaded.samefile(plugin):
         raise RuntimeError(f"別のプラグインが読み込まれました。{loaded}")
     panel = "modelPanel4"
@@ -236,7 +229,7 @@ def _generate(output: Path) -> dict[str, object]:
     cmds.setFocus(panel)
     cmds.select(clear=True)
     view = omui.M3dView.getM3dViewFromModelPanel(panel)
-    images = []
+    images: list[qt.QImage] = []
     icon_paths: dict[str, str] = {}
     with ctrl_shp.icon_capture.session(panel) as capture:
         for name in names:
@@ -250,7 +243,7 @@ def _generate(output: Path) -> dict[str, object]:
             images.append(icon)
     _preview(images, output)
     return {
-        "shapes": names,
+        "shapes": list(names),
         "icon_paths": icon_paths,
         "version": cmds.about(installedVersion=True),
         "plugin": str(loaded),
@@ -259,26 +252,5 @@ def _generate(output: Path) -> dict[str, object]:
     }
 
 
-def _run_in_maya() -> None:
-    """専用の Maya で結果を記録し、成功時も失敗時も終了する。"""
-    from maya import cmds
-
-    output = Path(os.environ[OUTPUT_KEY])
-    try:
-        result = _generate(output)
-        (output / "result.json").write_text(
-            json.dumps(result, indent=2), encoding="utf-8"
-        )
-    except Exception:
-        (output / "error.txt").write_text(
-            traceback.format_exc(), encoding="utf-8"
-        )
-    cmds.evalDeferred("quit -force", lowestPriority=True)
-
-
 if __name__ == "__main__":
     _launch()
-elif __name__ == "__icons__":
-    from bd_util.ui import qt
-
-    qt.QTimer.singleShot(6500, _run_in_maya)

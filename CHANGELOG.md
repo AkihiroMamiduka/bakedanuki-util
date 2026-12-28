@@ -9,6 +9,12 @@
 
 ### Added
 
+- [Maya の別プロセス実行](bakedanuki/bakedanuki-util/docs/maya/process.md)を
+  `bd_util.maya.process` に追加しました。コード、スクリプト、ファイル内の関数、
+  関数オブジェクトを同期・非同期で呼び出せます。既定は個人設定を分離したバッチ実行です。
+  アイコン撮影では同じインストール先の GUI を利用します。既存のコマンドや撮影設定は
+  引き続き使えます。起動ログは出力先の `process.log` にまとめました。
+
 - `bd_util.ui` に[横線と縦線](bakedanuki/bakedanuki-util/docs/ui/README.md#仕切り線の共通化)を表示する
   `HorizontalSeparator` と `VerticalSeparator` を追加しました。`add_menu_section()` の
   見出しも同じ横線を使用します。既存の呼び出しや個人設定の変更は不要です。
