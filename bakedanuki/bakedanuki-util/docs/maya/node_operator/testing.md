@@ -3892,8 +3892,11 @@ GUI を使う処理を変更するときは、次の点を個別に確認しま�
 - 工程6-18-3 は Editor 側で、Draw Override の全8項目、Color の非表示分を含む6項目、
   Display の1項目をそれぞれ初期化し、範囲外の値の維持と Undo／Redo を確認します。
   親を閉じると両区画の監視も止まり、再展開で代表のカラーモードに合う行だけが接続されます。
-- 工程6-18-4以降は、Color が表示タイプ Normal のときだけ入力できることを確認します。Joint の `drawStyle` は親が
-  `joint` の場合だけを対象に、本体の `drawStyle` と独立に変更・復元できることを確認します。
+- 工程6-18-4 は `tests/maya/ctrl_shp/test_joint_edit.py` で親 joint の列挙定義、
+  本体の有無と同名属性の保護、transform 混在時の対象、ロック・入力接続・インスタンスの除外、
+  初期化、ドラッグの仮反映・取消・確定、Undo／Redo を検証します。
+  `tests/typecheck/ctrl_shp_contract.py` で公開 API の型を確認します。
+- 工程6-18-5以降は、Color が表示タイプ Normal のときだけ入力できることを確認します。
 - Guide Line は Line、CrossLine、CrossLine3Axis、ColorCrossLine3Axis の4形状だけに
   「Wide が ON かつ有効幅が正」の条件を適用し、幅 0 と正の幅で判定を確かめます。
 - Offset Line は `geoOffset` と `axisOffset` の計6成分がすべて 0 でも、

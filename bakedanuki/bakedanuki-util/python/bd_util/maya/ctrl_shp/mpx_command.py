@@ -19,7 +19,7 @@ from ._edit_command import (
     EditRequest,
 )
 from ._pending_draw import DrawHistory
-from .attribute_edit import Edits, apply_edits
+from .attribute_edit import AttributeRole, Edits, apply_edits
 from .definition import FOCUS_DEFINITION, shape_definition
 from .deformation import DeformConnection, DeformationSettings
 from .operation import DeleteScope, ShapeRole, apply_delete_shapes
@@ -247,25 +247,32 @@ class DeleteCtrlShpCubesCommand(_ShapeCommand[_DeleteParams]):
         apply_delete_shapes(self.nodes, params.paths, params.scope or "cube")
 
 
-class EditCtrlShpAttributesCommand(MPxCommandBase[Edits]):
+class EditCtrlShpAttributesCommand(
+    MPxCommandBase[tuple[AttributeRole, Edits]]
+):
     """複数の親と属性の変更を一つの履歴にまとめる。"""
 
     COMMAND_NAME = "bdEditCtrlShpAttributes"
 
     @classmethod
     def create_syntax(cls) -> om.MSyntax:
-        """親パスごとに確認済みの型名と、属性ごとの変更前後の値を受け取る。"""
+        """親パスごとの変更と、親 joint 自体を変更する場合の指定を受け取る。"""
         syntax = om.MSyntax()
         syntax.addArg(om.MSyntax.kString)
+        syntax.addFlag("-j", "-joint")
         return syntax
 
-    def parse_arguments(self, arg_database: om.MArgDatabase) -> Edits:
-        """事前確認した項目だけを復元する。"""
-        return cast(Edits, json.loads(arg_database.commandArgumentString(0)))
+    def parse_arguments(
+        self, arg_database: om.MArgDatabase
+    ) -> tuple[AttributeRole, Edits]:
+        """同名の属性でも本体と親を取り違えないように対象を区別する。"""
+        edits = cast(Edits, json.loads(arg_database.commandArgumentString(0)))
+        return ("joint" if arg_database.isFlagSet("-joint") else "main"), edits
 
-    def execute(self, params: Edits) -> None:
+    def execute(self, params: tuple[AttributeRole, Edits]) -> None:
         """コマンドが管理する変更履歴に編集をまとめる。"""
-        apply_edits(self.nodes, params)
+        role, edits = params
+        apply_edits(self.nodes, edits, role=role)
 
 
 class _EditCommand(_ShapeCommand[EditRequest]):

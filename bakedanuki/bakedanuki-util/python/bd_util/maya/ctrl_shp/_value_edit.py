@@ -1,5 +1,5 @@
 # coding: utf-8
-"""本体とフォーカスの属性編集で開始値からの仮反映と差分の確定を共有する。"""
+"""本体、フォーカス、親 joint の属性編集で仮反映と差分の確定を共有する。"""
 
 from __future__ import annotations
 
@@ -12,6 +12,7 @@ from ..node.modifier import ModifierManager
 from ._edit_plug import queue_value, read_value
 from .attribute_edit import (
     AttributeEditResult,
+    AttributeRole,
     AttributeTarget,
     Edits,
     iter_targets,
@@ -22,7 +23,6 @@ from .attribute_edit import (
 from .attributes import AttributeDefinition, AttributeValue
 from .facade import commit_edits
 from .inspection import ControllerInput
-from .operation import ShapeRole
 from .settings import validate_setting_value
 
 __all__ = ["ValueEdit"]
@@ -52,15 +52,17 @@ class _Value:
             and read_value(self.plug, self.attr.attr_type) == self.current
         )
 
+    def _controller_path(self) -> str:
+        """親 joint 自体を編集する場合は、親階層を取り除かず照合する。"""
+        path = self.shape.fullPathName()
+        return path if self.node_type == "joint" else path.rpartition("|")[0]
+
     def check(self) -> None:
-        """シェイプや入力状態が変わったら、別の対象に操作を引き継がない。"""
+        """ノードや入力状態が変わったら、別の対象に操作を引き継がない。"""
         if (
             not self.available()
             or self.shape.isInstanced(True)
-            or (
-                self.shape.fullPathName().rpartition("|")[0]
-                != self.target.controller_path
-            )
+            or self._controller_path() != self.target.controller_path
         ):
             raise RuntimeError(
                 "ドラッグ編集中に対象が変わりました。"
@@ -83,22 +85,23 @@ class ValueEdit:
         *controllers: ControllerInput,
         names: Iterable[str],
         linked_values: Mapping[str, AttributeValue] | None = None,
-        role: ShapeRole = "main",
+        role: AttributeRole = "main",
     ) -> None:
-        """編集できるシェイプと属性を固定し、開始時の各実値を取得する。
+        """編集できるノードと属性を固定し、開始時の各実値を取得する。
 
         Args:
             *controllers: `shape_state` と同じ親の指定。重複は除く。
             names: 末端属性のロングネーム、またはその列。
             linked_values: 主属性の変更中だけ同時に設定する別の属性と絶対値。
                 連動属性を指定値にできないシェイプはまとめて除外する。
-            role: 既定の `"main"` は本体、`"focus"` はフォーカス。
+            role: 既定の `"main"` は本体、`"focus"` はフォーカス、
+                `"joint"` は親 joint の `drawStyle` のみ。
 
         Raises:
             ValueError: 親や属性名が不正、または開始値が範囲外の場合。
             TypeError: 親が transform 系以外の場合。
         """
-        self._role: ShapeRole = role
+        self._role: AttributeRole = role
         self._manager = ModifierManager()
         self._values: list[_Value] = []
         self._linked: list[tuple[_Value, AttributeValue]] = []
@@ -156,6 +159,16 @@ class ValueEdit:
         """確定・取消後の古い入力を拒否する。"""
         if self._closed:
             raise RuntimeError("編集は終了しています。")
+
+    def validate(self) -> None:
+        """仮反映の内容を変えず、確定可能な状態が続いているか検証する。
+
+        複数の操作をまとめて確定する場合に、最初の書き込み前に全対象を調べる。
+        既に終了した操作や、外部で変更された対象があれば RuntimeError を送出する。
+        """
+        self._require_open()
+        for item in self._all_values():
+            item.check()
 
     def _preview(
         self,

@@ -1,5 +1,5 @@
 # coding: utf-8
-"""本体とフォーカスを分けて解決し、各形状の静的な属性の変更を検証する。"""
+"""本体、フォーカス、親 joint を分けて解決し、各属性の変更を検証する。"""
 
 from __future__ import annotations
 
@@ -18,8 +18,8 @@ from ._edit_plug import queue_value, read_value
 from .attributes import (
     AttributeDefinition,
     AttributeValue,
-    attribute_definition,
     attribute_groups,
+    joint_attribute_group,
     static_definitions,
 )
 from .definition import FOCUS_DEFINITION
@@ -33,6 +33,7 @@ from .operation import EDITABLE_MAINS, ShapeRole
 from .settings import in_range, validate_setting_value
 
 __all__ = [
+    "AttributeRole",
     "AttributeTarget",
     "AttributeEditResult",
     "FocusFrameState",
@@ -42,6 +43,8 @@ __all__ = [
     "get_controller_values",
 ]
 
+AttributeRole: TypeAlias = Literal[ShapeRole, "joint"]
+_TARGET_LABELS = {"main": "本体", "focus": "フォーカス", "joint": "ジョイント"}
 EditOperation: TypeAlias = Literal[
     "set", "add", "multiply", "divide", "negate", "reset"
 ]
@@ -61,7 +64,7 @@ class AttributeTarget:
         controller_path: 確認時の親の DAG フルパス。
         name: 末端属性のロングネーム。
         reason: 編集できない理由。編集可能な場合は `None`。
-        applies: 対応する形状に指定の末端属性や列挙項目がなければ `False`。
+        applies: 対象外の親や、対象に指定の末端属性や列挙項目がなければ `False`。
     """
 
     controller_name: str
@@ -110,9 +113,16 @@ def unique_names(items: Iterable[str]) -> tuple[str, ...]:
     return tuple(dict.fromkeys(items))
 
 
+def _edit_definitions(key: str) -> Mapping[str, AttributeDefinition]:
+    """親の属性はシェイプの保存や置換に含めず、属性編集でだけ解決する。"""
+    if key == "joint":
+        return {a.name: a for a in joint_attribute_group().attributes}
+    return static_definitions(key)
+
+
 def _selections(
     names: tuple[str, ...],
-    role: ShapeRole,
+    role: AttributeRole,
     *,
     groups: tuple[str, ...] = (),
     linked_values: Mapping[str, AttributeValue] | None = None,
@@ -123,13 +133,15 @@ def _selections(
         types = EDITABLE_MAINS
     elif role == "focus":
         types = (FOCUS_DEFINITION.name,)
+    elif role == "joint":
+        types = ("joint",)
     else:
         raise ValueError(f"未定義の役割です: {role!r}")
 
     # 全形状で未知の指定だけを入力ミスとし、固有属性は非該当の親にも結果を返す
     for name in (*names, *(linked_values or ())):
-        if not any(name in static_definitions(key) for key in types):
-            if name == "deformType":
+        if not any(name in _edit_definitions(key) for key in types):
+            if name == "deformType" and role != "joint":
                 raise ValueError(
                     "deformType は capture_settings() で取得してください"
                 )
@@ -139,7 +151,7 @@ def _selections(
             if name in names:
                 raise ValueError(f"編集対象と連動属性が重複しています: {name}")
             for key in types:
-                attrs = static_definitions(key)
+                attrs = _edit_definitions(key)
                 if name in attrs:
                     validate_setting_value(attrs[name], value)
 
@@ -149,9 +161,14 @@ def _selections(
         return selected
     missing = set(groups)
     for key in types:
-        attrs = static_definitions(key)
+        attrs = _edit_definitions(key)
         selected[key] = {name: attrs.get(name) for name in names}
-        by_name = {g.name: g for g in attribute_groups(key)}
+        layout = (
+            (joint_attribute_group(),)
+            if key == "joint"
+            else attribute_groups(key)
+        )
+        by_name = {g.name: g for g in layout}
         for name in groups:
             group = by_name.get(name)
             if group is not None:
@@ -171,15 +188,20 @@ def _fields(
 ) -> dict[str, AttributeDefinition | None]:
     """同じ照会の中で実際に現れた形状の分だけ、定義順または指定順に展開する。"""
     if key not in selected:
-        attrs = static_definitions(key)
+        attrs = _edit_definitions(key)
         selected[key] = {name: attrs.get(name) for name in names or attrs}
     return selected[key]
 
 
-def _resolve_shape(
-    parent: om.MFnDagNode, role: ShapeRole
+def _resolve_target(
+    parent: om.MFnDagNode, role: AttributeRole
 ) -> tuple[om.MFnDagNode | None, str, str | None]:
-    """役割の一致するシェイプを一度だけ探し、属性定義のキーと未対応の理由を返す。"""
+    """役割に対応するノード、属性定義のキーと未対応の理由を返す。"""
+    if role == "joint":
+        if parent.typeName != "joint":
+            return None, "", "親が joint ではありません。"
+        return parent, "joint", None
+
     focus = role == "focus"
     label = "フォーカス" if focus else "本体"
     found = None
@@ -197,16 +219,20 @@ def _resolve_shape(
     return om.MFnDagNode(node), definition.name, None
 
 
-def _shape_error(
-    parent: om.MFnDagNode, shape: om.MFnDagNode, role: ShapeRole
+def _target_error(
+    parent: om.MFnDagNode, node: om.MFnDagNode, role: AttributeRole
 ) -> str | None:
-    """読み取り可能なシェイプについて書き込みの制限だけを調べる。"""
-    label = "フォーカス" if role == "focus" else "本体"
-    if parent.isFromReferencedFile or shape.isFromReferencedFile:
+    """読み取り可能なノードについて書き込みの制限だけを調べる。"""
+    label = _TARGET_LABELS[role]
+    if parent.isFromReferencedFile or (
+        node is not parent and node.isFromReferencedFile
+    ):
+        if role == "joint":
+            return "リファレンスされたジョイントです。"
         return f"リファレンスされた親または{label}です。"
-    if shape.isLocked:
+    if node.isLocked:
         return f"{label}がロックされています。"
-    if shape.isInstanced(True):
+    if node.isInstanced(True):
         return f"複数の DAG パスを持つ{label}です。"
     return None
 
@@ -214,14 +240,15 @@ def _shape_error(
 def get_controller_values(
     *controllers: ControllerInput,
     names: Iterable[str] = (),
-    role: ShapeRole = "main",
+    role: AttributeRole = "main",
 ) -> dict[str, dict[str, AttributeValue]]:
     """親ごとに、一括編集に対応する静的な属性の値を取得する。
 
     Args:
         *controllers: `shape_state` と同じ親の指定。重複は最初の指定にまとめる。
         names: 末端名またはその列。省略時は各形状の全静的属性を取得する。
-        role: `"main"` は本体、`"focus"` はフォーカス。
+        role: `"main"` は本体、`"focus"` はフォーカス、
+            `"joint"` は親 joint の `drawStyle` のみ。
 
     Returns:
         親のフルパスごとの値。対象の形状にない属性を省き、対象なし・複数・
@@ -235,7 +262,7 @@ def get_controller_values(
     selected = _selections(keys, role)
     result: dict[str, dict[str, AttributeValue]] = {}
     for path, _ in unique_controller_paths(controllers):
-        shape, key, _ = _resolve_shape(om.MFnDagNode(path), role)
+        shape, key, _ = _resolve_target(om.MFnDagNode(path), role)
         values: dict[str, AttributeValue] = {}
         if shape is not None:
             for name, attr in _fields(selected, key, keys).items():
@@ -310,7 +337,7 @@ def _linked_plugs(
                 plugs[name] = plug
                 continue
             # ロックや入力接続があっても、既に指定値なら書き込む必要がない
-            attr = attribute_definition(shape_type, name)
+            attr = _edit_definitions(shape_type)[name]
             current = read_value(plug, attr.attr_type)
             if current == stored_value(attr, current, value):
                 continue
@@ -330,7 +357,7 @@ class _EditablePlug:
 def iter_targets(
     controllers: tuple[ControllerInput, ...],
     names: tuple[str, ...],
-    role: ShapeRole,
+    role: AttributeRole,
     linked_values: Mapping[str, AttributeValue] | None = None,
     *,
     groups: tuple[str, ...] = (),
@@ -355,20 +382,24 @@ def iter_targets(
         parent = om.MFnDagNode(path)
         controller_name = parent.absoluteName().removeprefix(":")
         controller_path = path.fullPathName()
-        shape, key, error = _resolve_shape(parent, role)
+        shape, key, error = _resolve_target(parent, role)
         if shape is None:
             for name in requested:
                 yield AttributeTarget(
-                    controller_name, controller_path, name, error
+                    controller_name,
+                    controller_path,
+                    name,
+                    error,
+                    applies=role != "joint",
                 ), None
             continue
 
-        # シェイプの型と版ごとに、宣言された属性だけをプラグインと一度照合する
+        # ノードの型ごとに宣言された属性だけを実際の定義と一度照合する
         fields = _fields(selected, key, names)
         node_type = shape.typeName
         if node_type not in errors_by_type:
             node_class = om.MNodeClass(node_type)
-            attrs = static_definitions(key)
+            attrs = _edit_definitions(key)
             errors_by_type[node_type] = {
                 name: (
                     _definition_error(node_class.attribute(name), attrs[name])
@@ -381,7 +412,7 @@ def iter_targets(
 
         # 主属性と連動属性で同じシェイプの照会結果を使う
         linked = None
-        error = _shape_error(parent, shape, role)
+        error = _target_error(parent, shape, role)
         if error is None and linked_values:
             linked, error = _linked_plugs(shape, key, errors, linked_values)
         editable = False
@@ -423,9 +454,7 @@ def iter_targets(
             for name, plug in linked.items():
                 yield AttributeTarget(
                     controller_name, controller_path, name, None
-                ), _EditablePlug(
-                    attribute_definition(key, name), plug, node_type
-                )
+                ), _EditablePlug(_edit_definitions(key)[name], plug, node_type)
 
     # 該当する形状が一つもない指定は、書き込みを始める前に拒否する
     if set_values is not None:
@@ -440,14 +469,15 @@ def iter_targets(
 def attribute_editability(
     *controllers: ControllerInput,
     names: Iterable[str],
-    role: ShapeRole = "main",
+    role: AttributeRole = "main",
 ) -> tuple[AttributeTarget, ...]:
     """親と属性の指定順で編集可否を調べる。選択や変更履歴は変更しない。
 
     Args:
         *controllers: `shape_state` と同じ親の指定。省略時は対象なし。
         names: 末端属性のロングネーム、またはその列。
-        role: 既定の `"main"` は本体、`"focus"` はフォーカス。
+        role: 既定の `"main"` は本体、`"focus"` はフォーカス、
+            `"joint"` は親 joint の `drawStyle` のみ。
 
     Returns:
         親の実体と属性名の重複を除いた結果。該当するシェイプがなくても除外理由を返す。
@@ -499,7 +529,7 @@ def focus_frame_states(
 
         # ロック中も混在表示には実際の値を含める
         plug = shape.findPlug(attributes[node_type], False)
-        reason = _shape_error(om.MFnDagNode(state.controller), shape, "focus")
+        reason = _target_error(om.MFnDagNode(state.controller), shape, "focus")
         target = AttributeTarget(
             state.controller_name,
             state.controller_path,
@@ -609,7 +639,7 @@ def prepare_edits(
     controllers: tuple[ControllerInput, ...],
     values: Mapping[str, AttributeValue],
     operation: EditOperation,
-    role: ShapeRole,
+    role: AttributeRole,
     linked_values: Mapping[str, AttributeValue] | None = None,
     *,
     reset_names: tuple[str, ...] = (),
@@ -670,7 +700,7 @@ def prepare_edits(
 
 
 def apply_edits(
-    bd_nodes: Nodes, edits: Edits, *, role: ShapeRole = "main"
+    bd_nodes: Nodes, edits: Edits, *, role: AttributeRole = "main"
 ) -> None:
     """コマンド実行時も対象と変更前の値を再確認し、一括で変更を確定する。"""
     queued = False
@@ -678,18 +708,23 @@ def apply_edits(
     for path, _ in unique_controller_paths(tuple(edits)):
         controller_path = path.fullPathName()
         parent = om.MFnDagNode(path)
-        shape, shape_type, error = _resolve_shape(parent, role)
+        shape, shape_type, error = _resolve_target(parent, role)
         if shape is None:
             raise ValueError(f"{controller_path}  {error}")
         expected_type, changes = edits[controller_path]
-        if shape.typeName != expected_type or _shape_error(
+        if shape.typeName != expected_type or _target_error(
             parent, shape, role
         ):
             raise ValueError(
-                f"{controller_path} のシェイプの状態が変わりました。"
+                f"{controller_path} の編集対象の状態が変わりました。"
             )
+        attrs = _edit_definitions(shape_type)
         for name, (before, after) in changes.items():
-            attr = attribute_definition(shape_type, name)
+            attr = attrs.get(name)
+            if attr is None:
+                raise ValueError(
+                    f"{shape_type} 設定の対象外の属性です: {name}"
+                )
             plug = shape.findPlug(name, False)
             if plug_error(plug) or before != read_value(plug, attr.attr_type):
                 raise ValueError(

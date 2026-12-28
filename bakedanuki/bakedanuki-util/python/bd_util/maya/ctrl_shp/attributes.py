@@ -14,6 +14,7 @@ from ..node._node_class_resolver import (
     resolve_node_class,
 )
 from ..node.operator.attr.define.std.at.scalar.enum import EnumAttrOperator
+from ..node.operator.node.dag._core import DAG
 from ..node.operator.node.dag.shape._core import Shape
 from .definition import FOCUS_DEFINITION, shape_definition, shape_names
 
@@ -23,6 +24,7 @@ __all__ = [
     "AttributeGroup",
     "attribute_group_names",
     "attribute_groups",
+    "joint_attribute_group",
     "attribute_definition",
 ]
 
@@ -71,7 +73,7 @@ class AttributeGroup:
 
     Attributes:
         name: `Axis` などのグループ名。
-        category: 形状は `shape`、描画は `draw`、色と表示タイプは `color`、
+        category: 形状は `shape`、描画は `draw`、表示設定は `color`、
             フォーカス範囲は `focus`、変形タイプは `deform`。
         attributes: 区切りや複合属性の親を除いた表示順の定義。
     """
@@ -82,12 +84,12 @@ class AttributeGroup:
 
 
 def _attribute(
-    node: type[Shape], group: str, name: str
+    node: type[DAG], group: str, name: str
 ) -> AttributeDefinition | None:
     """生成済みの定義から末端属性を取り出す。該当しない型では `None` を返す。"""
     attr = (
         node.overrideColorRGB[name]
-        if name in RGB_COMPONENTS
+        if name in RGB_COMPONENTS and issubclass(node, Shape)
         else node.get_attr_operator(name)
     )
     if attr is None:
@@ -252,6 +254,17 @@ def _layout(shape_type: str, deformable: bool) -> _Layout:
         tuple(groups),
         {a.name: a for group in groups for a in group.attributes},
     )
+
+
+@lru_cache(maxsize=1)
+def joint_attribute_group() -> AttributeGroup:
+    """親 joint の表示属性だけを、シェイプの設定定義から独立して返す。"""
+    from ..node.operator.node.dag.transform.joint import Joint
+
+    attr = _attribute(Joint, "Joint", "drawStyle")
+    if attr is None:
+        raise ValueError("joint に drawStyle がありません")
+    return AttributeGroup("Joint", "color", (attr,))
 
 
 def attribute_group_names(

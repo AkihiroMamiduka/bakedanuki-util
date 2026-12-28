@@ -2509,7 +2509,31 @@ print(settings.line_width_ratio, settings.to_json())
 Color と Display の初期化はそれぞれの属性名を `reset_values()` に渡します。
 このため、固定見出しからの初期化で `overrideEnabled` は変わりません。
 
-**工程6-18-4以降の計画**　Joint の `drawStyle` は親の `joint` を対象とし、本体の `drawStyle` と区別します。
+**工程6-18-4 実装済み**　表示タブの Joint は親 joint の `drawStyle` を操作します。
+`joint_attribute_group()` は列挙値 Bone、Multi-child as Box、None、Joint と
+初期値 Bone を親のノード定義から取得します。Joint は形状に保存する設定には含めません。
+`ShapeRole` は本体とフォーカスのまま、属性操作の `AttributeRole` に `"joint"` を加えました。
+
+```python
+from bd_util.maya import ctrl_shp
+
+values = ctrl_shp.get_controller_values("arm", "hand", role="joint")
+ctrl_shp.set_values("arm", "hand", values={"drawStyle": 2}, role="joint")
+ctrl_shp.reset_values("arm", "hand", groups="Joint", role="joint")
+```
+
+- 既定の `role="main"` で指定する `drawStyle` は従来どおり本体の Line／Fill です。
+  親の属性は `role="joint"` でのみ指定でき、`attribute_editability()` と
+  `ValueDragEdit()` も同じ指定に対応します。
+- 親の照会と編集には本体が不要です。通常の transform の値は空の辞書を返し、
+  編集可否は `applies=False` として対象から除きます。入力接続やロックなどで
+  書き込めない joint は変更せず、編集できる joint にだけ反映します。
+- Editor は代表に編集可能な本体があり、その親が joint のときに Joint を表示します。
+  本体と親をまとめて操作した場合も Undo は1回です。
+  ドラッグの解放時は各操作の `validate()` で外部変更を確認してから確定します。
+  途中で親の値が外部から変わった場合、その値を維持し、本体の仮反映は取り消します。
+
+**工程6-18-5以降の計画**
 [フォーカス範囲の取得](#工程5-13-範囲取得と変形設定のコピー)は
 `fit_focus()` の `shape`・`center`・`contain` の3方式を維持します。
 

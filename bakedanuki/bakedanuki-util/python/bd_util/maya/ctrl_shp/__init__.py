@@ -4,6 +4,7 @@
 from . import icons, names
 from .attribute_edit import (
     AttributeEditResult,
+    AttributeRole,
     AttributeTarget,
     FocusFrameState,
     attribute_editability,
@@ -18,6 +19,7 @@ from .attributes import (
     attribute_definition,
     attribute_group_names,
     attribute_groups,
+    joint_attribute_group,
 )
 from .definition import (
     FOCUS_DEFINITION,
@@ -113,6 +115,7 @@ __all__ = [
     "AttributeDefinition",
     "AttributeGroup",
     "attribute_group_names",
+    "joint_attribute_group",
     "attribute_groups",
     "attribute_definition",
     "AttributeTarget",
@@ -135,6 +138,7 @@ __all__ = [
     "ShapePreview",
     "ShapeQuery",
     "ShapeRole",
+    "AttributeRole",
     "preview_deformable",
     "set_deformable",
     "preview_focus",

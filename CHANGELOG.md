@@ -9,6 +9,12 @@
 
 ### Added
 
+- `bd_util.maya.ctrl_shp` の属性操作に `role="joint"` を追加しました。
+  親 joint の `drawStyle` を本体と独立して照会、変更、初期化できます。
+  `ValueDragEdit` と `ValueScaleEdit` の `validate()` で確定前に外部変更を検知できます。
+  既定の操作先とシーン形式は変わりません。更新前の `bdUtilCommands` を
+  読み込んでいる場合は、Maya を再起動して新しいコマンドを読み込んでください。
+
 - [固定見出しのグループ](bakedanuki/bakedanuki-util/docs/ui/README.md#固定見出しのグループ)
   `bd_util.ui.SectionGroup` を追加しました。`CollapsibleGroup` と見出しの描画を共有し、
   開閉操作が不要な区画に使えます。既存の開閉操作や個人設定の移行は不要です。

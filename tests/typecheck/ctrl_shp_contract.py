@@ -441,6 +441,32 @@ def check_attribute_queries() -> None:
         )
 
 
+def check_joint_attribute_edit(role: ctrl_shp.AttributeRole = "joint") -> None:
+    """親 joint を属性編集専用の役割で照会、設定、初期化、ドラッグできる。"""
+    assert_type(role, Literal["main", "focus", "joint"])
+    assert_type(ctrl_shp.joint_attribute_group(), ctrl_shp.AttributeGroup)
+    assert_type(
+        ctrl_shp.get_controller_values("ctrl", role=role),
+        dict[str, dict[str, ctrl_shp.AttributeValue]],
+    )
+    assert_type(
+        ctrl_shp.attribute_editability("ctrl", names="drawStyle", role=role),
+        tuple[ctrl_shp.AttributeTarget, ...],
+    )
+    assert_type(
+        ctrl_shp.set_values("ctrl", values={"drawStyle": 2}, role=role),
+        ctrl_shp.AttributeEditResult,
+    )
+    assert_type(
+        ctrl_shp.reset_values("ctrl", groups="Joint", role=role),
+        ctrl_shp.AttributeEditResult,
+    )
+    assert_type(
+        ctrl_shp.ValueDragEdit("ctrl", names="drawStyle", role=role),
+        ctrl_shp.ValueDragEdit,
+    )
+
+
 def check_focus_attribute_edit() -> None:
     """フォーカスの指定を一括編集・履歴付きドラッグの両方で受け付ける。"""
     frames = assert_type(
@@ -589,6 +615,7 @@ def check_value_drag_edit(bd_nodes: bdu.Nodes) -> None:
     assert_type(edit.skipped, tuple[ctrl_shp.AttributeTarget, ...])
     assert_type(edit.preview_deltas({"geoOffsetX": -6.8}), None)
     assert_type(edit.preview_steps(3, increments={"geoOffsetX": 0.1}), None)
+    assert_type(edit.validate(), None)
     assert_type(edit.commit(), ctrl_shp.AttributeEditResult)
     axis = ctrl_shp.ValueDragEdit("arm", names=("axis1", "axis2"))
     assert_type(axis.preview_steps(-1), None)

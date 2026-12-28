@@ -22,6 +22,7 @@ from ._build import (
 from ._edit_command import DEFORM_COMMAND, FOCUS_COMMAND, commit_edit
 from .attribute_edit import (
     AttributeEditResult,
+    AttributeRole,
     EditOperation,
     Edits,
     apply_edits,
@@ -464,9 +465,9 @@ def set_values(
     *controllers: ControllerInput,
     values: Mapping[str, AttributeValue],
     linked_values: Mapping[str, AttributeValue] | None = None,
-    role: ShapeRole = "main",
+    role: AttributeRole = "main",
 ) -> AttributeEditResult:
-    """本体またはフォーカスに、各形状で定義された静的な属性の絶対値を設定する。
+    """本体、フォーカスまたは親 joint の対象属性に絶対値を設定する。
 
     ロックや入力接続はそのまま残し、編集できる対象の値をすべて検証して
     から変更する。全件同値または除外なら履歴を追加しない。`deformType`
@@ -478,7 +479,8 @@ def set_values(
             enum は整数の番号、bool は `True` または `False` を指定する。
         linked_values: 編集可能な主属性があるシェイプで同時に設定する別の属性と絶対値。
             連動属性を指定値にできないシェイプはまとめて除外する。
-        role: 既定の `"main"` は本体、`"focus"` はフォーカス。
+        role: 既定の `"main"` は本体、`"focus"` はフォーカス、
+            `"joint"` は親 joint の `drawStyle` のみ。
 
     Returns:
         変更、同値、除外ごとの対象と除外理由。形状にない属性は `skipped` に
@@ -604,7 +606,7 @@ def _edit_values(
     values: Mapping[str, AttributeValue],
     operation: EditOperation,
     linked_values: Mapping[str, AttributeValue] | None = None,
-    role: ShapeRole = "main",
+    role: AttributeRole = "main",
 ) -> AttributeEditResult:
     """全件を検証してから、差分だけを1回の Undo にまとめて書き込む。"""
     result, edits = prepare_edits(
@@ -614,7 +616,7 @@ def _edit_values(
     return result
 
 
-def commit_edits(edits: Edits, role: ShapeRole) -> None:
+def commit_edits(edits: Edits, role: AttributeRole) -> None:
     """検証済みの変更前後の値を1件の Maya コマンドで確定する。"""
     if not edits:
         return
@@ -631,29 +633,34 @@ def commit_edits(edits: Edits, role: ShapeRole) -> None:
     try:
         ensure_util_commands_plugin_loaded()
         command = cast(
-            Callable[[str], object],
+            Callable[..., object],
             getattr(cmds, EditCtrlShpAttributesCommand.COMMAND_NAME),
         )
     except (RuntimeError, AttributeError) as error:
         raise RuntimeError(
-            f"本体の属性編集コマンドを準備できません。{error}"
+            f"属性編集コマンドを準備できません。{error}"
         ) from error
-    command(json.dumps(edits, allow_nan=False))
+    payload = json.dumps(edits, allow_nan=False)
+    if role == "joint":
+        command(payload, joint=True)
+    else:
+        command(payload)
 
 
 def reset_values(
     *controllers: ControllerInput,
     names: Iterable[str] = (),
     groups: Iterable[str] = (),
-    role: ShapeRole = "main",
+    role: AttributeRole = "main",
 ) -> AttributeEditResult:
-    """本体またはフォーカスの属性とグループを既定値に戻す。
+    """本体、フォーカスまたは親 joint の属性とグループを既定値に戻す。
 
     Args:
         *controllers: `set_values` と同じ親の指定。
         names: 末端属性のロングネーム、またはその列。
         groups: `Axis` などの属性グループ名、またはその列。各形状の順に展開する。
-        role: 既定の `"main"` は本体、`"focus"` はフォーカス。
+        role: 既定の `"main"` は本体、`"focus"` はフォーカス、
+            `"joint"` は親 joint の `Joint` グループの `drawStyle` のみ。
 
     Returns:
         `set_values` と同じ結果。指定の重複を除き、両方が空なら何もしない。
