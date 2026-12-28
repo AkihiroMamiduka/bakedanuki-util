@@ -1,9 +1,13 @@
 {
   "shapeType": "DiamondArrowAxial",
   "camera": {
-    "azimuth": -28.0,
-    "elevation": 17.0,
+    "azimuth": 46.800000000002875,
+    "elevation": 43.800000000002356,
     "roll": 0.0
   },
-  "attributes": {}
+  "attributes": {
+    "wide": true,
+    "wideWidth": 0.15,
+    "drawStyle": 1
+  }
 }

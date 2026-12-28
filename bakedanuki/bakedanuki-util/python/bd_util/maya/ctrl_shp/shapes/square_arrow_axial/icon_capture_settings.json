@@ -1,9 +1,13 @@
 {
   "shapeType": "SquareArrowAxial",
   "camera": {
-    "azimuth": -28.0,
-    "elevation": 17.0,
-    "roll": 0.0
+    "azimuth": 43.20000000000047,
+    "elevation": 19.200000000000177,
+    "roll": 8.419722214840335e-16
   },
-  "attributes": {}
+  "attributes": {
+    "wide": true,
+    "wideWidth": 0.18000000000000002,
+    "drawStyle": 1
+  }
 }

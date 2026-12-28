@@ -1,9 +1,13 @@
 {
   "shapeType": "Cylinder",
   "camera": {
-    "azimuth": -28.0,
-    "elevation": 17.0,
+    "azimuth": -43.200000000000934,
+    "elevation": 15.800000000001507,
     "roll": 0.0
   },
-  "attributes": {}
+  "attributes": {
+    "wide": true,
+    "wideWidth": 0.15000000000000002,
+    "drawStyle": 1
+  }
 }

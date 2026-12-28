@@ -1,9 +1,13 @@
 {
   "shapeType": "Cube",
   "camera": {
-    "azimuth": 32.0,
-    "elevation": 24.0,
+    "azimuth": 29.200000000000284,
+    "elevation": 22.20000000000024,
     "roll": 0.0
   },
-  "attributes": {}
+  "attributes": {
+    "wide": true,
+    "wideWidth": 0.25,
+    "drawStyle": 1
+  }
 }

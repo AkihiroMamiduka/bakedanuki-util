@@ -1,9 +1,13 @@
 {
   "shapeType": "CircleArrowAxial",
   "camera": {
-    "azimuth": -28.0,
-    "elevation": 17.0,
+    "azimuth": 53.600000000003455,
+    "elevation": 34.20000000000049,
     "roll": 0.0
   },
-  "attributes": {}
+  "attributes": {
+    "wide": true,
+    "wideWidth": 0.15000000000000002,
+    "drawStyle": 1
+  }
 }

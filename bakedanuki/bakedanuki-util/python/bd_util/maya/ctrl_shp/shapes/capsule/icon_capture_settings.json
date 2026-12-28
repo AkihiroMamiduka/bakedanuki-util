@@ -1,9 +1,13 @@
 {
   "shapeType": "Capsule",
   "camera": {
-    "azimuth": -28.0,
-    "elevation": 17.0,
+    "azimuth": -58.40000000000237,
+    "elevation": 53.60000000002961,
     "roll": 0.0
   },
-  "attributes": {}
+  "attributes": {
+    "wide": true,
+    "wideWidth": 0.15000000000000002,
+    "drawStyle": 1
+  }
 }

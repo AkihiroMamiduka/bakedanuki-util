@@ -1,9 +1,11 @@
 {
   "shapeType": "CircleArrowSpatial",
   "camera": {
-    "azimuth": -28.0,
-    "elevation": 17.0,
+    "azimuth": 65.60000000000485,
+    "elevation": 31.200000000004383,
     "roll": 0.0
   },
-  "attributes": {}
+  "attributes": {
+    "offset1P": 1.0
+  }
 }

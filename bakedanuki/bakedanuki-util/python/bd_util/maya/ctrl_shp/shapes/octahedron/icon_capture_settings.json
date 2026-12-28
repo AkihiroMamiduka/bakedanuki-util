@@ -1,9 +1,13 @@
 {
   "shapeType": "Octahedron",
   "camera": {
-    "azimuth": 0.0,
-    "elevation": 30.0,
-    "roll": 0.0
+    "azimuth": 15.200000000000008,
+    "elevation": 13.200000000000276,
+    "roll": 2.0417930894438055e-16
   },
-  "attributes": {}
+  "attributes": {
+    "wide": true,
+    "wideWidth": 0.10000000000000005,
+    "drawStyle": 1
+  }
 }

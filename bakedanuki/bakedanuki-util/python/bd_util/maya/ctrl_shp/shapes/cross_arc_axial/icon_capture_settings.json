@@ -1,12 +1,14 @@
 {
   "shapeType": "CrossArcAxial",
   "camera": {
-    "azimuth": -35.0,
-    "elevation": 34.0,
+    "azimuth": 72.400000000001,
+    "elevation": 11.399999999999974,
     "roll": 0.0
   },
   "attributes": {
     "wide": true,
-    "wideWidth": 0.23
-  }
+    "wideWidth": 0.26000000000000006,
+    "drawWidth": 20.0
+  },
+  "lineWidthRatio": 0.07498794666725454
 }

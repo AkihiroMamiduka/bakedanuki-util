@@ -1,9 +1,13 @@
 {
   "shapeType": "ArrowSpatial",
   "camera": {
-    "azimuth": -28.0,
-    "elevation": 17.0,
+    "azimuth": 62.40000000000449,
+    "elevation": 42.60000000000266,
     "roll": 0.0
   },
-  "attributes": {}
+  "attributes": {
+    "wide": true,
+    "wideWidth": 0.15000000000000002,
+    "drawStyle": 1
+  }
 }

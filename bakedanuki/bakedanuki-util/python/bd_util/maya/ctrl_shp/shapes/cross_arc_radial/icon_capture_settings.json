@@ -1,12 +1,14 @@
 {
   "shapeType": "CrossArcRadial",
   "camera": {
-    "azimuth": 0.0,
-    "elevation": 30.0,
-    "roll": 0.0
+    "azimuth": 72.40000000000106,
+    "elevation": 18.000000000002217,
+    "roll": 1.6721165498415528e-15
   },
   "attributes": {
     "wide": true,
-    "wideWidth": 0.23
-  }
+    "wideWidth": 0.26000000000000006,
+    "drawWidth": 20.0
+  },
+  "lineWidthRatio": 0.05530280159527583
 }

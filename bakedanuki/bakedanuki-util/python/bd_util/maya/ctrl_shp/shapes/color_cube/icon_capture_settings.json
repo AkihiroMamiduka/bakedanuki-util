@@ -5,5 +5,9 @@
     "elevation": 24.0,
     "roll": 0.0
   },
-  "attributes": {}
+  "attributes": {
+    "wide": true,
+    "wideWidth": 0.35000000000000003,
+    "drawStyle": 1
+  }
 }
