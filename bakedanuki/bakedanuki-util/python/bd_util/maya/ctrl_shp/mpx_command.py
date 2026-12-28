@@ -12,7 +12,12 @@ from maya.api import OpenMaya as om
 
 from ..mpx_cmd.base import MPxCommandBase
 from ._build import BuildRequest, Settings, apply_build
-from ._edit_command import DEFORM_COMMAND, FOCUS_COMMAND, EditRequest
+from ._edit_command import (
+    DEFORM_COMMAND,
+    FOCUS_COMMAND,
+    ICON_COMMAND,
+    EditRequest,
+)
 from ._pending_draw import DrawHistory
 from .attribute_edit import Edits, apply_edits
 from .definition import FOCUS_DEFINITION, shape_definition
@@ -264,7 +269,7 @@ class EditCtrlShpAttributesCommand(MPxCommandBase[Edits]):
 
 
 class _EditCommand(_ShapeCommand[EditRequest]):
-    """変形入力とフォーカスの編集に共通の一時情報を履歴に同期する。"""
+    """一連の編集をまとめ、必要な場合は一時情報も履歴に同期する。"""
 
     _update: Callable[[bool], None] | None
 
@@ -311,3 +316,9 @@ class EditCtrlShpFocusCommand(_EditCommand):
     """フォーカスの作成・配置・属性編集・削除と削除時の設定の退避をまとめる。"""
 
     COMMAND_NAME = FOCUS_COMMAND
+
+
+class ApplyCtrlShpIconSettingsCommand(_EditCommand):
+    """本体の形状属性と撮影用カメラの移動・回転を一緒に取り消す。"""
+
+    COMMAND_NAME = ICON_COMMAND

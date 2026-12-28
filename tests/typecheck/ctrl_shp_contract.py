@@ -283,6 +283,14 @@ def check_icon_capture(panel: str) -> None:
     )
     assert_type(ctrl_shp.icon_capture.resolve_source(source), om.MObject)
     assert_type(
+        ctrl_shp.icon_capture.apply_settings(
+            source,
+            "|persp",
+            ctrl_shp.icon_capture_settings(ctrl_shp.names.CUBE),
+        ),
+        None,
+    )
+    assert_type(
         ctrl_shp.icon_capture.settings_from_camera(source, "|persp"),
         ctrl_shp.IconCaptureSettings,
     )

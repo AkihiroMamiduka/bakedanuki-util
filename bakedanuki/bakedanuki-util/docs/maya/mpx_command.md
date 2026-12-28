@@ -360,7 +360,7 @@ command単位package、共有plug-in loader、version別`plug-ins`へ同じ責�
 
 ## bdUtilCommands のコントローラーシェイプ編集
 
-Maya 2025／2026／2027 の `bdUtilCommands.py` に5つのコマンドを登録します。
+Maya 2025／2026／2027 の `bdUtilCommands.py` に6つのコマンドを登録します。
 呼び出し側は [`ctrl_shp.set_shape()`](ctrl_shp.md#通常版-cube-の一括作成)、
 [`ctrl_shp.set_deformable()`](ctrl_shp.md#工程5-3-通常版と変形版の切り替え)、
 [`ctrl_shp.delete_shapes()`](ctrl_shp.md#工程5-2-追加属性の保護と安全な削除)、
@@ -391,6 +391,9 @@ Maya 2025／2026／2027 の `bdUtilCommands.py` に5つのコマンドを登録�
   本体の型、ロック、入力接続、変更前の値を再確認し、別の型に変わっていれば全件を中止します。
   変更を予約してから `do_it_dg()` を1回だけ実行します。加算・乗除算・正負反転でも
   Redo 時には最初に確定した値を復元します。
+- `bdApplyCtrlShpIconSettings` は [`icon_capture.apply_settings()`](ctrl_shp.md#撮影条件を本体とカメラへ適用する)
+  で検証した本体の形状属性とカメラの移動・回転を1件の履歴で扱います。撮影用のJSONの読み取り、
+  クリップボードへのコピー、アイコンの撮影は履歴に含めません。
 - `bdEditCtrlShpFocus` はフォーカスの作成・削除・先頭への移動と
   [フォーカスの属性編集](ctrl_shp.md#工程5-12-フォーカスの属性編集)を扱います。
   属性の書き込み前にフォーカスを再確認し、本体と同じ検証と変更予約を行います。

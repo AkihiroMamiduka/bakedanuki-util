@@ -17,6 +17,7 @@ from ..node.nodes import Nodes
 
 DEFORM_COMMAND = "bdEditCtrlShpDeformation"
 FOCUS_COMMAND = "bdEditCtrlShpFocus"
+ICON_COMMAND = "bdApplyCtrlShpIconSettings"
 
 
 @dataclass(frozen=True, slots=True)

@@ -2220,6 +2220,29 @@ settings = ctrl_shp.icon_capture.settings_from_source(source)
   親に複数カメラがある場合やスケールが0に近く回転が決まらない場合は `ValueError` になります。
   真上や真下では同じ構図を表す方位角とロールの組が複数あるため、復元した向きで比較します。
 
+##### 撮影条件を本体とカメラへ適用する
+
+工程6-16-5-1の `apply_settings()` は、配布ファイルやクリップボードから復元した
+`IconCaptureSettings` をシーンに反映します。通常版と変形版の間でも同じ形状名であれば使えます。
+
+```python
+from bd_util.maya import ctrl_shp
+
+settings = ctrl_shp.icon_capture_settings(ctrl_shp.names.COLOR_CORNER_CUBE)
+ctrl_shp.icon_capture.apply_settings("arm_ctrl", "|persp", settings)
+```
+
+- 本体またはその親と、ワールド直下のカメラの親またはシェイプを指定します。
+  親からの探索は `resolve_source()` と同じです。別形状への置換は行いません。
+- 形状タブの静的属性を初期値と `attributes` の差分から復元します。描画、色、変形入力、
+  フォーカスの設定と既存の接続は維持します。
+- 本体を基準にした撮影方向をカメラの回転順に変換し、現在の注視距離を保って本体の
+  ローカル原点に向けます。カメラの投影方法や画角は維持します。同じカメラの他のビューにも反映されます。
+- シーンに変更を加える前に、対象と書き込みが必要なプラグを確認します。別形状、ロックや
+  入力接続のある変更先、再現できないカメラ設定などはエラーになります。
+  差分がある場合は[専用コマンド](mpx_command.md#bdutilcommands-のコントローラーシェイプ編集)で
+  一括反映し、通常のUndo／Redoで本体とカメラを一緒に戻せます。ファイルは更新しません。
+
 ##### 撮影用パネルと完成見本
 
 工程6-16-4から、編集中のシーンでは `capture_preview()` を使えます。次の例は、

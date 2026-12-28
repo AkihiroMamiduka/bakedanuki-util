@@ -9,6 +9,11 @@
 
 ### Added
 
+- 取得済みの[アイコン撮影条件の適用](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#撮影条件を本体とカメラへ適用する)に
+  `ctrl_shp.icon_capture.apply_settings()` を追加しました。指定した本体とカメラの変更を
+  1回でUndoできます。Maya 2025〜2027の `bdUtilCommands.py` を同時に更新してください。
+  更新前のコマンドがロード済みの場合は作業を保存し、Mayaを再起動してください。
+  既存のシーンや撮影設定ファイルに移行作業はありません。
 - [アイコンの撮影](bakedanuki/bakedanuki-util/docs/maya/ctrl_shp.md#撮影用パネルと完成見本)に
   `settings_from_camera()` と `capture_preview()` を追加しました。本体から見たカメラの向きを
   取得し、作業シーンの他の物体を含めずに64pxの透過画像を作れます。既存の設定はそのまま使えます。

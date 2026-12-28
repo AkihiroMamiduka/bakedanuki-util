@@ -33,8 +33,11 @@ def _path(value: str | om.MObject, *, unique: bool = False) -> om.MDagPath:
     return cast(om.MDagPath, path)
 
 
-def _source(path: om.MDagPath) -> tuple[om.MDagPath, ShapeName]:
+def source_path(
+    value: str | om.MObject, *, unique: bool = False
+) -> tuple[om.MDagPath, ShapeName]:
     """本体の経路と、通常版・変形版で共通の形状名を一緒に返す。"""
+    path = _path(value, unique=unique)
 
     # 本体の直接指定では自分自身、親の指定では浅い階層から子の順に調べる
     shapes = om.MItDag()
@@ -60,7 +63,7 @@ def resolve_source(value: str | om.MObject) -> om.MObject:
     Raises:
         ValueError: 指定が曖昧、無効、または本体が見つからない場合。
     """
-    return cast(om.MObject, _source(_path(value))[0].node())
+    return cast(om.MObject, source_path(value)[0].node())
 
 
 def _settings(
@@ -101,10 +104,10 @@ def settings_from_source(
     Raises:
         ValueError: 本体を特定できない場合、撮影方向や属性値が不正な場合。
     """
-    return _settings(*_source(_path(value)), azimuth, elevation, roll)
+    return _settings(*source_path(value), azimuth, elevation, roll)
 
 
-def _world_rotation(path: om.MDagPath) -> om.MMatrix:
+def world_rotation(path: om.MDagPath) -> om.MMatrix:
     """対象とカメラの移動、非一様スケールやシアーを相対回転から除く。"""
     transform = om.MTransformationMatrix(path.inclusiveMatrix())
     # Maya ではスケール 0 でもワールド行列に約 1e-12 が残る
@@ -113,6 +116,21 @@ def _world_rotation(path: om.MDagPath) -> om.MMatrix:
     # asRotateMatrix() は非一様スケールを含むため、回転だけを取り出す
     rotation = transform.rotation(asQuaternion=True)
     return cast(om.MMatrix, rotation.asMatrix())
+
+
+def camera_path(camera: str | om.MObject) -> om.MDagPath:
+    """取得と適用で同じ経路のカメラシェイプを特定する。"""
+    view = _path(camera, unique=True)
+    if not view.node().hasFn(om.MFn.kCamera):
+        lenses = [
+            view.child(i)
+            for i in range(view.childCount())
+            if view.child(i).hasFn(om.MFn.kCamera)
+        ]
+        if len(lenses) != 1:
+            raise ValueError("カメラを1つ指定してください")
+        view.push(lenses[0])
+    return view
 
 
 def settings_from_camera(
@@ -132,18 +150,11 @@ def settings_from_camera(
     Raises:
         ValueError: 対象かカメラを特定できない場合、回転や形状属性が不正な場合。
     """
-    shape, name = _source(_path(value, unique=True))
-    view = _path(camera, unique=True)
-    if not view.node().hasFn(om.MFn.kCamera):
-        count = sum(
-            view.child(i).hasFn(om.MFn.kCamera)
-            for i in range(view.childCount())
-        )
-        if count != 1:
-            raise ValueError("撮影方向の取得元にカメラを1つ指定してください")
+    shape, name = source_path(value, unique=True)
+    view = camera_path(camera)
 
     # Maya の行ベクトルの積順で本体基準に戻し、撮影用カメラと同じ ZXY で分解する
-    relative = _world_rotation(view) * _world_rotation(shape).transpose()
+    relative = world_rotation(view) * world_rotation(shape).transpose()
     angles = om.MEulerRotation.decompose(relative, om.MEulerRotation.kZXY)
     return _settings(
         shape,

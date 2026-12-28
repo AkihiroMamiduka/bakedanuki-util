@@ -4,6 +4,7 @@ from __future__ import annotations
 from maya.api import OpenMaya as om
 
 from bd_util.maya.ctrl_shp.mpx_command import (
+    ApplyCtrlShpIconSettingsCommand,
     CreateCtrlShpCubesCommand,
     DeleteCtrlShpCubesCommand,
     EditCtrlShpAttributesCommand,
@@ -42,6 +43,7 @@ COMMAND_TYPES = (
     EditCtrlShpAttributesCommand,
     EditCtrlShpDeformationCommand,
     EditCtrlShpFocusCommand,
+    ApplyCtrlShpIconSettingsCommand,
 )
 
 
