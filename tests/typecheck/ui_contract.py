@@ -58,6 +58,7 @@ from bd_util.ui import (
     ValueDragMode,
     use_row_context_menu,
     CollapsibleGroup,
+    SectionGroup,
     GroupBox,
     SearchableComboBox,
     SegmentedButtonGroup,
@@ -251,6 +252,10 @@ assert_type(group.set_expanded(True), None)
 assert_type(group.expand_all(), None)
 assert_type(group.collapse_all(), None)
 assert_type(group.create_context_menu(), QtWidgets.QMenu)
+assert_type(SectionGroup("Color"), SectionGroup)
+section = SectionGroup("Display", group.content_widget, header_height=24)
+assert_type(section.content_widget, QtWidgets.QWidget)
+assert_type(section.create_context_menu(), QtWidgets.QMenu)
 assert_type(add_menu_section(qt.QMenu(), "操作"), QtWidgets.QWidgetAction)
 assert_type(
     confirm_items_near(

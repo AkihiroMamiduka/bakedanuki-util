@@ -3884,8 +3884,11 @@ GUI を使う処理を変更するときは、次の点を個別に確認しま�
   全32形状の所属と表示順が変わらないことを、`tests/ui/test_segmented_button_group.py` で
   新しい表示名でもボタンの配置と選択が保たれることを確認します。軸カラー4形状の Scale 固定表示と
   チェック欄の下の仕切り線は Editor 側で確認します。
-- [`SectionGroup`](../../ui/README.md#工程6-18から6-21の共通部品の計画) は見出しの
-  右クリック操作を追加でき、一括折りたたみでも内容が隠れないことを確認します。
+- 工程6-18-2 は `tests/ui/test_section_group.py` と `tests/ui/test_collapsible_group.py` で
+  [固定見出し](../../ui/README.md#固定見出しのグループ) と開閉用の見出しの高さ・配色、
+  同じ親にあるグループの一括開閉、親を閉じて開いたときの入力保持を確認します。
+  見出しのメニューは追加した操作だけを表示し、空の場合も閉じた後もメニューが残らないこと、
+  入力欄の右クリックが独立していることを確認します。公開 API の型は `tests/typecheck/ui_contract.py` で検査します。
 - 表示タブの Draw Override 内の Color と Display は既存の上書き属性を使い、
   Color は表示タイプが Normal のときだけ入力できます。Joint の `drawStyle` は親が
   `joint` の場合だけを対象に、本体の `drawStyle` と独立に変更・復元できることを確認します。

@@ -2501,7 +2501,10 @@ print(settings.line_width_ratio, settings.to_json())
 軸カラー4形状の変形版は引き続き Scale 専用です。Editor ではこれらだけを選択した場合も
 変形タイプの候補を開いて Scale を確認できます。選び直しても値や接続は変わりません。
 
-**工程6-18-2以降の計画**　表示タブの Draw Override は
+**工程6-18-2 実装済み**　[`bd_util.ui.SectionGroup`](../ui/README.md#固定見出しのグループ) を追加し、
+折りたたみグループと見出しの描画を共有します。
+
+**工程6-18-3以降の計画**　表示タブの Draw Override は
 Editor 上で Color と Display に分け、`DrawOverride` の設定構造は維持します。
 Joint の `drawStyle` は親の `joint` を対象とし、本体の `drawStyle` と区別します。
 [フォーカス範囲の取得](#工程5-13-範囲取得と変形設定のコピー)は

@@ -111,6 +111,7 @@ from .segmented_button_group import SegmentedButtonGroup
 from .separator import HorizontalSeparator, VerticalSeparator
 from .status_indicator import StatusIndicator
 from .collapsible_group import CollapsibleGroup
+from .section_group import SectionGroup
 from .menu import add_menu_section
 from .path import PathLineEdit, add_path_actions
 from .json_clipboard import JsonClipboard
@@ -164,6 +165,7 @@ __all__ = [
     "VerticalSeparator",
     "StatusIndicator",
     "CollapsibleGroup",
+    "SectionGroup",
     "PathLineEdit",
     "add_menu_section",
     "add_path_actions",

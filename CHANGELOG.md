@@ -9,6 +9,10 @@
 
 ### Added
 
+- [固定見出しのグループ](bakedanuki/bakedanuki-util/docs/ui/README.md#固定見出しのグループ)
+  `bd_util.ui.SectionGroup` を追加しました。`CollapsibleGroup` と見出しの描画を共有し、
+  開閉操作が不要な区画に使えます。既存の開閉操作や個人設定の移行は不要です。
+
 - [Maya の別プロセス実行](bakedanuki/bakedanuki-util/docs/maya/process.md)を
   `bd_util.maya.process` に追加しました。コード、スクリプト、ファイル内の関数、
   関数オブジェクトを同期・非同期で呼び出せます。既定は個人設定を分離したバッチ実行です。

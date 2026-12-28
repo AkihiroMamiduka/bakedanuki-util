@@ -62,7 +62,7 @@ layout.addWidget(qt.QLineEdit(group))
 
 見出しの背景は親から継承した`QPalette.Window`を少し暗くした色です。展開中は下向き、
 折りたたみ中は右向きの矢印を表示します。クリック後も背景色を保ち、フォーカス枠を描きません。
-明るさは[collapsible_group.py](../../python/bd_util/ui/collapsible_group.py)の
+明るさは固定見出しと共通の [_group.py](../../python/bd_util/ui/_group.py) の
 `_HEADER_DARKER_FACTOR`で調整できます。`QColor.darker()`に渡す値は100で元の色、
 110で元の明度の約91%になります。
 
@@ -100,6 +100,33 @@ panel.show()
 manager.register_checkable_action("axis_expanded", axis.toggle_action)
 manager.register_checkable_action("offset_expanded", offset.toggle_action)
 ```
+
+### 固定見出しのグループ
+
+`bd_util.ui.SectionGroup` は常に内容を表示する区画です。背景、文字色、標準高は
+[`CollapsibleGroup`](#折りたたみ可能なグループ) と共通です。`header_height` でも高さを指定できます。
+見出しには矢印がなく、クリックしても閉じません。Tab 移動は見出しを飛ばします。
+
+例えば、親だけを折りたたみ可能にし、その中に固定見出しを2つ置けます。
+
+```python
+from bd_util.ui import CollapsibleGroup, SectionGroup, qt
+
+panel = CollapsibleGroup("Draw Override")
+layout = qt.QVBoxLayout(panel.content_widget)
+for title, label in (("Color", "カラーモード"), ("Display", "Display Type")):
+    section = SectionGroup(title, panel.content_widget)
+    layout.addWidget(section)
+    rows = qt.QVBoxLayout(section.content_widget)
+    rows.addWidget(qt.QLabel(label))
+panel.show()
+```
+
+- 親を閉じると子の区画も隠れ、再び開くと入力した内容を保ったまま表示されます。
+  同じ階層の「全て折りたたむ」には参加しません。`toggle_action` や展開状態の保存はありません。
+- 見出しに右クリック操作を追加するときは、派生クラスで `create_context_menu()` を上書きし、
+  `super().create_context_menu()` が返す空の `QMenu` に項目を追加して返します。
+  項目がないときはメニューを表示しません。入力欄自身のメニューは引き続き使えます。
 
 ## Mayaのインデックスカラー
 
@@ -1347,12 +1374,10 @@ window.show()
 
 ## 工程6-18から6-21の共通部品の計画
 
-bdCtrlShpEditor で使う次の部品を `bd_util.ui` に追加する予定です。
-各区画の内容やメニューの項目は利用側で決めます。
+bdCtrlShpEditor の各区画の内容やメニューの項目は利用側で決めます。
 
-- **工程6-18**　`SectionGroup` は [`CollapsibleGroup`](#折りたたみ可能なグループ) と
-  見出しの描画を共有し、内容を常に展開しておく区画に使います。開閉用の矢印は表示せず、
-  開閉操作や開閉状態の保存も行いません。見出しの右クリックメニューには操作を追加できます。
+- **工程6-18-2 実装済み**　[固定見出しのグループ](#固定見出しのグループ)を追加しました。
+  工程6-18-3で表示タブの Color と Display に使う予定です。
 - **工程6-21**　指定した範囲のチェック項目を続けて切り替えられる汎用メニューを用意します。
   その範囲のチェックを変更したときだけメニューを開いたままにし、範囲外の項目や
   通常のコマンドでは標準の動作を保ちます。クラス名は未定です。
