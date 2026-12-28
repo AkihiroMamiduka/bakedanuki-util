@@ -3896,14 +3896,17 @@ GUI を使う処理を変更するときは、次の点を個別に確認しま�
   本体の有無と同名属性の保護、transform 混在時の対象、ロック・入力接続・インスタンスの除外、
   初期化、ドラッグの仮反映・取消・確定、Undo／Redo を検証します。
   `tests/typecheck/ctrl_shp_contract.py` で公開 API の型を確認します。
-- 工程6-18-5以降は、Color が表示タイプ Normal のときだけ入力できることを確認します。
+- 工程6-18-5 は `tests/maya/ctrl_shp/test_line_conditions.py` で全32形状の通常版と変形版について、
+  実ノードと設定値の辞書による判定、補助線を含む静的境界、Undo 履歴を照合します。
+  `tests/typecheck/ctrl_shp_contract.py` で両方の入力形式を検査します。
+  Editor 側では Color が表示タイプ Normal のときだけ入力できることを確認します。
 - Guide Line は Line、CrossLine、CrossLine3Axis、ColorCrossLine3Axis の4形状だけに
   「Wide が ON かつ有効幅が正」の条件を適用し、幅 0 と正の幅で判定を確かめます。
 - Offset Line は `geoOffset` と `axisOffset` の計6成分がすべて 0 でも、
   描画と同じ基準中心を親のローカル原点と比較します。非対称な Offset で中心がずれる例と、
   複数の移動が相殺して原点に戻る例で判定と描画の一致を確認します。
 - 編集できない間も各値を保持し、複数選択時の監視範囲と応答時間を変更前後で比較します。
-  フォーカスの範囲は `fit_focus()` の3方式で従来の取得結果と照合します。
+- 工程6-18-6 ではフォーカスの範囲を `fit_focus()` の3方式で従来の取得結果と照合します。
 
 #### 工程6-19 Offset の位置合わせ
 

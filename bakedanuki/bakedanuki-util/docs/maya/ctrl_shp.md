@@ -2533,9 +2533,27 @@ ctrl_shp.reset_values("arm", "hand", groups="Joint", role="joint")
   ドラッグの解放時は各操作の `validate()` で外部変更を確認してから確定します。
   途中で親の値が外部から変わった場合、その値を維持し、本体の仮反映は取り消します。
 
-**工程6-18-5以降の計画**
-[フォーカス範囲の取得](#工程5-13-範囲取得と変形設定のコピー)は
-`fit_focus()` の `shape`・`center`・`contain` の3方式を維持します。
+**工程6-18-5 実装済み**　補助線の有効条件を通常版・変形版で共用します。
+`line_condition_attributes()` は再判定に必要な属性名を返します。
+`line_is_effective()` は補助線を ON にしたときに意味があるかを判定します。
+補助線自体のチェック状態は問いません。形状の再生成や値の書き込みは行いません。
+
+```python
+from bd_util.maya import ctrl_shp
+
+shape = ctrl_shp.main_shape("arm")
+if shape is not None:
+    name = ctrl_shp.names.CUBE  # この例では本体が Cube の場合を扱う
+    fields = ctrl_shp.line_condition_attributes(name, "OffsetLine")
+    enabled = ctrl_shp.line_is_effective(name, "OffsetLine", shape.m_obj)
+    values = ctrl_shp.get_values(shape, *fields)
+    assert ctrl_shp.line_is_effective(name, "OffsetLine", values) == enabled
+```
+
+本体の `MObject` からは判定に使う値だけを読みます。辞書の距離は cm、角度は度です。
+Guide Line に追加の条件がない形状では監視する属性名が空になり、判定は常に有効です。
+4形状の有効幅はネイティブ描画の判定に合わせ、Line、CrossLine は幅、
+CrossLine3Axis、ColorCrossLine3Axis は半幅が 1e-12 cm を超えることを確認します。
 
 編集可否の判定では必要な属性だけを照会し、編集できない間も設定値を保持します。
 
@@ -2548,6 +2566,12 @@ ctrl_shp.reset_values("arm", "hand", groups="Joint", role="joint")
 Offset Line の判定には `geoOffset` と `axisOffset` の計6成分に加え、各軸の Offset と
 静的変換も反映します。例えばほかが既定値の Cube で `offset1P` を 3 cm、
 `offset1N` を 1 cm にすると、6成分がすべて 0 でも両面の中点は原点から +X に 1 cm ずれます。
+そこから `geoOffsetX` を −1 cm にすると移動量が相殺され、無効に戻ります。
+面の倍率や Fin は中心を移動させません。変形版も静的な形状の段階で線の有無が決まり、
+変形入力は線の両端に適用されるため、判定時に接続元を照会する必要はありません。
+
+**工程6-18-6以降の計画**　[フォーカス範囲の取得](#工程5-13-範囲取得と変形設定のコピー)は
+`fit_focus()` の `shape`・`center`・`contain` の3方式を維持します。
 
 ### 工程6-19 Offsetのマッチ機能
 

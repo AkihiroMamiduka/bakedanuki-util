@@ -36,6 +36,17 @@ def check_ctrl_shp(bd_nodes: bdu.Nodes) -> None:
     assert_type(ctrl_shp.icons.CUBE, Path)
     assert_type(ctrl_shp.icons.COLOR_CORNER_CUBE, Path)
     assert_type(ctrl_shp.icons.CROSS_LINE3_AXIS, Path)
+    group: ctrl_shp.LineGroup = "OffsetLine"
+    assert_type(
+        ctrl_shp.line_condition_attributes("Cube", group), tuple[str, ...]
+    )
+    assert_type(
+        ctrl_shp.line_is_effective(
+            "Line", "GuideLine", {"wide": False, "wideWidth": 0.05}
+        ),
+        bool,
+    )
+    assert_type(ctrl_shp.line_is_effective("Cube", group, om.MObject()), bool)
     for name in ctrl_shp.shape_names():
         assert_type(name, ctrl_shp.ShapeName)
         definition = ctrl_shp.shape_definition(name)

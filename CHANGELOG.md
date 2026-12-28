@@ -9,6 +9,10 @@
 
 ### Added
 
+- `bd_util.maya.ctrl_shp` に `line_condition_attributes()` と `line_is_effective()` を追加しました。
+  通常版・変形版の全32形状について、Guide Line と Offset Line の編集条件を
+  本体の `MObject` または設定値の辞書から判定できます。既存シーンの変更は不要です。
+
 - `bd_util.maya.ctrl_shp` の属性操作に `role="joint"` を追加しました。
   親 joint の `drawStyle` を本体と独立して照会、変更、初期化できます。
   `ValueDragEdit` と `ValueScaleEdit` の `validate()` で確定前に外部変更を検知できます。

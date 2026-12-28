@@ -62,6 +62,11 @@ from .inspection import (
     shape_states,
     shape_summary,
 )
+from .line_conditions import (
+    LineGroup,
+    line_condition_attributes,
+    line_is_effective,
+)
 from .names import ShapeName
 from .operation import (
     ShapeChange,
@@ -118,6 +123,9 @@ __all__ = [
     "joint_attribute_group",
     "attribute_groups",
     "attribute_definition",
+    "LineGroup",
+    "line_condition_attributes",
+    "line_is_effective",
     "AttributeTarget",
     "AttributeEditResult",
     "FocusFrameState",
