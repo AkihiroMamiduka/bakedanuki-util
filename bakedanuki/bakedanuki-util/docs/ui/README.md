@@ -12,6 +12,29 @@ UI utilityは、利用場所ではなく依存関係で分けます。
 共通クラスを`bd_util.ui`で公開します。利用側では用途に合う共通クラスを優先します。
 共通の設定や動作をクラスにまとめると、各ツールが生成のたびに個別の設定を適用する手間を省けます。
 
+### 仕切り線の共通化
+
+**工程6-16-5-6の計画（未実装）**　通常の仕切り線は `bd_util/ui/separator.py` にまとめ、
+`bd_util.ui` から次の2クラスを公開します。向きごとに色、太さ、余白などを調整できるよう、
+それぞれ `qt.QFrame` を継承します。初回は標準の横線・縦線の外観を保ちます。
+
+```python
+from bd_util.ui import HorizontalSeparator, VerticalSeparator
+
+column.addWidget(HorizontalSeparator(panel))
+row.addWidget(VerticalSeparator(panel))
+```
+
+- utilでは `add_menu_section()` の見出し横の線を `HorizontalSeparator` に置き換えます。
+- toolsではbdChannelBox、bdChildCompensatedSet、bdRotationPreservingPoseと
+  bdCtrlShpIconEditorの2本、合計5箇所に同じ横線を使います。親子関係、既存の参照名、
+  オブジェクト名、折りたたみや表示切り替えを保ちます。既存の縦線の置換対象はありません。
+- 標準メニューの `QMenu.addSeparator()`、ラダーの段境界、ドラッグ時の挿入線、
+  `QSplitter` はそれぞれの描画や操作を維持します。
+
+[工程表](../maya/node_operator/roadmap.md#工程6-16-アイコン撮影環境の整備)と
+[検証計画](../maya/node_operator/testing.md#工程6-16の検証計画)も参照してください。
+
 ### GroupBoxと見出しの不透明度
 
 `bd_util.ui.GroupBox`は`qt.QGroupBox`を継承し、タイトルの文字だけを薄く表示します。
